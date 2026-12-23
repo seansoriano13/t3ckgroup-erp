@@ -112,6 +112,8 @@ export const APPROVER_GROUPS = [
     entries: [
       { key: "commission_releases", label: "Commission Release lines", typeKey: "commission_line", lists: [COMMISSION_MANAGEMENT_LIST] },
       { key: "commission_release", label: "Commission Release, as a whole", typeKey: "commission_release", lists: [COMMISSION_FINAL_APPROVERS_LIST] },
+      // The same two people: their list is on the entry above, and only there.
+      { key: "negligence_case", label: "Negligence Case, by the same two people", typeKey: "negligence_case", lists: [] },
     ],
   },
 ];

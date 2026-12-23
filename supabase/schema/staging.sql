@@ -468,6 +468,96 @@ create table if not exists public."commission_grade_points" (
   "updated_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."commission_kpi_cycles" (
+  "cycle_start" date not null,
+  "told_at" timestamp with time zone
+);
+
+create table if not exists public."commission_kpi_events" (
+  "id" bigint not null generated always as identity,
+  "employee_id" uuid not null,
+  "cycle_start" date not null,
+  "action" text not null,
+  "old_score" smallint,
+  "new_score" smallint,
+  "note" text,
+  "actor_id" uuid,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."commission_kpi_records" (
+  "employee_id" uuid not null,
+  "cycle_start" date not null,
+  "typed_because" text,
+  "decided_score" smallint,
+  "decided_as" text,
+  "decided_reason" text,
+  "decided_by" uuid,
+  "decided_at" timestamp with time zone,
+  "question" text,
+  "question_at" timestamp with time zone,
+  "answer" text,
+  "answered_by" uuid,
+  "answered_at" timestamp with time zone,
+  "fixed_at" timestamp with time zone,
+  "facts" jsonb
+);
+
+create table if not exists public."commission_negligence_case_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "case_id" uuid not null,
+  "action" text not null,
+  "detail" jsonb not null default '{}'::jsonb,
+  "reason" text,
+  "actor_id" uuid,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."commission_negligence_case_files" (
+  "id" uuid not null default gen_random_uuid(),
+  "case_id" uuid not null,
+  "kind" text not null,
+  "added_by" uuid not null,
+  "path" text not null,
+  "name" text not null,
+  "type" text not null default ''::text,
+  "bytes" bigint,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."commission_negligence_case_people" (
+  "case_id" uuid not null,
+  "employee_id" uuid not null,
+  "answer" text,
+  "answered_at" timestamp with time zone
+);
+
+create table if not exists public."commission_negligence_cases" (
+  "id" uuid not null default gen_random_uuid(),
+  "opportunity_id" uuid not null,
+  "department_id" uuid not null,
+  "whole_department" boolean not null default false,
+  "level_filed" text not null,
+  "happened_on" date not null,
+  "description" text not null,
+  "status" text not null default 'answering'::text,
+  "filed_by" uuid,
+  "filed_at" timestamp with time zone not null default now(),
+  "filed_on" date not null default ((now() AT TIME ZONE 'Asia/Manila'::text))::date,
+  "answer_until" date,
+  "reminded_at" timestamp with time zone,
+  "first_by" uuid,
+  "first_at" timestamp with time zone,
+  "first_level" text,
+  "first_reason" text,
+  "second_by" uuid,
+  "second_at" timestamp with time zone,
+  "second_reason" text,
+  "withdrawn_by" uuid,
+  "withdrawn_at" timestamp with time zone,
+  "withdrawn_reason" text
+);
+
 create table if not exists public."commission_position_holders" (
   "id" uuid not null default gen_random_uuid(),
   "opportunity_id" uuid,
@@ -2887,6 +2977,13 @@ alter table commission_computation_events add constraint "commission_computation
 alter table commission_computations add constraint "commission_computations_pkey" PRIMARY KEY (id);
 alter table commission_departments add constraint "commission_departments_pkey" PRIMARY KEY (id);
 alter table commission_grade_points add constraint "commission_grade_points_pkey" PRIMARY KEY (grade);
+alter table commission_kpi_cycles add constraint "commission_kpi_cycles_pkey" PRIMARY KEY (cycle_start);
+alter table commission_kpi_events add constraint "commission_kpi_events_pkey" PRIMARY KEY (id);
+alter table commission_kpi_records add constraint "commission_kpi_records_pkey" PRIMARY KEY (employee_id, cycle_start);
+alter table commission_negligence_case_events add constraint "commission_negligence_case_events_pkey" PRIMARY KEY (id);
+alter table commission_negligence_case_files add constraint "commission_negligence_case_files_pkey" PRIMARY KEY (id);
+alter table commission_negligence_case_people add constraint "commission_negligence_case_people_pkey" PRIMARY KEY (case_id, employee_id);
+alter table commission_negligence_cases add constraint "commission_negligence_cases_pkey" PRIMARY KEY (id);
 alter table commission_position_holders add constraint "commission_position_holders_pkey" PRIMARY KEY (id);
 alter table commission_positions add constraint "commission_positions_pkey" PRIMARY KEY (id);
 alter table commission_rates add constraint "commission_rates_pkey" PRIMARY KEY (id);
@@ -3076,6 +3173,7 @@ alter table categories add constraint "categories_category_id_key" UNIQUE (categ
 alter table commission_computations add constraint "commission_computations_number_key" UNIQUE (number);
 alter table commission_departments add constraint "commission_departments_key_key" UNIQUE (key);
 alter table commission_departments add constraint "commission_departments_name_key" UNIQUE (name);
+alter table commission_negligence_case_files add constraint "commission_negligence_case_files_path_key" UNIQUE (path);
 alter table commission_positions add constraint "commission_positions_unique_name_per_department" UNIQUE (department_id, name);
 alter table commission_rates add constraint "commission_rates_unique_type_date" UNIQUE (rate_type, effective_from);
 alter table commission_splits add constraint "commission_splits_unique_role" UNIQUE (project_type, share_role);
@@ -3195,6 +3293,20 @@ alter table commission_computations add constraint "commission_computations_with
 alter table commission_departments add constraint "commission_departments_allocation_percent_range" CHECK (((allocation_percent >= (0)::numeric) AND (allocation_percent <= (100)::numeric)));
 alter table commission_grade_points add constraint "commission_grade_points_grade_check" CHECK (((grade >= 1) AND (grade <= 5)));
 alter table commission_grade_points add constraint "commission_grade_points_points_check" CHECK (((points >= (0)::numeric) AND (points <= (100)::numeric)));
+alter table commission_kpi_events add constraint "commission_kpi_events_action_check" CHECK ((action = ANY (ARRAY['typed'::text, 'changed'::text, 'questioned'::text, 'answered'::text, 'fixed'::text])));
+alter table commission_kpi_records add constraint "commission_kpi_records_answer" CHECK ((((answer IS NULL) = (answered_at IS NULL)) AND ((answered_at IS NULL) OR (question_at IS NOT NULL))));
+alter table commission_kpi_records add constraint "commission_kpi_records_decided" CHECK ((num_nonnulls(decided_score, decided_as, decided_reason, decided_at) = ANY (ARRAY[0, 4])));
+alter table commission_kpi_records add constraint "commission_kpi_records_decided_as_check" CHECK ((decided_as = ANY (ARRAY['typed'::text, 'changed'::text])));
+alter table commission_kpi_records add constraint "commission_kpi_records_decided_score_check" CHECK (((decided_score >= 0) AND (decided_score <= 100)));
+alter table commission_kpi_records add constraint "commission_kpi_records_fixed" CHECK (((fixed_at IS NULL) = (facts IS NULL)));
+alter table commission_kpi_records add constraint "commission_kpi_records_question" CHECK (((question IS NULL) = (question_at IS NULL)));
+alter table commission_kpi_records add constraint "commission_kpi_records_typed_because_check" CHECK ((typed_because = ANY (ARRAY['head'::text, 'few_grades'::text])));
+alter table commission_negligence_case_events add constraint "commission_negligence_case_events_action_check" CHECK ((action = ANY (ARRAY['filed'::text, 'reminded'::text, 'answered'::text, 'time_over'::text, 'decided'::text, 'agreed'::text, 'sent_back'::text, 'withdrawn'::text])));
+alter table commission_negligence_case_files add constraint "commission_negligence_case_files_kind_check" CHECK ((kind = ANY (ARRAY['proof'::text, 'answer'::text])));
+alter table commission_negligence_cases add constraint "commission_negligence_cases_description_check" CHECK ((btrim(description) <> ''::text));
+alter table commission_negligence_cases add constraint "commission_negligence_cases_first_level_check" CHECK ((first_level = ANY (ARRAY['minor'::text, 'moderate'::text, 'major'::text, 'critical'::text])));
+alter table commission_negligence_cases add constraint "commission_negligence_cases_level_filed_check" CHECK ((level_filed = ANY (ARRAY['minor'::text, 'moderate'::text, 'major'::text, 'critical'::text])));
+alter table commission_negligence_cases add constraint "commission_negligence_cases_status_check" CHECK ((status = ANY (ARRAY['answering'::text, 'deciding'::text, 'confirming'::text, 'decided'::text, 'dismissed'::text, 'withdrawn'::text])));
 alter table commission_position_holders add constraint "commission_position_holders_days_company_only" CHECK (((opportunity_id IS NULL) OR ((starts_on IS NULL) AND (ends_on IS NULL))));
 alter table commission_position_holders add constraint "commission_position_holders_days_order" CHECK ((ends_on >= starts_on));
 alter table commission_position_holders add constraint "commission_position_holders_percent_check" CHECK (((percent >= (0)::numeric) AND (percent <= (100)::numeric)));
@@ -3592,6 +3704,23 @@ alter table commission_computation_events add constraint "commission_computation
 alter table commission_computations add constraint "commission_computations_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table commission_computations add constraint "commission_computations_deleted_by_fkey" FOREIGN KEY (deleted_by) REFERENCES employees(id);
 alter table commission_computations add constraint "commission_computations_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
+alter table commission_kpi_events add constraint "commission_kpi_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table commission_kpi_events add constraint "commission_kpi_events_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table commission_kpi_records add constraint "commission_kpi_records_answered_by_fkey" FOREIGN KEY (answered_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table commission_kpi_records add constraint "commission_kpi_records_decided_by_fkey" FOREIGN KEY (decided_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table commission_kpi_records add constraint "commission_kpi_records_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table commission_negligence_case_events add constraint "commission_negligence_case_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table commission_negligence_case_events add constraint "commission_negligence_case_events_case_id_fkey" FOREIGN KEY (case_id) REFERENCES commission_negligence_cases(id) ON DELETE CASCADE;
+alter table commission_negligence_case_files add constraint "commission_negligence_case_files_added_by_fkey" FOREIGN KEY (added_by) REFERENCES employees(id);
+alter table commission_negligence_case_files add constraint "commission_negligence_case_files_case_id_fkey" FOREIGN KEY (case_id) REFERENCES commission_negligence_cases(id) ON DELETE CASCADE;
+alter table commission_negligence_case_people add constraint "commission_negligence_case_people_case_id_fkey" FOREIGN KEY (case_id) REFERENCES commission_negligence_cases(id) ON DELETE CASCADE;
+alter table commission_negligence_case_people add constraint "commission_negligence_case_people_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
+alter table commission_negligence_cases add constraint "commission_negligence_cases_department_id_fkey" FOREIGN KEY (department_id) REFERENCES commission_departments(id);
+alter table commission_negligence_cases add constraint "commission_negligence_cases_filed_by_fkey" FOREIGN KEY (filed_by) REFERENCES employees(id);
+alter table commission_negligence_cases add constraint "commission_negligence_cases_first_by_fkey" FOREIGN KEY (first_by) REFERENCES employees(id);
+alter table commission_negligence_cases add constraint "commission_negligence_cases_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
+alter table commission_negligence_cases add constraint "commission_negligence_cases_second_by_fkey" FOREIGN KEY (second_by) REFERENCES employees(id);
+alter table commission_negligence_cases add constraint "commission_negligence_cases_withdrawn_by_fkey" FOREIGN KEY (withdrawn_by) REFERENCES employees(id);
 alter table commission_position_holders add constraint "commission_position_holders_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table commission_position_holders add constraint "commission_position_holders_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
 alter table commission_position_holders add constraint "commission_position_holders_position_id_fkey" FOREIGN KEY (position_id) REFERENCES commission_positions(id) ON DELETE CASCADE;
@@ -4061,6 +4190,12 @@ CREATE INDEX bug_reports_created_at_idx ON public.bug_reports USING btree (creat
 CREATE UNIQUE INDEX calendar_venues_name_lower_key ON public.calendar_venues USING btree (lower(name));
 CREATE INDEX commission_change_log_sor_idx ON public.commission_change_log USING btree (opportunity_id, created_at DESC);
 CREATE INDEX commission_computation_events_idx ON public.commission_computation_events USING btree (computation_id, created_at DESC);
+CREATE INDEX commission_kpi_events_person_idx ON public.commission_kpi_events USING btree (employee_id, cycle_start, id);
+CREATE INDEX commission_negligence_case_events_case_idx ON public.commission_negligence_case_events USING btree (case_id, created_at);
+CREATE INDEX commission_negligence_case_files_case_idx ON public.commission_negligence_case_files USING btree (case_id);
+CREATE INDEX commission_negligence_case_people_employee_idx ON public.commission_negligence_case_people USING btree (employee_id);
+CREATE INDEX commission_negligence_cases_answering_idx ON public.commission_negligence_cases USING btree (answer_until) WHERE (status = 'answering'::text);
+CREATE INDEX commission_negligence_cases_sor_idx ON public.commission_negligence_cases USING btree (opportunity_id, filed_at);
 CREATE INDEX commission_position_holders_employee_idx ON public.commission_position_holders USING btree (employee_id);
 CREATE UNIQUE INDEX commission_position_holders_sor_key ON public.commission_position_holders USING btree (opportunity_id, position_id, employee_id) WHERE (opportunity_id IS NOT NULL);
 CREATE INDEX commission_positions_department_id_idx ON public.commission_positions USING btree (department_id);
@@ -4370,6 +4505,13 @@ alter table public."commission_computation_events" enable row level security;
 alter table public."commission_computations" enable row level security;
 alter table public."commission_departments" enable row level security;
 alter table public."commission_grade_points" enable row level security;
+alter table public."commission_kpi_cycles" enable row level security;
+alter table public."commission_kpi_events" enable row level security;
+alter table public."commission_kpi_records" enable row level security;
+alter table public."commission_negligence_case_events" enable row level security;
+alter table public."commission_negligence_case_files" enable row level security;
+alter table public."commission_negligence_case_people" enable row level security;
+alter table public."commission_negligence_cases" enable row level security;
 alter table public."commission_position_holders" enable row level security;
 alter table public."commission_positions" enable row level security;
 alter table public."commission_rates" enable row level security;
@@ -8419,6 +8561,11 @@ begin
     perform public._approval_commission_release_before_answer(p_record, p_actor, p_detail->>'fingerprint');
   end if;
 
+  -- >>> TYPE BRANCH: negligence_case (#1909). Logic lives in _approval_negligence_case_*.
+  if p_type = 'negligence_case' then
+    perform public._approval_negligence_case_before_answer(p_record, p_actor, p_step);
+  end if;
+
   v_id := public._approval_ensure(p_type, p_record);
   if v_id is null then
     raise exception 'approval_answer: this record was not found, or never waits for approval' using errcode = 'P0002';
@@ -8502,7 +8649,8 @@ begin
 
   -- >>> TYPE BRANCH: ipas_filing (#1519). A Return sends Filing back to its first step: the Check it cleared is cleared here
   -- too (the answers are kept, marked cleared), and the Check list is asked again.
-  if p_type = 'ipas_filing' and p_answer = 'returned' then
+  -- >>> TYPE BRANCH: negligence_case (#1909). The second Final Approver sends a decision back to the first the same way.
+  if p_type in ('ipas_filing', 'negligence_case') and p_answer = 'returned' then
     update public.approval_answers
        set cleared_at = now(), cleared_by = p_actor, cleared_reason = 'returned'
      where approval_id = v_id and cleared_at is null;
@@ -8519,6 +8667,13 @@ begin
     v_new_state := 'approved';
   else
     v_new_state := p_answer;
+  end if;
+  -- >>> TYPE BRANCH: negligence_case (#1909). What was decided says what follows: the second Final Approver, back to the first, or closed.
+  if p_type = 'negligence_case' then
+    v_desc := public._approval_describe(p_type, p_record);
+    v_new_state := v_desc->>'state';
+    v_next := (select (s->>'position')::integer from public.approvals a cross join lateral jsonb_array_elements(a.steps) s
+                where a.id = v_id and v_new_state = 'waiting' and s->>'key' = v_desc->>'current');
   end if;
   update public.approvals
      set state = v_new_state,
@@ -8712,6 +8867,9 @@ begin
     -- >>> TYPE BRANCH: commission_release (#1901). Logic lives in _approval_commission_release_*.
     when 'commission_release' then
       perform public._approval_commission_release_apply(p_record, p_answer, p_reason, p_actor);
+    -- >>> TYPE BRANCH: negligence_case (#1909). Logic lives in _approval_negligence_case_*.
+    when 'negligence_case' then
+      perform public._approval_negligence_case_apply(p_record, p_step, p_answer, p_reason, p_detail, p_actor);
     else
       raise exception '_approval_apply: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -9061,6 +9219,10 @@ begin
     -- >>> TYPE BRANCH: commission_release (#1901). Logic lives in _approval_commission_release_*.
     when 'commission_release' then
       return public._commission_full_view(public.get_employee_id());
+    -- >>> TYPE BRANCH: negligence_case (#1909). Who reads the case.
+    when 'negligence_case' then
+      return exists (select 1 from public.commission_negligence_cases c
+                      where c.id = p_record and public._commission_negligence_reads(c, public.get_employee_id()) is not null);
     else
       return false;
   end case;
@@ -9153,6 +9315,9 @@ begin
     -- >>> TYPE BRANCH: commission_release (#1901). Logic lives in _approval_commission_release_*.
     when 'commission_release' then
       return public._approval_commission_release_card(p_record);
+    -- >>> TYPE BRANCH: negligence_case (#1909). Logic lives in _approval_negligence_case_*.
+    when 'negligence_case' then
+      return public._approval_negligence_case_card(p_record);
     else
       raise exception '_approval_card: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -9602,6 +9767,9 @@ begin
     -- >>> TYPE BRANCH: commission_release (#1901). Logic lives in _approval_commission_release_*.
     when 'commission_release' then
       return public._approval_commission_release_describe(p_record);
+    -- >>> TYPE BRANCH: negligence_case (#1909). Logic lives in _approval_negligence_case_*.
+    when 'negligence_case' then
+      return public._approval_negligence_case_describe(p_record);
     else
       raise exception '_approval_describe: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -11074,6 +11242,157 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_negligence_case_apply(p_record uuid, p_step text, p_answer text, p_reason text, p_detail jsonb, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked below (caller = the engine).
+declare
+  v_case commission_negligence_cases;
+  v_level text;
+  v_both boolean;
+begin
+  select * into v_case from commission_negligence_cases where id = p_record for update;
+  if v_case.status is distinct from (case p_step when 'second' then 'confirming' else 'deciding' end) then
+    raise exception 'This case moved on since you looked. Reload to see it.' using errcode = 'AP409';
+  end if;
+
+  if p_step = 'second' then
+    if p_answer = 'returned' then
+      insert into commission_negligence_case_events (case_id, action, detail, reason, actor_id)
+      values (p_record, 'sent_back', jsonb_build_object('level', v_case.first_level), p_reason, p_actor);
+      update commission_negligence_cases
+         set status = 'deciding', first_by = null, first_at = null, first_level = null, first_reason = null
+       where id = p_record returning * into v_case;
+    else
+      update commission_negligence_cases
+         set status = case when first_level is null then 'dismissed' else 'decided' end,
+             second_by = p_actor, second_at = now(), second_reason = p_reason
+       where id = p_record returning * into v_case;
+      insert into commission_negligence_case_events (case_id, action, detail, reason, actor_id)
+      values (p_record, 'agreed', jsonb_build_object('level', v_case.first_level), p_reason, p_actor);
+    end if;
+  else
+    if p_reason is null then
+      raise exception 'Say why you decide this. The person named reads it.' using errcode = '22023';
+    end if;
+    if p_answer = 'approved' then
+      v_level := coalesce(nullif(p_detail->>'level', ''), v_case.level_filed);
+      if v_level not in ('minor', 'moderate', 'major', 'critical') then
+        raise exception 'Pick a level: Minor, Moderate, Major or Critical.' using errcode = '22023';
+      end if;
+    end if;
+    v_both := public._commission_negligence_needs_both(v_case, v_level);
+    v_case.first_by := p_actor;
+    if v_both and public._commission_negligence_decider(v_case, 'second') is null then
+      raise exception 'This decision needs both Commission Final Approvers. Ask a Super Admin to set the second one in Settings > Approvers.' using errcode = '22023';
+    end if;
+    update commission_negligence_cases
+       set status = case when v_both then 'confirming' when v_level is null then 'dismissed' else 'decided' end,
+           first_by = p_actor, first_at = now(), first_level = v_level, first_reason = p_reason
+     where id = p_record returning * into v_case;
+    insert into commission_negligence_case_events (case_id, action, detail, reason, actor_id)
+    values (p_record, 'decided', jsonb_build_object('from', v_case.level_filed, 'level', v_level, 'final', not v_both), p_reason, p_actor);
+  end if;
+
+  -- The second step is there only while this decision needs it.
+  update approvals a
+     set steps = (select jsonb_agg(jsonb_build_object(
+                           'key', s.key, 'position', s.position, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+                           'answers', to_jsonb(s.answers), 'people_needed', s.people_needed, 'decline_advances', s.decline_advances) order by s.position)
+                    from approval_steps s
+                   where s.type_key = 'negligence_case'
+                     and not (public._approval_negligence_case_describe(p_record)->'skip') ? s.key)
+   where a.type_key = 'negligence_case' and a.record_id = p_record;
+
+  if v_case.status in ('decided', 'dismissed') then
+    perform public._commission_negligence_tell(v_case,
+      array(select p.employee_id from commission_negligence_case_people p where p.case_id = p_record) || v_case.filed_by,
+      'NEGLIGENCE_CASE_DECIDED', 'A case was decided',
+      'The case about work on ' || public._commission_negligence_sor_name(v_case.opportunity_id) || ' is decided. Open it to read the decision.', p_actor);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_negligence_case_before_answer(p_record uuid, p_actor uuid, p_step text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked below (caller = the engine).
+declare
+  v_case commission_negligence_cases;
+begin
+  select * into v_case from commission_negligence_cases where id = p_record for update;
+  if v_case.id is null or public._commission_negligence_reads(v_case, p_actor) is null then
+    raise exception 'That case was not found.' using errcode = 'P0002';
+  end if;
+  if public._commission_negligence_names(p_record, p_actor) and public._commission_is_final_approver(p_actor) then
+    raise exception 'You are not asked to decide a case about you. The other Commission Final Approver decides it.' using errcode = '42501';
+  end if;
+  if v_case.status = 'answering' and not public._commission_negligence_open(p_record) then
+    raise exception 'The person named can answer until %. The case can be decided after that, or once they have answered.',
+      to_char(v_case.answer_until, 'FMDD Mon YYYY') using errcode = '22023';
+  end if;
+  if v_case.status = 'withdrawn' then
+    raise exception 'This case was withdrawn.' using errcode = 'AP409';
+  end if;
+  if v_case.status not in ('decided', 'dismissed') and public._commission_negligence_decider(v_case, p_step) is null then
+    raise exception 'Nobody is set to decide this. Ask a Super Admin to set both Commission Final Approvers in Settings > Approvers.' using errcode = '22023';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_negligence_case_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select jsonb_build_object(
+    'noun', 'Negligence Case',
+    'ref', public._commission_negligence_sor_name(c.opportunity_id),
+    'title', 'Case about ' || case when c.whole_department then 'everyone in ' || d.name else
+      (select e.name from commission_negligence_case_people x join employees e on e.id = x.employee_id where x.case_id = c.id) end,
+    'person_id', c.filed_by,
+    'person_name', (select e.name from employees e where e.id = c.filed_by),
+    'summary', 'A case on ' || public._commission_negligence_sor_name(c.opportunity_id) || ' waits for your decision.',
+    'opened_at', c.filed_at,
+    'listable', c.status in ('deciding', 'confirming'))
+  from commission_negligence_cases c
+  join commission_departments d on d.id = c.department_id
+  where c.id = p_record;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_negligence_case_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select jsonb_build_object(
+    'state', case c.status when 'decided' then 'approved' when 'dismissed' then 'declined' when 'withdrawn' then 'cancelled' else 'waiting' end,
+    'by', c.first_by, 'at', coalesce(c.second_at, c.first_at), 'reason', c.first_reason,
+    'opener', null,
+    -- The case tells its own people, once it is final and without the outcome (_commission_negligence_tell).
+    'notify', '[]'::jsonb,
+    'current', case when c.status = 'confirming' then 'second' else 'decide' end,
+    'skip', case when public._commission_negligence_needs_both(c, case when c.first_at is null then c.level_filed else c.first_level end)
+                 then '[]'::jsonb else '["second"]'::jsonb end,
+    'answers', case when c.status = 'withdrawn' then null else
+      (case when c.first_at is null then '[]'::jsonb else jsonb_build_array(jsonb_build_object(
+         'step', 'decide', 'answer', case when c.first_level is null then 'declined' else 'approved' end,
+         'by', c.first_by, 'reason', c.first_reason, 'at', c.first_at, 'detail', jsonb_build_object('level', c.first_level))) end)
+      || (case when c.second_at is null then '[]'::jsonb else jsonb_build_array(jsonb_build_object(
+         'step', 'second', 'answer', 'approved', 'by', c.second_by, 'reason', c.second_reason, 'at', c.second_at)) end) end)
+  from commission_negligence_cases c
+  -- Nothing waits for an answer while the person named still has time.
+  where c.id = p_record and c.status <> 'answering';
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_notify_needed(p_approval uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -11441,6 +11760,32 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_observe_negligence_case()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_id uuid;
+begin
+  if coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    select a.id into v_id from approvals a
+     where a.type_key = 'negligence_case' and a.record_id = new.id order by a.round desc limit 1;
+    if v_id is not null then
+      perform public._approval_reconcile(v_id, 'negligence_case', new.id);
+    end if;
+  exception when sqlstate 'AP403' then raise;
+    when others then
+    perform public._approval_log_error('negligence_case', new.id, 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_observe_request()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -11578,6 +11923,11 @@ begin
   -- >>> TYPE BRANCH: commission_line (#1616). Logic lives in _approval_commission_line_*.
   if p_step->>'who_kind' = 'list' and p_step->>'who_ref' = 'commission_management' then
     return public._approval_commission_line_person_on_step(p_actor);
+  end if;
+  -- >>> TYPE BRANCH: negligence_case (#1909). One of the two, and never on a case that names them.
+  if p_step->>'who_ref' = 'commission_final_approvers' and p_step->>'key' in ('decide', 'second') then
+    return exists (select 1 from public.commission_negligence_cases c
+                    where c.id = p_record and public._commission_negligence_decider(c, p_step->>'key') = p_actor);
   end if;
   if p_step->>'who_kind' = 'list' then
     -- >>> TYPE BRANCH: eval_approval (#1514)
@@ -11851,6 +12201,13 @@ begin
   -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs, ipas_delivery, ipas_filing (#1518, #1519). Logic lives in _approval_ipas_*.
   if p_step->>'who_kind' = 'list' and p_step->>'who_ref' in ('s1_approved', 's3_approved', 's6_approved', 'logistics_signed', 's7_check', 's7_approved') then
     return query select p from public._approval_ipas_step_people(p_step, p_record) p;
+    return;
+  end if;
+  -- >>> TYPE BRANCH: negligence_case (#1909). One of the two, and never on a case that names them.
+  if p_step->>'who_ref' = 'commission_final_approvers' and p_step->>'key' in ('decide', 'second') then
+    return query select d.id from public.commission_negligence_cases c
+                  cross join lateral (select public._commission_negligence_decider(c, p_step->>'key') as id) d
+                  where c.id = p_record and d.id is not null;
     return;
   end if;
   if p_step->>'who_kind' = 'list' then
@@ -13913,6 +14270,38 @@ AS $function$
   end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._commission_kpi_check_decider(p_actor uuid, p_employee_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_decider uuid := public._commission_kpi_decider(p_employee_id);
+begin
+  if v_decider is null and public._commission_sees_releases(p_actor) then
+    raise exception 'Nobody is set to decide this score. Ask a Super Admin to set both Commission Final Approvers in Settings > Approvers.'
+      using errcode = '22023';
+  elsif p_actor is null or p_actor is distinct from v_decider then
+    raise exception '%', case
+        when p_actor = p_employee_id then 'You can''t decide your own score. The other Commission Final Approver does.'
+        else 'Only the Commission Final Approver who decides this score can do that.' end
+      using errcode = '42501';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_kpi_cycle_name(p_day date)
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select to_char(c.cycle_start, case when extract(year from c.cycle_start) = extract(year from c.cycle_end) then 'FMMon' else 'FMMon YYYY' end)
+         || ' to ' || to_char(c.cycle_end, 'FMMon YYYY')
+    from public._commission_cycle(p_day) c;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._commission_kpi_cycles()
  RETURNS jsonb
  LANGUAGE sql
@@ -13946,6 +14335,16 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._commission_kpi_decider(p_employee_id uuid)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select case when public._commission_final_approver(1) = p_employee_id then public._commission_final_approver(2)
+              else public._commission_final_approver(1) end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._commission_kpi_facts(p_employee_id uuid, p_day date)
  RETURNS jsonb
  LANGUAGE sql
@@ -13968,6 +14367,27 @@ AS $function$
              from public._commission_kpi_items(array[p_employee_id], p_day) i
              left join commission_grade_points g on g.grade = i.grade), '[]'::jsonb))
     from public._commission_kpi_scores(array[p_employee_id], p_day) s;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_kpi_heads(p_day date)
+ RETURNS TABLE(employee_id uuid)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  with cycle as (select w.*, least(w.cycle_end, w.today) as day from public._commission_kpi_window(p_day) w), head as (
+    select h.employee_id as id
+      from cycle
+      join commission_positions p on p.is_manager
+      join commission_position_holders h on h.position_id = p.id and h.opportunity_id is null
+       and public._commission_holds_on(h.starts_on, h.ends_on, cycle.day)
+    union
+    select o.sales_director_id
+      from cycle
+      join sales_opportunities o on o.contract_date between cycle.cycle_start and cycle.cycle_end and o.sales_director_id is not null
+     where public._commission_sor_eligible(o)
+  )
+  select head.id from head join employees e on e.id = head.id and not coalesce(e.is_deleted, false);
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._commission_kpi_items(p_people uuid[], p_day date)
@@ -14039,6 +14459,36 @@ CREATE OR REPLACE FUNCTION public._commission_kpi_limits()
  SET search_path TO 'public'
 AS $function$ select 5, 3 $function$
 ;
+CREATE OR REPLACE FUNCTION public._commission_kpi_open_record(p_employee_id uuid, p_cycle date)
+ RETURNS commission_kpi_records
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  w record;
+  v_record commission_kpi_records;
+begin
+  select * into w from public._commission_kpi_window(p_cycle);
+  if w.cycle_start is null then
+    raise exception 'Pick a cycle first.' using errcode = '22023';
+  elsif not w.counts then
+    raise exception 'The scores of % are only shown. They are not typed, questioned or changed.', public._commission_kpi_cycle_name(p_cycle)
+      using errcode = '22023';
+  elsif not w.is_over then
+    raise exception 'This cycle is still running. Come back on %.', to_char(w.cycle_end + 1, 'FMMon FMDD, YYYY') using errcode = '22023';
+  end if;
+  if not exists (select 1 from employees e where e.id = p_employee_id and not coalesce(e.is_deleted, false)) then
+    raise exception 'That person was not found.' using errcode = 'P0002';
+  end if;
+  -- One step at a time on one score.
+  insert into commission_kpi_records (employee_id, cycle_start) values (p_employee_id, w.cycle_start) on conflict do nothing;
+  perform 1 from commission_kpi_records r where r.employee_id = p_employee_id and r.cycle_start = w.cycle_start for update;
+  perform public._commission_kpi_settle(w.cycle_start, array[p_employee_id]);
+  select * into v_record from commission_kpi_records r where r.employee_id = p_employee_id and r.cycle_start = w.cycle_start;
+  return v_record;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._commission_kpi_people(p_head_id uuid, p_day date)
  RETURNS TABLE(employee_id uuid)
  LANGUAGE sql
@@ -14062,6 +14512,13 @@ AS $function$
   select e.id from person join employees e on e.id = person.id and not coalesce(e.is_deleted, false)
    where e.id <> p_head_id;
 $function$
+;
+CREATE OR REPLACE FUNCTION public._commission_kpi_score_used(p_employee_id uuid, p_cycle date)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$ select false $function$
 ;
 CREATE OR REPLACE FUNCTION public._commission_kpi_scores(p_people uuid[], p_day date)
  RETURNS TABLE(employee_id uuid, facts jsonb)
@@ -14102,6 +14559,156 @@ AS $function$
            'groupTasks', jsonb_build_object('onTime', s.on_time, 'dated', s.dated, 'needed', s.min_dated, 'used', s.dated >= s.min_dated,
                                             'notYet', s.not_yet, 'onHold', s.on_hold, 'noRecord', s.no_record))
     from scored s cross join public._commission_cycle(p_day) c;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_kpi_settle(p_day date, p_people uuid[] DEFAULT NULL::uuid[])
+ RETURNS integer
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  w record;
+  s record;
+  v_facts jsonb;
+  v_score integer;
+  v_fixed integer := 0;
+begin
+  select * into w from public._commission_kpi_window(p_day);
+  if not w.counts or not w.is_closed then
+    return 0;
+  end if;
+  for s in
+    select t.* from public._commission_kpi_standings(p_people, w.cycle_start) t
+     where not t.fixed and t.open is distinct from 'question' and t.open is distinct from 'grade_points'
+       -- Already marked, so nothing to write.
+       and not (t.open is not distinct from 'to_type' and exists (
+         select 1 from commission_kpi_records r where r.employee_id = t.employee_id and r.cycle_start = w.cycle_start and r.typed_because is not null))
+     order by t.employee_id
+  loop
+    if s.open = 'to_type' then
+      insert into commission_kpi_records as r (employee_id, cycle_start, typed_because) values (s.employee_id, w.cycle_start, s.reason)
+      on conflict (employee_id, cycle_start) do update set typed_because = excluded.typed_because
+        where r.typed_because is null and r.decided_score is null and r.fixed_at is null;
+      continue;
+    end if;
+    v_facts := public._commission_kpi_facts(s.employee_id, w.cycle_start);
+    -- A grade taken off a moment ago: the next run sees it.
+    continue when s.source = 'computed' and v_facts->>'score' is null;
+    insert into commission_kpi_records as r (employee_id, cycle_start, fixed_at, facts) values (s.employee_id, w.cycle_start, now(), v_facts)
+    on conflict (employee_id, cycle_start) do update set fixed_at = excluded.fixed_at, facts = excluded.facts
+      where r.fixed_at is null and (r.question_at is null or r.answered_at is not null)
+    returning coalesce(r.decided_score, (r.facts->>'score')::integer) into v_score;
+    if found then
+      insert into commission_kpi_events (employee_id, cycle_start, action, new_score) values (s.employee_id, w.cycle_start, 'fixed', v_score);
+      v_fixed := v_fixed + 1;
+    end if;
+  end loop;
+  return v_fixed;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_kpi_standings(p_people uuid[], p_day date)
+ RETURNS TABLE(employee_id uuid, score integer, source text, fixed boolean, open text, reason text, facts jsonb)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  with cycle as materialized (
+    select * from public._commission_kpi_window(p_day)
+  ), person as materialized (
+    select e.id, r.typed_because, r.decided_score, r.decided_as, r.question_at, r.answered_at, r.fixed_at, r.facts - 'tasks' as facts
+      from employees e cross join cycle
+      left join commission_kpi_records r on r.employee_id = e.id and r.cycle_start = cycle.cycle_start and cycle.counts
+     where case when p_people is null then not coalesce(e.is_deleted, false) else e.id = any (p_people) end
+  ), known as (
+    select p.*, coalesce(p.facts, s.facts) as f, head.employee_id is not null as is_head, cycle.counts, cycle.is_over
+      from person p cross join cycle
+      left join public._commission_kpi_scores(array(select q.id from person q where q.fixed_at is null), p_day) s on s.employee_id = p.id
+      left join public._commission_kpi_heads(p_day) head on head.employee_id = p.id
+  ), reasoned as (
+    select k.*, case when k.decided_score is not null then null
+                     when k.fixed_at is not null then null
+                     when k.typed_because is not null then k.typed_because
+                     when k.is_head then 'head'
+                     when k.counts and k.is_over and (k.f->'grades'->>'count')::integer < (k.f->'grades'->>'needed')::integer then 'few_grades'
+                     else k.f->>'reason' end as why
+      from known k
+  ), scored as (
+    select r.*, case when r.why is null then coalesce(r.decided_score, (r.f->>'score')::integer) end as final from reasoned r
+  )
+  select s.id, s.final, case when s.final is null then null else coalesce(s.decided_as, 'computed') end, s.fixed_at is not null,
+         case when not s.counts or not s.is_over or s.fixed_at is not null then null
+              when s.why in ('head', 'few_grades') then 'to_type'
+              when s.question_at is not null and s.answered_at is null then 'question'
+              when s.why = 'no_grade_points' then 'grade_points' end,
+         s.why,
+         case when s.decided_score is not null or s.why = 'head' then s.f - 'scoreExact' else s.f end
+           || jsonb_build_object('score', s.final, 'reason', s.why)
+    from scored s;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_kpi_tell(p_day date)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  w record;
+  v_name text := public._commission_kpi_cycle_name(p_day);
+  v_first uuid := public._commission_final_approver(1);
+  v_second uuid := public._commission_final_approver(2);
+  v_until text;
+  v_told integer;
+begin
+  select * into w from public._commission_kpi_window(p_day);
+  v_until := to_char(w.questions_until, 'FMMon FMDD, YYYY');
+  with standing as materialized (
+    select s.*, case when s.employee_id = v_first then v_second else v_first end as decider
+      from public._commission_kpi_standings(null, p_day) s
+  ), person as (
+    insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select s.employee_id, null, 'KPI_SCORE_READY', 'Your KPI Score for ' || v_name,
+           case when s.score is not null then 'It is ' || s.score || ' out of 100.'
+                when s.open = 'to_type' then
+                  case s.reason when 'head' then 'You lead a department, so ' else 'You have too few grades for the app to work it out, so ' end
+                  || coalesce((select e.name from employees e where e.id = s.decider), 'a Commission Final Approver') || ' will type it.'
+                else 'There is none yet, because what each grade is worth is not set.' end
+             || case when w.is_closed then '' else ' You can send a question until ' || v_until || '.' end,
+           w.cycle_start::text
+      from standing s
+    returning 1
+  ), decider as (
+    insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select s.decider, null, 'KPI_SCORES_TO_TYPE', 'KPI Scores to type: ' || count(*),
+           v_name || '. ' || case when w.is_closed then 'They are still waiting.'
+                                  else 'Type them soon: people can question a score only until ' || v_until || '.' end,
+           w.cycle_start::text
+      from standing s where s.open = 'to_type' and s.decider is not null
+     group by s.decider
+    returning 1
+  )
+  select count(*) into v_told from person;
+  return v_told;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_kpi_today()
+ RETURNS date
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$ select (now() at time zone 'Asia/Manila')::date $function$
+;
+CREATE OR REPLACE FUNCTION public._commission_kpi_window(p_day date)
+ RETURNS TABLE(cycle_start date, cycle_end date, questions_until date, today date, counts boolean, is_over boolean, is_closed boolean)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select c.cycle_start, c.cycle_end, c.cycle_end + 7, t.today,
+         coalesce(c.cycle_start >= (select min(k.cycle_start) from commission_kpi_cycles k), false),
+         t.today > c.cycle_end, t.today > c.cycle_end + 7
+    from public._commission_cycle(p_day) c cross join (select public._commission_kpi_today() as today) t;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._commission_lock_confirmation(p_release_id uuid, p_employee_id uuid)
@@ -14206,7 +14813,8 @@ CREATE OR REPLACE FUNCTION public._commission_may_see_sor(p_sor sales_opportunit
  SET search_path TO 'public'
 AS $function$
   select exists (select 1 from employees e where e.id = p_viewer and not coalesce(e.is_deleted, false))
-     and (public._commission_full_view(p_viewer)
+     and ((p_sor.contract_date is not null and public._commission_sor_eligible(p_sor))
+          or public._commission_full_view(p_viewer)
           or public.sor_access_level(p_sor.id) in ('full', 'participant')
           or exists (select 1 from public._commission_sor_shares(p_sor) s where s.employee_id = p_viewer)
           or exists (select 1 from public._commission_sor_holders(p_sor.id) h where h.employee_id = p_viewer)
@@ -14240,6 +14848,224 @@ AS $function$
                     where h.employee_id = e.id)
                  else false
                end));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_decided(p_opportunity_id uuid, p_department_id uuid, p_employee_id uuid)
+ RETURNS TABLE(case_id uuid, level text, happened_on date, reason text, decided_at timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  select c.id, c.first_level, c.happened_on, c.first_reason, coalesce(c.second_at, c.first_at)
+    from commission_negligence_cases c
+   where c.opportunity_id = p_opportunity_id and c.department_id = p_department_id and c.status = 'decided'
+     and public._commission_negligence_names(c.id, p_employee_id)
+   order by coalesce(c.second_at, c.first_at), c.id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_decider(p_case commission_negligence_cases, p_step text)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  select a.id
+    from (select place, public._commission_final_approver(place) as id from generate_series(1, 2) place) a
+   where a.id is not null and not public._commission_negligence_names(p_case.id, a.id)
+     and case when p_step = 'second' then a.id is distinct from p_case.first_by
+              else a.place = 1 or public._commission_negligence_names(p_case.id, public._commission_final_approver(1)) end
+   order by case when p_step = 'second' then -a.place else a.place end
+   limit 1;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_files(p_case_id uuid, p_kind text, p_added_by uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  select coalesce(jsonb_agg(jsonb_build_object('path', f.path, 'bucket', 'negligence-case-files', 'name', f.name, 'type', f.type, 'bytes', f.bytes)
+                            order by f.created_at, f.name), '[]'::jsonb)
+    from commission_negligence_case_files f
+   where f.case_id = p_case_id and f.kind = p_kind and (p_added_by is null or f.added_by = p_added_by);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_files_for(p_sor sales_opportunities, p_employee_id uuid)
+ RETURNS TABLE(department_id uuid)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+-- No caller check by design: EXECUTE is revoked below (caller = other definers).
+begin
+  -- An open bid stays closed to whoever cannot see its commission: filing must not show who works on it.
+  if not public._commission_sor_eligible(p_sor)
+     or (p_sor.contract_date is null and not public._commission_may_see_sor(p_sor, p_employee_id)) then
+    return;
+  end if;
+  if exists (select 1 from _access_held h where h.employee_id = p_employee_id and h.level = 'full' and h.right_key = 'hr') then
+    return query select d.id from commission_departments d;
+  else
+    return query select l.department_id from public._commission_sor_levels(p_sor, p_employee_id) l where l.is_head;
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_keep_files(p_case_id uuid, p_kind text, p_files jsonb, p_actor uuid)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'storage'
+AS $function$
+-- No caller check by design: EXECUTE is revoked below (caller = other definers).
+declare
+  v_file jsonb;
+  v_kept integer := 0;
+begin
+  if p_files is null or p_files = 'null'::jsonb then
+    return 0;
+  end if;
+  if jsonb_typeof(p_files) <> 'array' or jsonb_array_length(p_files) > 10 then
+    raise exception 'Attach up to 10 files.' using errcode = '22023';
+  end if;
+  for v_file in select f from jsonb_array_elements(p_files) f loop
+    -- Their own upload, really there, and on no other case.
+    if (storage.foldername(v_file->>'path'))[1] is distinct from p_actor::text
+       or not exists (select 1 from storage.objects o where o.bucket_id = 'negligence-case-files' and o.name = v_file->>'path')
+       or exists (select 1 from commission_negligence_case_files f where f.path = v_file->>'path') then
+      raise exception 'A file did not upload. Attach it again.' using errcode = '22023';
+    end if;
+    insert into commission_negligence_case_files (case_id, kind, added_by, path, name, type, bytes)
+    values (p_case_id, p_kind, p_actor, v_file->>'path', coalesce(nullif(btrim(v_file->>'name'), ''), 'file'),
+            coalesce(v_file->>'type', ''), (v_file->>'bytes')::bigint);
+    v_kept := v_kept + 1;
+  end loop;
+  return v_kept;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_names(p_case_id uuid, p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  select exists (select 1 from commission_negligence_case_people where case_id = p_case_id and employee_id = p_employee_id);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_needs_both(p_case commission_negligence_cases, p_level text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  select (coalesce(p_level = 'critical', false) or p_case.whole_department)
+     and not coalesce(public._commission_negligence_names(p_case.id, public._commission_final_approver(1)), false)
+     and not coalesce(public._commission_negligence_names(p_case.id, public._commission_final_approver(2)), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_open(p_case_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked below (caller = other definers).
+declare
+  v_case commission_negligence_cases;
+  v_unanswered boolean;
+begin
+  select * into v_case from commission_negligence_cases where id = p_case_id and status = 'answering' for update;
+  if v_case.id is null then
+    return false;
+  end if;
+  v_unanswered := exists (select 1 from commission_negligence_case_people p where p.case_id = p_case_id and p.answered_at is null);
+  if v_unanswered and (now() at time zone 'Asia/Manila')::date <= v_case.answer_until then
+    return false;
+  end if;
+  update commission_negligence_cases set status = 'deciding' where id = p_case_id;
+  if v_unanswered then
+    insert into commission_negligence_case_events (case_id, action) values (p_case_id, 'time_over');
+  end if;
+  perform public._approval_ensure('negligence_case', p_case_id, true);
+  return true;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_person(p_employee_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  select jsonb_build_object('id', e.id, 'name', e.name, 'avatar_path', e.avatar_path) from employees e where e.id = p_employee_id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_reads(p_case commission_negligence_cases, p_viewer uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  select case
+    when not exists (select 1 from employees e where e.id = p_viewer and not coalesce(e.is_deleted, false)) then null
+    when p_case.filed_by = p_viewer
+      -- HR, both Final Approvers and the full view.
+      or public._commission_sees_releases(p_viewer)
+      or exists (select 1 from sales_opportunities o cross join lateral public._commission_sor_levels(o, p_viewer) l
+                  where o.id = p_case.opportunity_id and l.department_id = p_case.department_id and l.is_head) then 'all'
+    when exists (select 1 from commission_negligence_case_people p
+                  where p.case_id = p_case.id and p.employee_id = p_viewer) then 'named' end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_share_people(p_sor sales_opportunities, p_department_id uuid)
+ RETURNS TABLE(employee_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  select distinct x.id
+    from commission_departments d
+   cross join lateral (
+     select s.employee_id as id from public._commission_sor_shares(p_sor) s
+      where coalesce(d.key = 'sales' or lower(d.name) = 'sales', false)
+     union all
+     select h.employee_id from public._commission_sor_holders(p_sor.id) h
+       join commission_positions p on p.id = h.position_id
+      where p.department_id = d.id) x
+    join employees e on e.id = x.id and not coalesce(e.is_deleted, false)
+   where d.id = p_department_id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_sor_name(p_opportunity_id uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  select coalesce(o.sor_code, 'SOR-' || o.serial_no) from sales_opportunities o where o.id = p_opportunity_id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_negligence_tell(p_case commission_negligence_cases, p_people uuid[], p_type text, p_title text, p_message text, p_sender uuid)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select e.id, p_sender, p_type, p_title, p_message, p_case.id::text
+    from employees e where e.id = any (p_people) and not coalesce(e.is_deleted, false);
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._commission_page_person(p_viewer uuid, p_employee_id uuid)
@@ -15616,6 +16442,20 @@ AS $function$
             else '{}'::jsonb end
     from sales
    cross join (select (max(d.share->>'amount') filter (where (d.share->>'isSales')::boolean))::numeric as amount from department d) t;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_stage_label(p_sor sales_opportunities)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(
+    (select s->>'name' from flow_snapshots f, jsonb_array_elements(f.snapshot_data->'stages') as s
+      where f.id = p_sor.flow_snapshot_id and s->>'id' = p_sor.flow_stage_id::text limit 1),
+    (select s.name from flow_stages s where s.id = p_sor.flow_stage_id),
+    (select s.label from crm_pipeline_stages s where s.code = p_sor.status),
+    p_sor.status);
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._costing_action_open_args(p_opp sales_opportunities, p_config jsonb, p_visit uuid)
@@ -26575,6 +27415,83 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.commission_answer_kpi_question(p_employee_id uuid, p_cycle date, p_answer text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_answer text := nullif(btrim(coalesce(p_answer, '')), '');
+  v_record commission_kpi_records;
+  s record;
+begin
+  perform public._commission_kpi_check_decider(v_actor, p_employee_id);
+  v_record := public._commission_kpi_open_record(p_employee_id, p_cycle);
+  if v_record.question_at is null or v_record.answered_at is not null then
+    raise exception 'There is no open question to answer. Reload and try again.' using errcode = 'AP409';
+  elsif v_answer is null then
+    raise exception 'Write an answer.' using errcode = '22023';
+  end if;
+  select * into s from public._commission_kpi_standings(array[p_employee_id], v_record.cycle_start);
+  if s.open = 'to_type' then
+    raise exception 'This person has no score yet. Type one: your reason answers the question.' using errcode = '22023';
+  end if;
+
+  update commission_kpi_records set answer = v_answer, answered_by = v_actor, answered_at = now()
+   where employee_id = p_employee_id and cycle_start = v_record.cycle_start;
+  insert into commission_kpi_events (employee_id, cycle_start, action, old_score, new_score, note, actor_id)
+  values (p_employee_id, v_record.cycle_start, 'answered', s.score, s.score, v_answer, v_actor);
+  perform public._commission_kpi_settle(v_record.cycle_start, array[p_employee_id]);
+  insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
+  values (p_employee_id, v_actor, 'KPI_SCORE_DECIDED', 'Your question about your KPI Score was answered',
+          public._commission_kpi_cycle_name(p_cycle) || case when s.score is null then '' else ', your score stays ' || s.score end || '. Answer: ' || v_answer,
+          v_record.cycle_start::text);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_answer_negligence_case(p_case_id uuid, p_answer text, p_files jsonb DEFAULT NULL::jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_case commission_negligence_cases;
+  v_mine commission_negligence_case_people;
+  v_kept integer;
+begin
+  select * into v_case from commission_negligence_cases where id = p_case_id for update;
+  if v_case.id is null or public._commission_negligence_reads(v_case, v_actor) is null then
+    raise exception 'That case was not found.' using errcode = 'P0002';
+  end if;
+  select * into v_mine from commission_negligence_case_people where case_id = p_case_id and employee_id = v_actor;
+  if v_mine.case_id is null then
+    raise exception 'Only the person this case is about can answer it.' using errcode = '42501';
+  end if;
+  if v_mine.answered_at is not null then
+    raise exception 'You already answered this case.' using errcode = 'AP409';
+  end if;
+  if v_case.status = 'withdrawn' then
+    raise exception 'This case was withdrawn, so there is nothing to answer.' using errcode = 'AP409';
+  end if;
+  if v_case.status <> 'answering' or (now() at time zone 'Asia/Manila')::date > v_case.answer_until then
+    raise exception 'The time to answer ended on %.', to_char(v_case.answer_until, 'FMDD Mon YYYY') using errcode = 'AP409';
+  end if;
+  if nullif(btrim(coalesce(p_answer, '')), '') is null then
+    raise exception 'Write your side first.' using errcode = '22023';
+  end if;
+
+  update commission_negligence_case_people set answer = btrim(p_answer), answered_at = now() where case_id = p_case_id and employee_id = v_actor;
+  v_kept := public._commission_negligence_keep_files(p_case_id, 'answer', p_files, v_actor);
+  insert into commission_negligence_case_events (case_id, action, detail, actor_id)
+  values (p_case_id, 'answered', jsonb_build_object('files', v_kept), v_actor);
+  perform public._commission_negligence_open(p_case_id);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.commission_confirm_receipt(p_release_id uuid, p_received boolean, p_note text DEFAULT NULL::text)
  RETURNS void
  LANGUAGE plpgsql
@@ -26956,6 +27873,65 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.commission_file_negligence_case(p_opportunity_id uuid, p_department_id uuid, p_employee_id uuid, p_level text, p_happened_on date, p_description text, p_files jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_sor sales_opportunities;
+  v_case commission_negligence_cases;
+  v_people uuid[];
+  v_kept integer;
+begin
+  select * into v_sor from sales_opportunities where id = p_opportunity_id;
+  if v_actor is null or v_sor.id is null
+     or not exists (select 1 from public._commission_negligence_files_for(v_sor, v_actor) f where f.department_id = p_department_id) then
+    raise exception 'Only HR, or the head of that department on this SOR, can file a Negligence Case.' using errcode = '42501';
+  end if;
+  if p_level is null or p_level not in ('minor', 'moderate', 'major', 'critical') then
+    raise exception 'Pick a level: Minor, Moderate, Major or Critical.' using errcode = '22023';
+  end if;
+  if p_happened_on is null then
+    raise exception 'Pick the day it happened.' using errcode = '22023';
+  end if;
+  if p_happened_on > (now() at time zone 'Asia/Manila')::date then
+    raise exception 'The day it happened cannot be in the future.' using errcode = '22023';
+  end if;
+  if nullif(btrim(coalesce(p_description, '')), '') is null then
+    raise exception 'Say what happened.' using errcode = '22023';
+  end if;
+
+  select array_agg(s.employee_id) into v_people from public._commission_negligence_share_people(v_sor, p_department_id) s
+   where p_employee_id is null or s.employee_id = p_employee_id;
+  if v_people is null then
+    raise exception '% has no share in this department on this SOR.', case when p_employee_id is null then 'Nobody' else 'That person' end
+      using errcode = '22023';
+  end if;
+  if p_employee_id is null and v_people @> array[public._commission_final_approver(1), public._commission_final_approver(2)] then
+    raise exception 'Both Commission Final Approvers have a share in this department here, so nobody could decide this. File it about one person.'
+      using errcode = '22023';
+  end if;
+
+  insert into commission_negligence_cases (opportunity_id, department_id, whole_department, level_filed, happened_on, description, filed_by)
+  values (p_opportunity_id, p_department_id, p_employee_id is null, p_level, p_happened_on, btrim(p_description), v_actor)
+  returning * into v_case;
+  insert into commission_negligence_case_people (case_id, employee_id) select v_case.id, x from unnest(v_people) x;
+  v_kept := public._commission_negligence_keep_files(v_case.id, 'proof', p_files, v_actor);
+  if v_kept = 0 then
+    raise exception 'Attach proof: at least one file.' using errcode = '22023';
+  end if;
+  insert into commission_negligence_case_events (case_id, action, detail, actor_id)
+  values (v_case.id, 'filed', jsonb_build_object('level', p_level, 'files', v_kept, 'answerUntil', v_case.answer_until), v_actor);
+  perform public._commission_negligence_tell(v_case, v_people, 'NEGLIGENCE_CASE_FILED', 'Your answer is needed',
+    'A case was filed about work on ' || public._commission_negligence_sor_name(p_opportunity_id) || '. Read it and give your side by '
+      || to_char(v_case.answer_until, 'FMDD Mon YYYY') || '.', v_actor);
+  return v_case.id;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.commission_follow_up_releases()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -26991,10 +27967,47 @@ CREATE OR REPLACE FUNCTION public.commission_kpi_access()
  SET search_path TO 'public'
 AS $function$ select public._commission_kpi_level(public.get_employee_id()) $function$
 ;
+CREATE OR REPLACE FUNCTION public.commission_kpi_daily()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  c record;
+  v_fixed integer := 0;
+  v_told integer := 0;
+  v_failed integer := 0;
+begin
+  -- The caller is the scheduled job (or the service role): no client has EXECUTE.
+  for c in
+    select x.cycle_start
+      from (select min(k.cycle_start) as first from commission_kpi_cycles k) f
+     cross join generate_series(f.first::timestamp, public._commission_kpi_today()::timestamp, interval '6 months') g
+     cross join public._commission_kpi_window(g::date) x
+     where x.is_over
+     order by 1
+  loop
+    begin
+      v_fixed := v_fixed + public._commission_kpi_settle(c.cycle_start);
+      insert into commission_kpi_cycles as k (cycle_start, told_at) values (c.cycle_start, now())
+      on conflict (cycle_start) do update set told_at = excluded.told_at where k.told_at is null;
+      if found then
+        v_told := v_told + public._commission_kpi_tell(c.cycle_start);
+      end if;
+    exception when others then
+      v_failed := v_failed + 1;
+      raise warning 'commission_kpi_daily: cycle % failed: % (%)', c.cycle_start, sqlerrm, sqlstate;
+    end;
+  end loop;
+  return jsonb_build_object('fixed', v_fixed, 'told', v_told, 'failed', v_failed);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.commission_kpi_score(p_employee_id uuid DEFAULT NULL::uuid, p_cycle date DEFAULT NULL::date)
  RETURNS jsonb
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+ SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
 declare
@@ -27002,6 +28015,12 @@ declare
   v_person uuid := coalesce(p_employee_id, v_viewer);
   v_day date;
   v_level text;
+  v_record commission_kpi_records;
+  v_result jsonb;
+  v_decider uuid;
+  w record;
+  v_before record;
+  s record;
 begin
   if not exists (select 1 from employees e where e.id = v_viewer and not coalesce(e.is_deleted, false)) then
     raise exception 'You can see only your own score.' using errcode = '42501';
@@ -27017,16 +28036,49 @@ begin
       raise exception 'That person was not found.' using errcode = 'P0002';
     end if;
   end if;
-  return public._commission_kpi_facts(v_person, v_day)
-      || jsonb_build_object('employee', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = v_person),
-                            'isMine', v_person = v_viewer, 'cycles', public._commission_kpi_cycles());
+
+  perform public._commission_kpi_settle(v_day, array[v_person]);
+  select * into w from public._commission_kpi_window(v_day);
+  select * into s from public._commission_kpi_standings(array[v_person], v_day);
+  select * into v_record from commission_kpi_records r where r.employee_id = v_person and r.cycle_start = w.cycle_start and w.counts;
+  v_result := s.facts || jsonb_build_object(
+    'tasks', coalesce(v_record.facts, public._commission_kpi_facts(v_person, v_day))->'tasks',
+    'employee', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = v_person),
+    'isMine', v_person = v_viewer, 'cycles', public._commission_kpi_cycles());
+  if not w.counts then
+    return v_result;
+  end if;
+
+  v_decider := public._commission_kpi_decider(v_person);
+  v_result := v_result || jsonb_build_object('standing', jsonb_build_object(
+      'source', s.source, 'fixed', s.fixed, 'open', s.open, 'isOver', w.is_over, 'questionsUntil', w.questions_until,
+      'decider', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = v_decider),
+      'canDecide', w.is_over and coalesce(v_decider = v_viewer, false) and not public._commission_kpi_score_used(v_person, w.cycle_start),
+      'canQuestion', v_person = v_viewer and w.is_over and not w.is_closed and v_record.question_at is null)
+    || case when v_level = 'people' then '{}'::jsonb else jsonb_build_object(
+      'question', case when v_record.question_at is not null then jsonb_build_object('note', v_record.question, 'at', v_record.question_at) end,
+      'answer', case when v_record.answered_at is not null then jsonb_build_object(
+                  'note', v_record.answer, 'at', v_record.answered_at,
+                  'by', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = v_record.answered_by)) end,
+      'history', coalesce((
+        select jsonb_agg(jsonb_build_object('action', v.action, 'old', v.old_score, 'new', v.new_score, 'note', v.note, 'at', v.created_at,
+                                            'by', case when b.id is not null then jsonb_build_object('id', b.id, 'name', b.name) end) order by v.id)
+          from commission_kpi_events v left join employees b on b.id = v.actor_id
+         where v.employee_id = v_person and v.cycle_start = w.cycle_start), '[]'::jsonb)) end);
+  -- The one running: the cycle just ended is where a question can still be sent.
+  select * into v_before from public._commission_kpi_window(w.cycle_start - 1);
+  if v_person = v_viewer and not w.is_over and v_before.counts and not v_before.is_closed then
+    v_result := v_result || jsonb_build_object('before', jsonb_build_object(
+      'start', v_before.cycle_start, 'end', v_before.cycle_end, 'questionsUntil', v_before.questions_until));
+  end if;
+  return v_result;
 end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.commission_kpi_scores(p_cycle date DEFAULT NULL::date)
  RETURNS jsonb
  LANGUAGE plpgsql
- STABLE SECURITY DEFINER
+ SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
 declare
@@ -27034,6 +28086,9 @@ declare
   v_level text := public._commission_kpi_level(v_viewer);
   v_day date;
   v_people uuid[];
+  v_first uuid := public._commission_final_approver(1);
+  v_second uuid := public._commission_final_approver(2);
+  v_before jsonb;
 begin
   if v_level is null then
     raise exception 'Only heads, HR and Management can open the scores. Your own is on My commission.' using errcode = '42501';
@@ -27042,15 +28097,32 @@ begin
   if v_level = 'people' then
     v_people := array(select p.employee_id from public._commission_kpi_people(v_viewer, v_day) p);
   end if;
-  return (
+  perform public._commission_kpi_settle(v_day, v_people);
+  if v_level = 'all' then
+    select jsonb_build_object('before', jsonb_build_object('start', b.cycle_start, 'end', b.cycle_end, 'toType', o.to_type, 'questions', o.questions))
+      into v_before
+      from public._commission_kpi_window(v_day) w
+     cross join public._commission_kpi_window(w.cycle_start - 1) b
+     cross join lateral (select count(*) filter (where s.open = 'to_type') as to_type, count(*) filter (where s.open = 'question') as questions
+                           from public._commission_kpi_standings(null, b.cycle_start) s) o
+     where not w.is_over and b.counts and o.to_type + o.questions > 0;
+  end if;
+  return coalesce(v_before, '{}'::jsonb) || (
     select jsonb_build_object(
-             'cycleStart', c.cycle_start, 'cycleEnd', c.cycle_end, 'cycles', public._commission_kpi_cycles(), 'level', v_level,
+             'cycleStart', w.cycle_start, 'cycleEnd', w.cycle_end, 'cycles', public._commission_kpi_cycles(), 'level', v_level,
              'people', coalesce((
                select jsonb_agg(s.facts - 'cycleStart' - 'cycleEnd'
                                 || jsonb_build_object('employee', jsonb_build_object('id', e.id, 'name', e.name, 'avatarPath', e.avatar_path),
-                                                      'department', e.department) order by e.name, e.id)
-                 from public._commission_kpi_scores(v_people, v_day) s join employees e on e.id = s.employee_id), '[]'::jsonb))
-      from public._commission_cycle(v_day) c);
+                                                      'department', e.department, 'source', s.source, 'fixed', s.fixed, 'open', s.open,
+                                                      'canDecide', w.counts and w.is_over
+                                                                   and coalesce(v_viewer = case when e.id = v_first then v_second else v_first end, false)
+                                                                   and not public._commission_kpi_score_used(e.id, w.cycle_start))
+                                order by e.name, e.id)
+                 from public._commission_kpi_standings(v_people, v_day) s join employees e on e.id = s.employee_id), '[]'::jsonb))
+           || case when not w.counts then '{}'::jsonb else jsonb_build_object('standing', jsonb_build_object(
+                'isOver', w.is_over, 'questionsUntil', w.questions_until,
+                'decider', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = v_first))) end
+      from public._commission_kpi_window(v_day) w);
 end;
 $function$
 ;
@@ -27121,6 +28193,154 @@ begin
     join employees e on e.id = a.employee_id and not coalesce(e.is_deleted, false)
    where a.total > 0;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_negligence_case(p_case_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_case commission_negligence_cases;
+  v_sees text;
+  v_decider uuid;
+  v_today date := (now() at time zone 'Asia/Manila')::date;
+begin
+  select * into v_case from commission_negligence_cases where id = p_case_id;
+  v_sees := case when v_case.id is not null then public._commission_negligence_reads(v_case, v_viewer) end;
+  if v_sees is null then
+    raise exception 'That case was not found.' using errcode = 'P0002';
+  end if;
+  if v_case.status = 'answering' and v_today > v_case.answer_until and public._commission_negligence_open(p_case_id) then
+    select * into v_case from commission_negligence_cases where id = p_case_id;
+  end if;
+  v_decider := public._commission_negligence_decider(v_case, case when v_case.status = 'confirming' then 'second' else 'decide' end);
+
+  return jsonb_build_object(
+    'id', v_case.id,
+    'opportunityId', v_case.opportunity_id,
+    'sorCode', public._commission_negligence_sor_name(v_case.opportunity_id),
+    'projectTitle', (select o.project_title from sales_opportunities o where o.id = v_case.opportunity_id),
+    'department', (select d.name from commission_departments d where d.id = v_case.department_id),
+    'wholeDepartment', v_case.whole_department,
+    'status', v_case.status,
+    'levelFiled', v_case.level_filed,
+    'happenedOn', v_case.happened_on,
+    'description', v_case.description,
+    'proof', public._commission_negligence_files(v_case.id, 'proof'),
+    'filedBy', public._commission_negligence_person(v_case.filed_by),
+    'filedOn', v_case.filed_on,
+    'answerUntil', v_case.answer_until,
+    -- 0 on the last day.
+    'daysLeft', case when v_case.status = 'answering' then v_case.answer_until - v_today end,
+    -- What the others answered is absent for someone who is only named.
+    'people', (select jsonb_agg(jsonb_build_object('employee', public._commission_negligence_person(p.employee_id), 'answeredAt', p.answered_at)
+                        || case when p.answered_at is not null and (v_sees = 'all' or p.employee_id = v_viewer)
+                                then jsonb_build_object('answer', p.answer, 'files', public._commission_negligence_files(v_case.id, 'answer', p.employee_id))
+                                else '{}'::jsonb end order by e.name, e.id)
+                 from commission_negligence_case_people p join employees e on e.id = p.employee_id where p.case_id = v_case.id),
+    'decision', case when v_case.first_at is not null then jsonb_build_object(
+      'level', v_case.first_level, 'reason', v_case.first_reason, 'at', v_case.first_at, 'by', public._commission_negligence_person(v_case.first_by),
+      'second', case when v_case.second_at is not null then jsonb_build_object(
+        'by', public._commission_negligence_person(v_case.second_by), 'at', v_case.second_at, 'reason', v_case.second_reason) end) end,
+    -- Who is asked now; null while someone has to be set in Settings > Approvers.
+    'asked', case when v_case.status in ('deciding', 'confirming') then public._commission_negligence_person(v_decider) end,
+    -- Whether each outcome 'decide' can give also needs the other Final Approver.
+    'needsBoth', jsonb_build_object('critical', public._commission_negligence_needs_both(v_case, 'critical'),
+                                    'other', public._commission_negligence_needs_both(v_case, null)),
+    'canAnswer', v_case.status = 'answering' and exists (select 1 from commission_negligence_case_people p
+                   where p.case_id = v_case.id and p.employee_id = v_viewer and p.answered_at is null),
+    'canDecide', v_case.status in ('deciding', 'confirming') and coalesce(v_decider = v_viewer, false),
+    'canWithdraw', v_case.filed_by = v_viewer and v_case.status in ('answering', 'deciding', 'confirming'),
+    'history', (select jsonb_agg(jsonb_build_object('action', v.action, 'detail', v.detail, 'reason', v.reason, 'at', v.created_at,
+                         'by', public._commission_negligence_person(v.actor_id)) order by v.created_at)
+                  from commission_negligence_case_events v where v.case_id = v_case.id));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_negligence_cases(p_opportunity_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_sor sales_opportunities;
+  v_departments jsonb;
+begin
+  select * into v_sor from sales_opportunities where id = p_opportunity_id;
+  if v_viewer is not null and v_sor.id is not null then
+    select jsonb_agg(jsonb_build_object('id', d.id, 'name', d.name, 'people', s.people) order by d.name) into v_departments
+      from public._commission_negligence_files_for(v_sor, v_viewer) f
+      join commission_departments d on d.id = f.department_id
+     cross join lateral (select jsonb_agg(jsonb_build_object('id', e.id, 'name', e.name) order by e.name, e.id) as people
+                           from public._commission_negligence_share_people(v_sor, d.id) p join employees e on e.id = p.employee_id) s
+     where s.people is not null;
+  end if;
+  return jsonb_build_object(
+    'files', coalesce(v_departments, '[]'::jsonb),
+    'cases', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', c.id, 'status', c.status, 'level', case when c.status = 'decided' then c.first_level else c.level_filed end,
+               'department', (select d.name from commission_departments d where d.id = c.department_id),
+               'wholeDepartment', c.whole_department,
+               'people', (select jsonb_agg(public._commission_negligence_person(p.employee_id)) from commission_negligence_case_people p where p.case_id = c.id),
+               'happenedOn', c.happened_on, 'filedOn', c.filed_on, 'answerUntil', c.answer_until) order by c.filed_at desc)
+        from commission_negligence_cases c
+       where c.opportunity_id = p_opportunity_id and public._commission_negligence_reads(c, v_viewer) is not null), '[]'::jsonb));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_negligence_daily()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked below (caller = pg_cron).
+declare
+  v_case commission_negligence_cases;
+  v_today date := (now() at time zone 'Asia/Manila')::date;
+begin
+  for v_case in select * from commission_negligence_cases where status = 'answering' and answer_until - 1 <= v_today order by filed_at loop
+    begin
+      if v_today > v_case.answer_until then
+        perform public._commission_negligence_open(v_case.id);
+      else
+        -- A morning the job did not run is caught up on the last day.
+        update commission_negligence_cases set reminded_at = now()
+         where id = v_case.id and status = 'answering' and reminded_at is null;
+        if found then
+          perform public._commission_negligence_tell(v_case,
+            array(select p.employee_id from commission_negligence_case_people p where p.case_id = v_case.id and p.answered_at is null),
+            'NEGLIGENCE_CASE_REMINDER', 'Your answer is still needed',
+            'The last day to give your side on the case about work on ' || public._commission_negligence_sor_name(v_case.opportunity_id) || ' is '
+              || case when v_case.answer_until = v_today then 'today' else 'tomorrow' end || ', ' || to_char(v_case.answer_until, 'FMDD Mon YYYY') || '.', null);
+          insert into commission_negligence_case_events (case_id, action) values (v_case.id, 'reminded');
+        end if;
+      end if;
+    exception when others then
+      perform public._approval_log_error('negligence_case', v_case.id, 'daily', sqlerrm, sqlstate);
+    end;
+  end loop;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_negligence_file_readable(p_path text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from commission_negligence_case_files f
+      join commission_negligence_cases c on c.id = f.case_id
+     cross join lateral (select public._commission_negligence_reads(c, public.get_employee_id()) as sees) r
+     where f.path = p_path
+       and (r.sees = 'all' or (r.sees = 'named' and (f.kind = 'proof' or f.added_by = public.get_employee_id()))));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.commission_person(p_employee_id uuid DEFAULT NULL::uuid)
@@ -27209,6 +28429,43 @@ AS $function$
   -- _commission_page_person refuses anyone who may not open that person's page.
   select jsonb_build_object('status', e.status, 'regular', e.regular)
     from public._commission_employment(public._commission_page_person(public.get_employee_id(), p_employee_id)) e;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_question_kpi_score(p_cycle date, p_note text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  w record;
+  v_record commission_kpi_records;
+begin
+  if not exists (select 1 from employees e where e.id = v_actor and not coalesce(e.is_deleted, false)) then
+    raise exception 'You can question only your own score.' using errcode = '42501';
+  end if;
+  v_record := public._commission_kpi_open_record(v_actor, p_cycle);
+  select * into w from public._commission_kpi_window(p_cycle);
+  if v_record.question_at is not null then
+    raise exception '%', case when v_record.answered_at is null then 'You already sent a question. It is waiting for an answer.'
+                              else 'Your question was already answered. You can send one question per cycle.' end
+      using errcode = '22023';
+  elsif w.is_closed then
+    raise exception 'Questions about this score closed on %.', to_char(w.questions_until, 'FMMon FMDD, YYYY') using errcode = '22023';
+  elsif v_note is null then
+    raise exception 'Write what you want to ask.' using errcode = '22023';
+  end if;
+
+  update commission_kpi_records set question = v_note, question_at = now() where employee_id = v_actor and cycle_start = w.cycle_start;
+  insert into commission_kpi_events (employee_id, cycle_start, action, note, actor_id) values (v_actor, w.cycle_start, 'questioned', v_note, v_actor);
+  insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select d.id, v_actor, 'KPI_SCORE_QUESTION', e.name || ' questioned their KPI Score',
+         public._commission_kpi_cycle_name(p_cycle) || ': ' || v_note, w.cycle_start || '~' || v_actor
+    from (select public._commission_kpi_decider(v_actor) as id) d join employees e on e.id = v_actor
+   where d.id is not null;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.commission_release(p_release_id uuid)
@@ -27598,6 +28855,60 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.commission_set_kpi_score(p_employee_id uuid, p_cycle date, p_score numeric, p_reason text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_record commission_kpi_records;
+  v_answers boolean;
+  w record;
+  s record;
+begin
+  perform public._commission_kpi_check_decider(v_actor, p_employee_id);
+  if p_score is null or p_score not between 0 and 100 or p_score <> trunc(p_score) then
+    raise exception 'Type a whole number from 0 to 100.' using errcode = '22023';
+  elsif v_reason is null then
+    raise exception 'Give a reason. They will read it.' using errcode = '22023';
+  end if;
+  v_record := public._commission_kpi_open_record(p_employee_id, p_cycle);
+  v_answers := v_record.question_at is not null and v_record.answered_at is null;
+  select * into w from public._commission_kpi_window(p_cycle);
+  if public._commission_kpi_score_used(p_employee_id, w.cycle_start) then
+    raise exception 'An Approved release already used this score, so it can''t change.' using errcode = 'AP409';
+  end if;
+  select * into s from public._commission_kpi_standings(array[p_employee_id], w.cycle_start);
+  if s.reason = 'no_grade_points' then
+    raise exception 'There is no score to change yet. A Super Admin has to set what each grade is worth, on the Formula tab.' using errcode = '22023';
+  elsif s.score = p_score then
+    raise exception 'The score is already %.', s.score using errcode = '22023';
+  end if;
+
+  update commission_kpi_records
+     set decided_score = p_score, decided_as = case when s.score is null then 'typed' else 'changed' end,
+         decided_reason = v_reason, decided_by = v_actor, decided_at = now(),
+         answer = case when v_answers then v_reason else answer end,
+         answered_by = case when v_answers then v_actor else answered_by end,
+         answered_at = case when v_answers then now() else answered_at end
+   where employee_id = p_employee_id and cycle_start = w.cycle_start;
+  insert into commission_kpi_events (employee_id, cycle_start, action, old_score, new_score, note, actor_id)
+  values (p_employee_id, w.cycle_start, case when s.score is null then 'typed' else 'changed' end, s.score, p_score, v_reason, v_actor);
+  perform public._commission_kpi_settle(w.cycle_start, array[p_employee_id]);
+
+  insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
+  values (p_employee_id, v_actor, 'KPI_SCORE_DECIDED',
+          case when s.score is null then 'Your KPI Score is ' || p_score else 'Your KPI Score went from ' || s.score || ' to ' || p_score end,
+          public._commission_kpi_cycle_name(p_cycle) || '. Reason: ' || v_reason
+            || case when v_record.question_at is null and not w.is_closed
+                    then ' (You can question it until ' || to_char(w.questions_until, 'FMMon FMDD, YYYY') || '.)' else '' end,
+          w.cycle_start::text);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.commission_set_line_aside(p_line_id uuid, p_how text, p_reason text)
  RETURNS void
  LANGUAGE plpgsql
@@ -27952,6 +29263,11 @@ begin
     from jsonb_array_elements(v_entry->'departmentShares') with ordinality as s(share, n)
     join commission_departments d on d.name = s.share->>'name';
 
+  -- Someone who cannot open the SOR gets its commission only: not where the deal stands or who else is on it.
+  if not v_full and public.sor_access_level(v_sor.id) not in ('full', 'participant') then
+    v_entry := v_entry - array['opportunityNo', 'status', 'saleTypeId', 'flowStageId', 'createdAt', 'participants', 'hasMissingParticipants'];
+  end if;
+
   return v_entry || jsonb_build_object('fullView', v_full, 'opportunityId', v_sor.id, 'rateAsOfDate', v_on,
                                        'canOverride', public._commission_can_override(v_viewer));
 end;
@@ -28053,6 +29369,9 @@ begin
 
   return jsonb_build_object(
     'opportunityId', v_sor.id,
+    -- What names it, for someone who gets nothing else of the SOR (#1905).
+    'sor', jsonb_build_object('sorNo', coalesce(v_sor.sor_code, 'SOR-' || v_sor.serial_no), 'projectTitle', v_sor.project_title,
+                              'clientName', v_sor.client_name, 'stage', public._commission_stage_label(v_sor)),
     'contractDate', v_sor.contract_date,
     'collectedOn', (select c.collected_on from commission_release_conditions c
                      where c.opportunity_id = v_sor.id and c.condition = 'full_collection' and c.undone_at is null),
@@ -28229,6 +29548,90 @@ begin
   end if;
 
   perform public._commission_release_sync(p_opportunity_id, v_reason, v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_withdraw_negligence_case(p_case_id uuid, p_reason text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_case commission_negligence_cases;
+begin
+  select * into v_case from commission_negligence_cases where id = p_case_id for update;
+  if v_case.id is null or public._commission_negligence_reads(v_case, v_actor) is null then
+    raise exception 'That case was not found.' using errcode = 'P0002';
+  end if;
+  if v_case.filed_by is distinct from v_actor then
+    raise exception 'Only the person who filed this case can withdraw it.' using errcode = '42501';
+  end if;
+  if v_case.status in ('decided', 'dismissed', 'withdrawn') then
+    raise exception 'This case is already closed.' using errcode = 'AP409';
+  end if;
+  if nullif(btrim(coalesce(p_reason, '')), '') is null then
+    raise exception 'Say why you are withdrawing it.' using errcode = '22023';
+  end if;
+  -- Its Approval follows through the trigger below.
+  update commission_negligence_cases
+     set status = 'withdrawn', withdrawn_by = v_actor, withdrawn_at = now(), withdrawn_reason = btrim(p_reason)
+   where id = p_case_id;
+  insert into commission_negligence_case_events (case_id, action, reason, actor_id)
+  values (p_case_id, 'withdrawn', btrim(p_reason), v_actor);
+  perform public._commission_negligence_tell(v_case,
+    array(select p.employee_id from commission_negligence_case_people p where p.case_id = p_case_id and p.employee_id <> v_actor),
+    'NEGLIGENCE_CASE_WITHDRAWN', 'A case was withdrawn',
+    'The case about work on ' || public._commission_negligence_sor_name(v_case.opportunity_id) || ' was withdrawn. You do not need to do anything.', v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_won_projects(p_search text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 25)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_full boolean;
+  v_search text := lower(btrim(coalesce(p_search, '')));
+  v_size integer := least(greatest(coalesce(p_page_size, 25), 1), 50);
+  v_page integer := greatest(coalesce(p_page, 1), 1);
+  v_result jsonb;
+begin
+  if not exists (select 1 from employees where id = v_viewer and not coalesce(is_deleted, false)) then
+    raise exception 'Sign in to see the won projects.' using errcode = '42501';
+  end if;
+  v_full := public._commission_full_view(v_viewer);
+
+  with won as materialized (
+    select o.id, o.contract_date, o.created_at
+      from sales_opportunities o
+     where o.contract_date is not null
+       and (v_search = '' or position(v_search in lower(concat_ws(' ', coalesce(o.sor_code, 'SOR-' || o.serial_no), o.project_title, o.client_name))) > 0)
+       and public._commission_sor_eligible(o)
+  ), shown as materialized (
+    select w.id, w.contract_date, w.created_at, public.commission_sor_view(w.id) as view
+      from (select * from won order by contract_date desc, created_at desc, id limit v_size offset (v_page - 1) * v_size) w
+  )
+  select jsonb_build_object(
+           'fullView', v_full,
+           'total', (select count(*) from won),
+           'rows', coalesce(jsonb_agg(
+             jsonb_build_object('id', id) || (view->'sor') || jsonb_build_object(
+               'contractDate', view->'contractDate',
+               'collectedOn', view->'collectedOn',
+               'schedule', view->'schedule',
+               'unrated', view->'split' = 'null'::jsonb,
+               'mine', case when view->'mine' <> 'null'::jsonb then (view->'mine') - 'cuts' end)
+             || case when v_full then jsonb_build_object(
+                  'contractValue', view->'split'->'contractValue', 'commissionPool', view->'split'->'commissionPool') else '{}'::jsonb end
+             order by contract_date desc, created_at desc, id), '[]'::jsonb))
+    into v_result
+    from shown;
+  return v_result;
 end;
 $function$
 ;
@@ -55128,6 +56531,7 @@ CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_typ
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
 CREATE TRIGGER chat_read_receipts_one_name BEFORE INSERT OR UPDATE ON public.chat_read_receipts FOR EACH ROW EXECUTE FUNCTION chat_reads_one_name();
 CREATE TRIGGER chat_user_archives_one_name BEFORE INSERT OR UPDATE ON public.chat_user_archives FOR EACH ROW EXECUTE FUNCTION chat_reads_one_name();
+CREATE TRIGGER commission_negligence_case_approval AFTER UPDATE OF status ON public.commission_negligence_cases FOR EACH ROW WHEN ((old.status IS DISTINCT FROM new.status)) EXECUTE FUNCTION _approval_observe_negligence_case();
 CREATE TRIGGER commission_manager_position_check BEFORE INSERT OR UPDATE ON public.commission_positions FOR EACH ROW WHEN (new.is_manager) EXECUTE FUNCTION _commission_manager_position_check();
 CREATE TRIGGER commission_manager_position_removed BEFORE DELETE ON public.commission_positions FOR EACH ROW WHEN (old.is_manager) EXECUTE FUNCTION _commission_log_manager_removed();
 CREATE TRIGGER commission_position_removed BEFORE DELETE ON public.commission_positions FOR EACH ROW EXECUTE FUNCTION _commission_log_position_removed();

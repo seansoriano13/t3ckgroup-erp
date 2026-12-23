@@ -22,6 +22,8 @@ const MOVED_BY = {
   positions: ["commissionPositions", ...HOLDERS],
   // What each grade is worth moves every score that is not fixed.
   gradePoints: ["commissionGradePoints", "commissionKpi", "commissionKpiScores", "commissionChanges"],
+  // A Negligence Case filed, answered, withdrawn or decided (#1909), and its Approval.
+  negligence: ["negligenceCases", "negligenceCase", ["approval-engine", "negligence_case"]],
   // A score questioned, answered, typed or changed (#1907).
   kpiScore: ["commissionKpi", "commissionKpiScores"],
   departments: ["commissionDepartments", "commissionDashboard", "commissionSorView", WON_PROJECTS],

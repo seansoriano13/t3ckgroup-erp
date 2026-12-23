@@ -225,6 +225,14 @@ export const SEED_EXCLUDED_TABLES = {
     "The history of commission_releases, which the seed leaves out. It carries adjustment percentages, reasons and reference numbers.",
   commission_release_confirmations:
     "Received Confirmations and disputes (#1617): real people's notes about their own money. They follow commission_releases, which the seed leaves out.",
+  commission_negligence_cases:
+    "Negligence Cases (#1909): faults filed against named people. Only a few people may read one, and its files sit in private storage. A local stack makes its own.",
+  commission_negligence_case_people:
+    "Who a Negligence Case names and what they answered. It follows commission_negligence_cases, which the seed leaves out.",
+  commission_negligence_case_files:
+    "The proof and answer files of commission_negligence_cases, which the seed leaves out.",
+  commission_negligence_case_events:
+    "The history of commission_negligence_cases, which the seed leaves out. It repeats who, the levels and the reasons.",
   commission_computations:
     "Commission Computations (#1605): clients, contract values and the names of the people paid. Confidential; a local stack makes its own.",
   commission_computation_events:

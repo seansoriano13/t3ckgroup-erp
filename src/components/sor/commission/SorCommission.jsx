@@ -10,6 +10,7 @@ import { FULL_VIEW_WHO, OWN_AMOUNTS_ONLY, headNote } from "./commissionView";
 import { ReleaseConditionList } from "./ReleaseConditions";
 import { CycleFact, ReleaseDatesList, StillMissing } from "./ReleaseFacts";
 import SorPositionHolders from "./SorPositionHolders";
+import NegligenceCases from "./negligence/NegligenceCases";
 import { useSorCommission } from "./useSorCommission";
 import CommissionZoom from "./zoom/CommissionZoom";
 
@@ -82,6 +83,7 @@ export default function SorCommission({ opportunityId, onClose }) {
       {own?.length > 0 && !setsUp && <p className="text-xs text-muted-foreground">This SOR uses its own {own.join(" and ")}.</p>}
 
       <ReleaseConditionList opportunityId={opportunityId} data={view.conditions} className="border-t border-border/60 pt-3" />
+      <NegligenceCases opportunityId={opportunityId} />
       {setsUp && <SetUp opportunityId={opportunityId} view={view} viewerId={user?.id} />}
     </div>
   );
