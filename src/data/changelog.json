@@ -1,6 +1,20 @@
 [
     {
         "date": "2026-12-23",
+        "time": "13:57",
+        "title": "Yearly record: Excel files and signed forms",
+        "version": "1.102.0",
+        "modules": [
+            "admin.flowCanvas"
+        ],
+        "changes": [
+            "Settings has a new Yearly record section for Super Admins: pick a year and make one Excel file for each part of the app, then download them one by one or all together. Nothing is removed from the app.",
+            "The record also holds a PDF of each approved or signed form of that year: IPAS, Transmittals, S0 Evaluations, Technical Service Reports, and leave, overtime and undertime. The Excel files come first and the PDFs start within the hour. Any form that could not be made is listed by its number.",
+            "Each time a record is made or downloaded, a history line says who did it and when."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "13:01",
         "title": "Access Groups: who can open what, on one page",
         "version": "1.101.0",

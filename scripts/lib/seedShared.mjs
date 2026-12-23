@@ -209,6 +209,11 @@ export const SEED_EXCLUDED_TABLES = {
     "Access engine (#1831): the history of real changes by real people. A local stack makes its own.",
   access_stamps:
     "Access engine (#1836): only a signal that someone's access just changed. Nothing to copy.",
+  yearly_record_runs:
+    "Yearly records made on the source database (#1847). Their files are in that database's private storage, which a local stack does not have.",
+  yearly_record_files: "The files of yearly_record_runs, excluded with it.",
+  yearly_record_events: "History of yearly_record_runs, excluded with it.",
+  yearly_record_pdf_forms: "The PDF counts of yearly_record_runs (#1848), excluded with it.",
   sor_stage_notices:
     "Stage notices (#1401): a record of notices already sent to real people. A local stack makes its own.",
   approval_types:
