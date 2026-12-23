@@ -4,7 +4,7 @@
 //
 // It only reads staging. The repo is public and so are its logs: it prints counts, table names and
 // error codes, never a person. The runs name people, so they stay in memory and are never saved.
-import { readdirSync } from "node:fs"
+import { readFileSync, readdirSync, writeFileSync } from "node:fs"
 import pg from "pg"
 import { compareRuns, summarize } from "../lib/accessCheck.mjs"
 import { takeRun } from "../lib/accessRun.mjs"
@@ -60,8 +60,14 @@ async function main() {
     return mine.filter((version) => !recorded.has(version))
   }
 
-  const waitingFor = await missing()
-  const before = await take("Before")
+  // Two steps, so the first one's end shows outside the log: on the runner's own disk in between.
+  const [stage, file] = process.argv.slice(2)
+  if (stage === "before") {
+    const waitingFor = await missing()
+    writeFileSync(file, JSON.stringify({ waitingFor, before: await take("Before") }))
+    return
+  }
+  const { waitingFor, before } = JSON.parse(readFileSync(file, "utf8"))
   say(waitingFor.length ? `Waiting for staging to run ${waitingFor.join(", ")}. Merge now.` : "Staging has every migration of this branch already.")
   const started = Date.now()
   while (waitingFor.length && (await missing()).length) {

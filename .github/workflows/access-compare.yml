@@ -38,7 +38,12 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Before
+        env:
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: node scripts/ci/staging-access-compare.mjs before "$RUNNER_TEMP/before.json"
+
       - name: Compare
         env:
           STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
-        run: node scripts/ci/staging-access-compare.mjs
+        run: node scripts/ci/staging-access-compare.mjs after "$RUNNER_TEMP/before.json"
