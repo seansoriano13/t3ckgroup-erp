@@ -30,7 +30,7 @@ const inProgress = (run) => run.status === "running" && !run.stalled;
 function yearChoices() {
   const thisYear = Number(manilaToday().slice(0, 4));
   const years = [];
-  for (let y = thisYear; y >= FIRST_YEAR - 1; y -= 1) years.push(y);
+  for (let y = thisYear; y >= FIRST_YEAR; y -= 1) years.push(y);
   return { years, usual: Math.max(thisYear - 1, FIRST_YEAR) };
 }
 

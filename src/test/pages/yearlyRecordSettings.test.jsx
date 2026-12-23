@@ -49,6 +49,21 @@ describe("Settings > Yearly record", () => {
     expect(screen.queryByRole("tab", { name: "Yearly record", hidden: true })).not.toBeInTheDocument()
   })
 
+  it("offers the years from 2026, the first one a record is made for", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] })
+    vi.setSystemTime(new Date("2028-01-05T02:00:00Z"))
+    try {
+      show([])
+      open()
+
+      await setupUser().click(await screen.findByRole("combobox", { name: "Year", hidden: true }))
+      const options = await screen.findAllByRole("option", { hidden: true })
+      expect(options.map((option) => option.textContent)).toEqual(["2028", "2027", "2026"])
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
   it("starts a record and asks the server to make it", async () => {
     show([])
     const started = vi.fn(() => "r9")
