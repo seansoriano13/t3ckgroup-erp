@@ -45,6 +45,9 @@ const currentFile = (paper) => paper.accreditation_paper_files.find((f) => !f.re
 const reminders = async (id) =>
     (await svc().from("accreditation_emails").select("kind, detail, status").eq("accreditation_id", id).eq("kind", "expiry_reminder")).data
 
+const emails = async (id, kind) =>
+    (await svc().from("accreditation_emails").select("detail").eq("accreditation_id", id).eq("kind", kind)).data
+
 const mark = (paper, verdict = "ok", note = null) =>
     rpc(paper.group_no === 2 ? "finance" : PURCHASER, "accreditation_set_verdict", { p_file_id: currentFile(paper).id, p_verdict: verdict, p_note: note })
 const answer = (id) =>
@@ -153,6 +156,26 @@ describe("the reminder", () => {
     })
 })
 
+describe("the end of the certificate", () => {
+    it("is reminded once from 30 days before, when no paper's reminder names that date", async () => {
+        const a = await approved()
+        const until = (await app(a.id)).valid_until
+        const days = Math.round((Date.parse(until) - Date.parse(manilaDate())) / 86400000)
+        await daily(days - 31)
+        expect(await emails(a.id, "certificate_reminder")).toEqual([])
+        await daily(days - 30)
+        await daily(days - 29)
+        expect(await emails(a.id, "certificate_reminder")).toHaveLength(1)
+    })
+
+    it("is left to the paper's reminder when a paper ends on that date", async () => {
+        const a = await approved({ [PERMIT]: manilaDate(45) })
+        await daily(20)
+        expect(await reminders(a.id)).toHaveLength(1)
+        expect(await emails(a.id, "certificate_reminder")).toEqual([])
+    })
+})
+
 describe("renewal", () => {
     it("asks only for the expired paper, goes back through review and gets a new date", async () => {
         const a = await approved({ [PERMIT]: manilaDate(10), "Valid ID of the authorized representative": manilaDate(900) })
@@ -168,6 +191,9 @@ describe("renewal", () => {
         const dated = await supplier("accreditation_supplier_set_expiry", { p_token: a.token, p_paper_id: permit.id, p_expiry_date: manilaDate(400) })
         expect(dated.ok).toBe(false)
         expect(await supplier("accreditation_supplier_submit", { p_token: a.token })).toMatchObject({ reason: "missing", missing: [PERMIT] })
+
+        // One email says what to send.
+        expect(await emails(a.id, "expired")).toEqual([{ detail: PERMIT }])
 
         await send(a.token, permit.id, manilaDate(200))
         expect((await supplier("accreditation_supplier_submit", { p_token: a.token })).ok).toBe(true)
@@ -188,6 +214,10 @@ describe("a paper running out while For Approval", () => {
         const { data: rounds } = await svc().from("approvals").select("round, state").eq("record_id", a.id)
         expect(rounds).toEqual([{ round: 1, state: "cancelled" }])
         expect(currentFile(await paperOf(a.id, PERMIT))).toMatchObject({ verdict: "needs_fix" })
+        // The reviewers of that paper's group are told in the app.
+        const { data: alerts } = await svc().from("notifications").select("recipient_id")
+            .eq("reference_id", a.id).eq("title", "Accreditation back under review")
+        expect(alerts.map((n) => n.recipient_id)).toContain(ids[PURCHASER])
         expect((await rpc(PURCHASER, "accreditation_send_back", { p_id: a.id })).error).toBeNull()
         expect((await app(a.id)).status).toBe("returned")
     })

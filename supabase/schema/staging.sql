@@ -149,6 +149,12 @@ create table if not exists public."accreditation_rate_limits" (
   "wrong_count" integer not null default 0
 );
 
+create table if not exists public."accreditation_upload_tickets" (
+  "path" text not null,
+  "accreditation_id" uuid not null,
+  "created_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."accreditations" (
   "id" uuid not null default gen_random_uuid(),
   "invite_id" uuid not null,
@@ -2606,6 +2612,7 @@ alter table accreditation_invites add constraint "accreditation_invites_pkey" PR
 alter table accreditation_paper_files add constraint "accreditation_paper_files_pkey" PRIMARY KEY (id);
 alter table accreditation_papers add constraint "accreditation_papers_pkey" PRIMARY KEY (id);
 alter table accreditation_rate_limits add constraint "accreditation_rate_limits_pkey" PRIMARY KEY (ip_address);
+alter table accreditation_upload_tickets add constraint "accreditation_upload_tickets_pkey" PRIMARY KEY (path);
 alter table accreditations add constraint "accreditations_pkey" PRIMARY KEY (id);
 alter table activity_general_settings add constraint "activity_general_settings_pkey" PRIMARY KEY (id);
 alter table activity_series add constraint "activity_series_pkey" PRIMARY KEY (id);
@@ -2861,7 +2868,7 @@ alter table accreditation_document_types add constraint "accreditation_document_
 alter table accreditation_document_types add constraint "accreditation_document_types_label_check" CHECK (((btrim(label) <> ''::text) AND (char_length(label) <= 200)));
 alter table accreditation_document_types add constraint "accreditation_document_types_required_chk" CHECK ((required_for <@ asked_of));
 alter table accreditation_document_types add constraint "accreditation_document_types_staff_chk" CHECK (((NOT staff_only) OR (required_for = '{}'::text[])));
-alter table accreditation_emails add constraint "accreditation_emails_kind_check" CHECK ((kind = ANY (ARRAY['invite'::text, 'submitted'::text, 'returned'::text, 'approved'::text, 'rejected'::text, 'expiry_reminder'::text])));
+alter table accreditation_emails add constraint "accreditation_emails_kind_check" CHECK ((kind = ANY (ARRAY['invite'::text, 'submitted'::text, 'returned'::text, 'approved'::text, 'rejected'::text, 'expiry_reminder'::text, 'certificate_reminder'::text, 'expired'::text])));
 alter table accreditation_emails add constraint "accreditation_emails_status_check" CHECK ((status = ANY (ARRAY['queued'::text, 'sending'::text, 'sent'::text, 'failed'::text, 'cancelled'::text, 'skipped'::text])));
 alter table accreditation_events add constraint "accreditation_events_actor_kind_check" CHECK ((actor_kind = ANY (ARRAY['supplier'::text, 'staff'::text, 'system'::text])));
 alter table accreditation_group_access add constraint "accreditation_group_access_group_no_check" CHECK (((group_no >= 1) AND (group_no <= 3)));
@@ -3245,6 +3252,7 @@ alter table accreditation_paper_files add constraint "accreditation_paper_files_
 alter table accreditation_papers add constraint "accreditation_papers_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
 alter table accreditation_papers add constraint "accreditation_papers_doc_type_id_fkey" FOREIGN KEY (doc_type_id) REFERENCES accreditation_document_types(id);
 alter table accreditation_papers add constraint "accreditation_papers_result_by_fkey" FOREIGN KEY (result_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table accreditation_upload_tickets add constraint "accreditation_upload_tickets_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
 alter table accreditations add constraint "accreditations_decided_by_fkey" FOREIGN KEY (decided_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table accreditations add constraint "accreditations_invite_id_fkey" FOREIGN KEY (invite_id) REFERENCES accreditation_invites(id) ON DELETE CASCADE;
 alter table activity_series add constraint "activity_series_filed_by_fkey" FOREIGN KEY (filed_by) REFERENCES employees(id);
@@ -3682,6 +3690,7 @@ CREATE INDEX accreditation_events_accreditation_idx ON public.accreditation_even
 CREATE INDEX accreditation_invites_odoo_idx ON public.accreditation_invites USING btree (odoo_supplier_id);
 CREATE UNIQUE INDEX accreditation_paper_files_current_key ON public.accreditation_paper_files USING btree (paper_id) WHERE (replaced_at IS NULL);
 CREATE INDEX accreditation_paper_files_paper_idx ON public.accreditation_paper_files USING btree (paper_id);
+CREATE INDEX accreditation_upload_tickets_accreditation_idx ON public.accreditation_upload_tickets USING btree (accreditation_id);
 CREATE UNIQUE INDEX accreditations_certificate_number_key ON public.accreditations USING btree (certificate_number);
 CREATE INDEX accreditations_status_idx ON public.accreditations USING btree (status);
 CREATE UNIQUE INDEX activity_status_words_lower_word ON public.activity_status_words USING btree (lower(word));
@@ -3957,6 +3966,7 @@ alter table public."accreditation_invites" enable row level security;
 alter table public."accreditation_paper_files" enable row level security;
 alter table public."accreditation_papers" enable row level security;
 alter table public."accreditation_rate_limits" enable row level security;
+alter table public."accreditation_upload_tickets" enable row level security;
 alter table public."accreditations" enable row level security;
 alter table public."activity_general_settings" enable row level security;
 alter table public."activity_series" enable row level security;
@@ -6416,11 +6426,16 @@ AS $function$
 begin
   if new.action = 'invited' then
     perform public._accreditation_queue_email(new.accreditation_id, 'invite', 'event:' || new.id);
-  elsif new.action = 'status' and new.to_status in ('submitted', 'returned', 'approved', 'rejected') then
+  elsif new.action = 'status' and new.to_status in ('submitted', 'returned', 'approved', 'rejected', 'expired') then
     perform public._accreditation_queue_email(new.accreditation_id, new.to_status, 'event:' || new.id,
       case new.to_status
         when 'returned' then public._accreditation_email_fix_text(new.accreditation_id, new.note)
         when 'rejected' then nullif(btrim(new.note), '')
+        -- What to send: the job flags the papers before it makes the move.
+        when 'expired' then coalesce(
+          (select string_agg(p.label, E'\n' order by p.group_no, p.sort) from accreditation_papers p
+            where p.accreditation_id = new.accreditation_id and p.flagged),
+          'No paper. Open your link and press Send for renewal.')
       end);
   end if;
   return null;
@@ -6450,7 +6465,7 @@ AS $function$
              (select max(e.created_at) from accreditation_events e
                where e.accreditation_id = a.id and e.action = 'status' and e.to_status = 'rejected') + interval '1 year'
            end,
-           case when f.replaced_at is not null then
+           case when f.replaced_at is not null and i.cancelled_at is null then
              (select min(e.created_at) from accreditation_events e
                where e.accreditation_id = a.id and e.action = 'status' and e.to_status = 'approved'
                  and e.created_at > f.replaced_at) + interval '30 days'
@@ -6459,7 +6474,8 @@ AS $function$
     join accreditation_papers p on p.id = f.paper_id
     join accreditations a on a.id = p.accreditation_id
     join accreditation_invites i on i.id = a.invite_id
-   where f.removed_at is null and i.cancelled_at is null;
+   -- A cancelled invite keeps its files, unless its application was Rejected.
+   where f.removed_at is null and (i.cancelled_at is null or a.status = 'rejected');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._accreditation_flag_renewal(p_id uuid, p_today date, p_fallback boolean)
@@ -6490,30 +6506,34 @@ declare
   v_limit accreditation_rate_limits;
   v_invite uuid;
   v_id uuid;
+  v_key text;
 begin
   -- The caller is an outsider holding (maybe) a token.
-  insert into accreditation_rate_limits (ip_address) values (p_ip) on conflict (ip_address) do nothing;
-  select * into v_limit from accreditation_rate_limits where ip_address = p_ip for update;
-  if v_limit.window_start < now() - interval '1 minute' then
-    v_limit.window_start := now();
-    v_limit.request_count := 0;
-    v_limit.wrong_count := 0;
-  end if;
-  if v_limit.request_count >= 120 or v_limit.wrong_count >= 10 then
-    return jsonb_build_object('ok', false, 'reason', 'rate_limited');
-  end if;
-
   select i.id, a.id into v_invite, v_id
     from accreditation_invite_tokens t
     join accreditation_invites i on i.id = t.invite_id and i.cancelled_at is null
     join accreditations a on a.invite_id = i.id
    where t.token = p_token;
 
+  -- A wrong token counts against the address it came from; a valid one against its own
+  -- application, so other people's wrong tokens never block a supplier.
+  v_key := case when v_id is null then p_ip else 'app:' || v_id::text end;
+  insert into accreditation_rate_limits (ip_address) values (v_key) on conflict (ip_address) do nothing;
+  select * into v_limit from accreditation_rate_limits where ip_address = v_key for update;
+  if v_limit.window_start < now() - interval '1 minute' then
+    v_limit.window_start := now();
+    v_limit.request_count := 0;
+    v_limit.wrong_count := 0;
+  end if;
+  if (v_id is null and v_limit.wrong_count >= 10) or (v_id is not null and v_limit.request_count >= 120) then
+    return jsonb_build_object('ok', false, 'reason', 'rate_limited');
+  end if;
+
   update accreditation_rate_limits
      set window_start = v_limit.window_start,
          request_count = v_limit.request_count + 1,
          wrong_count = v_limit.wrong_count + case when v_id is null then 1 else 0 end
-   where ip_address = p_ip;
+   where ip_address = v_key;
 
   if v_id is null then
     return jsonb_build_object('ok', false, 'reason', 'not_found');
@@ -6724,6 +6744,18 @@ AS $function$
     where l.list_key = 'accreditation_approvers' and l.employee_id = get_employee_id()
       and not coalesce(e.is_deleted, false)
   );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_orphan_uploads()
+ RETURNS TABLE(path text, created_at timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No client caller.
+  select t.path, t.created_at from accreditation_upload_tickets t
+   where t.created_at < now() - interval '48 hours'
+     and not exists (select 1 from accreditation_paper_files f where f.path = t.path);
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._accreditation_paper_editable(p_id uuid, p_paper_id uuid)
@@ -18481,6 +18513,42 @@ AS $function$
   select exists (select 1 from public._accreditation_files_due() d where d.file_id = p_file_id and d.due_at <= now());
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.accreditation_cleanup_orphan_is_due(p_path text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The only caller is the service role, asking again just before it deletes the object.
+  select exists (select 1 from public._accreditation_orphan_uploads() o where o.path = p_path);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_cleanup_orphan_removed(p_path text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- The only caller is the service role. The object is gone (or was never uploaded).
+  delete from accreditation_upload_tickets t
+   where t.path = p_path and not exists (select 1 from accreditation_paper_files f where f.path = t.path);
+  return found;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_cleanup_orphans_due(p_limit integer DEFAULT 100)
+ RETURNS TABLE(path text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The only caller is the service role (the cleanup job). Oldest first.
+  select o.path from public._accreditation_orphan_uploads() o
+   order by o.created_at, o.path
+   limit greatest(0, least(coalesce(p_limit, 100), 500));
+$function$
+;
 CREATE OR REPLACE FUNCTION public.accreditation_cleanup_removed(p_file_id uuid)
  RETURNS boolean
  LANGUAGE plpgsql
@@ -18567,6 +18635,21 @@ begin
           end if;
         end loop;
 
+        -- The certificate's own end (its one-year cap), when no paper's reminder names that date.
+        if v_app.valid_until between v_today and v_today + 30
+           and not exists (select 1 from accreditation_papers p
+                             join accreditation_paper_files f
+                               on f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+                            where p.accreditation_id = v_id and p.required and p.expires and not p.staff_only
+                              and f.expiry_date <= v_app.valid_until) then
+          v_key := 'certificate:' || v_id || ':' || v_app.valid_until;
+          if not exists (select 1 from accreditation_emails where dedupe_key = v_key) then
+            perform public._accreditation_queue_email(v_id, 'certificate_reminder', v_key,
+              to_char(v_app.valid_until, 'FMMon FMDD, YYYY'));
+            v_reminded := v_reminded + 1;
+          end if;
+        end if;
+
       elsif v_app.status = 'expired' then
         perform public._accreditation_flag_renewal(v_id, v_today, false);
 
@@ -18582,6 +18665,18 @@ begin
            where id = v_file.file_id;
           perform public._accreditation_event(v_id, 'verdict', null, 'system', v_file.label || ': Needs fix: ' || v_key);
         end loop;
+        -- Tell the people who review the groups of the papers that ran out.
+        insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
+        select e.id, null, 'ACCREDITATION_SUBMITTED', 'Accreditation back under review',
+               i.company_name || ': a paper expired while it waited for approval', v_id
+          from employees e
+          cross join (accreditations a join accreditation_invites i on i.id = a.invite_id)
+         where a.id = v_id and not coalesce(e.is_deleted, false)
+           and exists (select 1 from public._accreditation_past_papers(v_id, v_today) d
+                         join accreditation_papers p on p.id = d.paper_id
+                         join accreditation_group_access g on g.group_no = p.group_no and g.can_review
+                        where (g.role = 'purchasing' and coalesce(e.has_purchasing_flow, false))
+                           or (g.role = 'finance' and coalesce(e.has_finance_flow, false)));
         v_reopened := v_reopened + 1;
       end if;
     exception when others then
@@ -18894,18 +18989,20 @@ begin
     return null;
   end if;
 
-  -- The best application whose invite is not cancelled: Approved first, then Expired.
+  -- The best application whose invite is not cancelled: Approved first, then Expired, then a
+  -- renewal being checked (approved once, so it holds a certificate number, and not Rejected).
   select a.id, a.status, a.valid_until into v_id, v_status, v_valid_until
     from accreditations a
     join accreditation_invites i on i.id = a.invite_id
    where i.odoo_supplier_id::text = v_supplier
      and i.cancelled_at is null
-     and a.status in ('approved', 'expired')
-   order by a.status = 'approved' desc, a.valid_until desc nulls last
+     and (a.status in ('approved', 'expired') or (a.certificate_number is not null and a.status <> 'rejected'))
+   order by a.status = 'approved' desc, a.status = 'expired' desc, a.valid_until desc nulls last
    limit 1;
 
   return jsonb_build_object(
-    'state', case v_status when 'approved' then 'accredited' when 'expired' then 'expired' else 'not_accredited' end,
+    'state', case when v_id is null then 'not_accredited' when v_status = 'approved' then 'accredited' else 'expired' end,
+    'renewing', v_id is not null and v_status not in ('approved', 'expired'),
     'valid_until', v_valid_until,
     'accreditation_id',
       case when v_id is not null and (public.accreditation_can_read() or public.accreditation_approver_reads(v_id)) then v_id end
@@ -19044,6 +19141,44 @@ begin
   perform public._accreditation_event(v_id, 'expiry', v_actor, 'staff',
     v_paper.label || ': expiry date ' || coalesce(v_file.expiry_date::text, 'none') || ' to ' || coalesce(p_expiry_date::text, 'none'));
   perform public._accreditation_try_for_approval(v_id, v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_set_odoo_supplier(p_invite_id uuid, p_odoo_supplier_id bigint, p_supplier_name text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_invite accreditation_invites;
+  v_id uuid;
+  v_name text := left(btrim(coalesce(p_supplier_name, '')), 200);
+begin
+  if not public.accreditation_can_invite() then
+    raise exception 'accreditation: Purchasing access is needed to link a supplier' using errcode = '42501';
+  end if;
+  if p_odoo_supplier_id is null or p_odoo_supplier_id < 1 then
+    raise exception 'accreditation: pick a supplier from Odoo' using errcode = '22023';
+  end if;
+  select * into v_invite from accreditation_invites where id = p_invite_id for update;
+  if not found then
+    raise exception 'accreditation: no such invite' using errcode = 'AC404';
+  end if;
+  if v_invite.cancelled_at is not null then
+    return jsonb_build_object('ok', false, 'reason', 'cancelled');
+  end if;
+  if v_invite.odoo_supplier_id is not distinct from p_odoo_supplier_id then
+    return jsonb_build_object('ok', true);
+  end if;
+
+  update accreditation_invites set odoo_supplier_id = p_odoo_supplier_id where id = p_invite_id;
+  select a.id into v_id from accreditations a where a.invite_id = p_invite_id;
+  perform public._accreditation_event(v_id, 'odoo', v_actor, 'staff',
+    case when v_invite.odoo_supplier_id is null then 'Linked to the Odoo supplier ' else 'Odoo supplier changed to ' end
+    || coalesce(nullif(v_name, ''), '#' || p_odoo_supplier_id::text));
+  return jsonb_build_object('ok', true);
 end;
 $function$
 ;
@@ -19219,7 +19354,10 @@ begin
    where o.bucket_id = 'accreditation-papers' and o.name = p_path;
   if v_size is null or v_size < 1 or v_size > 10485760
      or v_mime is null or v_mime not in ('application/pdf', 'image/jpeg', 'image/png')
-     or exists (select 1 from accreditation_paper_files where path = p_path) then
+     or exists (select 1 from accreditation_paper_files where path = p_path)
+     -- An upload this old may be deleted by the cleanup at any moment.
+     or exists (select 1 from accreditation_upload_tickets t
+                 where t.path = p_path and t.created_at < now() - interval '48 hours') then
     return jsonb_build_object('ok', false, 'reason', 'bad_file');
   end if;
   if v_name = '' then
@@ -19295,6 +19433,14 @@ begin
     end if;
     v_path := v_id::text || '/' || gen_random_uuid()::text
       || case p_mime_type when 'application/pdf' then '.pdf' when 'image/jpeg' then '.jpg' else '.png' end;
+    -- Uploads started and never recorded are limited; the daily cleanup frees them after 48 hours.
+    -- The gate above holds this application's limit row, so two calls cannot both pass the count.
+    if (select count(*) from accreditation_upload_tickets t
+         where t.accreditation_id = v_id
+           and not exists (select 1 from accreditation_paper_files f where f.path = t.path)) >= 40 then
+      return jsonb_build_object('ok', false, 'reason', 'too_many_uploads');
+    end if;
+    insert into accreditation_upload_tickets (path, accreditation_id) values (v_path, v_id);
     return jsonb_build_object('ok', true, 'path', v_path);
   end if;
 

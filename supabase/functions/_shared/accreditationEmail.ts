@@ -106,6 +106,20 @@ function words(kind: string, company: string): Words {
         detailLabel: "Expiring",
         button: "See your application",
       };
+    case "certificate_reminder":
+      return {
+        subject: `Supplier accreditation: your certificate ends soon (${company})`,
+        intro: `The Certificate of Accreditation of ${company} ends soon. Once it ends, the accreditation turns Expired and your private link will ask you to renew it.`,
+        detailLabel: "Valid until",
+        button: "See your application",
+      };
+    case "expired":
+      return {
+        subject: `Supplier accreditation: expired (${company})`,
+        intro: `The accreditation of ${company} has expired. To renew it, open your private link, send what is listed below and press Send for renewal.`,
+        detailLabel: "What to send",
+        button: "Renew your accreditation",
+      };
     default:
       throw new Error(`No email is written for the kind "${kind}"`);
   }

@@ -69,7 +69,7 @@ afterAll(async () => {
 describe("which application decides the badge", () => {
     it("says Not accredited for a supplier with no application", async () => {
         const ipas = await ipasFor(nextSupplier())
-        expect(await badge("finance", ipas)).toEqual({ state: "not_accredited", valid_until: null, accreditation_id: null })
+        expect(await badge("finance", ipas)).toEqual({ state: "not_accredited", valid_until: null, renewing: false, accreditation_id: null })
     })
 
     it("says Not accredited while the application is still under review", async () => {
@@ -78,22 +78,34 @@ describe("which application decides the badge", () => {
         expect(await badge("finance", await ipasFor(supplier))).toMatchObject({ state: "not_accredited", accreditation_id: null })
     })
 
+    it("says Expired, renewing, while a renewal of an approved one is checked, and not once Rejected", async () => {
+        const supplier = nextSupplier()
+        const ipas = await ipasFor(supplier)
+        const renewal = await application(supplier, "under_review", "2026-01-31")
+        const number = `SA-TEST-${supplier}`
+        await svc().from("accreditations").update({ certificate_number: number }).eq("id", renewal.id)
+        expect(await badge("finance", ipas)).toEqual({ state: "expired", renewing: true, valid_until: "2026-01-31", accreditation_id: renewal.id })
+
+        await svc().from("accreditations").update({ status: "rejected" }).eq("id", renewal.id)
+        expect(await badge("finance", ipas)).toMatchObject({ state: "not_accredited", renewing: false, accreditation_id: null })
+    })
+
     it("puts Approved before Expired, and Expired before the rest", async () => {
         const supplier = nextSupplier()
         const ipas = await ipasFor(supplier)
         await application(supplier, "rejected")
         const expired = await application(supplier, "expired", "2026-01-31")
-        expect(await badge("finance", ipas)).toEqual({ state: "expired", valid_until: "2026-01-31", accreditation_id: expired.id })
+        expect(await badge("finance", ipas)).toEqual({ state: "expired", valid_until: "2026-01-31", renewing: false, accreditation_id: expired.id })
 
         const approved = await application(supplier, "approved", "2027-06-30")
-        expect(await badge("finance", ipas)).toEqual({ state: "accredited", valid_until: "2027-06-30", accreditation_id: approved.id })
+        expect(await badge("finance", ipas)).toEqual({ state: "accredited", valid_until: "2027-06-30", renewing: false, accreditation_id: approved.id })
     })
 
     it("ignores an Approved application whose invite was cancelled", async () => {
         const supplier = nextSupplier()
         const approved = await application(supplier, "approved", "2027-06-30")
         await cancel(approved.invite_id)
-        expect(await badge("finance", await ipasFor(supplier))).toEqual({ state: "not_accredited", valid_until: null, accreditation_id: null })
+        expect(await badge("finance", await ipasFor(supplier))).toEqual({ state: "not_accredited", valid_until: null, renewing: false, accreditation_id: null })
     })
 })
 
@@ -107,7 +119,7 @@ describe("who gets an answer", () => {
     })
 
     it("gives an IPAS reader without accreditation access the state and date, and no record", async () => {
-        expect(await badge("ipasSigner", ipas)).toEqual({ state: "accredited", valid_until: "2027-06-30", accreditation_id: null })
+        expect(await badge("ipasSigner", ipas)).toEqual({ state: "accredited", valid_until: "2027-06-30", renewing: false, accreditation_id: null })
         const { data } = await (await clientFor("ipasSigner")).from("accreditations").select("id").eq("id", approved.id)
         expect(data).toEqual([])
     })

@@ -64,7 +64,7 @@ describe("what each change queues", () => {
         expect((await outbox(app.accreditation_id)).map((r) => r.kind)).toEqual(["invite", "submitted"])
     })
 
-    it("queues one row for Returned, Approved and Rejected, and none for the other moves", async () => {
+    it("queues one row for Returned, Approved, Rejected and Expired, and none for the other moves", async () => {
         const approved = await invite({ company: "[policy-tier] Mail approve" })
         await move(approved.accreditation_id, "submitted")
         await move(approved.accreditation_id, "under_review")
@@ -80,6 +80,7 @@ describe("what each change queues", () => {
             ["returned", TO, "Mayor's Permit: blurry"],
             ["submitted", TO, null],
             ["approved", TO, null],
+            ["expired", TO, "No paper. Open your link and press Send for renewal."],
         ])
 
         const rejected = await invite({ company: "[policy-tier] Mail reject" })

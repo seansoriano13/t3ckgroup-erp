@@ -141,11 +141,17 @@ describe("files that are kept", () => {
         const app = await application()
         const old = await file(app, 0, { replacedDaysAgo: 500 })
         const current = await file(app, 0)
-        await reached(app, "rejected", 400)
         await reached(app, "approved", 300)
-        await reached(app, "rejected", 400)
         must(await svc().from("accreditation_invites").update({ cancelled_at: ago(1) }).eq("id", app.inviteId))
         expect(await dueAmong(old, current)).toEqual([false, false])
+    })
+
+    it("still deletes a Rejected application's files after a year when the invite was cancelled later", async () => {
+        const app = await application()
+        const current = await file(app, 0)
+        await reached(app, "rejected", 400)
+        must(await svc().from("accreditation_invites").update({ cancelled_at: ago(1) }).eq("id", app.inviteId))
+        expect(await dueAmong(current)).toEqual([true])
     })
 
     it("lists no more than the limit asked for", async () => {

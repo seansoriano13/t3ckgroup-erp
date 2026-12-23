@@ -50,11 +50,11 @@ describe("opening the private link", () => {
         expect(copy.data).toBeNull()
     })
 
-    it("stops answering an address after ten wrong tokens, even with the right one", async () => {
+    it("stops answering an address's wrong tokens after ten, and still answers a right one from it", async () => {
         const { token } = await invite()
         for (let i = 0; i < 10; i++) expect((await openAsSupplier("f".repeat(64))).reason).toBe("not_found")
         expect(await openAsSupplier("f".repeat(64))).toEqual({ ok: false, reason: "rate_limited" })
-        expect(await openAsSupplier(token)).toEqual({ ok: false, reason: "rate_limited" })
+        expect((await openAsSupplier(token)).ok).toBe(true)
     })
 
     it("lets a logged-out visitor read no table and no file", async () => {
