@@ -101,3 +101,27 @@ describe("the Transmittal chat", () => {
     expect(screen.getByLabelText("Message")).not.toHaveFocus()
   })
 })
+
+describe("View only on the Transmittal chat (#1849)", () => {
+  const watcher = () => ({ id: "watcher", name: "Wil Cho", accessRights: { purchasing: "view" } })
+
+  it("reads the thread and offers no way to post", async () => {
+    authUser = watcher()
+    renderWithProviders(<TransmittalChat transmittalId={slipId} preparedById={buyer.id} />)
+    expect(await screen.findByText("Line 3 is missing")).toBeInTheDocument()
+    expect(screen.queryByLabelText("Message")).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /send/i })).not.toBeInTheDocument()
+  })
+
+  it("lets a View only person post on a slip they prepared", async () => {
+    authUser = watcher()
+    renderWithProviders(<TransmittalChat transmittalId={slipId} preparedById="watcher" />)
+    expect(await screen.findByLabelText("Message")).toBeInTheDocument()
+  })
+
+  it("lets a View only person on a Transmittal staff list post", async () => {
+    authUser = { ...watcher(), isTransmittalStaff: true }
+    renderWithProviders(<TransmittalChat transmittalId={slipId} preparedById={buyer.id} />)
+    expect(await screen.findByLabelText("Message")).toBeInTheDocument()
+  })
+})

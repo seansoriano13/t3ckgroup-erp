@@ -34,8 +34,9 @@ function Row({ label, hint, children, strong = false }) {
  * worked from under its name, Revenue closing it. Contract price and Retention are typed in
  * their boxes, the way Marketing is on the S0 Evaluation; clearing a box goes back to Odoo's
  * price or the retention rate. Before Odoo is read, the saved figures show and the rest wait.
+ * Without `canEdit` (View only) both are plain figures.
  */
-export default function OpexSummary({ quick, report, read, settings, onField }) {
+export default function OpexSummary({ quick, report, read, settings, onField, canEdit = false }) {
   if (!quick) return null;
   const waiting = quick.fromSnapshot;
   const figure = (v) => (waiting && v === undefined ? <Waiting /> : v === null || v === undefined ? "—" : formatPesos(v));
@@ -50,7 +51,13 @@ export default function OpexSummary({ quick, report, read, settings, onField }) 
       <Row
         label={<>Contract price{contractTyped && <TypedMark />}</>}
         hint={
-          contractTyped
+          !canEdit
+            ? contractTyped && odooPrice !== null
+              ? `Odoo's S0 says ${formatPesos(odooPrice)}.`
+              : contractTyped
+                ? null
+                : "Odoo's S0 price, VAT in."
+            : contractTyped
             ? odooPrice !== null
               ? `Odoo's S0 says ${formatPesos(odooPrice)}. Clear the box to use it.`
               : "Clear the box to use Odoo's price."
@@ -65,7 +72,7 @@ export default function OpexSummary({ quick, report, read, settings, onField }) 
           numeric
           money
           align="right"
-          readOnly={waiting}
+          readOnly={waiting || !canEdit}
           onSave={(v) => onField("contract_price", v)}
         />
       </Row>
@@ -82,7 +89,15 @@ export default function OpexSummary({ quick, report, read, settings, onField }) 
             {retentionTyped && <TypedMark />}
           </>
         }
-        hint={retentionTyped ? "What the client really kept. Clear the box to use the rate." : "Worked at the rate. Type what the client really kept."}
+        hint={
+          retentionTyped
+            ? canEdit
+              ? "What the client really kept. Clear the box to use the rate."
+              : "What the client really kept."
+            : canEdit
+              ? "Worked at the rate. Type what the client really kept."
+              : "Worked at the rate."
+        }
       >
         {waiting ? (
           <Waiting />
@@ -95,6 +110,7 @@ export default function OpexSummary({ quick, report, read, settings, onField }) 
             numeric
             money
             align="right"
+            readOnly={!canEdit}
             onSave={(v) => onField("retention", v)}
           />
         )}

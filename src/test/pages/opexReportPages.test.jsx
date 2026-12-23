@@ -483,3 +483,43 @@ describe("OPEX Report hand edits (#1245)", () => {
     expect(lastSnapshot().operation_admin).toBe(300);
   });
 });
+
+describe("View only on OPEX (#1849)", () => {
+  beforeEach(() => {
+    mockUser.current = { ...makeEmployee({ name: "Wil" }), accessRights: { finance: "view" } };
+    service.list.mockResolvedValue([LIST_ROW]);
+  });
+
+  const writes = ["create", "saveSnapshot", "setReportField", "addP0", "removeP0", "saveTypedCost", "deleteTypedCost", "setLinePrice", "setLeftOut"];
+
+  it("shows the menu entry and the list, with no way to start a report", async () => {
+    expect(NAV_MODULES.finance.links[0].isPermitted(getPermissionContext(mockUser.current))).toBe(true);
+    renderAt("/finance/opex");
+    expect(await screen.findByText("Made-up Project")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /New OPEX Report/ })).not.toBeInTheDocument();
+  });
+
+  it("opens a report and offers nothing that changes it", async () => {
+    const user = setupUser();
+    service.getReport.mockResolvedValue(
+      stored({
+        report: { contract_price: 100000 },
+        edits: {
+          handP0s: [{ id: "h1", p0_number: "P09999" }],
+          typedCosts: [{ id: "t1", description: "Cash fee", cost_group: "operation_admin", amount: 50, cost_date: null, note: null }],
+          leftOut: [{ id: "o1", analytic_line_id: 2, note: "Not this project" }],
+        },
+      }),
+    );
+    service.readFromOdoo.mockResolvedValue({ ...READ, lines: [...READ.lines, line({ lineId: 5, p0: "P00005", pesos: 0, countedPesos: 0, marks: ["zero price"], canType: true })] });
+    renderAt("/finance/opex/S00001");
+    await openReport(user);
+
+    expect(screen.getByText("Cash fee")).toBeInTheDocument();
+    expect(screen.getByTestId("opex-expense-left-out")).toHaveTextContent("Left out");
+    expect(screen.queryAllByRole("button", { name: /^(Add|Edit|Remove|Leave out|Put back|Save price|More)/ })).toEqual([]);
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Read again/ })).toBeInTheDocument();
+    for (const write of writes) expect(service[write]).not.toHaveBeenCalled();
+  });
+});
