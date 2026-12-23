@@ -111,3 +111,16 @@ describe("the bell for View only on Sales (#1850)", () => {
     expect(tabs).toEqual(expect.arrayContaining(["SORS", "PURCHASING"]))
   })
 })
+
+// #1854: facilities came after the old switches, so it has none to fall back on.
+describe("the Facilities right", () => {
+  it("is what my_access() says, and nothing else", () => {
+    expect(getPermissionContext({ accessRights: { facilities: "full" } }).isFacilities).toBe(true);
+    expect(getPermissionContext({ accessRights: {}, isSuperAdmin: true }).isFacilities).toBe(false);
+  });
+
+  it("answers no, without throwing, for a profile with no rights loaded", () => {
+    expect(getPermissionContext({ is_super_admin: true }).isFacilities).toBe(false);
+    expect(getPermissionContext(null).isFacilities).toBe(false);
+  });
+});

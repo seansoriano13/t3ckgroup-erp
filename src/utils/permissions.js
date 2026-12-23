@@ -24,6 +24,8 @@ export const userIsRequestApprover = (user) => !!(user?.is_request_approver ?? u
 function holds(user, right, level = "full") {
   const rights = user?.accessRights;
   if (!rights) {
+    // A right added after the switches (facilities) has none: the answer is no.
+    if (!ACCESS_SWITCHES[right]) return false;
     const { column, field } = ACCESS_SWITCHES[right];
     return !!(user?.[column] || user?.[field]);
   }
@@ -95,6 +97,8 @@ export function getPermissionContext(user) {
   // Named on, or started, a standalone S0 Evaluation (#966); derived by employeeService. Reaches the S0 Evaluation page for those.
   const isStandaloneReader = !!(user?.is_standalone_reader ?? user?.isStandaloneReader);
   const canOpenCostingPage = isBidDecider || isStandaloneReader;
+  // Ticks areas clean on the Facilities page (#1854): the Facilities Access Group, Super Admins included.
+  const isFacilities = holds(user, "facilities");
   const hasRetailAccess = holds(user, "retail");
   const hasBugReportAccess = holds(user, "bug_reports");
   const canEditSalesFlows = holds(user, "flow_editor");
@@ -140,6 +144,7 @@ export function getPermissionContext(user) {
     isComplianceOfficer,
     isOnEvaluationList,
     canOpenTechnical,
+    isFacilities,
     hasRetailAccess,
     hasBugReportAccess,
     isRoleSimulator,

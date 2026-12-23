@@ -44,7 +44,7 @@ describe("navigation registry", () => {
 
       const groups = getFilteredNavigationGroups(standardUser);
       // Two entries are deliberately visible to everyone, so a standard
-      // employee sees three groups rather than one. Flow Canvas (issue #36)
+      // employee sees four groups rather than one. Flow Canvas (issue #36)
       // is not among them: editing and publishing are for Super Admins and
       // Flow editors (#884).
       //
@@ -56,7 +56,8 @@ describe("navigation registry", () => {
       // - Commission Dashboard (#1618) — everyone has a commission page.
       // - Purchase Requests (#179) — anyone asks Purchasing to buy something
       //   and follows their own requests; the database limits what they read.
-      expect(groups).toHaveLength(3);
+      // - Facilities (#1854) — everyone sees which areas are clean.
+      expect(groups).toHaveLength(4);
       expect(groups[0].key).toBe("workspace");
       expect(groups[0].label).toBe("Workspace");
       expect(groups[0].links.map((l) => l.label)).toEqual([
@@ -68,10 +69,12 @@ describe("navigation registry", () => {
         "Memos",
         "Release Notes",
       ]);
-      expect(groups[1].key).toBe("sales");
-      expect(groups[1].links.map((l) => l.label)).toEqual(["SORS", "Commission"]);
-      expect(groups[2].key).toBe("purchasing");
-      expect(groups[2].links.map((l) => l.label)).toEqual(["Purchase Requests"]);
+      expect(groups[1].key).toBe("operations");
+      expect(groups[1].links.map((l) => l.label)).toEqual(["Facilities"]);
+      expect(groups[2].key).toBe("sales");
+      expect(groups[2].links.map((l) => l.label)).toEqual(["SORS", "Commission"]);
+      expect(groups[3].key).toBe("purchasing");
+      expect(groups[3].links.map((l) => l.label)).toEqual(["Purchase Requests"]);
       expect(groups.find((g) => g.key === "administration")).toBeUndefined();
     });
 
@@ -151,6 +154,7 @@ describe("navigation registry", () => {
       expect(operationsGroup.links.map((l) => l.label)).toEqual([
         "Group Tasks",
         "Task Templates",
+        "Facilities",
       ]);
 
       const approvalsGroup = groups.find((g) => g.key === "approvals");
