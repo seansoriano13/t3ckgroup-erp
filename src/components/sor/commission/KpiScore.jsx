@@ -5,6 +5,7 @@ import { kpiScoreService } from "../../../services/kpiScoreService";
 import { usePaging } from "../../../hooks/usePaging";
 import StatusBadge from "../../StatusBadge";
 import { Button } from "../../ui/button";
+import QueryError from "../../ui/QueryError";
 import ReportFigure from "../../ui/ReportFigure";
 import { SelectField } from "../../ui/SelectField";
 import Spinner from "../../ui/Spinner";
@@ -86,7 +87,7 @@ export default function KpiScore({ employeeId = null, initialCycle = null, listL
   const [picked, setPicked] = useState(null);
   const cycle = picked && picked.over === linked ? picked.cycle : (linked ?? initialCycle);
   const setCycle = (next) => setPicked({ over: linked, cycle: next });
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ["commissionKpi", employeeId, cycle],
     queryFn: () => kpiScoreService.getScore(employeeId, cycle),
     placeholderData: keepPreviousData,
@@ -121,7 +122,7 @@ export default function KpiScore({ employeeId = null, initialCycle = null, listL
         </div>
       </div>
       {error ? (
-        <p className="text-sm text-amber-11">{error.message}</p>
+        <QueryError title={`Couldn't load ${employeeId ? "this" : "your"} KPI Score`} onRetry={refetch} />
       ) : !data ? (
         <Spinner />
       ) : (

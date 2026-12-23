@@ -54,21 +54,25 @@ export function nextLine(data) {
  * whose amount this viewer may see (`outcome.people`, absent for HR).
  */
 export function outcomeLines(data, viewerId) {
-  const { state, startsOn, percent, release, people } = data.outcome;
+  const { state, startsOn, percent, release, people, earlierCycle } = data.outcome;
   const rate = `${levelLabel(data.decision.level)} rate of ${data.department}`;
   const named = data.people[0].employee;
   const share = data.wholeDepartment ? `every ${data.department} share` : named.id === viewerId ? "your share" : `the share of ${named.name}`;
   const who = (p) => (p.employee.id === viewerId ? "You" : p.employee.name);
+  const them = data.wholeDepartment ? "each person" : named.id === viewerId ? "you" : "them";
+  // The SOR's own release is for a cycle from before cuts start, so it takes nothing (#1898).
+  const noCuts = earlierCycle && `its Commission Cycle started before ${formatContractDate(startsOn)}, the day cuts start`;
 
   if (state === "before_start") return { text: `No amount: it happened before ${formatContractDate(startsOn)}, the day cuts start.`, lines: [] };
   if (state === "paid_outside") return { text: "No amount: this SOR was paid outside the app.", lines: [] };
+  if (state === "before_cycle") return { text: `Nothing is taken on the ${releaseName(release)} release: ${noCuts}. The cut comes from the next release with cuts that pays ${them}. Without one, nothing is taken.`, lines: [] };
   if (state === "no_rate") return { text: `No amount yet: the ${rate} is not typed. A Super Admin types it on the Formula tab.`, lines: [] };
   if (state === "after_payment") {
     const paid = `This SOR was already paid on the ${releaseName(release)} release`;
     if (people?.length === 0) return { text: `${paid}, which paid ${data.wholeDepartment ? "this department" : named.id === viewerId ? "you" : "them"} nothing for it. Nothing is taken.`, lines: [] };
     if (percent === 0 && !people?.some((p) => p.release)) return { text: `No amount: the ${rate} is 0%.`, lines: [] };
     return {
-      text: `${paid}. The cut comes from the next release that pays ${data.wholeDepartment ? "each person" : named.id === viewerId ? "you" : "them"}. Without one, nothing is taken.`,
+      text: `${paid}${noCuts ? `, which takes no cuts: ${noCuts}` : ""}. The cut comes from the next release ${noCuts ? "with cuts " : ""}that pays ${them}. Without one, nothing is taken.`,
       lines: (people ?? []).map((p) => {
         if (!p.release) return `${who(p)}: ${p.amount == null ? "not known yet" : `${formatPHP(p.amount)} to be taken`}`;
         const dropped = p.amount - p.taken;

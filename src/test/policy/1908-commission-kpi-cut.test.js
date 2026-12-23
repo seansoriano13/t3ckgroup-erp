@@ -14,7 +14,8 @@ import { serviceClient, sql } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 import { approveWholeRelease, clearFinalApproval, finalYes, ok, setFinalApprovers, useCommissionSetup } from "./support/commission.js"
 import { purgeEngine } from "./support/approvalContract.js"
-import { bandsFromRows } from "../../components/sor/commission/kpiView.js"
+import { bandsFromRows } from "../../components/sor/commission/bandRows.js"
+import { KPI_TABLE } from "../../components/sor/commission/kpiView.js"
 
 const svc = () => serviceClient()
 const CYCLE = "2026-04-01"
@@ -90,11 +91,12 @@ const nameOf = async (key) => (await run("select name from public.employees wher
 const refusal = async (releaseId, key = FIRST) => (await finalYes(key, releaseId)).error
 const cents = (n) => Math.round(n * 100)
 const total = (list, of) => list.reduce((sum, x) => sum + of(x), 0)
-/** The sum rules, to the centavo: share - cuts = paid for each person, and released + kept + not assigned = the pool. */
+/** The sum rules, to the centavo: share - cuts = paid for each person, and released + kept + not assigned + rounding = the pool. */
 const expectAddsUp = (line) => {
     for (const p of line.people) expect(cents(p.amount) - total(p.cuts, (c) => cents(c.amount)), p.employee.name).toBe(cents(p.releaseAmount))
     expect(cents(line.releaseAmount)).toBe(total(line.people, (p) => cents(p.releaseAmount)))
-    expect(cents(line.releaseAmount) + cents(line.keptByCompany) + cents(line.unassignedAmount)).toBe(cents(line.commissionPool))
+    expect(cents(line.releaseAmount) + cents(line.keptByCompany) + cents(line.unassignedAmount) + cents(line.rounding)).toBe(cents(line.commissionPool))
+    expect(line.keptByCompany).toBeGreaterThanOrEqual(0)
 }
 
 const clear = async () => {
@@ -184,7 +186,7 @@ describe("the KPI table", () => {
 
     it("takes what the form on the Formula tab sends, which leaves no gap", async () => {
         for (const rows of [[["100", "90"]], [["1", "90"]], [["90", "100"], ["89", "62.5"], ["7", "0"]]]) {
-            const { bands } = bandsFromRows(rows.map(([from, keep]) => ({ from, keep })))
+            const { bands } = bandsFromRows([...rows.map(([from, value]) => ({ from, value })), { from: "0", value: "" }], KPI_TABLE)
             await done(setBands(bands))
             expect(await run("select from_score as from, to_score as to, keep_percent::float as keep from public.commission_kpi_bands order by 1 desc")).toEqual(bands)
         }
@@ -663,7 +665,8 @@ describe("a first yes covers only the cuts it was given for", () => {
         ["the KPI table", () => setBands(BANDS.map((b) => (b.from === 60 ? { ...b, keep: 70 } : b))), "The KPI table changed.", "superAdmin"],
         ["a score", () => score("dealOwner", 66), /^The KPI Score of .* changed\.$/, FIRST],
         ["the day cuts start", () => call("superAdmin", "commission_set_cut_start", { p_day: "2026-04-02" }), "The day cuts start changed.", "superAdmin"],
-        ["what someone keeps", () => propose(SECOND, "technical", 60), /^What .* keeps for their KPI Score changed\.$/, SECOND],
+        // Told only once it is agreed again: until then the release waits for that.
+        ["what someone keeps", async () => (await done(propose(SECOND, "technical", 60)), agree(FIRST, "technical", 60)), /^What .* keeps for their KPI Score changed\.$/, SECOND],
     ])("so a change of %s clears it, with the reason, and both are asked again", async (_what, change, says, by) => {
         await scores({ dealOwner: 65, technical: 10 })
         await done(propose(FIRST, "technical", 30))
@@ -720,6 +723,126 @@ describe("a first yes covers only the cuts it was given for", () => {
             await run("update public.employees set employment_status = 'Regular' where id = $1", [ids.technical])
         }
         await done(finalYes(FIRST, releaseId, { fingerprint: now }))
+    })
+})
+
+describe("the Final Approvers are told once the Draft waits for nothing but them (#1898)", () => {
+    const told = async (releaseId) => {
+        const rows = await run("select recipient_id, title from public.notifications where type = 'COMMISSION_RELEASE_APPROVAL_NEEDED' and reference_id = $1", [releaseId])
+        for (const r of rows) expect(r.title).toBe("A Commission Release needs your approval")
+        return rows.map((r) => (r.recipient_id === ids[FIRST] ? FIRST : SECOND)).sort()
+    }
+    const BOTH = [FIRST, SECOND].sort()
+    const daily = () => run("select public.commission_kpi_daily()")
+
+    it("not when the last line is approved, but when the last score is typed, once", async () => {
+        await scores({ technical: null, outsider: null })
+        const { releaseId } = await ready({ sors: [{}, {}] })
+        expect(await told(releaseId)).toEqual([])
+        await done(score("outsider", 90))
+        expect(await told(releaseId)).toEqual([])
+        await done(score("technical", 90))
+        expect(await told(releaseId)).toEqual(BOTH)
+        // Nothing more for what leaves it ready.
+        await done(score("technical", 95))
+        await daily()
+        expect(await told(releaseId)).toEqual(BOTH)
+    })
+
+    it("when the last line is approved, where nothing else is open: once for many lines", async () => {
+        await scores()
+        const { releaseId } = await ready({ sors: [{}, {}, {}] })
+        expect(await told(releaseId)).toEqual(BOTH)
+    })
+
+    it("when a question is answered, or the days to ask one are over", async () => {
+        await today("2026-10-05")
+        await scores()
+        const { releaseId } = await ready()
+        await done(call("technical", "commission_question_kpi_score", { p_cycle: CYCLE, p_note: "Is this right?" }))
+        await today(EIGHTH)
+        await daily()
+        expect(await told(releaseId)).toEqual([])
+        await done(call(FIRST, "commission_answer_kpi_question", { p_employee_id: ids.technical, p_cycle: CYCLE, p_answer: "Yes" }))
+        expect(await told(releaseId)).toEqual(BOTH)
+
+        await clear()
+        await done(setBands(BANDS))
+        await today("2026-10-05")
+        await scores()
+        const next = await ready()
+        await today(SEVENTH)
+        await daily()
+        expect(await told(next.releaseId)).toEqual([])
+        await today(EIGHTH)
+        await daily()
+        expect(await told(next.releaseId)).toEqual(BOTH)
+    })
+
+    it("when what someone keeps is agreed, and again after it was open once more, but not whoever's yes stands", async () => {
+        await scores({ technical: 10 })
+        const { releaseId } = await ready()
+        await done(propose(FIRST, "technical", 30))
+        expect(await told(releaseId)).toEqual([])
+        await done(agree(SECOND, "technical", 30))
+        expect(await told(releaseId)).toEqual(BOTH)
+        await run("delete from public.notifications where type like 'COMMISSION%'")
+        await done(propose(SECOND, "technical", 60))
+        expect(await told(releaseId)).toEqual([])
+        await done(agree(FIRST, "technical", 60))
+        expect(await told(releaseId)).toEqual(BOTH)
+    })
+
+    it("when the table or the worth of a grade is typed", async () => {
+        await scores()
+        await run("delete from public.commission_kpi_bands")
+        const { releaseId } = await ready()
+        expect(await told(releaseId)).toEqual([])
+        await done(setBands(BANDS))
+        expect(await told(releaseId)).toEqual(BOTH)
+        await run("delete from public.commission_releases")
+
+        for (let i = 0; i < 5; i++) {
+            tasks.push((await ok(svc().from("tasks").insert({ logged_by: ids.technical, task_description: `${MARKER} cut`, project_title: `${MARKER} cut`, end_at: "2026-06-10T12:00:00+08:00", grade: 5, status: "COMPLETED" }).select("id").single(), "task")).id)
+        }
+        await run("delete from public.commission_kpi_records where employee_id = $1", [ids.technical])
+        await run("delete from public.commission_grade_points")
+        const next = await newRelease()
+        for (const { id } of await linesOf(next)) await approveLine(id)
+        expect(await told(next)).toEqual([])
+        await done(call("superAdmin", "commission_set_grade_points", { p_points: POINTS }))
+        expect(await told(next)).toEqual(BOTH)
+    })
+})
+
+describe("the centavo of rounding (#1898)", () => {
+    it("is on its own, and what the company kept is never below zero", async () => {
+        await scores({ dealOwner: 90, head: 90, technical: 90, outsider: 90 })
+        // One department, whose two shares end in half a centavo each: rounded they are a centavo more than the pool.
+        await run("update public.commission_departments set allocation_percent = case when key = 'operations' then 100 else 0 end")
+        await run("update public.commission_positions set allocation_percent = 50")
+        try {
+            const { releaseId } = await ready({ sors: [{ expected_value: 1000 }, { expected_value: 1000.04 }, { expected_value: 1000.7 }, { expected_value: 1001.2 }] })
+            const release = await shown(releaseId)
+            release.lines.forEach(expectAddsUp)
+            const off = release.lines.filter((l) => l.rounding !== 0)
+            expect(off.length).toBeGreaterThan(0)
+            for (const line of off) {
+                expect(Math.abs(line.rounding)).toBe(0.01)
+                expect(line).toMatchObject({ keptByCompany: 0, unassignedAmount: 0 })
+            }
+            expect(cents(release.totals.rounding)).toBe(total(release.lines, (l) => cents(l.rounding)))
+            expect(release.totals.keptByCompany).toBe(0)
+            await approveWholeRelease(releaseId)
+            const fixed = await shown(releaseId)
+            expect(fixed.totals).toEqual(release.totals)
+            fixed.lines.forEach(expectAddsUp)
+        } finally {
+            for (const [key, percent] of [["sales", 50], ["operations", 25], ["administration", 15], ["human_resources", 5], ["finance_accounting", 5]]) {
+                await run("update public.commission_departments set allocation_percent = $2 where key = $1", [key, percent])
+            }
+            await run("update public.commission_positions set allocation_percent = case name when 'Rigger' then 70 else 30 end")
+        }
     })
 })
 

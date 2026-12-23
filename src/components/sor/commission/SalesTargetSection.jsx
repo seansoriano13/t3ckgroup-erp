@@ -1,15 +1,17 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { Pencil, Plus, X } from "lucide-react";
+import { Pencil } from "lucide-react";
 import { salesTargetService } from "../../../services/salesTargetService";
 import { formatPHP } from "../../../constants/sor";
 import { Button } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import { Input } from "../../ui/input";
+import QueryError from "../../ui/QueryError";
+import BandsEditor from "./BandsEditor";
 import { Meter, UsageRow, UsageSection } from "./parts";
 import { refreshCommission } from "./refreshCommission";
-import { bandsFromRows, rowEnd, rowsFromBands } from "./salesTargetView";
+import { DEDUCTION_TABLE } from "./salesTargetView";
 import { useSalesTarget } from "./useSalesTarget";
 
 function TypeTarget({ row, onClose }) {
@@ -66,80 +68,11 @@ function Targets({ targets, canEdit }) {
   );
 }
 
-/**
- * The rows, highest first. Only the first percent of a row is typed: it ends just below the row above, and the last
- * row starts at 0, so there is never a gap or an overlap.
- */
-function EditBands({ bands, onDone }) {
-  const queryClient = useQueryClient();
-  const [rows, setRows] = useState(() => rowsFromBands(bands));
-  const { bands: next, problem } = bandsFromRows(rows);
-  const set = (index, key, value) => setRows(rows.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
-  const last = rows.length - 1;
-  const save = useMutation({
-    mutationFn: () => salesTargetService.setBands(next),
-    onSuccess: () => {
-      refreshCommission(queryClient, "salesTarget");
-      toast.success("The deduction table is updated.");
-      onDone();
-    },
-    onError: (err) => toast.error(err.message),
-  });
-  return (
-    <form
-      aria-label="Sales target deduction table"
-      className="space-y-3 px-4 py-3"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (next) save.mutate();
-      }}
-    >
-      <ul className="space-y-2">
-        <li className="text-sm text-muted-foreground">100% and above: nothing is taken off.</li>
-        {rows.map((row, i) => (
-          // Rows are only edited in place, added above the last one or removed.
-          <li key={i === last ? "last" : i} className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
-            <span className="flex items-center gap-2">
-              From
-              {i === last ? (
-                <span className="w-20 px-3 text-right tabular-nums">0</span>
-              ) : (
-                <Input type="number" inputMode="numeric" min={1} max={99} step={1} aria-label={`Row ${i + 1}, first percent`} value={row.from} onChange={(e) => set(i, "from", e.target.value)} containerClassName="w-20" className="h-8 text-right tabular-nums" />
-              )}
-              <span className="w-14 tabular-nums">to {rowEnd(rows, i) === "" ? "" : `${rowEnd(rows, i)}%`}</span>
-            </span>
-            <span className="flex items-center gap-2">
-              takes off
-              <Input type="number" inputMode="decimal" min={0} max={100} step={0.01} aria-label={`Row ${i + 1}, percent taken off`} value={row.take} onChange={(e) => set(i, "take", e.target.value)} containerClassName="w-24" className="h-8 text-right tabular-nums" />
-              %
-            </span>
-            {i < last && (
-              <Button type="button" variant="ghost" size="icon-sm" aria-label={`Remove row ${i + 1}`} onClick={() => setRows(rows.filter((_, at) => at !== i))}>
-                <X />
-              </Button>
-            )}
-          </li>
-        ))}
-      </ul>
-      <Button type="button" variant="outline" size="sm" onClick={() => setRows([...rows.slice(0, last), { from: "", take: "" }, rows[last]])}>
-        <Plus /> Add row
-      </Button>
-      <div className="flex flex-wrap items-center justify-end gap-3">
-        {problem && <span className="min-w-0 text-xs text-muted-foreground">{problem}</span>}
-        <span className="ml-auto flex gap-2">
-          <Button type="button" variant="ghost" size="sm" onClick={onDone}>Cancel</Button>
-          <Button type="submit" size="sm" disabled={!next || save.isPending}>Save</Button>
-        </span>
-      </div>
-    </form>
-  );
-}
-
 /** The yearly sales target and what a miss takes off (#1911). Everyone reads the table, a Super Admin sets both. */
 export default function SalesTargetSection({ canEdit }) {
   const [editing, setEditing] = useState(false);
   const { data: result } = useSalesTarget();
-  const { data: bands, error } = useQuery({ queryKey: ["commissionSalesTargetBands"], queryFn: () => salesTargetService.getBands() });
+  const { data: bands, error, refetch } = useQuery({ queryKey: ["commissionSalesTargetBands"], queryFn: () => salesTargetService.getBands() });
 
   return (
     <>
@@ -154,9 +87,9 @@ export default function SalesTargetSection({ canEdit }) {
         )}
       >
         {editing ? (
-          <EditBands bands={bands} onDone={() => setEditing(false)} />
+          <BandsEditor table={DEDUCTION_TABLE} title="Sales target deduction table" bands={bands} save={salesTargetService.setBands} change="salesTarget" saved="The deduction table is updated." onDone={() => setEditing(false)} />
         ) : error ? (
-          <p className="px-4 py-3 text-sm text-amber-11">Couldn&apos;t load the deduction table.</p>
+          <QueryError title="Couldn't load the deduction table" onRetry={refetch} className="m-3" />
         ) : bands?.length === 0 ? (
           <p className="px-4 py-3 text-sm text-muted-foreground">
             The deduction table is not typed yet. A May release that needs it can&apos;t be approved. {canEdit ? "Type it with Edit." : "A Super Admin types it here."}

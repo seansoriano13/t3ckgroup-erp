@@ -51,7 +51,7 @@ function Box({ piece, tabbable, fill, x, y, width, height, radius = 0 }) {
   );
 }
 
-/** The name and figure of a piece, as much as fits in it. */
+/** The name and figure of a piece, as much as fits in it: a box as tall as a line is never left without a word. */
 function Words({ piece, x, y, width, height, ink, halo, big }) {
   if (height < 16) return null;
   const style = { fill: ink, pointerEvents: "none", ...(halo && { paintOrder: "stroke", stroke: halo, strokeWidth: 4, strokeLinejoin: "round" }) };
@@ -70,7 +70,7 @@ function Words({ piece, x, y, width, height, ink, halo, big }) {
   }
   // One line: the longest pair that fits, else the name alone.
   const pair = piece.names.flatMap((n) => piece.figures.map((f) => [n, f])).find(([n, f]) => fitting([`${n}  ${f}`], room, 13));
-  const [name, figure] = pair ?? [fitting(piece.names, room, 13)];
+  const [name, figure] = pair ?? [fitting([...piece.names, ...piece.figures], room, 13)];
   return (
     <g style={style} aria-hidden fontSize={13}>
       {name && <text x={x + 10} y={y + height / 2 + 4.5} fontWeight={700}>{name}</text>}

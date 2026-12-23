@@ -6,6 +6,7 @@ import { kpiScoreService } from "../../../services/kpiScoreService";
 import { isPercentInRange } from "../../../utils/commission";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
+import QueryError from "../../ui/QueryError";
 import { GRADES } from "./kpiView";
 import { Meter, UsageRow, UsageSection } from "./parts";
 import { refreshCommission } from "./refreshCommission";
@@ -64,7 +65,7 @@ function EditForm({ saved, onDone }) {
 /** What each grade is worth in a KPI Score (#1906). Everyone reads it, a Super Admin sets it. Empty until they do. */
 export default function GradePointsSection({ canEdit }) {
   const [editing, setEditing] = useState(false);
-  const { data: points, error } = useQuery({ queryKey: ["commissionGradePoints"], queryFn: () => kpiScoreService.getGradePoints() });
+  const { data: points, error, refetch } = useQuery({ queryKey: ["commissionGradePoints"], queryFn: () => kpiScoreService.getGradePoints() });
   const saved = Object.fromEntries((points ?? []).map((p) => [p.grade, p.points]));
 
   return (
@@ -80,7 +81,7 @@ export default function GradePointsSection({ canEdit }) {
       {editing ? (
         <EditForm saved={saved} onDone={() => setEditing(false)} />
       ) : error ? (
-        <p className="px-4 py-3 text-sm text-amber-11">Couldn&apos;t load what each grade is worth.</p>
+        <QueryError title="Couldn't load what each grade is worth" onRetry={refetch} className="m-3" />
       ) : points?.length === 0 ? (
         <p className="px-4 py-3 text-sm text-muted-foreground">
           The grade values are not set yet, so there are no scores. {canEdit ? "Type them with Edit." : "A Super Admin types them here."}

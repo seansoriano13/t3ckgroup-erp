@@ -61,11 +61,16 @@ $$;
 -- ---------------------------------------------------------------------------
 -- The release's Approval: open while no line waits, and a yes that covers only what was seen
 -- ---------------------------------------------------------------------------
+-- Every action of #1898, as in 20270130100000.
 alter table public.commission_release_events drop constraint if exists commission_release_events_action_check;
 alter table public.commission_release_events add constraint commission_release_events_action_check
-  check (action in ('created', 'joined', 'left', 'adjustment_set', 'adjustment_removed', 'adjustment_carried', 'held_back',
-                    'paid_outside', 'approved', 'approval_cleared', 'release_approved', 'released',
-                    'cutoff_changed', 'final_approved', 'final_approval_cleared'));
+  check (action in ('created', 'joined', 'left', 'adjustment_set', 'adjustment_removed', 'adjustment_carried', 'held_back', 'paid_outside',
+                    'approved', 'approval_cleared', 'release_approved', 'released', 'cutoff_changed', 'final_approved', 'final_approval_cleared',
+                    'negligence_taken'));
+
+alter table public.commission_releases add column if not exists asked_at timestamptz;
+comment on column public.commission_releases.asked_at is
+  'When the Commission Final Approvers were told this Draft waits for them (#1901). Null while something else has to happen first, so they are told once each time it becomes ready.';
 
 insert into public.approval_types (key, module, label, no_blocks, can_change, notify_base, blocks_editable, anyone_takes_back)
 values ('commission_release', 'commission', 'Commission Release', false, true, 'COMMISSION_RELEASE_APPROVAL', false, false)
@@ -94,7 +99,7 @@ stable
 set search_path = public
 as $$
   select to_jsonb(p_release) - array['status', 'created_by', 'created_at', 'approved_by', 'approved_at',
-                                     'released_by', 'released_at', 'released_on', 'reference_no', 'proof_url'];
+                                     'released_by', 'released_at', 'released_on', 'reference_no', 'proof_url', 'asked_at'];
 $$;
 
 -- What a yes covers. An approved line's figures are a fixed copy, so when it was approved stands for them.
@@ -180,8 +185,72 @@ begin
 end;
 $$;
 
--- After any change to a Draft: the approval given before it is cleared, and once no line waits the Final
--- Approvers are asked (again). Not wrapped in an error trap: a yes must never outlive what it covered.
+-- Whether a Draft waits for nothing but the Final Approvers. #1908 replaces it: the scores, cases and settings its
+-- cuts need count too. So it is made here only while there is none.
+do $do$
+begin
+  if to_regprocedure('public._commission_release_is_ready(uuid)') is null then
+    create function public._commission_release_is_ready(p_release_id uuid)
+    returns boolean
+    language sql
+    security definer
+    stable
+    set search_path = public
+    as $$
+      select public._commission_release_waiting(p_release_id) = 0
+         and coalesce((public._approval_commission_release_card(p_release_id)->>'listable')::boolean, false);
+    $$;
+  end if;
+end;
+$do$;
+
+-- Tells these Final Approvers that the release waits for them, but not one whose yes stands.
+create or replace function public._commission_release_tell(p_release_id uuid, p_people uuid[], p_sender uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select x, p_sender, 'COMMISSION_RELEASE_APPROVAL_NEEDED', 'A Commission Release needs your approval',
+         public._approval_commission_release_card(p_release_id)->>'summary', p_release_id::text
+    from unnest(p_people) x
+   where x is not null and x is distinct from p_sender and public._commission_release_final_yes(p_release_id, x) is null;
+end;
+$$;
+
+-- The last call of whatever can make the Draft ready for its final approval, or stop it being ready: the Final
+-- Approvers are told once each time it becomes ready. The caller took _commission_lock_releases first.
+create or replace function public._commission_release_ask()
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_release commission_releases;
+  v_ready boolean;
+begin
+  -- No caller check by design: EXECUTE is revoked below (caller = other definers).
+  select * into v_release from commission_releases where status = 'draft' for no key update;
+  if not found then
+    return;
+  end if;
+  v_ready := public._commission_release_is_ready(v_release.id);
+  if v_ready = (v_release.asked_at is not null) then
+    return;
+  end if;
+  update commission_releases set asked_at = case when v_ready then now() end where id = v_release.id;
+  if v_ready then
+    perform public._commission_release_tell(v_release.id, array[public._commission_final_approver(1), public._commission_final_approver(2)], null);
+  end if;
+end;
+$$;
+
+-- After any change to a Draft: the approval given before it is cleared, and the release waits again or not. The
+-- caller asks the Final Approvers after it. Not wrapped in an error trap: a yes must never outlive what it covered.
 create or replace function public._approval_commission_release_changed(p_release_id uuid, p_reason text)
 returns void
 language plpgsql
@@ -206,9 +275,9 @@ begin
   v_state := public._approval_commission_release_describe(p_release_id)->>'state';
   update approvals set state = v_state, closed_at = case when v_state = 'cancelled' then now() end
    where id = v_id and state is distinct from v_state;
-  if v_state = 'waiting' and (v_cleared or v_approval.state is distinct from 'waiting')
-     and (public._approval_commission_release_card(p_release_id)->>'listable')::boolean then
-    perform public._approval_notify_needed(v_id);
+  -- What they approved is gone, so they are asked again.
+  if v_cleared then
+    update commission_releases set asked_at = null where id = p_release_id;
   end if;
 end;
 $$;
@@ -231,6 +300,7 @@ begin
       return null;
     end if;
     perform public._approval_commission_release_changed(new.id, 'The dates of the release changed.');
+    perform public._commission_release_ask();
     return null;
   end if;
 
@@ -247,6 +317,11 @@ begin
   perform public._approval_commission_release_changed(v_release,
     coalesce((select coalesce(o.sor_code, 'SOR-' || o.serial_no) from sales_opportunities o where o.id = v_sor), 'An SOR')
       || ' changed on this release.');
+  -- One answer to many lines comes here once per line, after all of them: one look is enough.
+  if coalesce(current_setting('commission.release_asked', true), '') <> txid_current()::text then
+    perform set_config('commission.release_asked', txid_current()::text, true);
+    perform public._commission_release_ask();
+  end if;
   return null;
 end;
 $$;
@@ -493,11 +568,9 @@ begin
   select r.id into v_draft from commission_releases r where r.status = 'draft';
   if v_draft is not null then
     perform public._commission_release_clear_final(v_draft, 'No longer a Commission Final Approver.', array_remove(v_new, null));
-    insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
-    select x, p_actor, 'COMMISSION_RELEASE_APPROVAL_NEEDED', 'A Commission Release needs your approval', c.card->>'summary', v_draft::text
-      from unnest(v_added) x
-      cross join lateral (select public._approval_commission_release_card(v_draft) as card) c
-     where x <> p_actor and (c.card->>'listable')::boolean and public._commission_release_waiting(v_draft) = 0;
+    if public._commission_release_is_ready(v_draft) then
+      perform public._commission_release_tell(v_draft, v_added, p_actor);
+    end if;
   end if;
 
   return jsonb_build_object('list_key', 'commission_final_approvers', 'added', to_jsonb(v_added), 'removed', to_jsonb(v_removed));
@@ -535,6 +608,8 @@ as $$
     'canAnswer', p_release.status = 'draft' and public._commission_release_waiting(p_release.id) = 0
                  and (select count(id) = 2 and coalesce(bool_or(id = p_viewer and at is null), false) from person),
     'canTakeBack', p_release.status = 'draft' and coalesce((select bool_or(id = p_viewer and at is not null) from person), false),
+    -- Approved now, it still misses what is collected until its cut-off: said on the card, never a reason to refuse.
+    'beforeCutoff', p_release.status = 'draft' and p_release.collection_cutoff >= (now() at time zone 'Asia/Manila')::date,
     'history', (select coalesce(jsonb_agg(jsonb_build_object(
                          'action', v.action, 'detail', v.detail, 'reason', v.reason, 'at', v.created_at,
                          'by', case when b.id is not null then jsonb_build_object('id', b.id, 'name', b.name) end) order by v.created_at), '[]'::jsonb)
@@ -1584,6 +1659,9 @@ revoke execute on function
   public._commission_release_terms(public.commission_releases),
   public._commission_release_fingerprint(public.commission_releases),
   public._commission_release_clear_final(uuid, text, uuid[]),
+  public._commission_release_is_ready(uuid),
+  public._commission_release_tell(uuid, uuid[], uuid),
+  public._commission_release_ask(),
   public._commission_release_draft_changed(),
   public._commission_release_final_yes(uuid, uuid),
   public._commission_release_finalise(uuid, uuid),
@@ -1606,5 +1684,8 @@ begin
      from public.commission_releases r
     where r.status = 'draft'
       and not exists (select 1 from public.approvals a where a.type_key = 'commission_release' and a.record_id = r.id);
+  if found then
+    perform public._commission_release_ask();
+  end if;
 end;
 $$;

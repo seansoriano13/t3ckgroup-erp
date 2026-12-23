@@ -2,8 +2,9 @@
  * A decided Negligence Case lowers the share on that SOR, or the next release once it was paid (#1910, spec #1898).
  * 20270130210000_1910_negligence_cut.sql
  *
- * Three releases, in the order they are approved: May 2026, November 2026 and the 2026 catch-up. The day cuts start
- * is 2 April 2026, so none of them has KPI cuts (their cycles start before it) and a fault counts from that day on.
+ * Three releases, in the order they are approved: May 2026, November 2026 and May 2027. The day cuts start is the
+ * first day of the first one's cycle, so all three have cuts. Everyone has a KPI Score that takes nothing off, the sales
+ * target is reached, and the day of the KPI rules is after the third cycle.
  * Every percentage here is made up. dealOwner owns every SOR (80% of Sales) and head is its Sales Director (20%).
  * In Operations, technical is the Rigger (70%) and outsider the Lead and head (30%). ipasSigner decides first,
  * warehouse is the second Final Approver, checkByTwo is on the Commission Management list.
@@ -17,7 +18,9 @@ import { BUCKET, TYPE, upload } from "./support/negligence.js"
 import { purgeEngine } from "./support/approvalContract.js"
 
 const svc = () => serviceClient()
-const START = "2026-04-02"
+const START = "2025-10-01"
+const BEFORE = "2025-09-30"
+const CYCLES = [START, "2026-04-01", "2026-10-01"]
 const FAULT = "2026-05-20"
 const TICKS = ["full_collection", "finance_validation", "project_completion", "hr_clearance"]
 const RATES = { operations: { minor: 5, moderate: 12.5, major: 33.33, critical: 100 }, sales: { minor: 10, moderate: 20, major: 40, critical: 90 } }
@@ -26,11 +29,13 @@ const [FIRST, SECOND] = ["ipasSigner", "warehouse"]
 const RELEASES = {
     may: { year: 2026, contract: "2026-02-10", collected: "2026-04-10" },
     november: { year: 2026, contract: "2026-05-11", collected: "2026-06-05" },
-    catch_up: { year: 2026, contract: "2026-10-05", collected: "2026-11-20" },
+    third: { kind: "may", year: 2027, contract: "2026-10-05", collected: "2026-11-20" },
 }
 
 let restore
 let realStart
+let realToday
+let realCycles
 const departments = {}
 const positions = {}
 const made = []
@@ -64,7 +69,7 @@ const adjust = (lineId, person, percent) =>
 async function ready({ release = "may", sors = [{}], adjusted = {} } = {}) {
     const opportunities = []
     for (const values of sors) opportunities.push(await readySor(values, release))
-    const releaseId = await done(call("superAdmin", "commission_create_release", { p_kind: release, p_year: RELEASES[release].year }))
+    const releaseId = await done(call("superAdmin", "commission_create_release", { p_kind: RELEASES[release].kind ?? release, p_year: RELEASES[release].year }))
     for (const { id } of await linesOf(releaseId)) {
         for (const [person, percent] of Object.entries(adjusted)) await adjust(id, person, percent)
         await approveLine(id)
@@ -119,23 +124,32 @@ const cents = (n) => Math.round(n * 100)
 const total = (list, of) => list.reduce((sum, x) => sum + of(x), 0)
 /** What is left of an amount after these percentages, one after another, to the centavo. */
 const after = (amount, ...percents) => Math.round(percents.reduce((left, p) => (left * (100 - p)) / 100, amount) * 100 + 1e-7) / 100
-/** share - cuts = paid for each person; released + kept + not assigned = the pool, on each line and over the release. */
+/** share - cuts = paid for each person; released + kept + not assigned + rounding = the pool, on each line and over the release. */
 const expectAddsUp = (release) => {
     const lines = release.lines.filter((l) => l.status === "in_release")
     for (const line of lines) {
         for (const p of line.people) expect(cents(p.amount) - total(p.cuts, (c) => cents(c.amount)), p.employee.name).toBe(cents(p.releaseAmount))
-        expect(cents(line.releaseAmount) + cents(line.keptByCompany) + cents(line.unassignedAmount)).toBe(cents(line.commissionPool))
+        expect(cents(line.releaseAmount) + cents(line.keptByCompany) + cents(line.unassignedAmount) + cents(line.rounding)).toBe(cents(line.commissionPool))
     }
-    const { released, keptByCompany, notAssigned } = release.totals
-    expect(cents(released) + cents(keptByCompany) + cents(notAssigned)).toBe(total(lines, (l) => cents(l.commissionPool)))
+    const { released, keptByCompany, notAssigned, rounding } = release.totals
+    expect(cents(released) + cents(keptByCompany) + cents(notAssigned) + cents(rounding)).toBe(total(lines, (l) => cents(l.commissionPool)))
     expect(cents(released)).toBe(total(lines, (l) => cents(l.releaseAmount)) - total(release.charges, (c) => cents(c.taken)))
+}
+
+/** A score for everyone in every cycle, on a table that takes nothing off for it. */
+const scored = async () => {
+    await run("insert into public.commission_kpi_bands (from_score, to_score, keep_percent) values (0, 49, null), (50, 100, 100)")
+    await run(`insert into public.commission_kpi_records (employee_id, cycle_start, decided_score, decided_as, decided_reason, decided_at, fixed_at, facts)
+               select e, c, 90, 'typed', 'Made up', now(), now(), '{}' from unnest($1::uuid[]) e, unnest($2::date[]) c`, [Object.values(ids), CYCLES])
+    // May 2027 is for a target year: one that is reached.
+    await run("insert into public.commission_sales_targets (year_start, target) values ('2026-04-01', 1)")
 }
 
 const clear = async () => {
     await run("delete from public.commission_negligence_cases")
     await run("delete from public.commission_releases")
     await run("delete from public.commission_release_conditions")
-    for (const table of ["commission_negligence_rates", "commission_change_log"]) await run(`delete from public.${table}`)
+    for (const table of ["commission_negligence_rates", "commission_change_log", "commission_kpi_events", "commission_kpi_records", "commission_kpi_bands", "commission_sales_targets"]) await run(`delete from public.${table}`)
     await run("delete from public.notifications where type like 'NEGLIGENCE%' or type like 'COMMISSION%'")
     await purgeEngine(TYPE)
     if (made.length) await svc().from("sales_opportunities").delete().in("id", made.splice(0))
@@ -145,6 +159,10 @@ beforeAll(async () => {
     await ensureCastLoaded()
     restore = await useCommissionSetup()
     realStart = (await run("select starts_on::text as d from public.commission_cut_start"))[0].d
+    realToday = (await run("select pg_get_functiondef('public._commission_kpi_today'::regproc) as f"))[0].f
+    realCycles = await run("select cycle_start::text, told_at from public.commission_kpi_cycles")
+    await run("create or replace function public._commission_kpi_today() returns date language sql stable set search_path = public as $$ select '2027-04-20'::date $$")
+    await run("insert into public.commission_kpi_cycles (cycle_start) values ($1) on conflict do nothing", [START])
     await run("delete from public.commission_position_holders")
     for (const d of await ok(svc().from("commission_departments").select("id, key"), "departments")) departments[d.key] = d.id
     for (const [name, percent, holder] of [["Rigger", 70, "technical"], ["Operations Lead", 30, "outsider"]]) {
@@ -159,12 +177,16 @@ beforeEach(async () => {
     await clear()
     await setFinalApprovers(FIRST, SECOND)
     await startOn(START)
+    await scored()
     for (const [department, rates] of Object.entries(RATES)) await done(setRates(department, rates))
 })
 afterAll(async () => {
     await clear()
     if (files.length) await svc().storage.from(BUCKET).remove(files)
     await startOn(realStart)
+    await run(realToday)
+    await run("delete from public.commission_kpi_cycles")
+    for (const c of realCycles) await run("insert into public.commission_kpi_cycles (cycle_start, told_at) values ($1, $2)", [c.cycle_start, c.told_at])
     await run("delete from public.commission_position_holders")
     await svc().from("ipas_signer_lists").delete().eq("list_key", "commission_management")
     await restore()
@@ -289,36 +311,21 @@ describe("before the SOR is paid", () => {
     })
 
     it("comes after the KPI cut and before a typed Commission Adjustment", async () => {
-        const realToday = (await run("select pg_get_functiondef('public._commission_kpi_today'::regproc) as f"))[0].f
-        const cycles = await run("select cycle_start::text, told_at from public.commission_kpi_cycles")
-        try {
-            await run("create or replace function public._commission_kpi_today() returns date language sql stable set search_path = public as $$ select '2026-10-20'::date $$")
-            await run("insert into public.commission_kpi_cycles (cycle_start) values ('2026-04-01') on conflict do nothing")
-            await startOn("2026-04-01")
-            await done(call("superAdmin", "commission_set_kpi_bands", { p_bands: [{ from: 50, to: 100, keep: 80 }, { from: 0, to: 49, keep: null }] }))
-            await done(call("superAdmin", "commission_set_grade_points", { p_points: [1, 2, 3, 4, 5].map((grade) => ({ grade, points: grade * 20 })) }))
-            for (const key of ["dealOwner", "head", "technical", "outsider"]) await done(call(FIRST, "commission_set_kpi_score", { p_employee_id: ids[key], p_cycle: "2026-04-01", p_score: 60, p_reason: "Made up" }))
-            const { releaseId, sorId } = await ready({ release: "november", adjusted: { technical: 50 } })
-            await decided(sorId, { level: "moderate" })
-            const release = await shown(releaseId)
-            const technical = personOn(release.lines[0], "technical")
-            expect(technical.cuts.map((c) => [c.key, c.percent])).toEqual([["kpi", 20], ["negligence", 12.5], ["adjustment", 50]])
-            expect(Math.abs(cents(technical.releaseAmount) - cents(technical.amount) * 0.8 * 0.875 * 0.5)).toBeLessThanOrEqual(1)
-            expectAddsUp(release)
-            await approveWholeRelease(releaseId, FIRST, SECOND)
-            expectAddsUp(await shown(releaseId))
-        } finally {
-            await run("delete from public.commission_releases")
-            for (const table of ["commission_kpi_events", "commission_kpi_records", "commission_kpi_bands", "commission_kpi_cycles", "commission_grade_points"]) await run(`delete from public.${table}`)
-            await run("delete from public.notifications where type like 'KPI_SCORE%'")
-            for (const c of cycles) await run("insert into public.commission_kpi_cycles (cycle_start, told_at) values ($1, $2)", [c.cycle_start, c.told_at])
-            await run(realToday)
-        }
+        await done(call("superAdmin", "commission_set_kpi_bands", { p_bands: [{ from: 50, to: 100, keep: 80 }, { from: 0, to: 49, keep: null }] }))
+        const { releaseId, sorId } = await ready({ release: "november", adjusted: { technical: 50 } })
+        await decided(sorId, { level: "moderate" })
+        const release = await shown(releaseId)
+        const technical = personOn(release.lines[0], "technical")
+        expect(technical.cuts.map((c) => [c.key, c.percent])).toEqual([["kpi", 20], ["negligence", 12.5], ["adjustment", 50]])
+        expect(Math.abs(cents(technical.releaseAmount) - cents(technical.amount) * 0.8 * 0.875 * 0.5)).toBeLessThanOrEqual(1)
+        expectAddsUp(release)
+        await approveWholeRelease(releaseId, FIRST, SECOND)
+        expectAddsUp(await shown(releaseId))
     })
 
-    it("counts from the day cuts start by the day of the fault, whatever cycle the release is for", async () => {
+    it("counts a fault from the day cuts start", async () => {
         const { releaseId, sorId } = await ready()
-        const early = await decided(sorId, { happenedOn: "2026-04-01" })
+        const early = await decided(sorId, { happenedOn: BEFORE })
         expect(personOn((await shown(releaseId)).lines[0], "technical").cuts).toEqual([])
         for (const key of ["technical", "hr", "finance"]) expect(await outcome(key, early), key).toEqual({ state: "before_start", startsOn: START })
         await decided(sorId, { happenedOn: START, level: "minor" })
@@ -372,7 +379,7 @@ describe("what holds up the final approval", () => {
         await done(setRates("operations", { minor: 5 }))
         await done(setRates("sales", {}))
         const id = await decided(sorId)
-        await decided(sorId, { happenedOn: "2026-04-01", level: "moderate" }) // counts for nothing, so needs none
+        await decided(sorId, { happenedOn: BEFORE, level: "moderate" }) // counts for nothing, so needs none
         const text = "A Negligence Case needs the Major rate of Operations, which is not typed yet. A Super Admin types it on the Formula tab."
         expect((await shown(releaseId)).open).toEqual([{ kind: "negligence_rate", text }])
         expect((await refusal(releaseId)).message).toContain(text)
@@ -383,6 +390,50 @@ describe("what holds up the final approval", () => {
         expect((await shown(releaseId)).open).toEqual([])
         await approveWholeRelease(releaseId, FIRST, SECOND)
         expect(personOn((await shown(releaseId)).lines[0], "technical").cuts).toEqual([])
+    })
+})
+
+describe("the Final Approvers are told once no case is open (#1898)", () => {
+    const told = async (releaseId) =>
+        (await run("select recipient_id from public.notifications where type = 'COMMISSION_RELEASE_APPROVAL_NEEDED' and reference_id = $1", [releaseId])).map((r) => (r.recipient_id === ids[FIRST] ? FIRST : SECOND)).sort()
+    const BOTH = [FIRST, SECOND].sort()
+    const forget = () => run("delete from public.notifications where type like 'COMMISSION%'")
+
+    it("when it is decided, dismissed or withdrawn, and when its rate is typed", async () => {
+        const { releaseId, sorId } = await ready()
+        expect(await told(releaseId)).toEqual(BOTH)
+        await forget()
+
+        const withdrawn = await file(sorId)
+        expect(await told(releaseId)).toEqual([])
+        await done(call("hr", "commission_withdraw_negligence_case", { p_case_id: withdrawn, p_reason: "Wrong SOR" }))
+        expect(await told(releaseId)).toEqual(BOTH)
+        await forget()
+
+        const [dismissed, critical] = [await file(sorId), await file(sorId, { level: "critical" })]
+        for (const id of [dismissed, critical]) await timeOver(id)
+        await done(answer(FIRST, dismissed, "decide", "declined", "The label was wrong."))
+        await done(answer(FIRST, critical, "decide", "approved", "Yes."))
+        expect(await told(releaseId)).toEqual([])
+        await done(answer(SECOND, critical, "second", "approved", null))
+        expect(await told(releaseId)).toEqual(BOTH)
+        await forget()
+
+        await done(setRates("operations", { critical: 100 }))
+        await decided(sorId, { level: "major" })
+        expect(await told(releaseId)).toEqual([])
+        await done(setRates("operations", { critical: 100, major: 40 }))
+        expect(await told(releaseId)).toEqual(BOTH)
+    })
+
+    it("and not one whose yes still stands", async () => {
+        const { releaseId, sorId } = await ready()
+        await done(finalYes(FIRST, releaseId))
+        await forget()
+        const id = await file(sorId)
+        await timeOver(id)
+        await done(answer(FIRST, id, "decide", "declined", "The label was wrong."))
+        expect(await told(releaseId)).toEqual([SECOND])
     })
 })
 
@@ -430,7 +481,7 @@ describe("after the SOR was paid", () => {
         await done(setRates("operations", { major: 90 }))
         await startOn("2027-04-01")
         expect((await shown(next.releaseId)).charges).toEqual(fixed.charges)
-        const last = await ready({ release: "catch_up" })
+        const last = await ready({ release: "third" })
         expect((await shown(last.releaseId)).charges).toEqual([])
         expect(await run("select detail, actor_id from public.commission_release_events where action = 'negligence_taken'")).toEqual([
             { detail: { caseId: id, employeeId: ids.technical, percent: 33.33, amount: exact, taken: exact }, actor_id: ids[SECOND] },
@@ -461,7 +512,7 @@ describe("after the SOR was paid", () => {
         expect(people).toContain(ids.outsider)
         expect((await call("technical", "commission_confirm_receipt", { p_release_id: next.releaseId, p_received: true })).error?.code).toBe("42501")
         // What was dropped does not come back.
-        const last = await ready({ release: "catch_up", sors: [{ expected_value: 5000000 }] })
+        const last = await ready({ release: "third", sors: [{ expected_value: 5000000 }] })
         expect((await shown(last.releaseId)).charges).toEqual([])
     })
 
@@ -493,7 +544,7 @@ describe("after the SOR was paid", () => {
         expect((await shown(second.releaseId)).charges).toEqual([])
         expectAddsUp(await shown(second.releaseId))
         expect(await pending()).toEqual([{ employee_id: ids.technical, release_id: null }])
-        const third = await paid({ release: "catch_up" })
+        const third = await paid({ release: "third" })
         expect((await shown(third.releaseId)).charges).toMatchObject([{ employee: { id: ids.technical } }])
         expect((await pending())[0].release_id).toBe(third.releaseId)
     })
@@ -517,7 +568,7 @@ describe("after the SOR was paid", () => {
 
     it("counts a fault from the day cuts start, and needs its rate before the release that takes it is approved", async () => {
         const { sorId } = await paid()
-        const early = await decided(sorId, { happenedOn: "2026-04-01" })
+        const early = await decided(sorId, { happenedOn: BEFORE })
         const next = await ready({ release: "november" })
         expect((await shown(next.releaseId)).charges).toEqual([])
         expect(await outcome("technical", early)).toEqual({ state: "before_start", startsOn: START })
@@ -543,8 +594,54 @@ describe("after the SOR was paid", () => {
         expect(await outcome("technical", id)).toEqual({ state: "paid_outside" })
         expect(await pending()).toEqual([])
         // One on no release yet lowers the share when it joins one.
-        const waits = await decided(await readySor({}, "catch_up"))
+        const waits = await decided(await readySor({}, "third"))
         expect(await outcome("technical", waits)).toEqual({ state: "not_on_release", percent: 33.33 })
+    })
+})
+
+describe("a release of a cycle from before cuts start", () => {
+    // From here cuts start on the first day of November's cycle: May, paid after that day, has none.
+    const LATER = "2026-04-01"
+    beforeEach(() => startOn(LATER))
+
+    it("is not lowered by a fault after that day, and the case says so; the next release that has cuts takes it", async () => {
+        const { releaseId, sorId } = await ready()
+        const before = await shown(releaseId)
+        const id = await decided(sorId, { happenedOn: LATER })
+        expect(await shown(releaseId)).toEqual(before)
+        for (const key of ["technical", "hr", "finance"]) {
+            expect(await outcome(key, id), key).toEqual({ state: "before_cycle", percent: 33.33, earlierCycle: true, startsOn: LATER, release: { kind: "may", year: 2026, status: "draft" } })
+        }
+        await approveWholeRelease(releaseId, FIRST, SECOND)
+        const got = personOn((await shown(releaseId)).lines[0], "technical")
+        expect(got.cuts).toEqual([])
+        const amount = (cents(got.releaseAmount) - cents(after(got.releaseAmount, 33.33))) / 100
+        expect(await outcome("technical", id)).toMatchObject({ state: "after_payment", earlierCycle: true, startsOn: LATER, people: [{ employee: { id: ids.technical }, amount: expect.closeTo(amount, 1) }] })
+        const next = await paid({ release: "november", sors: [{ expected_value: 5000000 }] })
+        expect((await shown(next.releaseId)).charges).toMatchObject([{ caseId: id, percent: 33.33, amount: expect.closeTo(amount, 1), paidOn: { kind: "may", year: 2026 } }])
+        expectAddsUp(await shown(next.releaseId))
+    })
+
+    it("leaves a charge too when the case is decided after it was paid, but none that counts for a fault before that day", async () => {
+        const { sorId } = await paid()
+        const early = await decided(sorId, { happenedOn: "2026-03-31" })
+        const counted = await decided(sorId, { happenedOn: LATER, level: "minor" })
+        expect(await outcome("technical", early)).toEqual({ state: "before_start", startsOn: LATER })
+        const next = await ready({ release: "november" })
+        expect((await shown(next.releaseId)).charges.map((c) => c.caseId)).toEqual([counted])
+    })
+
+    it("takes no charge either, and needs no rate for one", async () => {
+        const { sorId } = await paid()
+        await startOn("2026-04-02") // November's cycle starts a day too early now
+        await decided(sorId, { happenedOn: "2026-04-02" })
+        await done(setRates("operations", {}))
+        const second = await ready({ release: "november" })
+        expect(await shown(second.releaseId)).toMatchObject({ charges: [], open: [] })
+        await approveWholeRelease(second.releaseId, FIRST, SECOND)
+        await done(setRates("operations", { major: 50 }))
+        const third = await paid({ release: "third", sors: [{ expected_value: 5000000 }] })
+        expect((await shown(third.releaseId)).charges).toMatchObject([{ employee: { id: ids.technical }, percent: 50 }])
     })
 })
 

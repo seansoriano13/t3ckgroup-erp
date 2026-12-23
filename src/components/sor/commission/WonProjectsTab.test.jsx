@@ -44,6 +44,11 @@ describe("WonProjectsTab", () => {
     expect(screen.queryByRole("columnheader", { name: "Contract value" })).not.toBeInTheDocument();
   });
 
+  it("says why a project joins a later release than its cycle's", async () => {
+    show(answer([row({ schedule: { ...waiting, waiting: ["release_closed"], lateFor: { kind: "november", year: 2027 } } })]));
+    expect((await rowOf("Tents for a camp")).getByText("The November 2027 release was already approved, so it joins the next one")).toBeInTheDocument();
+  });
+
   it("shows the viewer's own amount, less what was taken off it, and says when there is no rate", async () => {
     show(answer([
       row({ mine: { amount: 1496.25, paid: 1496.25 } }),

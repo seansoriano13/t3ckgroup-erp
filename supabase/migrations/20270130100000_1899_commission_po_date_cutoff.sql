@@ -57,10 +57,11 @@ alter table public.commission_releases add constraint commission_releases_cutoff
   check (collection_cutoff >= coverage_end);
 
 alter table public.commission_release_events drop constraint if exists commission_release_events_action_check;
+-- Every action of #1898, in each file that sets this list: running one file again never takes a later one's away.
 alter table public.commission_release_events add constraint commission_release_events_action_check
-  check (action in ('created', 'joined', 'left', 'adjustment_set', 'adjustment_removed', 'held_back', 'paid_outside',
-                    'approved', 'approval_cleared', 'release_approved', 'released', 'adjustment_carried',
-                    'cutoff_changed'));
+  check (action in ('created', 'joined', 'left', 'adjustment_set', 'adjustment_removed', 'adjustment_carried', 'held_back', 'paid_outside',
+                    'approved', 'approval_cleared', 'release_approved', 'released', 'cutoff_changed', 'final_approved', 'final_approval_cleared',
+                    'negligence_taken'));
 
 -- An Approved release keeps its cut-off, as it keeps its cycle.
 create or replace function public._commission_releases_locked()
@@ -167,6 +168,107 @@ begin
   end if;
 end;
 $function$;
+
+-- ---------------------------------------------------------------------------
+-- An SOR that changes under an approved line
+-- ---------------------------------------------------------------------------
+-- What a line's figures say before any cut: who has which share of what. Two copies with the same answer pay the same.
+create or replace function public._commission_figures_gross(p_figures jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = public
+as $$
+  select jsonb_build_object(
+    'contractValue', p_figures->'contractValue', 'pool', p_figures->'commissionPool',
+    'people', (select jsonb_agg(jsonb_build_array(p->'employee'->'id', (
+                        select jsonb_agg(jsonb_build_array(x.share, x.part->'percent', x.part->'amount') order by x.share, x.part->>'amount')
+                          from (select part, coalesce(part->>'role', part->>'positionId') as share from jsonb_array_elements(p->'parts') part) x))
+                        order by p->'employee'->>'id')
+                 from jsonb_array_elements(p_figures->'people') p where jsonb_array_length(p->'parts') > 0));
+$$;
+
+-- The SOR on an approved Draft line changed. Where that moves a share, Management's approval is cleared with a
+-- history line and they are asked again; a first final yes goes with it, as for any change of a line. A change that
+-- moves nothing clears nothing. Only for a change on the SOR: a rate or a holder changed since stays out of an
+-- approved line.
+create or replace function public._commission_release_recheck_line(p_opportunity_id uuid, p_reason text, p_actor uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  v_line commission_release_lines;
+begin
+  -- No caller check by design: EXECUTE is revoked below (caller = the trigger on the SOR).
+  perform public._commission_lock_releases(false);
+  select l.* into v_line
+    from commission_release_lines l join commission_releases r on r.id = l.release_id and r.status = 'draft'
+   where l.opportunity_id = p_opportunity_id and l.status = 'in_release' and l.approved_at is not null
+     for update of l;
+  if not found
+     or public._commission_figures_gross(public._commission_release_line_figures(v_line.id)) = public._commission_figures_gross(v_line.approved_figures) then
+    return;
+  end if;
+
+  insert into commission_release_events (release_id, opportunity_id, action, detail, reason, actor_id)
+  values (v_line.release_id, v_line.opportunity_id, 'approval_cleared',
+          jsonb_build_object('approvedBy', v_line.approved_by, 'approvedAt', v_line.approved_at), p_reason, p_actor);
+  -- The Approval first, so its answer keeps the reason; then the line, which the engine finds as it should be.
+  update approval_answers n
+     set cleared_at = now(), cleared_by = p_actor, cleared_reason = p_reason
+    from approvals a
+   where a.id = n.approval_id and a.type_key = 'commission_line' and a.record_id = v_line.id and n.cleared_at is null;
+  update approvals set state = 'waiting', closed_at = null
+   where type_key = 'commission_line' and record_id = v_line.id and state = 'approved';
+  update commission_release_lines set approved_by = null, approved_at = null, approved_figures = null where id = v_line.id;
+  perform public._approval_notify_needed(a.id) from approvals a where a.type_key = 'commission_line' and a.record_id = v_line.id and a.state = 'waiting';
+end;
+$$;
+
+-- As before, and also when the project type or the Deal Team changes: they decide who is paid what.
+create or replace function public._commission_release_sor_changed()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  -- Without a Full Collection tick an SOR is on no Draft and cannot join one.
+  if not exists (select 1 from commission_release_conditions
+                  where opportunity_id = new.id and condition = 'full_collection' and undone_at is null) then
+    return null;
+  end if;
+  begin
+    perform public._commission_release_place(new.id, 'The SOR was changed.', public.get_employee_id());
+  exception when others then
+    raise warning 'commission release: SOR % was not placed: %', new.id, sqlerrm;
+  end;
+  -- Not caught: a save that fails is tried again, an approval that outlived what it was given for pays the wrong person.
+  if (new.contract_date, new.expected_value, new.project_type, new.deal_owner_id, new.closing_sales_id, new.support_sales_1_id, new.support_sales_2_id, new.sales_director_id)
+     is distinct from (old.contract_date, old.expected_value, old.project_type, old.deal_owner_id, old.closing_sales_id, old.support_sales_1_id, old.support_sales_2_id, old.sales_director_id) then
+    perform public._commission_release_recheck_line(new.id, 'The SOR was changed.', public.get_employee_id());
+  end if;
+  return null;
+end;
+$$;
+
+drop trigger if exists commission_release_sor_changed on public.sales_opportunities;
+create trigger commission_release_sor_changed
+  after update of contract_date, expected_value, is_deleted, is_scratch, is_retail, status, flow_stage_id, flow_snapshot_id, sale_type_id,
+                  project_type, deal_owner_id, closing_sales_id, support_sales_1_id, support_sales_2_id, sales_director_id
+  on public.sales_opportunities
+  for each row
+  when (old.contract_date is distinct from new.contract_date or old.expected_value is distinct from new.expected_value
+        or old.is_deleted is distinct from new.is_deleted or old.is_scratch is distinct from new.is_scratch
+        or old.is_retail is distinct from new.is_retail or old.status is distinct from new.status
+        or old.flow_stage_id is distinct from new.flow_stage_id or old.flow_snapshot_id is distinct from new.flow_snapshot_id
+        or old.sale_type_id is distinct from new.sale_type_id or old.project_type is distinct from new.project_type
+        or old.deal_owner_id is distinct from new.deal_owner_id or old.closing_sales_id is distinct from new.closing_sales_id
+        or old.support_sales_1_id is distinct from new.support_sales_1_id or old.support_sales_2_id is distinct from new.support_sales_2_id
+        or old.sales_director_id is distinct from new.sales_director_id)
+  execute function public._commission_release_sor_changed();
 
 -- Approving a line asks the same rule again.
 create or replace function public._approval_commission_line_apply(p_record uuid, p_answer text, p_reason text, p_actor uuid)
@@ -343,7 +445,7 @@ begin
     raise exception 'The 2026 catch-up takes SORs collected by December 31, 2026. That date cannot change.' using errcode = '22023';
   end if;
   if p_cutoff < v_release.coverage_end then
-    raise exception 'The cut-off cannot be before the cycle ends on %.', to_char(v_release.coverage_end, 'FMMonth FMDD, YYYY')
+    raise exception 'The cut-off cannot be before the cycle ends on %.', to_char(v_release.coverage_end, 'FMMon FMDD, YYYY')
       using errcode = '22023';
   end if;
   if p_cutoff = v_release.collection_cutoff then
@@ -355,8 +457,8 @@ begin
   values (p_release_id, 'cutoff_changed',
           jsonb_build_object('oldCutoff', v_release.collection_cutoff, 'newCutoff', p_cutoff), v_actor);
 
-  v_reason := format('The cut-off changed from %s to %s.', to_char(v_release.collection_cutoff, 'FMMonth FMDD, YYYY'),
-                     to_char(p_cutoff, 'FMMonth FMDD, YYYY'));
+  v_reason := format('The cut-off changed from %s to %s.', to_char(v_release.collection_cutoff, 'FMMon FMDD, YYYY'),
+                     to_char(p_cutoff, 'FMMon FMDD, YYYY'));
   for v_sor in
     select c.opportunity_id from commission_release_conditions c
      where c.condition = 'full_collection' and c.undone_at is null
@@ -378,8 +480,9 @@ $$;
 --                         nobody has made it, and the whole is null when none can be told
 --   onRelease             whether it is on that release now
 --   paidOutside           whether it was paid outside the app, so it joins none
---   waiting               any of conditions, cycle, collected_late, held_back
---   lateFor               with collected_late: { kind, year, collectionCutoff } of the release it missed
+--   waiting               any of conditions, cycle, collected_late, release_closed, held_back
+--   lateFor               with collected_late or release_closed: { kind, year, collectionCutoff } of the release it missed.
+--                         release_closed: its dates fit, but that release was Approved before the SOR could join it
 -- An SOR not yet collected is placed as if it were collected today. Releases are made in order, so one
 -- nobody made is passed over once a later one exists, and an Approved or Released one takes no more SORs.
 -- No amounts, but no check on the caller either: for other database functions only.
@@ -468,7 +571,14 @@ begin
     if v_collected > (v_late->>'collectionCutoff')::date then
       v_waiting := v_waiting || 'collected_late'::text;
     else
-      v_late := null;
+      -- In time for its cut-off, but that release was already Approved. Not yet collected: as if collected today.
+      select jsonb_build_object('kind', r.kind, 'year', r.year, 'collectionCutoff', r.collection_cutoff) into v_late
+        from commission_releases r
+       where r.status <> 'draft' and public._commission_release_takes(r, p_sor.contract_date, v_joins_from)
+       order by r.coverage_end desc limit 1;
+      if v_late is not null then
+        v_waiting := v_waiting || 'release_closed'::text;
+      end if;
     end if;
   end if;
 
@@ -645,6 +755,9 @@ revoke all on function public._commission_catch_up_end() from public, anon, auth
 revoke all on function public._commission_release_takes(public.commission_releases, date, date) from public, anon, authenticated;
 revoke all on function public._commission_release_takes_sor(public.commission_releases, uuid) from public, anon, authenticated;
 revoke all on function public._commission_sor_release(public.sales_opportunities) from public, anon, authenticated;
+revoke all on function public._commission_figures_gross(jsonb) from public, anon, authenticated;
+revoke all on function public._commission_release_recheck_line(uuid, text, uuid) from public, anon, authenticated;
+revoke all on function public._commission_release_sor_changed() from public, anon, authenticated;
 
 revoke all on function public.commission_set_release_cutoff(uuid, date) from public, anon;
 grant execute on function public.commission_set_release_cutoff(uuid, date) to authenticated;

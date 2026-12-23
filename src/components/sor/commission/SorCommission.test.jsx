@@ -101,7 +101,7 @@ describe("at the top", () => {
     await show("olga", { missing: ["hr_clearance", "project_completion"] });
     expect(screen.getByText("PO date").parentElement).toHaveTextContent("May 4, 2027");
     expect(screen.getByText("Client paid").parentElement).toHaveTextContent("Aug 19, 2027");
-    expect(screen.getByText("Commission Cycle").parentElement).toHaveTextContent("Apr 2027 to Sep 2027");
+    expect(screen.getByText("Commission Cycle").parentElement).toHaveTextContent("Apr to Sep 2027");
     expect(screen.getByText("Expected release").parentElement).toHaveTextContent("November 2027");
     expect(screen.getByText("Still missing:").parentElement).toHaveTextContent("HR Clearance, Project Completion");
   });
@@ -196,6 +196,14 @@ describe("the narrow zoom", () => {
     fireEvent.click(screen.getByRole("button", { name: "Operations" }));
     // Nobody else's piece can be pressed.
     await waitFor(() => expect(within(stage()).getAllByRole("button").map((b) => b.getAttribute("aria-label"))).toEqual(["Zoom into You, Packer, ₱1,496.25, 15%"]));
+  });
+});
+
+describe("the dates of an SOR whose release closed first", () => {
+  it("say which release it missed", async () => {
+    const schedule = { onRelease: false, paidOutside: false, release: { kind: "may", year: 2028, status: null }, waiting: ["release_closed"], lateFor: { kind: "november", year: 2027 }, cycleStart: "2027-04-01", cycleEnd: "2027-09-30" };
+    await show("full", { schedule });
+    expect(screen.getByText(/The November 2027 release was already approved, so it joins the next one/)).toBeInTheDocument();
   });
 });
 

@@ -3,6 +3,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { usePaging } from "../../../hooks/usePaging";
 import { getPermissionContext } from "../../../utils/permissions";
 import StatusBadge from "../../StatusBadge";
+import QueryError from "../../ui/QueryError";
 import { TablePager } from "../../ui/TablePager";
 import { Tooltip } from "../../ui/Tooltip";
 import { employmentLabel, releaseName } from "./commissionView";
@@ -16,11 +17,11 @@ import { useNotRegular } from "./useNotRegular";
 export default function NotRegularList({ release }) {
   const { user } = useAuth();
   const { isHr, isSuperAdmin } = getPermissionContext(user);
-  const { data, error } = useNotRegular();
+  const { data, error, refetch } = useNotRegular();
   const people = data && (!release || data.id === release.id) ? data.people : [];
   const paging = usePaging(people);
 
-  if (error) return <p className="text-sm text-amber-11">Couldn&apos;t load who is not Regular.</p>;
+  if (error) return <QueryError title="Couldn't load who is not Regular" onRetry={refetch} />;
   if (people.length === 0) return null;
 
   return (

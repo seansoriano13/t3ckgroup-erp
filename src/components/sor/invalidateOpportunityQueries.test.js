@@ -7,5 +7,6 @@ describe("invalidateOpportunityQueries", () => {
     invalidateOpportunityQueries(queryClient)
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["commissionDashboard"] })
     expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["opportunities"] })
+    expect(queryClient.invalidateQueries).toHaveBeenCalledWith({ queryKey: ["commissionWonProjects"] })
   })
 })

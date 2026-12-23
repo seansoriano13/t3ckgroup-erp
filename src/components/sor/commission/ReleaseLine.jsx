@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import toast from "react-hot-toast";
+import { cn } from "@/lib/utils";
 import { commissionService } from "../../../services/commissionService";
 import { approvalService } from "../../../services/approvalService";
 import ApprovalYourMove from "../../approval/ApprovalYourMove";
@@ -10,7 +11,9 @@ import { formatPHP } from "../../../constants/sor";
 import { Button } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import { Input } from "../../ui/input";
-import { cutName, employmentLabel, formatContractDate, formatDay as day, formatPercent, partLabel } from "./commissionView";
+import { Tooltip } from "../../ui/Tooltip";
+import WarningLine from "../../ui/WarningLine";
+import { actorName, cutName, employmentLabel, formatContractDate, formatDay as day, formatPercent, partLabel, roundingNote } from "./commissionView";
 import { useNotRegular } from "./useNotRegular";
 
 const ASIDE = {
@@ -88,11 +91,12 @@ function Ask({ ask, line, onClose }) {
   );
 }
 
-function Fact({ label, value }) {
+function Fact({ label, value, help }) {
+  const figure = <dd tabIndex={help ? 0 : undefined} className={cn("font-mono tabular-nums text-foreground", help && "w-fit rounded-sm underline decoration-dotted underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50")}>{value}</dd>;
   return (
     <div>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-mono tabular-nums text-foreground">{value}</dd>
+      {help ? <Tooltip content={help}>{figure}</Tooltip> : figure}
     </div>
   );
 }
@@ -103,13 +107,13 @@ function StatusNote({ person, warning, regularOn }) {
   if (person.notRegular) {
     const { keptAmount } = person.notRegular;
     return (
-      <p className="text-xs text-amber-11" title={`Status that day: ${employmentLabel(person.notRegular)}`}>
-        Kept by the company: not Regular on {formatContractDate(regularOn)} ({formatPHP(keptAmount)})
-      </p>
+      <div title={`Status that day: ${employmentLabel(person.notRegular)}`}>
+        <WarningLine>Kept by the company: not Regular on {formatContractDate(regularOn)} ({formatPHP(keptAmount)})</WarningLine>
+      </div>
     );
   }
   if (!warning) return null;
-  return <p className="text-xs text-amber-11">{employmentLabel(warning)}. Not paid unless they are Regular when the release is approved.</p>;
+  return <WarningLine>{employmentLabel(warning)}. {warning.removed ? "The company keeps their share." : "Not paid unless they are Regular when the release is approved."}</WarningLine>;
 }
 
 /** What was taken off, in the order it applies, each from what the one before left (#1908). StatusNote says the last one, not Regular. */
@@ -190,7 +194,7 @@ export default function ReleaseLine({ line, canManage, isDraft }) {
     <div className="space-y-0.5 text-xs text-muted-foreground">
       {line.history.map((h) => (
         <p key={`${h.action}-${h.at}`}>
-          {day(h.at)} · {h.by?.name ?? "System"} · {HISTORY[h.action]?.(h.detail) ?? h.action}
+          {day(h.at)} · {actorName(h.by)} · {HISTORY[h.action]?.(h.detail) ?? h.action}
           {h.reason && `: ${h.reason}`}
         </p>
       ))}
@@ -217,7 +221,7 @@ export default function ReleaseLine({ line, canManage, isDraft }) {
           <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
             <Fact label="Contract value" value={formatPHP(line.contractValue)} />
             <Fact label="Commissionable Revenue" value={formatPHP(line.commissionableRevenue)} />
-            <Fact label="Commission Pool" value={formatPHP(line.commissionPool)} />
+            <Fact label="Commission Pool" value={formatPHP(line.commissionPool)} help={roundingNote(line.rounding, "pool")} />
             <Fact label="Fully collected" value={formatContractDate(line.collectedOn)} />
             <Fact label="Kept by company" value={formatPHP(line.keptByCompany)} />
             <Fact label="Not assigned" value={formatPHP(line.unassignedAmount)} />

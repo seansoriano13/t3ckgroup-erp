@@ -5,6 +5,7 @@ import { TableCell, TableRow } from "@/components/ui/table";
 import { useAuth } from "../../../context/AuthContext";
 import { formatPHP } from "../../../constants/sor";
 import { Button } from "../../ui/button";
+import QueryError from "../../ui/QueryError";
 import Spinner from "../../ui/Spinner";
 import { cutName, formatContractDate, partLabel } from "./commissionView";
 import { ReleaseDatesList } from "./ReleaseFacts";
@@ -15,12 +16,12 @@ import CommissionZoom from "./zoom/CommissionZoom";
 /** How this SOR's amount came about, read only when its row is opened. */
 function HowItCameAbout({ opportunityId, employeeId }) {
   const { user } = useAuth();
-  const { data: view, error } = useSorCommission(opportunityId);
-  if (error) return <p className="text-sm text-muted-foreground">Couldn&apos;t load this. Close it and open it again.</p>;
+  const { data: view, error, refetch } = useSorCommission(opportunityId);
+  if (error) return <QueryError title="Couldn't load how this amount came about" onRetry={refetch} />;
   if (!view) return <div className="flex items-center gap-2 text-sm text-muted-foreground"><Spinner size="xs" /> Working it out…</div>;
   return (
     <CommissionZoom view={view} viewerId={user?.id} employeeId={employeeId}>
-      <ReleaseDatesList view={view} className="flex flex-wrap gap-x-7 gap-y-2" />
+      <ReleaseDatesList view={view} />
     </CommissionZoom>
   );
 }
@@ -44,7 +45,7 @@ export default function ShareRow({ row, employeeId }) {
               aria-controls={open ? panel : undefined}
               title="How this amount came about"
               onClick={() => setOpen(!open)}
-              className="-ml-2.5 h-auto min-w-0 justify-start gap-2 py-1 text-left whitespace-normal"
+              className="-ml-2.5 h-auto min-w-0 shrink justify-start gap-2 py-1 text-left whitespace-normal"
             >
               <ChevronDown className={cn("text-muted-foreground transition-transform duration-200", !open && "-rotate-90")} />
               <span className="min-w-0">

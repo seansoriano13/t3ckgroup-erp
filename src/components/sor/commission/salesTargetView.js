@@ -1,24 +1,14 @@
 // The Sales Target Deduction (#1911) as its screens say it. Pure: the database works out every figure.
 
-const isWholePercent = (value) => /^\d{1,2}$/.test(String(value));
-
-/** The deduction table as its form edits it: the first percent of each row, highest first. The last row always starts at 0. */
-export const rowsFromBands = (bands) => (bands.length ? bands.map((b) => ({ from: String(b.from), take: String(b.take) })) : [{ from: "0", take: "" }]);
-
-/** Where row `i` ends: just below the row above it, and at 99 for the first. "" while that is not known. */
-export const rowEnd = (rows, i) => (i === 0 ? 99 : isWholePercent(rows[i - 1].from) ? Number(rows[i - 1].from) - 1 : "");
-
-/** The rows as the database takes them, or what is wrong. A row ends where the one above it starts, so there is no gap. */
-export function bandsFromRows(rows) {
-  let above = 100;
-  for (const [i, { from, take }] of rows.entries()) {
-    if (!isWholePercent(from) || (Number(from) === 0 && i < rows.length - 1)) return { problem: "Each row starts at a whole percent from 1 to 99." };
-    if (Number(from) >= above) return { problem: `Each row starts below the one above it: ${from} is not below ${above}.` };
-    if (take === "" || !(Number(take) >= 0 && Number(take) <= 100)) return { problem: "Type what each row takes off, from 0 to 100 percent." };
-    above = Number(from);
-  }
-  return { bands: rows.map((row, i) => ({ from: Number(row.from), to: rowEnd(rows, i), take: Number(row.take) })) };
-}
+/** The deduction table for its form (bandRows, BandsEditor). Nothing is taken off from 100% on. */
+export const DEDUCTION_TABLE = {
+  top: 99,
+  unit: "%",
+  field: "take",
+  lowestTyped: true,
+  problems: { from: "Each row starts at a whole percent from 1 to 99.", value: "Type what each row takes off, from 0 to 100 percent." },
+  words: { from: "first percent", value: "percent taken off", verb: "takes off", above: "100% and above: nothing is taken off." },
+};
 
 /** What the result of a target year does to Sales shares, and when. */
 export function deductionLine({ result, take, isOver, releaseYear }) {

@@ -121,14 +121,26 @@ describe("who has their score typed", () => {
         expect(await standing("technical")).toMatchObject({ score: 90, open: null })
     })
 
-    it("decides who is a head by the last day of the cycle, and in Sales by an SOR won in it", async () => {
+    it("counts as a head whoever held the manager position on any day of the cycle, and in Sales by an SOR won in it", async () => {
         const manager = (starts_on, ends_on) =>
             ok(svc().from("commission_position_holders").update({ starts_on, ends_on }).eq("position_id", positions["Office Lead"]), "days")
         const head = async () => (await standing("outsider")).reason === "head"
-        for (const [from, to, is] of [[null, "2026-09-29", false], [null, LAST, true], [LAST, null, true], ["2026-10-01", null, false]]) {
+        for (const [from, to, is] of [[null, "2026-03-31", false], [null, CYCLE, true], ["2026-06-10", "2026-06-10", true], [null, "2026-09-29", true], [LAST, null, true], ["2026-10-01", null, false]]) {
             await manager(from, to)
             expect(await head(), `${from} to ${to}`).toBe(is)
         }
+        // While the cycle runs, not before the day they start.
+        await today("2026-06-09")
+        await manager("2026-06-10", null)
+        expect(await head()).toBe(false)
+        await today("2026-06-10")
+        expect(await head()).toBe(true)
+        // Replaced in the middle: both of them.
+        await today(FIRST_DAY)
+        await manager(null, "2026-08-31")
+        await ok(svc().from("commission_position_holders").insert({ position_id: positions["Office Lead"], employee_id: ids.technical, starts_on: "2026-09-01" }), "next head")
+        expect([(await standing("outsider")).reason, (await standing("technical")).reason]).toEqual(["head", "head"])
+        await svc().from("commission_position_holders").delete().eq("position_id", positions["Office Lead"]).eq("employee_id", ids.technical)
         await manager(null, null)
         expect((await standing("head")).reason).toBe("few_grades")
         for (const [day, is] of [["2026-03-31", false], [CYCLE, true], [LAST, true], ["2026-10-01", false]]) {

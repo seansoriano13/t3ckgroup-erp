@@ -56,7 +56,8 @@ create table if not exists public.commission_kpi_events (
   id bigint generated always as identity primary key,
   employee_id uuid not null references public.employees(id) on delete cascade,
   cycle_start date not null,
-  action text not null check (action in ('typed', 'changed', 'questioned', 'answered', 'fixed')),
+  -- The last three are #1908's.
+  action text not null check (action in ('typed', 'changed', 'questioned', 'answered', 'fixed', 'keep_proposed', 'keep_agreed', 'keep_decided')),
   old_score smallint,
   new_score smallint,
   note text,
@@ -113,9 +114,10 @@ revoke all on function public._commission_kpi_cycle_name(date) from public, anon
 
 -- Who. ------------------------------------------------------------------------------------------------------
 
--- The heads of a cycle, whose score is always typed. One day decides: the cycle's last day, or today while it
--- runs. On that day they are the company holder of their Commission Department's manager position. In Sales
--- they are the Sales Director named on an SOR won in the cycle (its Contract Date). Never the Head switch.
+-- The heads of a cycle, whose score is always typed: who was the company holder of their Commission Department's
+-- manager position on any day of the cycle, so also a head replaced in the middle of it, and both of two who
+-- followed each other. While the cycle runs, only its days until today count. In Sales they are the Sales Director
+-- named on an SOR won in the cycle (its Contract Date). Never the Head switch.
 create or replace function public._commission_kpi_heads(p_day date)
 returns table (employee_id uuid)
 language sql
@@ -127,7 +129,7 @@ as $$
       from cycle
       join commission_positions p on p.is_manager
       join commission_position_holders h on h.position_id = p.id and h.opportunity_id is null
-       and public._commission_holds_on(h.starts_on, h.ends_on, cycle.day)
+       and coalesce(h.starts_on <= cycle.day, true) and coalesce(h.ends_on >= cycle.cycle_start, true)
     union
     select o.sales_director_id
       from cycle
@@ -152,13 +154,19 @@ $$;
 revoke all on function public._commission_kpi_decider(uuid) from public, anon, authenticated;
 
 -- Whether a release that is already Approved used this score, so it can't change any more.
--- No release uses one yet: #1908 fills this in.
-create or replace function public._commission_kpi_score_used(p_employee_id uuid, p_cycle date)
-returns boolean
-language sql
-stable
-set search_path = public
-as $$ select false $$;
+-- No release uses one yet: #1908 replaces it, so it is made here only while there is none.
+do $do$
+begin
+  if to_regprocedure('public._commission_kpi_score_used(uuid, date)') is null then
+    create function public._commission_kpi_score_used(p_employee_id uuid, p_cycle date)
+    returns boolean
+    language sql
+    stable
+    set search_path = public
+    as $$ select false $$;
+  end if;
+end;
+$do$;
 revoke all on function public._commission_kpi_score_used(uuid, date) from public, anon, authenticated;
 
 -- Where a score stands. -------------------------------------------------------------------------------------
@@ -440,6 +448,7 @@ declare
   s record;
 begin
   perform public._commission_kpi_check_decider(v_actor, p_employee_id);
+  perform public._commission_lock_releases(false);
   v_record := public._commission_kpi_open_record(p_employee_id, p_cycle);
   if v_record.question_at is null or v_record.answered_at is not null then
     raise exception 'There is no open question to answer. Reload and try again.' using errcode = 'AP409';
@@ -460,6 +469,8 @@ begin
   values (p_employee_id, v_actor, 'KPI_SCORE_DECIDED', 'Your question about your KPI Score was answered',
           public._commission_kpi_cycle_name(p_cycle) || case when s.score is null then '' else ', your score stays ' || s.score end || '. Answer: ' || v_answer,
           v_record.cycle_start::text);
+  -- It can be the last thing a Draft waits for (#1908).
+  perform public._commission_release_ask();
 end;
 $$;
 comment on function public.commission_answer_kpi_question(uuid, date, text) is
@@ -657,7 +668,7 @@ $$;
 revoke all on function public._commission_kpi_tell(date) from public, anon, authenticated;
 
 -- For every cycle whose scores are decided and that is over: fixes what is due, then tells people, once per
--- cycle. A cycle that fails is rolled back alone, warned about, and tried again the next day.
+-- cycle, and the Final Approvers when that leaves a Draft waiting for nothing but them. A cycle that fails is rolled back alone, warned about, and tried again the next day.
 create or replace function public.commission_kpi_daily()
 returns jsonb
 language plpgsql
@@ -671,6 +682,7 @@ declare
   v_failed integer := 0;
 begin
   -- The caller is the scheduled job (or the service role): no client has EXECUTE.
+  perform public._commission_lock_releases(false);
   for c in
     select x.cycle_start
       from (select min(k.cycle_start) as first from commission_kpi_cycles k) f
@@ -691,6 +703,13 @@ begin
       raise warning 'commission_kpi_daily: cycle % failed: % (%)', c.cycle_start, sqlerrm, sqlstate;
     end;
   end loop;
+  -- The 7 days for questions end by themselves, and so can someone's employment: a Draft may be ready now.
+  begin
+    perform public._commission_release_ask();
+  exception when others then
+    v_failed := v_failed + 1;
+    raise warning 'commission_kpi_daily: the Final Approvers were not told: % (%)', sqlerrm, sqlstate;
+  end;
   return jsonb_build_object('fixed', v_fixed, 'told', v_told, 'failed', v_failed);
 end;
 $$;

@@ -14,7 +14,8 @@ import { serviceClient, sql } from "./support/stack.js"
 import { makeSor } from "./support/rows.js"
 import { approveWholeRelease, clearFinalApproval, finalYes, ok, setFinalApprovers, useCommissionSetup } from "./support/commission.js"
 import { purgeEngine } from "./support/approvalContract.js"
-import { bandsFromRows } from "../../components/sor/commission/salesTargetView.js"
+import { bandsFromRows } from "../../components/sor/commission/bandRows.js"
+import { DEDUCTION_TABLE } from "../../components/sor/commission/salesTargetView.js"
 
 const svc = () => serviceClient()
 const YEAR = "2026-04-01"
@@ -211,8 +212,8 @@ describe("typing the deduction table", () => {
     })
 
     it("takes what the form on the Formula tab sends, which leaves no gap", async () => {
-        for (const rows of [[{ from: "0", take: "9" }], [{ from: "99", take: "0" }, { from: "0", take: "62.5" }], [{ from: "80", take: "3" }, { from: "7", take: "4" }, { from: "0", take: "100" }]]) {
-            const { bands } = bandsFromRows(rows)
+        for (const rows of [[{ from: "0", value: "9" }], [{ from: "99", value: "0" }, { from: "0", value: "62.5" }], [{ from: "80", value: "3" }, { from: "7", value: "4" }, { from: "0", value: "100" }]]) {
+            const { bands } = bandsFromRows(rows, DEDUCTION_TABLE)
             await done(setBands(bands))
             expect((await resultOf()).table).toEqual(bands)
         }
@@ -478,28 +479,28 @@ describe("who reads the result", () => {
             expect(data.fullView, key).toBe(true)
             expect(data.years, key).toEqual([{ yearStart: "2027-04-01", year: "Apr 2027 to Mar 2028", releaseYear: 2028, isOver: false, result: null, take: null, target: null, sold: 0 }, { ...year, target: 200000, sold: 125000 }])
         }
-        for (const key of ["technical", "outsider", "hr", "ordinary", "support", "deleted"]) expect(await target(key), key).toBeNull()
+        // support has the Sales right and no sale yet (#1898).
+        expect(await target("support")).toEqual({ fullView: false, years: [year] })
+        for (const key of ["technical", "outsider", "hr", "ordinary", "deleted"]) expect(await target(key), key).toBeNull()
     })
 
-    it("counts someone as Sales by a sale of this target year or the last one that earns commission, in any of the Sales roles", async () => {
-        const inSales = async () => (await target("support")) !== null
-        const id = await sale({ contract_date: "2026-03-31", support_sales_2_id: ids.support })
-        const set = (values) => ok(svc().from("sales_opportunities").update(values).eq("id", id), "sor")
-        // On 20 April 2027 the last target year is the one that started on 1 April 2026.
+    it("counts someone as Sales by any SOR that earns commission, won or still open, in any of the Sales roles", async () => {
+        const inSales = async () => (await target("technical")) !== null
         expect(await inSales()).toBe(false)
+        const id = await sale({ contract_date: "2024-03-31", support_sales_2_id: ids.technical })
+        const set = (values) => ok(svc().from("sales_opportunities").update(values).eq("id", id), "sor")
+        expect(await inSales()).toBe(true)
         await run("alter table public.sales_opportunities disable trigger sor_lock_contract_date")
         try {
-            for (const [day, sees] of [["2026-04-01", true], ["2028-03-31", true], ["2028-04-01", false], [null, false], ["2026-04-01", true]]) {
-                await set({ contract_date: day })
-                expect(await inSales(), String(day)).toBe(sees)
-            }
+            await set({ contract_date: null })
+            expect(await inSales()).toBe(true)
         } finally {
             await run("alter table public.sales_opportunities enable trigger sor_lock_contract_date")
         }
         await set({ is_retail: true })
         expect(await inSales()).toBe(false)
         for (const role of ["deal_owner_id", "closing_sales_id", "support_sales_1_id", "sales_director_id"]) {
-            await set({ is_retail: false, support_sales_2_id: null, deal_owner_id: ids.dealOwner, closing_sales_id: null, support_sales_1_id: null, sales_director_id: null, [role]: ids.support })
+            await set({ is_retail: false, support_sales_2_id: null, deal_owner_id: ids.dealOwner, closing_sales_id: null, support_sales_1_id: null, sales_director_id: null, [role]: ids.technical })
             expect(await inSales(), role).toBe(true)
         }
     })
@@ -509,8 +510,8 @@ describe("who reads the result", () => {
         try {
             for (const [starts, ends, sees] of [["2027-04-20", null, true], ["2027-04-21", null, false], [null, "2027-04-20", true], [null, "2027-04-19", false]]) {
                 await run("delete from public.commission_position_holders where position_id = $1", [id])
-                await ok(svc().from("commission_position_holders").insert({ position_id: id, employee_id: ids.support, starts_on: starts, ends_on: ends }), "holder")
-                expect((await target("support")) !== null, `${starts} ${ends}`).toBe(sees)
+                await ok(svc().from("commission_position_holders").insert({ position_id: id, employee_id: ids.technical, starts_on: starts, ends_on: ends }), "holder")
+                expect((await target("technical")) !== null, `${starts} ${ends}`).toBe(sees)
             }
         } finally {
             await run("delete from public.commission_position_holders where position_id = $1", [id])

@@ -6,6 +6,7 @@ import { negligenceService } from "../../../../services/negligenceService";
 import { isPercentInRange } from "../../../../utils/commission";
 import { Button } from "../../../ui/button";
 import { Input } from "../../../ui/input";
+import QueryError from "../../../ui/QueryError";
 import { UsageRow, UsageSection } from "../parts";
 import { refreshCommission } from "../refreshCommission";
 import { LEVELS } from "./negligenceView";
@@ -68,7 +69,7 @@ function EditForm({ department, saved, onDone }) {
 export default function NegligenceRatesSection({ canEdit }) {
   const [openId, setOpenId] = useState(null);
   const { data: departments = [] } = useQuery({ queryKey: ["commissionDepartments"], queryFn: () => commissionService.getDepartments() });
-  const { data: rates, error } = useQuery({ queryKey: ["commissionNegligenceRates"], queryFn: () => negligenceService.getRates() });
+  const { data: rates, error, refetch } = useQuery({ queryKey: ["commissionNegligenceRates"], queryFn: () => negligenceService.getRates() });
 
   return (
     <UsageSection
@@ -76,7 +77,7 @@ export default function NegligenceRatesSection({ canEdit }) {
       description={`What a decided Negligence Case takes off a share on that SOR. The company keeps it.${canEdit ? " Open a department to type its rates." : ""}`}
     >
       {error ? (
-        <p className="px-4 py-3 text-sm text-amber-11">Couldn&apos;t load the negligence rates.</p>
+        <QueryError title="Couldn't load the negligence rates" onRetry={refetch} className="m-3" />
       ) : (
         rates && departments.map((d) => {
           const saved = rates[d.id] ?? {};

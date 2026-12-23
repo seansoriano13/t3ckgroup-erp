@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { act, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import ReleaseList from "./ReleaseList";
@@ -308,6 +308,28 @@ describe("Commission Releases", () => {
     const dialog = screen.getByRole("dialog", { name: "Approve May 2027" });
     await confirmApproval(dialog);
     await waitFor(() => expect(sent(calls, "approval_answer")).toMatchObject(answered));
+  });
+
+  it("warns, on the card and in the question, that an early approval closes the release", async () => {
+    const note = "The cut-off is Apr 30, 2027. A project collected from now on goes to the next release.";
+    show({ detail: ready({ beforeCutoff: true }), path: openRelease });
+    fireEvent.click(await screen.findByRole("button", { name: "Approve release" }));
+    expect(within(screen.getByRole("dialog", { name: "Approve May 2027" })).getByText(note)).toBeInTheDocument();
+    expect(screen.getAllByText(note)).toHaveLength(2);
+  });
+
+  it("says nothing about the cut-off once it has passed", async () => {
+    show({ detail: ready(), path: openRelease });
+    await screen.findByRole("button", { name: "Approve release" });
+    expect(screen.queryByText(/collected from now on/)).not.toBeInTheDocument();
+  });
+
+  it("explains the centavos lost or gained by rounding on hover, and only where there are any", async () => {
+    show({ detail: { ...release, totals: { ...release.totals, rounding: -0.01 } }, path: openRelease });
+    const total = (await screen.findAllByText("₱500.00")).find((el) => el.tabIndex === 0);
+    act(() => total.focus());
+    expect(await screen.findByText("Each share is rounded to the centavo, so together they come to ₱0.01 more than the pools.")).toBeInTheDocument();
+    expect(screen.getByText("₱111.50")).not.toHaveAttribute("tabindex");
   });
 
   it("shows who has approved the release, who has not, and what happened before", async () => {

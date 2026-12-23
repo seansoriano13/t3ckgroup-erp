@@ -1,20 +1,21 @@
 import { useState } from "react";
 import { useSearchParams } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { AlertCircle, Search } from "lucide-react";
+import { Search } from "lucide-react";
 import { kpiScoreService } from "../../../services/kpiScoreService";
 import { usePaging } from "../../../hooks/usePaging";
 import { useRecordParam } from "../../../hooks/useRecordParam";
 import Avatar from "../../Avatar";
 import StatusBadge from "../../StatusBadge";
 import { Button } from "../../ui/button";
-import EmptyState from "../../ui/EmptyState";
 import { Input } from "../../ui/input";
 import ModalShell from "../../ui/ModalShell";
 import PageLoading from "../../ui/PageLoading";
+import QueryError from "../../ui/QueryError";
 import { SelectField } from "../../ui/SelectField";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { TablePager } from "../../ui/TablePager";
+import WarningLine from "../../ui/WarningLine";
 import KpiScore from "./KpiScore";
 import { countOpen, countsNote, cycleName, cycleOptions, formatHalf, noScoreReason, openFirst, openNote, standingBadge } from "./kpiView";
 
@@ -34,7 +35,7 @@ export default function ScoresTab() {
     }, { replace: true });
   const [search, setSearch] = useState("");
   const { recordId, open, close } = useRecordParam("person");
-  const { data, error } = useQuery({
+  const { data, error, refetch } = useQuery({
     queryKey: ["commissionKpiScores", cycle],
     queryFn: () => kpiScoreService.getScores(cycle),
     placeholderData: keepPreviousData,
@@ -45,7 +46,7 @@ export default function ScoresTab() {
   const people = openFirst(data?.people ?? []).filter((p) => `${p.employee.name} ${p.department ?? ""}`.toLowerCase().includes(words));
   const paging = usePaging(people);
 
-  if (error) return <EmptyState icon={AlertCircle} title="Couldn't load the scores" description={error.message} />;
+  if (error) return <QueryError title="Couldn't load the scores" onRetry={refetch} />;
   if (!data) return <PageLoading />;
   const opened = recordId && data.people.find((p) => p.employee.id === recordId);
   const name = opened ? opened.employee.name : "KPI Score";
@@ -61,10 +62,10 @@ export default function ScoresTab() {
             {data.level === "people" ? "Your people. " : ""}{countsNote(data)}
           </p>
           {data.people.some((p) => p.reason === "no_grade_points") && (
-            <p className="text-xs text-amber-11">No scores yet: a Super Admin has to set what each grade is worth, on the Formula tab.</p>
+            <WarningLine>No scores yet: a Super Admin has to set what each grade is worth, on the Formula tab.</WarningLine>
           )}
           {nobodyDecides && (
-            <p className="text-xs text-amber-11">Nobody can type or answer scores yet: a Super Admin has to set the Commission Final Approvers in Settings &gt; Approvers.</p>
+            <WarningLine>Nobody can type or answer scores yet: a Super Admin has to set the Commission Final Approvers in Settings &gt; Approvers.</WarningLine>
           )}
           {isOver && <p className="text-xs text-foreground">{openNote(countOpen(data.people)) ? `Still open: ${openNote(countOpen(data.people))}.` : "Nothing is open."}</p>}
           {data.before && (

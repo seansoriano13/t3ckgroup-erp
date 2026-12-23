@@ -226,7 +226,7 @@ describe("an SOR's own holders", () => {
 })
 
 describe("a Draft's line", () => {
-    it("follows a change of holder or Contract Date until it is approved, and never after", async () => {
+    it("follows a change of holder or Contract Date; approved, it keeps its holder until the Contract Date moves", async () => {
         const id = await sor(LAST_DAY)
         await tickAll(id)
         await done(setHolders([holder("technical")]))
@@ -243,10 +243,12 @@ describe("a Draft's line", () => {
         const { id: lineId } = await draftLine(releaseId, id)
         await done(call("checkByTwo", "approval_answer", { p_type: "commission_line", p_record: lineId, p_step: "approve", p_answer: "approved" }))
         await done(setHolders(HANDOVER()))
-        await setContractDate(id, LAST_DAY)
-        await setContractDate(id, "2026-02-20")
         expect(await onBreakdown(id)).toEqual({ [ids.logistics]: WHOLE })
         expect(await onLine(releaseId, id)).toEqual({ [ids.technical]: WHOLE })
+        // Another day has another holder: Management is asked again (#1898).
+        await setContractDate(id, "2026-02-20")
+        expect(await onLine(releaseId, id)).toEqual({ [ids.logistics]: WHOLE })
+        expect((await draftLine(releaseId, id)).approved).toBeNull()
     })
 })
 
@@ -267,7 +269,7 @@ describe("naming holders with days", () => {
             expect(error?.code, JSON.stringify(holders)).toBe("22023")
             expect(error.message).toMatch(/percentage/)
         }
-        expect((await setHolders(refused[0])).error.message).toContain("Check who holds it on February 15, 2026.")
+        expect((await setHolders(refused[0])).error.message).toContain("Check who holds it on Feb 15, 2026.")
         expect(await ok(svc().from("commission_position_holders").select("id"), "holders")).toEqual([])
 
         // One hands over to the next, a gap, an overlap, and an even split after typed percentages.
@@ -308,7 +310,7 @@ describe("naming holders with days", () => {
         try {
             const next = [holder("technical", null, LAST_DAY, 60), holder("logistics", null, LAST_DAY, 40), holder("logistics", FIRST_DAY)]
             expect((await setHolders(next)).error).toBeNull()
-            expect(await onBreakdown(await sor(LAST_DAY))).toEqual({ [ids.logistics]: 82.14 })
+            expect(await onBreakdown(await sor(LAST_DAY))).toEqual({ [ids.technical]: 123.21, [ids.logistics]: 82.14 })
             await done(setHolders([holder("logistics")]))
             expect((await setHolders(next)).error?.message).toMatch(/active employee/)
         } finally {

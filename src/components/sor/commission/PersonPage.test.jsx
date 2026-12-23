@@ -6,6 +6,7 @@ import PersonPage from "./PersonPage";
 import * as AuthContext from "../../../context/AuthContext";
 import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
 import { stubRpc } from "@/test/msw/server";
+import { pgrstError } from "@/test/db/schema";
 import { sorCommissionView } from "@/test/stubs/sorCommissionView";
 
 const dina = { id: "e-1", name: "Dina Owner", department: "Sales", has_sales_flow: true };
@@ -65,7 +66,7 @@ describe("the cuts on a release (#1908)", () => {
 describe("a Negligence Case decided after payment (#1910)", () => {
   it("says what the next release will take, and why", async () => {
     show({ data: page({ charges: [{ caseId: "c-1", opportunityId: "o-1", sorNo: "SOR-001", percent: 40, amount: 164.28, reason: "Major case, for Oct 3, 2026: Two crates fell." }] }) });
-    expect(await screen.findByText("₱164.28 will be taken from your next release, for a Negligence Case on SOR-001. Major case, for Oct 3, 2026: Two crates fell.")).toBeInTheDocument();
+    expect(await screen.findByText("₱164.28 will be taken from your next release that has cuts, for a Negligence Case on SOR-001. Major case, for Oct 3, 2026: Two crates fell.")).toBeInTheDocument();
   });
 });
 
@@ -219,10 +220,13 @@ describe("how an amount came about (#1904)", () => {
 });
 
 describe("a refused page", () => {
-  it("says why and shows nothing else", async () => {
+  it.each([
+    ["says why when the database refuses", pgrstError("42501", "You can see only your own commission."), true],
+    ["offers a retry, without the technical words, when it did not load", pgrstError("XX000", "cache lookup failed"), false],
+  ])("%s", async (_what, failure, refused) => {
     vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user: dina });
     stubRpc("commission_person", () => {
-      throw Object.assign(new Error("You can see only your own commission."), { code: "42501" });
+      throw failure;
     });
     render(
       <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -232,6 +236,9 @@ describe("a refused page", () => {
       </QueryClientProvider>,
     );
     expect(await screen.findByText("Couldn't load this page")).toBeInTheDocument();
+    expect(screen.queryAllByText("You can see only your own commission.")).toHaveLength(refused ? 1 : 0);
+    expect(screen.queryAllByRole("button", { name: "Retry" })).toHaveLength(refused ? 0 : 1);
+    expect(screen.queryByText(/cache lookup/)).not.toBeInTheDocument();
     expect(screen.queryByRole("region", { name: "Task summary" })).not.toBeInTheDocument();
   });
 });

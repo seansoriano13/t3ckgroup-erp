@@ -24,7 +24,7 @@ const isHundred = (total) => Math.abs(total - 100) <= 0.01;
 function Total({ total, className = "" }) {
   return (
     <span className={`text-xs tabular-nums ${isHundred(total) ? "text-muted-foreground" : "font-semibold text-destructive"} ${className}`}>
-      Total {total.toFixed(2)}%{!isHundred(total) && " — must be 100%"}
+      Total {total.toFixed(2)}%{!isHundred(total) && ", must be 100%"}
     </span>
   );
 }
@@ -165,7 +165,7 @@ function PositionsDetail({ department, canEdit, actorId }) {
       <div className="space-y-3">
         <div className="flex flex-wrap items-start justify-between gap-x-8 gap-y-3">
           {positions.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No positions — the whole allocation stays with the department.</p>
+            <p className="text-sm text-muted-foreground">No positions: the whole allocation stays with the department.</p>
           ) : (
             <div className="grid flex-1 gap-x-8 gap-y-2 sm:grid-cols-2">
               {positions.map((p) => (

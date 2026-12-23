@@ -4,7 +4,7 @@ import { kpiScoreService } from "../../../services/kpiScoreService";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { Textarea } from "../../ui/textarea";
-import { formatContractDate } from "./commissionView";
+import { actorName, formatContractDate } from "./commissionView";
 import { deciderName, describeStep, isWholeScore } from "./kpiView";
 import { useKpiStep } from "./useKpiStep";
 
@@ -148,7 +148,7 @@ export default function KpiStanding({ data }) {
           <p className="font-semibold text-foreground">History</p>
           {history.map((step) => (
             <p key={`${step.action}-${step.at}`} className="break-words">
-              {formatContractDate(manilaDayOf(step.at))} · {step.by?.name ?? "The app"} · {describeStep(written.includes(step.note) ? { ...step, note: null } : step)}
+              {formatContractDate(manilaDayOf(step.at))} · {actorName(step.by)} · {describeStep(written.includes(step.note) ? { ...step, note: null } : step)}
             </p>
           ))}
         </div>

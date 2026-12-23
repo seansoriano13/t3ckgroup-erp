@@ -168,10 +168,12 @@ describe("everyone", () => {
     })
 
     it("gets no amount with no share: HR, someone who can only open the SOR, and a deleted employee", async () => {
-        for (const key of ["hr", "warehouse", "deleted"]) {
+        for (const key of ["hr", "warehouse"]) {
             expect(pesosIn(await dashboard(key)), key).toEqual([])
             expect(await levels(key), key).toEqual([])
         }
+        expect(await levels("deleted")).toEqual([])
+        expect((await call("deleted", "commission_dashboard", { p_scope: "ALL" })).error?.code).toBe("42501")
         // Every employee may see a won SOR's percentages (#1905); a deleted one may not.
         expect(pesosIn(await breakdown("hr", mine))).toEqual([])
         expect((await call("deleted", "commission_sor_breakdown", { p_opportunity_id: mine })).error?.code).toBe("42501")
@@ -344,17 +346,11 @@ describe("the manager position", () => {
 describe("heads outside one SOR", () => {
     const headed = async (key) =>
         (await sql().query("select d.key from public._commission_headed_departments($1) h join commission_departments d on d.id = h.department_id order by 1", [ids[key]])).rows.map((r) => r.key)
-    const headsOf = async (key) =>
-        (await sql().query("select employee_id from public._commission_heads_of($1)", [ids[key]])).rows.map((r) => nameOf(r.employee_id)).sort()
 
     it("are today's holders of the manager position, and the Sales Directors named on SORs", async () => {
         expect(await headed("logistics")).toEqual(["operations"])
         expect(await headed("head")).toEqual(["sales"])
         for (const key of ["subHead", "technical", "dealOwner", "deleted"]) expect(await headed(key), key).toEqual([])
-        expect(await headsOf("technical")).toEqual(["logistics"])
-        expect(await headsOf("logistics")).toEqual([])
-        expect(await headsOf("support")).toEqual(["head"])
-        expect(await headsOf("dealOwner")).toEqual(["closingSales", "head"])
 
         // Named on one SOR as its manager position: no head outside that SOR.
         await setHolders("Site Lead", [{ employeeId: ids.warehouse, percent: null }], mine)
@@ -363,9 +359,9 @@ describe("heads outside one SOR", () => {
 
     it("change on the start and end days", async () => {
         await setHolders("Site Lead", [holder("logistics", null, manilaToday()), holder("warehouse", daysFromToday(1))])
-        expect([await headed("logistics"), await headed("warehouse"), await headsOf("technical")]).toEqual([["operations"], [], ["logistics"]])
+        expect([await headed("logistics"), await headed("warehouse")]).toEqual([["operations"], []])
         await setHolders("Site Lead", [holder("logistics", null, daysFromToday(-1)), holder("warehouse", manilaToday())])
-        expect([await headed("logistics"), await headed("warehouse"), await headsOf("technical")]).toEqual([[], ["operations"], ["warehouse"]])
+        expect([await headed("logistics"), await headed("warehouse")]).toEqual([[], ["operations"]])
     })
 })
 

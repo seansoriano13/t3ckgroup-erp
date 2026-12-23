@@ -10,9 +10,11 @@ import { formatPHP } from "../../../constants/sor";
 import { cn } from "@/lib/utils";
 import { Button } from "../../ui/button";
 import EmptyState from "../../ui/EmptyState";
+import QueryError from "../../ui/QueryError";
 import PageLoading from "../../ui/PageLoading";
 import PageShell from "../../ui/PageShell";
 import { Tooltip } from "../../ui/Tooltip";
+import WarningLine from "../../ui/WarningLine";
 import PersonPicker from "./PersonPicker";
 import ReleaseCard from "./ReleaseCard";
 import ShareRow from "./ShareRow";
@@ -58,9 +60,9 @@ function Shares({ data }) {
             </p>
           </Tooltip>
           {employment && !employment.regular && (
-            <p className="text-xs text-amber-11">
+            <WarningLine>
               {data.isMine ? "Your" : "Their"} employment status {employment.status ? `is ${employment.status}` : "is blank"}. {paidIfRegular(data.isMine)}
-            </p>
+            </WarningLine>
           )}
         </div>
         <Segmented
@@ -78,7 +80,7 @@ function Shares({ data }) {
       </div>
       {data.charges?.map((charge) => (
         <p key={charge.caseId} role="status" className="text-xs break-words text-amber-11">
-          {formatPHP(charge.amount)} will be taken from {data.isMine ? "your" : "their"} next release, for a Negligence Case on {charge.sorNo}. {charge.reason}
+          {formatPHP(charge.amount)} will be taken from {data.isMine ? "your" : "their"} next release that has cuts, for a Negligence Case on {charge.sorNo}. {charge.reason}
         </p>
       ))}
       {data.unrated.length > 0 && (
@@ -133,7 +135,7 @@ function Release({ releaseId, employeeId, linked }) {
  */
 export default function PersonPage({ employeeId = null, releaseId = null }) {
   const { user } = useAuth();
-  const { data, error, isLoading } = useQuery({
+  const { data, error, isLoading, refetch } = useQuery({
     queryKey: ["commissionPerson", employeeId],
     queryFn: () => commissionService.getPerson(employeeId),
     refetchOnMount: "always",
@@ -172,7 +174,12 @@ export default function PersonPage({ employeeId = null, releaseId = null }) {
       {isLoading ? (
         <PageLoading />
       ) : error ? (
-        <EmptyState icon={AlertCircle} title="Couldn't load this page" description={error.message} />
+        // The database's own words, only when it says this person may not see the page or is not there.
+        ["42501", "P0002"].includes(error.code) ? (
+          <EmptyState icon={AlertCircle} title="Couldn't load this page" description={error.message} />
+        ) : (
+          <QueryError title="Couldn't load this page" onRetry={refetch} />
+        )
       ) : data ? (
         <div className="space-y-8">
           <section aria-label="Releases" className="space-y-3">

@@ -129,7 +129,7 @@ describe("the Scores list", () => {
     await waitFor(() => expect(calls.at(-1)).toEqual({ name: "commission_kpi_scores", args: { p_cycle: "2026-04-01" } }));
   });
 
-  it("tells a head without people who they are, and shows a refusal in words", async () => {
+  it("tells a head without people who they are, and offers a retry when the scores do not load", async () => {
     stubCommissionRpc({ kpiScores: list([], { level: "people" }) });
     const { unmount } = show(<ScoresTab />);
     expect(await screen.findByText(/You have no people in this cycle/)).toBeInTheDocument();
@@ -138,7 +138,11 @@ describe("the Scores list", () => {
       throw Object.assign(new Error(), { pgrst: { code: "42501", message: "Only heads, HR and Management can open the scores." } });
     });
     show(<ScoresTab />);
-    expect(await screen.findByText("Only heads, HR and Management can open the scores.")).toBeInTheDocument();
+    expect(await screen.findByText("Couldn't load the scores")).toBeInTheDocument();
+    expect(screen.queryByText(/Only heads/)).not.toBeInTheDocument();
+    stubCommissionRpc({ kpiScores: list([], { level: "people" }) });
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(await screen.findByText(/You have no people in this cycle/)).toBeInTheDocument();
   });
 });
 

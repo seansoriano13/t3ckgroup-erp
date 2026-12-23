@@ -22,7 +22,7 @@
 -- compares it, clears a first yes that no longer fits and asks again. That is early enough, because until then
 -- nothing is fixed. Typing a target or the table does say so at once (_commission_release_cuts_moved).
 --
--- WHO SEES WHAT. A person with a Sales share (_commission_in_sales) and the full view read the result as a whole
+-- WHO SEES WHAT. A person in Sales (_commission_in_sales) and the full view read the result as a whole
 -- percent. What was sold and the target are in the full view's data only, also in the reason of a cut: it names the
 -- percentage, and its detail is not sent to anyone else. The table of targets is granted to nobody.
 --
@@ -52,7 +52,7 @@ grant select on public.commission_sales_target_bands to authenticated;
 drop policy if exists commission_sales_target_bands_read on public.commission_sales_target_bands;
 create policy commission_sales_target_bands_read on public.commission_sales_target_bands for select to authenticated using (true);
 
--- Every subject there is: negligence_rates is #1910's.
+-- Every subject of #1898, in each file that sets this list: running one file again never takes a later one's away.
 alter table public.commission_change_log drop constraint if exists commission_change_log_subject_check;
 alter table public.commission_change_log add constraint commission_change_log_subject_check
   check (subject in ('position_holders', 'sor_departments', 'manager_position', 'grade_points', 'kpi_bands', 'cut_start',
@@ -112,9 +112,10 @@ as $$
     left join commission_sales_target_bands b on x.result between b.from_percent and b.to_percent;
 $$;
 
--- Whose Sales share the target can lower, so who reads the result: named as Deal Owner, Closing Sales, Supporting
--- Sales or Sales Director on an SOR that was won this target year or the one before and earns commission, or holding
--- a Position in the Sales Commission Department today.
+-- Who is in Sales, so who reads how far the company is: whoever holds the Sales right on the access engine (at any
+-- level), is named as Deal Owner, Closing Sales, Supporting Sales or Sales Director on an SOR that earns commission,
+-- won or still open, or holds a Position in the Sales Commission Department today. So a salesperson who has not won
+-- anything yet reads it too.
 create or replace function public._commission_in_sales(p_employee_id uuid)
 returns boolean
 language sql
@@ -122,17 +123,16 @@ stable
 set search_path = public
 as $$
   select exists (select 1 from employees e where e.id = p_employee_id and not coalesce(e.is_deleted, false))
-     and (exists (select 1 from sales_opportunities o
-                   where p_employee_id in (o.deal_owner_id, o.closing_sales_id, o.support_sales_1_id, o.support_sales_2_id, o.sales_director_id)
-                     and o.contract_date >= (y.year_start - interval '1 year')::date and o.contract_date < (y.year_start + interval '1 year')::date
-                     and public._commission_sor_eligible(o))
+     and (exists (select 1 from _access_held a where a.employee_id = p_employee_id and a.right_key = 'sales')
+          or exists (select 1 from sales_opportunities o
+                      where p_employee_id in (o.deal_owner_id, o.closing_sales_id, o.support_sales_1_id, o.support_sales_2_id, o.sales_director_id)
+                        and public._commission_sor_eligible(o))
           or exists (select 1 from commission_position_holders h
                        join commission_positions p on p.id = h.position_id
                        join commission_departments d on d.id = p.department_id
                       where h.employee_id = p_employee_id and h.opportunity_id is null
                         and coalesce(d.key = 'sales' or lower(d.name) = 'sales', false)
-                        and public._commission_holds_on(h.starts_on, h.ends_on, y.today)))
-    from (select t.today, public._commission_sales_year(t.today) as year_start from (select public._commission_kpi_today() as today) t) y;
+                        and public._commission_holds_on(h.starts_on, h.ends_on, public._commission_kpi_today())));
 $$;
 
 -- The three functions of this kind of cut. ------------------------------------------------------------------
@@ -189,7 +189,7 @@ $$;
 
 -- Reading it. -----------------------------------------------------------------------------------------------
 
--- Null for someone with no Sales share. Otherwise { fullView, years: [{ yearStart, year, releaseYear, isOver, result,
+-- Null for someone who is not in Sales. Otherwise { fullView, years: [{ yearStart, year, releaseYear, isOver, result,
 -- take }] }: the target year that is running and, until its May release is approved, the one before, newest first.
 -- Years before cuts start are not there. Without a target there is no result: only the full view gets that row.
 -- The full view also gets target and sold on each year, and targets: [{ yearStart, year, target, open }], one per
@@ -282,8 +282,9 @@ begin
 end;
 $$;
 
--- Sets the whole deduction table at once: [{ "from": 0, "to": 49, "take": 30 }, ...]. Super Admin only. Each whole
--- percent from 0 to 99 is in exactly one row.
+-- Sets the whole deduction table at once: a list of rows, each with from and to (the first and last whole percent of
+-- the target it is for) and take (the percentage taken off). Super Admin only. Each whole percent from 0 to 99 is in
+-- exactly one row.
 create or replace function public.commission_set_sales_target_bands(p_bands jsonb)
 returns void
 language plpgsql

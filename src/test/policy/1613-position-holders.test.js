@@ -163,11 +163,12 @@ describe("company Position Holders", () => {
         expect((await dashboard("ordinary")).dealLedger).toEqual([])
     })
 
-    it("give a deleted employee nothing, and their part to nobody else", async () => {
+    it("still show the share of a deleted employee as theirs, and give it to nobody else", async () => {
         await setHolders("superAdmin", "Warehouse", [holder("technical"), holder("logistics")])
         await ok(svc().from("employees").update({ is_deleted: true }).eq("id", ids.logistics), "delete")
         try {
-            expect(amounts(positionOf(await breakdown("superAdmin"), "Warehouse"))).toEqual([[ids.technical, 51.34]])
+            const shares = amounts(positionOf(await breakdown("superAdmin"), "Warehouse"))
+            expect(shares.sort()).toEqual([[ids.logistics, 51.34], [ids.technical, 51.34]].sort())
         } finally {
             await ok(svc().from("employees").update({ is_deleted: false }).eq("id", ids.logistics), "restore")
         }

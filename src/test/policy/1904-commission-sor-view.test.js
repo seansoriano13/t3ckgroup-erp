@@ -217,7 +217,7 @@ describe("what each viewer gets", () => {
         expect((await call("superAdmin", "commission_sor_view", { p_opportunity_id: ids.superAdmin })).error?.code).toBe("P0002")
         const { rows } = await sql().query(
             `select p.proname from pg_proc p, unnest(array['anon', 'authenticated']) r
-              where p.pronamespace = 'public'::regnamespace and p.proname in ('_commission_may_see_sor', '_commission_sor_conditions', '_commission_share_cuts', '_commission_split_as_approved')
+              where p.pronamespace = 'public'::regnamespace and p.proname in ('_commission_may_see_sor', '_commission_sor_conditions', '_commission_split_as_approved')
                 and has_function_privilege(r, p.oid, 'execute')
              union all select 'commission_sor_view' where has_function_privilege('anon', 'public.commission_sor_view(uuid)', 'execute')`)
         expect(rows).toEqual([])
