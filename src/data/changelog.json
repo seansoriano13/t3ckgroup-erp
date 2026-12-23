@@ -100,6 +100,16 @@
     },
     {
         "date": "2026-12-23",
+        "time": "09:07",
+        "title": "Crop and rotate Memo pictures",
+        "version": "1.88.1",
+        "changes": [
+            "HR can crop, rotate, flip and zoom a Memo picture, while adding it or later with Edit. Press Crop beside the picture.",
+            "The original is kept, so a crop can be changed or undone at any time. Only HR and Super Admin can open it."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "08:35",
         "title": "Pictures on Memos",
         "version": "1.88.0",

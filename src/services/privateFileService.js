@@ -21,13 +21,13 @@ export const isPrivateFile = (descriptor) => Boolean(descriptor?.path && !descri
 export const privateFileService = {
   /**
    * Uploads one file under `<folder>/<uuid>-<name>` and returns the descriptor to store on the row.
-   * Photos are shrunk first, like every other upload. `folder` is the applicant's employee id.
+   * Photos are shrunk first, like every other upload, unless `keepSize`. `folder` is the applicant's employee id.
    */
-  async upload(bucket, folder, file, { onProgress, signal } = {}) {
+  async upload(bucket, folder, file, { onProgress, signal, keepSize = false } = {}) {
     if (!bucket || !folder || !file) throw new Error("Missing required fields for upload.")
     if (signal?.aborted) throw Object.assign(new Error("Upload cancelled"), { name: "AbortError" })
 
-    const fileToUpload = await resizePhoto(file)
+    const fileToUpload = keepSize ? file : await resizePhoto(file)
     const path = `${folder}/${crypto.randomUUID()}-${safeFileName(file.name)}`
 
     const { error } = await supabase.storage.from(bucket).upload(path, fileToUpload, {
