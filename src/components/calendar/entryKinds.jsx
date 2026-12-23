@@ -1,6 +1,10 @@
-import { CalendarCheck, ListChecks, CalendarClock, CalendarDays, CalendarOff, ClipboardList, Hourglass, PartyPopper, Timer, Users, Wrench } from 'lucide-react';
+import { CalendarCheck, Flag, ListChecks, CalendarClock, CalendarDays, CalendarOff, ClipboardList, Hourglass, PartyPopper, Timer, Users, Wrench } from 'lucide-react';
 import MeetingDetail, { MeetingDetailActions } from './MeetingDetail.jsx';
 import SorDateDetail from './SorDateDetail.jsx';
+import DueDateDetail from './DueDateDetail.jsx';
+import { DUE_KIND, dueLineText, isFinishedDue, taskStatusLabel } from './dueDate.js';
+import { formatEntryTime } from './entryFormat.js';
+import { shortName } from './entrySpan.js';
 import { ACTIVITY_COLORS } from '@/constants/activityColors';
 
 /**
@@ -18,24 +22,46 @@ import { ACTIVITY_COLORS } from '@/constants/activityColors';
  *   Detail   optional component that replaces the default detail body; it
  *            receives `{ entry }`. Omit it to get the shared who/when/hours.
  *   Actions  optional component for the detail panel's pinned footer; it receives `{ entry }`.
+ *
+ * The rest say how an entry reads; each has a default in `shared`, so a kind gives only what differs:
+ *
+ *   lineText(entry)  its one line in the month and the phone's list
+ *   hover(entry)     the month line's tooltip
+ *   when(entry)      the second line of the phone's list, after the label
+ *   people(entry)    who it belongs to, for the people filter; null when it belongs to no one, so the filter keeps it
  */
 export const LAYERS = [
   { key: 'meetings', label: 'Meetings', icon: Users },
   { key: 'timeOff', label: 'Time Off', icon: CalendarDays },
   { key: 'overtime', label: 'Overtime', icon: Timer },
   { key: 'sorDates', label: 'SOR dates', icon: CalendarCheck },
+  // `calendarPageOnly`: a filtered view (HR's Time Off & Overtime tab, My Requests) has no trace of this layer.
+  { key: 'dueDates', label: 'Due Dates', icon: Flag, calendarPageOnly: true },
 ];
+
+/** The layers a view offers: a filtered view (one with a preset) leaves out the Calendar page's own. */
+export const layersFor = (presetLayers) => (presetLayers ? LAYERS.filter((layer) => !layer.calendarPageOnly) : LAYERS);
 
 /** The name people read for a layer: the `meetings` layer holds Activities. */
 export const layerLabel = (layer) => (layer.key === 'meetings' ? 'Activities' : layer.label);
 
-export const DEFAULT_LAYERS = { meetings: true, timeOff: true, overtime: true, sorDates: true };
+export const DEFAULT_LAYERS = { meetings: true, timeOff: true, overtime: true, sorDates: true, dueDates: true };
 
 /** The preset for the filtered views (HR's Time Off & Overtime tab, My Requests): no Meetings. */
-export const TIME_OFF_OVERTIME_LAYERS = { meetings: false, timeOff: true, overtime: true, sorDates: false };
+export const TIME_OFF_OVERTIME_LAYERS = { meetings: false, timeOff: true, overtime: true, sorDates: false, dueDates: false };
+
+const shared = {
+  lineText: (e) => `${shortName(e.employee?.name)} · ${kindOf(e.kind)?.label ?? ''}`,
+  hover: (e) => [e.title || styleOf(e).label, e.employee?.name, formatEntryTime(e)].filter(Boolean).join(' · '),
+  when: formatEntryTime,
+  people: (e) => [e.employee],
+};
 
 export const ENTRY_KINDS = {
   MEETING: {
+    ...shared,
+    lineText: (e) => e.title,
+    people: (e) => [e.employee, e.details?.facilitator, ...(e.details?.participants ?? [])],
     layer: 'meetings',
     label: 'Meeting',
     icon: Users,
@@ -46,6 +72,7 @@ export const ENTRY_KINDS = {
     Actions: MeetingDetailActions,
   },
   SIL: {
+    ...shared,
     layer: 'timeOff',
     label: 'SIL',
     icon: CalendarDays,
@@ -54,6 +81,7 @@ export const ENTRY_KINDS = {
     bar: 'bg-green-5',
   },
   OFFSET: {
+    ...shared,
     layer: 'timeOff',
     label: 'Offset',
     icon: CalendarClock,
@@ -62,6 +90,7 @@ export const ENTRY_KINDS = {
     bar: 'bg-blue-5',
   },
   LWOP: {
+    ...shared,
     layer: 'timeOff',
     label: 'LWOP',
     icon: CalendarOff,
@@ -70,6 +99,8 @@ export const ENTRY_KINDS = {
     bar: 'bg-pink-5',
   },
   UNDERTIME: {
+    ...shared,
+    lineText: (e) => `${shortName(e.employee?.name)} undertime`,
     layer: 'timeOff',
     label: 'Undertime',
     icon: Hourglass,
@@ -78,6 +109,8 @@ export const ENTRY_KINDS = {
     bar: 'bg-amber-5',
   },
   OVERTIME: {
+    ...shared,
+    lineText: (e) => `${shortName(e.employee?.name)} overtime`,
     layer: 'overtime',
     label: 'Overtime',
     icon: Timer,
@@ -87,6 +120,9 @@ export const ENTRY_KINDS = {
   },
   // A date Stage Field a Sales Flow marks "Show on Calendar" (#1197), e.g. Retention release date.
   SOR_DATE: {
+    ...shared,
+    lineText: (e) => e.title,
+    people: () => null,
     layer: 'sorDates',
     label: 'SOR date',
     icon: CalendarCheck,
@@ -94,6 +130,21 @@ export const ENTRY_KINDS = {
     dot: 'bg-orange-9',
     bar: 'bg-orange-5',
     Detail: SorDateDetail,
+  },
+  // A Group Task's Due Date (#1840). It puts itself there; the GROUP_TASK Activity type is filed by hand.
+  [DUE_KIND]: {
+    ...shared,
+    layer: 'dueDates',
+    label: 'Due Date',
+    icon: Flag,
+    chip: 'bg-cyan-2 text-cyan-11 border-cyan-6',
+    dot: 'bg-cyan-9',
+    bar: 'bg-cyan-5',
+    Detail: DueDateDetail,
+    lineText: dueLineText,
+    hover: (e) => `${dueLineText(e)} · Group Task Due Date`,
+    when: taskStatusLabel,
+    people: (e) => e.details?.members ?? [],
   },
 };
 
@@ -136,6 +187,8 @@ export function activityTypeOf(entry) {
  */
 export function styleOf(entry) {
   const def = kindOf(entry?.kind);
+  // A finished task stays on its day, drawn quietly.
+  if (def && isFinishedDue(entry)) return { ...def, chip: 'bg-mauve-2 text-muted-foreground border-mauve-6', dot: 'bg-mauve-8' };
   if (!def || entry.kind !== 'MEETING') return def;
   return { ...def, ...ACTIVITY_TYPES[activityTypeOf(entry)] };
 }

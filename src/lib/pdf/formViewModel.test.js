@@ -93,8 +93,8 @@ describe('buildTG11ViewModel', () => {
     verification_token: 'tok123',
   };
 
-  it('carries the fixed TG-11 label', () => {
-    expect(buildTG11ViewModel(record).formLabel).toBe('TG-11');
+  it('names the printed form it is', () => {
+    expect(buildTG11ViewModel(record).formKey).toBe('leave');
   });
 
   it('always carries exactly three signature plates, in order: Requested by, Approved by, Noted by', () => {
@@ -210,9 +210,9 @@ describe('buildTG12ViewModel', () => {
     employee,
     verification_token: 'tok456',
   };
-  it('carries the fixed TG-12 label and exactly three signature plates, in order', () => {
+  it('carries its form key and exactly three signature plates, in order', () => {
     const vm = buildTG12ViewModel(record);
-    expect(vm.formLabel).toBe('TG-12');
+    expect(vm.formKey).toBe('overtime');
     expect(vm.sigs.map((s) => s.role)).toEqual(['Requested by', 'Approved by', 'Noted by']);
   });
 
@@ -272,9 +272,9 @@ describe('buildTG13ViewModel', () => {
     verification_token: 'tok789',
   };
 
-  it('carries the fixed TG-13 label and exactly three signature plates, in order', () => {
+  it('carries its form key and exactly three signature plates, in order', () => {
     const vm = buildTG13ViewModel(record);
-    expect(vm.formLabel).toBe('TG-13');
+    expect(vm.formKey).toBe('undertime');
     expect(vm.sigs.map((s) => s.role)).toEqual(['Requested by', 'Approved by', 'Noted by']);
   });
 

@@ -20,8 +20,8 @@ describe('entry-kind registry', () => {
     }
   });
 
-  it('has the layers, Meetings and SOR dates included', () => {
-    expect(LAYERS.map((l) => l.label)).toEqual(['Meetings', 'Time Off', 'Overtime', 'SOR dates']);
+  it('has the layers, Meetings, SOR dates and Due Dates included', () => {
+    expect(LAYERS.map((l) => l.label)).toEqual(['Meetings', 'Time Off', 'Overtime', 'SOR dates', 'Due Dates']);
   });
 
   it('puts a retention release entry on the SOR dates layer, and keeps it out of the Time Off and Overtime view', () => {

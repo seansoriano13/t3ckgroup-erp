@@ -5,7 +5,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import FilterBar from '@/components/ui/FilterBar';
 import { ACTIVITY_TYPES, LAYERS, layerLabel } from './entryKinds.jsx';
-import { ActivityTypeFilter, LayerToggles, PendingSwitch } from './calendarParts.jsx';
+import { ActivityTypeFilter, LayerToggles, PendingSwitch, RestSwitch } from './calendarParts.jsx';
 import { departmentsOf } from './peopleFilter.js';
 
 /** A filter that is on: a small chip with a one-click remove. */
@@ -65,13 +65,14 @@ function PeopleFilter({ people, onChange, options, departments, viewerId }) {
 
 /**
  * The Calendar's one Filters button and the chips beside it. Inside the button:
- * the layers, Activity types, people and Pending. Every filter that is on shows
+ * the layers, Activity types, the other Group Tasks' Due Dates, people and Pending. Every filter that is on shows
  * as a chip; removing the chip turns it off. `baseline` is the layers the page
  * starts with, so a preset view's own choices are not counted as filters.
  */
 export default function CalendarFilters({
   layers,
   baseline,
+  offeredLayers,
   toggleLayer,
   all,
   activityTypes,
@@ -84,6 +85,9 @@ export default function CalendarFilters({
   canSeePending,
   showPending,
   setShowPending,
+  canShowRest,
+  showRest,
+  setShowRest,
   onClearAll,
 }) {
   const departments = departmentsOf(options);
@@ -96,6 +100,7 @@ export default function CalendarFilters({
     ...(people.onlyMe ? [{ key: 'only-me', label: 'Only me', remove: () => setPeople({ ...people, onlyMe: false }) }] : []),
     ...people.departments.map((d) => ({ key: `dept-${d}`, label: `${d} department`, remove: () => setPeople({ ...people, departments: people.departments.filter((x) => x !== d) }) })),
     ...people.people.map((id) => ({ key: `person-${id}`, label: nameOf(id), remove: () => setPeople({ ...people, people: people.people.filter((x) => x !== id) }) })),
+    ...(canShowRest && showRest ? [{ key: 'rest', label: 'Group Tasks I am not on', remove: () => setShowRest(false) }] : []),
     ...(canSeePending && showPending ? [{ key: 'pending', label: 'Pending', remove: () => setShowPending(false) }] : []),
   ];
 
@@ -103,7 +108,7 @@ export default function CalendarFilters({
     <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <p className="text-label font-bold uppercase tracking-wider text-muted-foreground">Layers</p>
-        <LayerToggles layers={layers} toggleLayer={toggleLayer} all={all} />
+        <LayerToggles layers={layers} toggleLayer={toggleLayer} all={all} offered={offeredLayers} />
       </div>
       {layers.meetings && (
         <div className="flex flex-col gap-2">
@@ -111,6 +116,7 @@ export default function CalendarFilters({
           <ActivityTypeFilter selected={activityTypes} onToggle={toggleActivityType} onClear={clearActivityTypes} all={all} />
         </div>
       )}
+      {canShowRest && <RestSwitch showRest={showRest} setShowRest={setShowRest} />}
       {canSeePending && <PendingSwitch showPending={showPending} setShowPending={setShowPending} />}
       <PeopleFilter people={people} onChange={setPeople} options={options} departments={departments} viewerId={viewerId} />
     </div>

@@ -1,3 +1,4 @@
+import { refreshActivityQueries } from "@/hooks/activityQueries";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { taskService } from "../services/taskService";
@@ -272,6 +273,8 @@ export default function GlobalDetailManager() {
     queryClient.invalidateQueries({ queryKey: ["groupTasks"] });
     queryClient.invalidateQueries({ queryKey: ["globalGroupTask", activeItem?.id] });
     queryClient.invalidateQueries({ queryKey: ["superAdminActivityLog"] });
+    // The Calendar shows Due Dates (#1840), and this window can be open over it.
+    refreshActivityQueries(queryClient);
   };
 
   const deleteGroupTaskMutation = useMutation({

@@ -2,7 +2,8 @@ import { useState, useEffect, useMemo, useCallback } from 'react';
 import { KeyboardSensor, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { arrayMove, sortableKeyboardCoordinates } from '@dnd-kit/sortable';
 import toast from 'react-hot-toast';
-import { hydrateRecordsForPrint, buildPrintableDocument, printComposedHtml } from '../../../../lib/pdf/htmlPrinter';
+import { hydrateRecordsForPrint, buildPrintableDocument, openPrintWindow, printIntoWindow } from '../../../../lib/pdf/htmlPrinter';
+import { loadPrintedForms } from '../../../../lib/pdf/printedForms';
 import { buildQuadDocument } from '../../../../lib/pdf/quadPrototype';
 import { getFormType } from '../../../../lib/pdf/formTypeRegistry';
 
@@ -11,6 +12,9 @@ const TRAY_STORAGE_KEY = 'documentCenterTray:v1';
 /** Same composite key the rest of this page already uses for a leave/OT record. */
 // #858: four forms per page is the print. ?quad=0 falls back to the old two-per-page sheet.
 const QUAD_PREVIEW = !(typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('quad') === '0');
+
+// The preview and the print are composed here alike, so they can't disagree on the layout.
+const compose = (mapped, opts) => (QUAD_PREVIEW ? buildQuadDocument(mapped, opts) : buildPrintableDocument(mapped, opts));
 
 export function recordKey(r) {
   return r.type + '-' + (r.leave_group_id || r.id);
@@ -42,7 +46,9 @@ function loadStoredTray() {
  */
 export function useDocumentCenter({ approvedRecords, allLoadedRecords, hrId, printedBy = null, onPrinted }) {
   const [tray, setTray] = useState(loadStoredTray);
-  const [previewHtml, setPreviewHtml] = useState('');
+  // What the preview was composed from: the print composes it again with the Forms list as it is by then.
+  const [preview, setPreview] = useState(null);
+  const previewHtml = preview?.html ?? '';
   const [isRendering, setIsRendering] = useState(false);
   const [isBusy, setIsBusy] = useState(false);
   const [search, setSearch] = useState('');
@@ -126,16 +132,16 @@ export function useDocumentCenter({ approvedRecords, allLoadedRecords, hrId, pri
   useEffect(() => {
     let cancelled = false;
     if (tray.length === 0) {
-      setPreviewHtml('');
+      setPreview(null);
       return undefined;
     }
     setIsRendering(true);
-    hydrateRecordsForPrint(tray)
-      .then((mapped) => {
+    Promise.all([hydrateRecordsForPrint(tray), loadPrintedForms()])
+      .then(([mapped, forms]) => {
         if (cancelled) return;
         // The footer says who printed it and when: the same line on the preview and on paper.
         const opts = { printedAt: new Date().toISOString(), printedBy };
-        setPreviewHtml(QUAD_PREVIEW ? buildQuadDocument(mapped, opts) : buildPrintableDocument(mapped, opts));
+        setPreview({ mapped, opts, html: compose(mapped, { ...opts, forms }) });
       })
       .catch((err) => {
         if (!cancelled) toast.error(err.message || 'Failed to render preview');
@@ -149,13 +155,21 @@ export function useDocumentCenter({ approvedRecords, allLoadedRecords, hrId, pri
   }, [tray, printedBy]);
 
   const handlePrint = async () => {
-    if (!previewHtml) return;
+    if (!preview) return;
+    // The window opens in the click (popup blockers); the Forms list is read before it is written into.
+    const printWindow = openPrintWindow('forms');
+    if (!printWindow) {
+      toast.error('Popup blocked! Please allow popups to print.');
+      return;
+    }
     setIsBusy(true);
     try {
-      await printComposedHtml(previewHtml);
+      const forms = await loadPrintedForms();
+      await printIntoWindow(printWindow, compose(preview.mapped, { ...preview.opts, forms }));
       await Promise.all(tray.map((r) => getFormType(r.type).markPrinted(r, hrId)));
       onPrinted?.();
     } catch (err) {
+      printWindow.close?.();
       toast.error(err.message || 'Failed to print');
     } finally {
       setIsBusy(false);

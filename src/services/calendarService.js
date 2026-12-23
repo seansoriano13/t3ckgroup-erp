@@ -17,6 +17,7 @@ const DATE_SOURCE = {
   OFFSET: { table: 'offset_leaves', column: 'date' },
   OVERTIME: { table: 'overtime_requests', column: 'date' },
   UNDERTIME: { table: 'undertime_requests', column: 'date' },
+  GROUP_TASK_DUE: { table: 'committee_tasks', column: 'due_date' },
 };
 
 export const calendarService = {

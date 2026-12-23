@@ -126,12 +126,12 @@ function bandHtml(blocks) {
 
 const printedOf = (vm) => printedLine({ printedOn: vm.printedOn, printedBy: vm.printedBy });
 
-function pageHtml(vm, page) {
+function pageHtml(vm, page, forms) {
   const h = vm.header;
   const last = page.number === page.of;
   const forWhom = [h.client, h.project].filter(Boolean).join(' · ');
   return `<div class="sheet" data-testid="canvass-page-${page.number}">
-    ${tgHeaderHtml('canvass', { number: vm.number, date: h.date ?? '', continued: page.number > 1 })}
+    ${tgHeaderHtml('canvass', { number: vm.number, date: h.date ?? '', continued: page.number > 1, forms })}
     <div class="hdr">
       ${field('Purchase Request', h.request)}
       ${field('Client · Project', forWhom || '—')}
@@ -148,12 +148,12 @@ function pageHtml(vm, page) {
 }
 
 /** Every page as markup, one `.sheet` each. */
-export function buildCanvassSheetHtml(vm) {
-  return vm.pages.map((page) => pageHtml(vm, page)).join('\n');
+export function buildCanvassSheetHtml(vm, { forms } = {}) {
+  return vm.pages.map((page) => pageHtml(vm, page, forms)).join('\n');
 }
 
 /** The full printable document: the same HTML the browser prints and "Save as PDF" converts. */
-export function buildCanvassDocument(vm) {
+export function buildCanvassDocument(vm, { forms } = {}) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -164,7 +164,7 @@ export function buildCanvassDocument(vm) {
 <style>${PAPER_CSS}${EXTRA_CSS}${tgFormCss('canvass', { number: vm.number, printed: printedOf(vm) })}</style>
 </head>
 <body>
-${buildCanvassSheetHtml(vm)}
+${buildCanvassSheetHtml(vm, { forms })}
 </body>
 </html>`;
 }

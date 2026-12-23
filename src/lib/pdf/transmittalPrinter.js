@@ -14,6 +14,7 @@ import { transmittalService } from '../../services/transmittalService';
 import { signatureService } from '../../services/signatureService';
 import { buildTransmittalDocument } from './transmittalDocument';
 import { buildTransmittalViewModel } from './transmittalViewModel';
+import { loadPrintedForms } from './printedForms';
 import { buildPackingListHtml, loadPackingListPages, PACKING_PAGES_CSS } from './packingListPages';
 import { supabase } from '../supabase';
 import { PACKING_LIST_BUCKET } from '../../services/transmittalService';
@@ -76,18 +77,19 @@ async function packingListExtra(transmittal) {
 /** Prints one Transmittal into `printWindow`. Closes the window and rethrows on failure, so no blank tab is left. */
 export async function printTransmittal(id, { printWindow, printedBy = null, now = new Date() } = {}) {
   try {
-    const [transmittal, checkByRoster, referenceOptions] = await Promise.all([
+    const [transmittal, checkByRoster, referenceOptions, forms] = await Promise.all([
       transmittalService.get(id),
       // The roster and checklist are print furniture: a failed read leaves them blank.
       transmittalService.checkByRoster().catch(() => []),
       transmittalService.referenceOptions().catch(() => []),
+      loadPrintedForms(),
     ]);
     if (!transmittal) throw new Error("That Transmittal isn't there, or you don't have access to it.");
     await hydrateSignatures(transmittal);
     transmittal.checkByRoster = checkByRoster;
     transmittal.referenceOptions = referenceOptions;
     const extra = await packingListExtra(transmittal);
-    await printIntoWindow(printWindow, buildTransmittalDocument(buildTransmittalViewModel(transmittal, { printedAt: now.toISOString(), printedBy }), extra));
+    await printIntoWindow(printWindow, buildTransmittalDocument(buildTransmittalViewModel(transmittal, { printedAt: now.toISOString(), printedBy }), { ...extra, forms }));
   } catch (error) {
     try {
       printWindow?.close();

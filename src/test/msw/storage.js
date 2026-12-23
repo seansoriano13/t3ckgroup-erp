@@ -20,6 +20,8 @@ const BUCKETS = {
   // Transmittal stage pictures and videos (#253): any image or video, 50 MB.
   // HR attachments (#1620): private, any type, 100 MB.
   "hr-attachments": { maxBytes: 104857600, allowedMimeTypes: null },
+  // Blank company forms (#1841): private, any type, 100 MB.
+  "company-forms": { maxBytes: 104857600, allowedMimeTypes: null },
   "pms-evidence": { maxBytes: 52428800, allowedMimeTypes: null },
   // Accreditation papers (#1548): private, PDF/JPG/PNG, 10 MB.
   "accreditation-papers": { maxBytes: 10485760, allowedMimeTypes: ["application/pdf", "image/jpeg", "image/png"] },
