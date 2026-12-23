@@ -1,5 +1,6 @@
 import { useMemo, useState } from "react";
 import { Link, Navigate, useSearchParams } from "react-router";
+import { useQuery } from "@tanstack/react-query";
 import { useAuth } from "../../context/AuthContext";
 import { Button } from "../ui/button";
 import PageShell from "../ui/PageShell";
@@ -14,7 +15,9 @@ import PoolTab from "./commission/PoolTab";
 import FormulaTab from "./commission/FormulaTab";
 import ComputationTab from "./commission/ComputationTab";
 import ReleasesTab from "./commission/ReleasesTab";
+import ScoresTab from "./commission/ScoresTab";
 import { getPermissionContext } from "../../utils/permissions";
+import { kpiScoreService } from "../../services/kpiScoreService";
 
 const TABS = [
   { value: "pool", label: "Pool" },
@@ -25,7 +28,8 @@ const TABS = [
  * The Commission page: the live Commission Pool (Pool tab) and the rules
  * that produce it (Formula tab) on one screen. `?tab=formula` opens the rules,
  * `?tab=computation` works out one commission by hand (the full view only),
- * `?tab=releases` the Release Conditions of the SORs (for those who see or tick them);
+ * `?tab=releases` the Release Conditions of the SORs (for those who see or tick them),
+ * `?tab=scores` the KPI Scores (the full view, HR and heads);
  * a SOR link arrives with `?record=<sor id>` and opens that SOR's
  * receipt on the Pool tab.
  *
@@ -53,6 +57,9 @@ function Dashboard() {
     ...(canSeeCommissionReleases ? [{ value: "releases", label: "Releases" }] : []),
   ];
   const asked = params.get("tab");
+  // The database knows who heads people. A link to the tab opens it at once, and it says so if they may not.
+  const { data: scores } = useQuery({ queryKey: ["commissionKpiAccess"], queryFn: () => kpiScoreService.getAccess() });
+  if (scores || asked === "scores") tabs.push({ value: "scores", label: "Scores" });
   const tab = params.get("record") || !tabs.some((t) => t.value === asked) ? "pool" : asked;
   const setTab = (value) => {
     const next = new URLSearchParams(params);
@@ -63,6 +70,8 @@ function Dashboard() {
 
   const body = tab === "releases" ? (
     <ReleasesTab />
+  ) : tab === "scores" ? (
+    <ScoresTab />
   ) : tab === "computation" ? (
     <ComputationTab rates={access.rates} ratesLoading={access.ratesLoading} />
   ) : access.isLoading ? (

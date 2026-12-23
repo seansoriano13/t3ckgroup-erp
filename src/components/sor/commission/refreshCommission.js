@@ -17,6 +17,8 @@ const MOVED_BY = {
   // Position Holders, or one SOR's own Department Allocation.
   holders: HOLDERS,
   positions: ["commissionPositions", ...HOLDERS],
+  // What each grade is worth moves every score that is not fixed.
+  gradePoints: ["commissionGradePoints", "commissionKpi", "commissionKpiScores", "commissionChanges"],
   departments: ["commissionDepartments", "commissionDashboard", "commissionSorView"],
 };
 

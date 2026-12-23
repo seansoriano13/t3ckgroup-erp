@@ -1,0 +1,113 @@
+import { useState } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { AlertCircle, Search } from "lucide-react";
+import { kpiScoreService } from "../../../services/kpiScoreService";
+import { usePaging } from "../../../hooks/usePaging";
+import { useRecordParam } from "../../../hooks/useRecordParam";
+import Avatar from "../../Avatar";
+import { Button } from "../../ui/button";
+import EmptyState from "../../ui/EmptyState";
+import { Input } from "../../ui/input";
+import ModalShell from "../../ui/ModalShell";
+import PageLoading from "../../ui/PageLoading";
+import { SelectField } from "../../ui/SelectField";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
+import { TablePager } from "../../ui/TablePager";
+import KpiScore from "./KpiScore";
+import { SHOWN_ONLY, cycleOptions, formatHalf, noScoreReason } from "./kpiView";
+
+/**
+ * The KPI Scores of one cycle (#1906), no amounts: everyone for the full view and HR, a head's own people for a
+ * head. The database refuses anyone else. A name opens that person's score (`?person=<id>`).
+ */
+export default function ScoresTab() {
+  const [cycle, setCycle] = useState(null);
+  const [search, setSearch] = useState("");
+  const { recordId, open, close } = useRecordParam("person");
+  const { data, error } = useQuery({
+    queryKey: ["commissionKpiScores", cycle],
+    queryFn: () => kpiScoreService.getScores(cycle),
+    placeholderData: keepPreviousData,
+    refetchOnMount: "always",
+    retry: false,
+  });
+  const words = search.trim().toLowerCase();
+  const people = (data?.people ?? []).filter((p) => `${p.employee.name} ${p.department ?? ""}`.toLowerCase().includes(words));
+  const paging = usePaging(people);
+
+  if (error) return <EmptyState icon={AlertCircle} title="Couldn't load the scores" description={error.message} />;
+  if (!data) return <PageLoading />;
+  const opened = recordId && data.people.find((p) => p.employee.id === recordId);
+  const name = opened ? opened.employee.name : "KPI Score";
+
+  return (
+    <section aria-label="KPI Scores" className="space-y-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div>
+          <h2 className="text-sm font-semibold text-foreground">KPI Scores</h2>
+          <p className="text-xs text-muted-foreground">
+            {data.level === "people" ? "Your people. " : ""}{SHOWN_ONLY}
+          </p>
+          {data.people.some((p) => p.reason === "no_grade_points") && (
+            <p className="text-xs text-amber-11">No scores yet: a Super Admin has to set what each grade is worth, on the Formula tab.</p>
+          )}
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <Input aria-label="Find a person" placeholder="Find a person" icon={Search} value={search} onChange={(e) => setSearch(e.target.value)} containerClassName="w-52" className="h-9" />
+          <SelectField aria-label="Cycle" size="sm" value={data.cycleStart} onChange={setCycle} options={cycleOptions(data.cycles)} className="min-w-52" />
+        </div>
+      </div>
+      {people.length === 0 ? (
+        <p className="py-6 text-sm text-muted-foreground">
+          {words ? "No one by that name." : "You have no people in this cycle. In Sales, they are the people on an SOR won in it that names you as Sales Director."}
+        </p>
+      ) : (
+        <div>
+          <Table stackOnPhone>
+            <TableHeader>
+              <TableRow>
+                <TableHead phone="title">Person</TableHead>
+                <TableHead phone="hide">Department</TableHead>
+                <TableHead title="The average of what their grades are worth, out of 100">Grades</TableHead>
+                <TableHead title="Group Tasks with their own part marked done by the Due Date">On time</TableHead>
+                <TableHead className="text-right" phone="badge">Score</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {paging.rows.map((p) => {
+                const reason = noScoreReason(p);
+                return (
+                  <TableRow key={p.employee.id} onClick={() => open(p.employee.id)} className="cursor-pointer">
+                    <TableCell>
+                      <span className="flex items-center gap-2.5">
+                        <Avatar name={p.employee.name} src={p.employee.avatarPath} size="sm" />
+                        <Button type="button" variant="link" className="h-auto min-w-0 justify-start p-0 font-medium text-foreground" onClick={(e) => { e.stopPropagation(); open(p.employee.id); }}>
+                          <span className="truncate">{p.employee.name}</span>
+                        </Button>
+                      </span>
+                    </TableCell>
+                    <TableCell className="text-muted-foreground">{p.department || "—"}</TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">
+                      {p.grades.count === 0 ? "None" : <>{p.gradesHalf != null && `${formatHalf(p.gradesHalf)} `}<span className="text-xs">from {p.grades.count}</span></>}
+                    </TableCell>
+                    <TableCell className="tabular-nums text-muted-foreground">
+                      {p.groupTasks.dated === 0 ? "None" : `${p.groupTasks.onTime} of ${p.groupTasks.dated}`}
+                      {!p.groupTasks.used && p.groupTasks.dated > 0 && <span className="text-xs"> (not counted)</span>}
+                    </TableCell>
+                    <TableCell className="text-right">
+                      {reason ? <span className="text-xs text-muted-foreground" title={reason}>No score yet</span> : <span className="font-semibold tabular-nums text-foreground">{p.score}</span>}
+                    </TableCell>
+                  </TableRow>
+                );
+              })}
+            </TableBody>
+          </Table>
+          <TablePager {...paging} noun="people" className="px-0" />
+        </div>
+      )}
+      <ModalShell open={!!recordId} onOpenChange={(next) => !next && close()} size="wide" badge="C" title={name} crumbs={["Scores", name]} cancelLabel="Close" escLabel="to close" bodyClassName="overflow-y-auto p-6">
+        {recordId && <KpiScore key={`${recordId}-${data.cycleStart}`} employeeId={recordId} initialCycle={data.cycleStart} />}
+      </ModalShell>
+    </section>
+  );
+}

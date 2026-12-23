@@ -119,6 +119,12 @@ describe("a normal employee's own page", () => {
     expect(await screen.findByText("There is no amount for you on this Commission Release.")).toBeInTheDocument();
   });
 
+  it("has their KPI Score, asked for themselves", async () => {
+    const calls = show();
+    expect(await screen.findByRole("region", { name: "KPI Score" })).toBeInTheDocument();
+    await waitFor(() => expect(calls.find((c) => c.name === "commission_kpi_score")?.args).toEqual({}));
+  });
+
   it("summarises their tasks for the current release, and asks again for another period", async () => {
     const calls = show();
     const tasks = within(await screen.findByRole("region", { name: "Task summary" }));

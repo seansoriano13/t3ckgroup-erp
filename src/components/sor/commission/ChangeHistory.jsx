@@ -6,13 +6,15 @@ import { formatPercent } from "./commissionView";
 
 /** "Ana Cruz 60% (until Jun 30, 2026)": the days only where the holder has some. */
 const describeOne = (v) => {
+  // What a grade is worth in a KPI Score (#1906).
+  if (v.grade) return `grade ${v.grade} is ${v.points}`;
   const days = holderDays(v);
   return `${v.name}${v.percent == null ? "" : ` ${formatPercent(v.percent)}`}${days && ` (${days})`}`;
 };
 const describe = (values, empty) => (values.length === 0 ? empty : values.map(describeOne).join(", "));
 
 /**
- * Who changed Position Holders, a department's manager position (and, on an SOR, its own Department Allocation),
+ * Who changed Position Holders, a department's manager position, what a grade is worth (and, on an SOR, its own Department Allocation),
  * when, from what to what. The database gives it to the full view only.
  */
 export default function ChangeHistory({ opportunityId = null }) {
@@ -21,7 +23,7 @@ export default function ChangeHistory({ opportunityId = null }) {
     queryFn: () => commissionService.listCommissionChanges(opportunityId),
   });
   if (changes.length === 0) return null;
-  const empty = (c) => (c.subject === "manager_position" ? "none" : opportunityId ? "company set" : "no one");
+  const empty = (c) => (c.subject === "manager_position" ? "none" : c.subject === "grade_points" ? "not set" : opportunityId ? "company set" : "no one");
 
   return (
     <div className="space-y-1">

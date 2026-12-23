@@ -1,0 +1,30 @@
+import { supabase } from "../lib/supabase";
+
+// The KPI Score (#1906, ADR 0067). The database works it out and decides who may read whose; no amounts here.
+
+const call = async (name, args = {}) => {
+  const { data, error } = await supabase.rpc(name, args);
+  if (error) throw error;
+  return data;
+};
+
+export const kpiScoreService = {
+  /** One person's score for a cycle (its first day; null = the one running), with every task behind it. Their own unless named. */
+  getScore: (employeeId = null, cycle = null) => call("commission_kpi_score", { ...(employeeId && { p_employee_id: employeeId }), ...(cycle && { p_cycle: cycle }) }),
+
+  /** The Scores list of a cycle: everyone for the full view and HR, a head's own people for a head. */
+  getScores: (cycle = null) => call("commission_kpi_scores", cycle ? { p_cycle: cycle } : {}),
+
+  /** Which scores the viewer may list: "all", "people" or null. */
+  getAccess: () => call("commission_kpi_access"),
+
+  /** What each grade is worth, best first: `[{ grade, points }]`; empty until a Super Admin sets it. */
+  async getGradePoints() {
+    const { data, error } = await supabase.from("commission_grade_points").select("grade, points").order("grade", { ascending: false });
+    if (error) throw error;
+    return data.map((row) => ({ grade: row.grade, points: Number(row.points) }));
+  },
+
+  /** Sets all five at once. The database takes it from a Super Admin only and records the change. */
+  setGradePoints: (points) => call("commission_set_grade_points", { p_points: points }),
+};

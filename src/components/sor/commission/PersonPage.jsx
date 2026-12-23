@@ -17,6 +17,7 @@ import PersonPicker from "./PersonPicker";
 import ReleaseCard from "./ReleaseCard";
 import ShareRow from "./ShareRow";
 import DepartmentTotals from "./DepartmentTotals";
+import KpiScore from "./KpiScore";
 import TaskSummary from "./TaskSummary";
 import { Pager, Segmented } from "./parts";
 import { paidIfRegular } from "./commissionView";
@@ -143,7 +144,7 @@ export default function PersonPage({ employeeId = null, releaseId = null }) {
   return (
     <PageShell
       title={name ? `${name}'s commission` : "My commission"}
-      description="Releases, Commission Shares and tasks."
+      description="Releases, Commission Shares, KPI Score and tasks."
       action={
         <>
           {data?.fullView && <PersonPicker />}
@@ -175,6 +176,7 @@ export default function PersonPage({ employeeId = null, releaseId = null }) {
             )}
           </section>
           <Shares key={employeeId ?? "mine"} data={data} />
+          <KpiScore key={`kpi-${employeeId ?? "mine"}`} employeeId={data.isMine ? null : employeeId} listLink />
           <TaskSummary key={`tasks-${employeeId ?? "mine"}`} employeeId={data.isMine ? null : employeeId} name={name} />
         </div>
       ) : null}

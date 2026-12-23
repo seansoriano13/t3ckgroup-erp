@@ -20,6 +20,8 @@ export const SEED_TABLES = [
   "commission_departments",
   "commission_positions",
   "commission_rates",
+  // What each grade is worth in a KPI Score (#1906); points at nothing.
+  "commission_grade_points",
   "commission_splits",
   "companies",
   "hr_leave_categories",
@@ -89,6 +91,8 @@ export const SEED_TABLES = [
   "committee_task_members",
   "committee_task_activity",
   "committee_task_logs",
+  // Every move of a Due Date (#1906): written by a trigger, which the restore runs without.
+  "committee_task_due_moves",
   "committee_task_tags",
   "committee_task_references",
   "task_tags",

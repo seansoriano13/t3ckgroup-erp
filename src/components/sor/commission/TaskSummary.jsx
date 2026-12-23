@@ -67,7 +67,7 @@ export default function TaskSummary({ employeeId = null, name = null }) {
             { label: "Average task grade", value: data.tasks.averageGrade ?? "—", sub: graded(data.tasks.graded) },
             { label: "Group Tasks", value: groups.count },
             { label: name ? `${name}'s average member grade` : "Your average member grade", value: groups.averageGrade ?? "—", sub: graded(groups.graded) },
-            { label: "Group Tasks on time", value: `${groups.onTime} of ${groups.dueCount}`, sub: notCounted || undefined },
+            { label: "Group Tasks sent on time", value: `${groups.onTime} of ${groups.dueCount}`, sub: notCounted || undefined },
           ]}
         />
       )}

@@ -126,7 +126,7 @@ beforeEach(async () => {
     await clearReleases()
     await sql().query("delete from public.commission_position_holders")
     await usualHolders()
-    await sql().query("update public.employees set employment_status = 'Regular' where id = any($1)", [Object.values(ids)])
+    await sql().query("update public.employees set employment_status = 'Regular' where id = any($1) and not is_deleted", [Object.values(ids)])
     if (extra.length) await svc().from("sales_opportunities").delete().in("id", extra.splice(0))
 })
 afterAll(async () => {
