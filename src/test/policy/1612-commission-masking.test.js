@@ -265,6 +265,7 @@ describe("reading directly", () => {
                 "commission_set_kpi_score",
                 "commission_set_line_aside",
                 "commission_set_manager_position",
+                "commission_set_negligence_rates",
                 "commission_set_position_holders",
                 "commission_set_release_cutoff",
                 "commission_set_sor_departments",

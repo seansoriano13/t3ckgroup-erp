@@ -91,7 +91,7 @@ function ChangeStart({ start, onClose }) {
       open
       onOpenChange={(open) => !open && onClose()}
       title="Change the day cuts start"
-      description="A release has cuts when its Commission Cycle starts on or after this day. An Approved release never changes, so a day that would change one is refused."
+      description="A release has KPI cuts when its Commission Cycle starts on or after this day, and a Negligence Case lowers a share when it happened on or after it. An Approved release never changes, so a day that would change one is refused."
       confirmLabel="Change day"
       confirmDisabled={!day || day === start}
       onConfirm={() => change.mutate()}
@@ -141,7 +141,7 @@ export default function KpiTableSection({ canEdit }) {
         <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-4 py-3">
           <div className="min-w-0">
             <p className="text-sm font-medium text-foreground">Cuts start on {formatContractDate(start)}</p>
-            <p className="text-xs text-muted-foreground">A Commission Cycle that starts on or after this day has cuts. Earlier ones have none.</p>
+            <p className="text-xs text-muted-foreground">KPI cuts are for a Commission Cycle that starts on or after this day. A Negligence Case counts when it happened on or after it.</p>
           </div>
           {canEdit && <Button type="button" variant="outline" size="sm" onClick={() => setMoving(true)}>Change day</Button>}
         </div>

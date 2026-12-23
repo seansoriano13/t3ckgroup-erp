@@ -1,4 +1,5 @@
-import { formatContractDate } from "../commissionView";
+import { formatPHP } from "../../../../constants/sor";
+import { formatContractDate, formatPercent, releaseName } from "../commissionView";
 
 // The words a Negligence Case is shown with. Neutral to the person it is about: a case is a claim until decided.
 
@@ -46,6 +47,43 @@ export function nextLine(data) {
     default:
       return { text: "Withdrawn by the person who filed it. It changes nothing." };
   }
+}
+
+/**
+ * What a decided case did to the commission (#1910): one line everyone who reads the case gets, and one per person
+ * whose amount this viewer may see (`outcome.people`, absent for HR).
+ */
+export function outcomeLines(data, viewerId) {
+  const { state, startsOn, percent, release, people } = data.outcome;
+  const rate = `${levelLabel(data.decision.level)} rate of ${data.department}`;
+  const named = data.people[0].employee;
+  const share = data.wholeDepartment ? `every ${data.department} share` : named.id === viewerId ? "your share" : `the share of ${named.name}`;
+  const who = (p) => (p.employee.id === viewerId ? "You" : p.employee.name);
+
+  if (state === "before_start") return { text: `No amount: it happened before ${formatContractDate(startsOn)}, the day cuts start.`, lines: [] };
+  if (state === "paid_outside") return { text: "No amount: this SOR was paid outside the app.", lines: [] };
+  if (state === "no_rate") return { text: `No amount yet: the ${rate} is not typed. A Super Admin types it on the Formula tab.`, lines: [] };
+  if (state === "after_payment") {
+    const paid = `This SOR was already paid on the ${releaseName(release)} release`;
+    if (people?.length === 0) return { text: `${paid}, which paid ${data.wholeDepartment ? "this department" : named.id === viewerId ? "you" : "them"} nothing for it. Nothing is taken.`, lines: [] };
+    if (percent === 0 && !people?.some((p) => p.release)) return { text: `No amount: the ${rate} is 0%.`, lines: [] };
+    return {
+      text: `${paid}. The cut comes from the next release that pays ${data.wholeDepartment ? "each person" : named.id === viewerId ? "you" : "them"}. Without one, nothing is taken.`,
+      lines: (people ?? []).map((p) => {
+        if (!p.release) return `${who(p)}: ${p.amount == null ? "not known yet" : `${formatPHP(p.amount)} to be taken`}`;
+        const dropped = p.amount - p.taken;
+        return `${who(p)}: ${formatPHP(p.taken)} taken from the ${releaseName(p.release)} release${dropped > 0 ? `. There was no more to take, so the other ${formatPHP(dropped)} is dropped` : ""}`;
+      }),
+    };
+  }
+  if (percent === 0) return { text: `No amount: the ${rate} is 0%.`, lines: [] };
+  if (state === "not_on_release") return { text: `It takes ${formatPercent(percent)} off ${share} on this SOR once the SOR is on a release.`, lines: [] };
+  const draft = release.status === "draft";
+  if (people?.length === 0) return { text: `No amount: ${data.wholeDepartment ? "nobody has" : named.id === viewerId ? "you have" : `${named.name} has`} no share in ${data.department} on this SOR.`, lines: [] };
+  return {
+    text: `It ${draft ? "takes" : "took"} ${formatPercent(percent)} off ${share} on this SOR, on the ${releaseName(release)} release.${draft ? " It is fixed when that release is approved." : ""}`,
+    lines: (people ?? []).map((p) => `${who(p)}: ${formatPHP(p.amount)} less`),
+  };
 }
 
 const asLevel = (level) => (level ? `decided: ${levelLabel(level)}` : "dismissed it");

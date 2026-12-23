@@ -13,7 +13,7 @@ function Way({ item, release }) {
     const to = `/sors/commission?${new URLSearchParams({ tab: "scores", cycle: release.coverageStart, person: item.employee.id })}`;
     return <Link to={to} className={LINK}>Open score</Link>;
   }
-  if (item.kind === "kpi_table" || item.kind === "kpi_grade_points") return <Link to="/sors/commission?tab=formula" className={LINK}>Formula tab</Link>;
+  if (["kpi_table", "kpi_grade_points", "negligence_rate"].includes(item.kind)) return <Link to="/sors/commission?tab=formula" className={LINK}>Formula tab</Link>;
   if (item.opportunityId) return <Button type="button" variant="link" size="xs" className="h-auto shrink-0 px-0" onClick={() => openSorWindow(item.opportunityId)}>Open SOR</Button>;
   return null;
 }

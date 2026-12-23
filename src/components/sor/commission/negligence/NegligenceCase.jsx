@@ -21,7 +21,7 @@ import { SelectField } from "../../../ui/SelectField";
 import { Textarea } from "../../../ui/textarea";
 import { formatContractDate, formatDay } from "../commissionView";
 import { refreshCommission } from "../refreshCommission";
-import { HISTORY, LEVELS, caseAbout, caseBadge, levelLabel, nextLine } from "./negligenceView";
+import { HISTORY, LEVELS, caseAbout, caseBadge, levelLabel, nextLine, outcomeLines } from "./negligenceView";
 
 const APPROVAL = "negligence_case";
 const DONE = { approved: "Decided.", declined: "Dismissed.", returned: "Sent back." };
@@ -106,6 +106,21 @@ function Decision({ decision, final }) {
         {second && `, agreed by ${second.by?.name} on ${formatDay(second.at)}`}
         {second?.reason && `: ${second.reason}`}
       </Quiet>
+    </Block>
+  );
+}
+
+/** What a decided case did to the commission (#1910). The database leaves out the amounts this viewer may not see. */
+function Outcome({ data, viewerId }) {
+  const { text, lines } = outcomeLines(data, viewerId);
+  return (
+    <Block title="What it does to the commission">
+      <p className="text-sm text-foreground">{text}</p>
+      {lines.length > 0 && (
+        <ul className="space-y-1 text-sm tabular-nums text-amber-11">
+          {lines.map((line) => <li key={line} className="break-words">{line}</li>)}
+        </ul>
+      )}
     </Block>
   );
 }
@@ -256,6 +271,7 @@ export default function NegligenceCase({ caseId }) {
         </Block>
       )}
       {data.decision && <Decision decision={data.decision} final={data.status !== "confirming"} />}
+      {data.outcome && <Outcome data={data} viewerId={user?.id} />}
       {data.status === "withdrawn" && (
         <Block title="Why it was withdrawn">
           <Words>{data.history.at(-1).reason}</Words>

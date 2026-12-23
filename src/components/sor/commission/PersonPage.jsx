@@ -76,6 +76,11 @@ function Shares({ data }) {
           }}
         />
       </div>
+      {data.charges?.map((charge) => (
+        <p key={charge.caseId} role="status" className="text-xs break-words text-amber-11">
+          {formatPHP(charge.amount)} will be taken from {data.isMine ? "your" : "their"} next release, for a Negligence Case on {charge.sorNo}. {charge.reason}
+        </p>
+      ))}
       {data.unrated.length > 0 && (
         <p role="status" className="text-xs text-muted-foreground">
           Left out, with no Commission Rate on the Contract Date: {data.unrated.map((sor) => sor.sorCode).join(", ")}

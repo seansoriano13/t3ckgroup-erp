@@ -15,7 +15,7 @@ const confirmations = {
     { employee: { id: "e-2", name: "Sam Head" }, state: "received", overdue: false, history: [] },
   ],
 };
-const released = { ...header, lineCount: 0, canManage: false, canRelease: true, referenceNo: "CHK-1001", proofUrl: "https://example.test/p.pdf", releasedBy: { name: "Fin" }, approvedBy: { name: "Mara" }, approvedAt: "2026-05-01T03:00:00Z", lines: [], finalApproval: { people: [] } };
+const released = { ...header, lineCount: 0, canManage: false, canRelease: true, referenceNo: "CHK-1001", proofUrl: "https://example.test/p.pdf", releasedBy: { name: "Fin" }, approvedBy: { name: "Mara" }, approvedAt: "2026-05-01T03:00:00Z", lines: [], charges: [], totals: { released: 0, keptByCompany: 0, notAssigned: 0 }, finalApproval: { people: [] } };
 
 function show(stubs, path = "/sors/commission?tab=releases&release=rel-1") {
   vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user: { id: "u-1", name: "Rae" } });

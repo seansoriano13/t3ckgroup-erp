@@ -62,6 +62,13 @@ describe("the cuts on a release (#1908)", () => {
   });
 });
 
+describe("a Negligence Case decided after payment (#1910)", () => {
+  it("says what the next release will take, and why", async () => {
+    show({ data: page({ charges: [{ caseId: "c-1", opportunityId: "o-1", sorNo: "SOR-001", percent: 40, amount: 164.28, reason: "Major case, for Oct 3, 2026: Two crates fell." }] }) });
+    expect(await screen.findByText("₱164.28 will be taken from your next release, for a Negligence Case on SOR-001. Major case, for Oct 3, 2026: Two crates fell.")).toBeInTheDocument();
+  });
+});
+
 describe("when an estimate is paid (#1902)", () => {
   it("says so on hover to everyone, and in words to someone who is not Regular", async () => {
     show({ employment: { status: "Probationary", regular: false } });

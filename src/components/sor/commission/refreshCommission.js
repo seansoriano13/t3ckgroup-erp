@@ -25,8 +25,9 @@ const MOVED_BY = {
   positions: ["commissionPositions", ...HOLDERS],
   // What each grade is worth moves every score that is not fixed.
   gradePoints: ["commissionGradePoints", "commissionKpi", "commissionKpiScores", "commissionChanges"],
-  // A Negligence Case filed, answered, withdrawn or decided (#1909), and its Approval.
-  negligence: ["negligenceCases", "negligenceCase", ["approval-engine", "negligence_case"]],
+  // A Negligence Case filed, answered, withdrawn or decided (#1909), and its Approval. It holds up a release, and a decided one is a cut (#1910).
+  negligence: ["negligenceCases", "negligenceCase", ["approval-engine", "negligence_case"], ...CUTS],
+  negligenceRates: ["commissionNegligenceRates", "negligenceCase", "commissionChanges", ...CUTS],
   // A score questioned, answered, typed or changed (#1907).
   kpiScore: ["commissionKpi", "commissionKpiScores", ...CUTS],
   // The KPI table, or the day cuts start (#1908).

@@ -409,7 +409,7 @@ One person's result for a Commission Cycle, out of 100: half from the grades on 
 _Avoid_: Rating, Performance grade, Grade (that is one task's)
 
 **Negligence Case**:
-A recorded fault on one SOR that takes a part off the commission of the person at fault, on that SOR only, at the rate of their Commission Department for its level (Minor, Moderate, Major, Critical). It names the whole department only when 101 and 201 find that no one person is to blame. A head or HR files it with proof, the person has 5 days to answer, and 201 decides; a Critical one also needs 101. One found after the commission was paid is taken from that person's next release, never asked back in cash.
+A recorded fault on one SOR that takes a part off the commission of the person at fault, on that SOR only, at the rate of their Commission Department for its level (Minor, Moderate, Major, Critical), typed on the Formula tab. It names the whole department only when 101 and 201 find that no one person is to blame. A head or HR files it with proof, the person has 5 days to answer, and 201 decides; a Critical one also needs 101. One decided after the commission was paid is taken from that person's next release, down to zero, with the rest dropped, and never asked back in cash. Only a fault on or after the day cuts start counts.
 _Avoid_: Penalty (alone), Violation, Offense
 
 **Warranty Hold** (on paper, "Retention"):

@@ -431,6 +431,7 @@ describe("CommissionDashboardView", () => {
   });
 
   describe("Formula tab", () => {
+    // The first Operations row is the one under Department Allocations; the Negligence rates (#1910) have one too.
     it("shows the rates, the departments and each Project Type's split", async () => {
       asUser(aliceUser);
       renderView({ path: "/sors/commission?tab=formula" });
@@ -493,7 +494,7 @@ describe("CommissionDashboardView", () => {
 
         expect(await screen.findByRole("button", { name: "Add rate" })).toBeInTheDocument();
         expect(await screen.findByRole("button", { name: "Edit allocations" })).toBeInTheDocument();
-        fireEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+        fireEvent.click((await screen.findAllByRole("button", { name: /Operations/ }))[0]);
         expect(await screen.findByRole("button", { name: "Edit Operations positions" })).toBeInTheDocument();
         fireEvent.click(screen.getByRole("button", { name: /Single Salesperson Project/ }));
         expect(await screen.findByRole("button", { name: "Edit Single Salesperson Project split" })).toBeInTheDocument();
@@ -508,7 +509,7 @@ describe("CommissionDashboardView", () => {
         expect(await screen.findByRole("button", { name: "Edit Single Salesperson Project split" })).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Add rate" })).not.toBeInTheDocument();
         expect(screen.queryByRole("button", { name: "Edit allocations" })).not.toBeInTheDocument();
-        fireEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+        fireEvent.click((await screen.findAllByRole("button", { name: /Operations/ }))[0]);
         expect(await screen.findByText("Operations Manager")).toBeInTheDocument();
         expect(screen.queryByRole("button", { name: /positions$/ })).not.toBeInTheDocument();
       });
@@ -518,7 +519,7 @@ describe("CommissionDashboardView", () => {
         openFormula();
 
         expect((await screen.findAllByText("Pool rate")).length).toBeGreaterThan(0);
-        fireEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+        fireEvent.click((await screen.findAllByRole("button", { name: /Operations/ }))[0]);
         expect((await screen.findByText("Operations Manager")).parentElement).toHaveTextContent("60%");
         fireEvent.click(screen.getByRole("button", { name: /Single Salesperson Project/ }));
         await screen.findByText("80%");
@@ -588,7 +589,7 @@ describe("CommissionDashboardView", () => {
         asUser(superAdmin);
         renderView({ path: "/sors/commission?tab=formula" });
 
-        fireEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+        fireEvent.click((await screen.findAllByRole("button", { name: /Operations/ }))[0]);
         fireEvent.click(await screen.findByRole("button", { name: "Edit Operations positions" }));
         fireEvent.change(screen.getByLabelText("Position 1 percent"), { target: { value: "70" } });
         fireEvent.change(screen.getByLabelText("Position 2 percent"), { target: { value: "30" } });

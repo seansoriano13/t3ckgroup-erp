@@ -15,6 +15,7 @@ import StatusBadge from "../../StatusBadge";
 import { CONFIRMATION_STATE, cutName, formatContractDate, partLabel, releaseCycle, releaseName } from "./commissionView";
 import ConfirmationHistory from "./ConfirmationHistory";
 import DepartmentTotals from "./DepartmentTotals";
+import ChargeWords from "./negligence/ChargeWords";
 import { refreshCommission } from "./refreshCommission";
 
 /** The person's answer: Received (final) or Not received with a note. */
@@ -120,6 +121,12 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
               )}
             </div>
             <p className="font-mono text-sm tabular-nums text-foreground">{formatPHP(line.amount)}</p>
+          </li>
+        ))}
+        {data.charges?.map((charge) => (
+          <li key={charge.caseId} className="flex items-baseline justify-between gap-3 py-2.5">
+            <ChargeWords charge={charge} mine={data.isMine} />
+            <p className="shrink-0 font-mono text-sm tabular-nums text-amber-11">−{formatPHP(charge.taken)}</p>
           </li>
         ))}
       </ul>

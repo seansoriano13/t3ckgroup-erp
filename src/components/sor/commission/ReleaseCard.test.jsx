@@ -54,6 +54,17 @@ describe("a person's release card", () => {
     expect(screen.getByText("Adjustment 10%: less ₱45.64. Lost the papers")).toBeInTheDocument();
   });
 
+  it("shows what was taken for a case decided after payment as its own line, also when nothing was left (#1910)", async () => {
+    const charge = { caseId: "c-1", sorNo: "SOR-000", paidOn: { kind: "november", year: 2025 }, percent: 40, reason: "Major case, for Oct 3, 2025: Two crates fell.", amount: 900, taken: 821.42, dropped: 78.58 };
+    show({ ...card, charges: [charge], total: 0, state: null, canConfirm: false });
+    const row = within((await screen.findByText("Negligence Case on SOR-000")).closest("li"));
+    expect(row.getByText("40% off what you were paid for it on the November 2025 release. Major case, for Oct 3, 2025: Two crates fell.")).toBeInTheDocument();
+    expect(row.getByText("−₱821.42")).toBeInTheDocument();
+    expect(row.getByText("There was not enough on this release. The other ₱78.58 is dropped, not carried over.")).toBeInTheDocument();
+    expect(screen.getByText("Total").parentElement).toHaveTextContent("Total₱0.00");
+    expect(screen.queryByRole("button", { name: "Received" })).not.toBeInTheDocument();
+  });
+
   it("shows their department's total, and a head each of their people", async () => {
     show({ ...card, departments: [{ name: "Operations", amount: 2567.8 }] });
     expect(await screen.findByRole("region", { name: "Your department" })).toHaveTextContent("Operations total₱2,567.80");

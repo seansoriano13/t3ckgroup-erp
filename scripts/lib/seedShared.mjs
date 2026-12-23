@@ -25,6 +25,8 @@ export const SEED_TABLES = [
   // The KPI table and the day cuts start (#1908); they point at nothing.
   "commission_kpi_bands",
   "commission_cut_start",
+  // What a decided Negligence Case takes off a share (#1910); after commission_departments, which it points at.
+  "commission_negligence_rates",
   "commission_splits",
   "companies",
   "hr_leave_categories",
@@ -236,6 +238,8 @@ export const SEED_EXCLUDED_TABLES = {
     "The proof and answer files of commission_negligence_cases, which the seed leaves out.",
   commission_negligence_case_events:
     "The history of commission_negligence_cases, which the seed leaves out. It repeats who, the levels and the reasons.",
+  commission_negligence_charges:
+    "What a case decided after payment takes from someone's next release (#1910): real people's pay. It follows commission_negligence_cases, which the seed leaves out.",
   commission_computations:
     "Commission Computations (#1605): clients, contract values and the names of the people paid. Confidential; a local stack makes its own.",
   commission_computation_events:

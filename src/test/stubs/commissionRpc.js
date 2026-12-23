@@ -50,5 +50,6 @@ export function stubCommissionRpc({ dashboard = null, sorView = null, wonProject
   answer("commission_file_negligence_case", "case-new")
   answer("commission_answer_negligence_case", null)
   answer("commission_withdraw_negligence_case", null)
+  answer("commission_set_negligence_rates", null)
   return calls
 }
