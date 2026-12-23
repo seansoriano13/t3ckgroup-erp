@@ -32,7 +32,7 @@ const seedItem = (fields = {}) =>
 
 beforeEach(() => {
   salesperson = makeEmployee({ name: "Ana Reyes", department: "SALES" })
-  buyer = makeEmployee({ name: "Ben Cruz", department: "OPERATIONS", has_purchasing_flow: true })
+  buyer = makeEmployee({ name: "Ben Cruz", department: "OPERATIONS", accessRights: { purchasing: "full" } })
   const opportunity = makeOpportunity({ registered_by: salesperson.id, deal_owner_id: salesperson.id })
   request = db.seed("purchase_requests", {
     opportunity_id: opportunity.id,

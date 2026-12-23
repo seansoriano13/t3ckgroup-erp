@@ -102,7 +102,7 @@ function seedTransmittal({ raw, lists }) {
 // The Purchase Request opens from the list's own link (`?request=`), so its entry seeds a request and builds the link from it.
 let purchaseRequestId = null
 function seedPurchaseRequest() {
-  const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+  const buyer = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
   const salesperson = makeEmployee({ name: "Ana Reyes", department: "SALES" })
   const sor = makeOpportunity({
     registered_by: salesperson.id,
@@ -130,7 +130,7 @@ function seedPurchaseRequest() {
 const IPAS_ID = "00000000-0000-4000-8000-0000000000a1"
 
 function seedIpas(over = {}) {
-  const buyer = makeEmployee({ name: "Buyer", has_purchasing_flow: true })
+  const buyer = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } })
   auth.user = buyer
   transmittalService.forIpas.mockResolvedValue([])
   stubIpasRpcs({ actorId: buyer.id, purchasing: true })

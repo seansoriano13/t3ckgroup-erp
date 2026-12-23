@@ -42,7 +42,7 @@ describe("ipasSorStandingService.summariesForSor", () => {
   let buyer, sor, options
 
   beforeEach(() => {
-    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
     options = seedIpasOptions((table, row) => db.seed(table, row))
     sor = makeOpportunity({ sales_reference: "S07001", project_title: "Capas Fire Station" })
   })

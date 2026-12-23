@@ -94,13 +94,13 @@ describe("IPAS Supplier bill check", () => {
 
   const signIn = (person) => {
     mockUser.current = person;
-    stubIpasRpcs({ actorId: person.id, purchasing: Boolean(person.has_purchasing_flow) });
+    stubIpasRpcs({ actorId: person.id, purchasing: person.accessRights?.purchasing === "full" });
   };
 
   beforeEach(() => {
     counter = 80;
     stubWide(true);
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     approver = makeEmployee({ name: "Boss Lito" });
     options = seedIpasOptions((table, row) => db.seed(table, row));
     db.seed("ipas_signer_lists", { list_key: "s1_approved", employee_id: approver.id });

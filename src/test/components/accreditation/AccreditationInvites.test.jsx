@@ -40,7 +40,7 @@ beforeEach(() => {
   calls = []
   access = { invite: true, open: [1, 3], review: [1, 3] }
   resendAnswer = { ok: true }
-  auth.user = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+  auth.user = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
   harbor = seed("Harbor Trading")
 
   stubRpc("accreditation_my_access", () => access)

@@ -2,17 +2,13 @@ import { describe, it, expect, vi } from "vitest";
 import { opexAccess } from "../../supabase/functions/_shared/opexAccess.ts";
 
 // #1842: the OPEX Report function reads with the service role, so it asks the
-// access engine itself. It is deployed apart from the migrations, so it must
-// also work on a database that has no engine yet.
+// access engine itself.
 // `rights` are held at Full, `viewRights` at View only; Full also meets View.
-const fakeAdmin = ({ rights = [], viewRights = [], rpcError = null, switches = null }) => ({
+const fakeAdmin = ({ rights = [], viewRights = [], rpcError = null }) => ({
   rpc: vi.fn(async (_name, { p_right, p_level = "full" }) =>
     rpcError
       ? { data: null, error: rpcError }
       : { data: rights.includes(p_right) || (p_level === "view" && viewRights.includes(p_right)), error: null }),
-  from: vi.fn(() => ({
-    select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: switches, error: null }) }) }),
-  })),
 });
 
 describe("opexAccess", () => {
@@ -27,17 +23,9 @@ describe("opexAccess", () => {
     expect(await opexAccess(fakeAdmin({ viewRights: ["purchasing"] }), "e1")).toBe(null);
   });
 
-  it("reads the old switches only where the engine is not there yet", async () => {
-    const missing = { code: "PGRST202", message: "Could not find the function" };
-    const admin = fakeAdmin({ rpcError: missing, switches: { has_finance_flow: true, is_super_admin: false } });
-    expect(await opexAccess(admin, "e1")).toBe("full");
-    const none = fakeAdmin({ rpcError: missing, switches: { has_finance_flow: false, is_super_admin: false } });
-    expect(await opexAccess(none, "e1")).toBe(null);
-  });
-
-  it("refuses on any other error, without reading the switches", async () => {
-    const admin = fakeAdmin({ rpcError: { code: "57014", message: "timeout" }, switches: { has_finance_flow: true } });
-    expect(await opexAccess(admin, "e1")).toBe(null);
-    expect(admin.from).not.toHaveBeenCalled();
+  it("refuses when the engine cannot be asked", async () => {
+    for (const code of ["PGRST202", "57014"]) {
+      expect(await opexAccess(fakeAdmin({ rpcError: { code, message: "no answer" } }), "e1")).toBe(null);
+    }
   });
 });

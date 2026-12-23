@@ -47,8 +47,8 @@ describe("Retail page", () => {
   let plainEmployee;
 
   beforeEach(() => {
-    superAdmin = makeEmployee({ name: "Sean", is_super_admin: true });
-    plainEmployee = makeEmployee({ name: "Rita", is_super_admin: false });
+    superAdmin = makeEmployee({ name: "Sean", accessRights: { super_admin: "full" } });
+    plainEmployee = makeEmployee({ name: "Rita" });
     mockUser.current = superAdmin;
   });
 
@@ -342,7 +342,7 @@ describe("Retail page", () => {
   });
 
   it("admits an employee who has the Retail access right", async () => {
-    mockUser.current = { ...plainEmployee, has_retail_access: true };
+    mockUser.current = { ...plainEmployee, accessRights: { retail: "full" } };
 
     renderPage();
 

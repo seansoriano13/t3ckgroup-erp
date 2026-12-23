@@ -62,7 +62,7 @@ const pill = () => screen.getByText("Transmittal", { selector: "span" });
 describe("the Transmittal pill on the IPAS record", () => {
   beforeEach(() => {
     stubRoomyScreen();
-    const purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    const purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     mockUser.current = purchaser;
     stubIpasRpcs({ actorId: purchaser.id });
   });

@@ -27,7 +27,7 @@ describe("EmployeeManagement", () => {
   });
 
   it("shows role flags as StatusBadge pills with the same words", async () => {
-    makeEmployee({ name: "Leave Boss", can_manage_leaves: true });
+    makeEmployee({ name: "Leave Boss", accessRights: { leave_management: "full" } });
     makeEmployee({ name: "Standard Worker" });
 
     renderWithProviders(
@@ -63,8 +63,8 @@ describe("EmployeeManagement", () => {
     const user = setupUser();
 
     // 1. Create employees with different roles
-    makeEmployee({ name: "Leave Boss", can_manage_leaves: true });
-    makeEmployee({ name: "Standard Worker" }); // can_manage_leaves defaults to false
+    makeEmployee({ name: "Leave Boss", accessRights: { leave_management: "full" } });
+    makeEmployee({ name: "Standard Worker" });
 
     renderWithProviders(
       <MemoryRouter>
@@ -273,7 +273,7 @@ describe("EmployeeManagement", () => {
     expect(document.body.textContent).not.toContain(emp.id.slice(0, 8));
     unmount();
 
-    mockUser.current = { ...makeSuperAdmin({ name: "Boss" }), isSuperAdmin: true, isHr: true };
+    mockUser.current = { ...makeSuperAdmin({ name: "Boss" }), accessRights: { super_admin: "full", hr: "full" } };
     renderWithProviders(
       <MemoryRouter>
         <EmployeeManagement />

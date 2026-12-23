@@ -1,6 +1,7 @@
 import { stubRpc } from "@/test/msw/server"
 import { stubs } from "@/test/msw/postgrest"
 import { db, insertRow, updateRow } from "@/test/db/store"
+import { fullAccess } from "@/test/db/access"
 import { pgrstError } from "@/test/db/schema"
 
 const rowsOf = (table) => db.internal.rowsOf(table)
@@ -30,7 +31,7 @@ const newestHead = () =>
 
 const newestHr = () =>
   rowsOf("employees")
-    .filter((e) => e.is_hr || e.is_super_admin)
+    .filter((e) => fullAccess(e).hr || fullAccess(e).super_admin)
     .at(-1)?.id ?? null
 
 const call = async (name, args) => {
@@ -110,9 +111,10 @@ function applyTask({ p_record, p_step, p_answer, p_reason, p_detail }) {
   const stamp = { edited_by: by, edited_at: now() }
   // Who is asked: a head (or the task's own head, or a Super Admin) grades; HR or a Super Admin verifies.
   const person = findRow("employees", by)
+  const held = fullAccess(person)
   const asked = p_step === "grade"
-    ? person?.is_head || person?.is_super_admin || t.reported_to === by
-    : person?.is_hr || person?.is_super_admin
+    ? person?.is_head || held.super_admin || t.reported_to === by
+    : held.hr || held.super_admin
   if (!asked) throw pgrstError("42501", "approval_answer: you are not asked at this step")
   if (p_step === "grade") {
     if (p_answer === "approved") {

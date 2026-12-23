@@ -32,7 +32,7 @@ describe("Final Acquire step: Status and the discount", () => {
 
   function open(bands) {
     const owner = makeEmployee();
-    authUser = { id: owner.id, isSuperAdmin: true };
+    authUser = { id: owner.id, accessRights: { super_admin: "full" } };
     stubCostingMatrixRpcs({ tier: "closed_book", bands });
     return renderCostingDesk(deal);
   }

@@ -12,7 +12,7 @@ describe("idsForUpdateMode", () => {
 describe("canUpdateSorVersion", () => {
   const sor = { deal_owner_id: "owner" };
   it("lets a Super Admin update any SOR", () =>
-    expect(canUpdateSorVersion({ actor: { id: "x", is_super_admin: true }, sor, batchSize: 5 })).toBe(true));
+    expect(canUpdateSorVersion({ actor: { id: "x", accessRights: { super_admin: "full" } }, sor, batchSize: 5 })).toBe(true));
   it("lets a head update their own department only", () => {
     const head = { id: "h", is_head: true, department: "SALES" };
     expect(canUpdateSorVersion({ actor: head, sor, sorDepartment: "SALES", batchSize: 5 })).toBe(true);

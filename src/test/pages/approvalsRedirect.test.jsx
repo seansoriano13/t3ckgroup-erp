@@ -29,7 +29,7 @@ describe("ApprovalsRedirect", () => {
 
   it.each([
     ["a Department Head", { id: "h1", isHead: true }],
-    ["HR", { id: "hr1", isHr: true }],
+    ["HR", { id: "hr1", accessRights: { hr: "full" } }],
     ["an IPAS approver", { id: "a1", isIpasApprover: true }],
     ["someone on the Final Acquire list", { id: "f1", isFinalAcquire: true }],
     ["a Purchase Request approver", { id: "g1", isRequestApprover: true }],

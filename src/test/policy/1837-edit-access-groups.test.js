@@ -266,49 +266,15 @@ describe("removing a group", () => {
         }
     })
 
-    it("is allowed for another starting group, which an old switch then cannot fill in silence", async () => {
+    it("is allowed for another starting group", async () => {
         const db = await sql().connect()
         try {
             await db.query("begin")
-            await db.query(`delete from public.access_groups where key in ('retail', 'task_flow')`)
-            // A new row asks for Task Flow by default: it is left off, not refused.
-            const made = await db.query(
-                `insert into public.employees (email, name, department, role) values ($1, 'x', 'OPERATIONS', 'TEST') returning id`,
-                [email("late")],
-            )
-            const row = await db.query(`select has_task_flow from public.employees where id = $1`, [made.rows[0].id])
-            expect(row.rows[0].has_task_flow).toBe(false)
-            await expect(
-                db.query(`update public.employees set has_retail_access = true where id = $1`, [made.rows[0].id]),
-            ).rejects.toThrow(/starting Retail group was removed/)
+            const { rowCount } = await db.query(`delete from public.access_groups where key in ('retail', 'task_flow')`)
+            expect(rowCount).toBe(2)
         } finally {
             await db.query("rollback")
             db.release()
-        }
-    })
-
-    it("also raises when a starting group no longer gives its own right", async () => {
-        const db = await sql().connect()
-        try {
-            await db.query("begin")
-            await db.query(`delete from public.access_group_rights where group_id = $1`, [groups.retail])
-            await expect(
-                db.query(`update public.employees set has_retail_access = true where id = $1`, [ids.nobody]),
-            ).rejects.toThrow(/no longer gives Retail/)
-        } finally {
-            await db.query("rollback")
-            db.release()
-        }
-    })
-
-    it("does not let HR reach a right put into a starting group by creating someone with its switch", async () => {
-        const { name } = await groupRow(groups.retail)
-        await save(clients.admin, groups.retail, name, { retail: "full", flow_editor: "full" })
-        try {
-            const { error } = await clients.hr.from("employees").insert(employeeRow(email("sneak"), { has_retail_access: true }))
-            expect(error?.message).toMatch(/Only a Super Admin/)
-        } finally {
-            await save(clients.admin, groups.retail, name, { retail: "full" })
         }
     })
 })

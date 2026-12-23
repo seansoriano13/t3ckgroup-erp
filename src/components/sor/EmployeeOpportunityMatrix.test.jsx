@@ -70,7 +70,7 @@ const mockOpportunities = [
 const adminUser = {
   id: "admin-1",
   name: "Super Admin",
-  isSuperAdmin: true,
+  accessRights: { super_admin: "full" },
 };
 
 describe("EmployeeOpportunityMatrix", () => {
@@ -203,8 +203,6 @@ describe("EmployeeOpportunityMatrix", () => {
       id: "head-1",
       name: "IT Head",
       isHead: true,
-      isHr: false,
-      isSuperAdmin: false,
       department: "IT",
     };
 

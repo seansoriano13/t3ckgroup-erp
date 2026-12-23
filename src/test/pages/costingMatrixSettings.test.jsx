@@ -106,7 +106,7 @@ describe("S0 Evaluation settings", () => {
   it("tells someone the database keeps the presets from that they are not theirs, with nothing to edit", async () => {
     seedPresets();
     stubRpc("costing_can_manage_markup", false);
-    mockUser.current = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    mockUser.current = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     renderAt("/settings?tab=costing");
 
         expect(await screen.findByTestId("markup-presets-closed")).toHaveTextContent("Only Super Admins, Purchasing, the Deal Team and the decider list");
@@ -117,7 +117,7 @@ describe("S0 Evaluation settings", () => {
   it("opens Settings for the Final Acquire list without Purchasing access, with the S0 Evaluation alone", async () => {
     seedPresets();
     stubRpc("costing_can_manage_markup", true);
-    mockUser.current = makeEmployee({ name: "Final Acquire", has_purchasing_flow: false });
+    mockUser.current = makeEmployee({ name: "Final Acquire" });
     renderAt("/settings?tab=costing");
 
     const section = await screen.findByTestId("markup-presets");

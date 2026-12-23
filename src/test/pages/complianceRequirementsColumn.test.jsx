@@ -27,7 +27,7 @@ describe("Compliance Requirements on the S0 Evaluation sheet", () => {
   let component;
 
   const mount = (who, bands = []) => {
-    authUser = { id: who.id, ...(who.is_super_admin ? { isSuperAdmin: true } : {}) };
+    authUser = { id: who.id, accessRights: who.accessRights };
     stubCostingMatrixRpcs({ tier: "participant", bands, actorId: who.id });
     renderWithProviders(<TechnicalSheet opportunityId={deal.id} />);
     return setupUser();
@@ -99,7 +99,7 @@ describe("Compliance Requirements on the S0 Evaluation sheet", () => {
   });
 
   it("gives a Super Admin the controls too", async () => {
-    mount({ ...reader, is_super_admin: true });
+    mount({ ...reader, accessRights: { super_admin: "full" } });
     expect(await screen.findByRole("button", { name: /^Answer Compliance Requirements/ })).toBeInTheDocument();
   });
 

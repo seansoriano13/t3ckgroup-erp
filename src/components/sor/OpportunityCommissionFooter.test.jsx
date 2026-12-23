@@ -32,7 +32,7 @@ describe("OpportunityCommissionFooter", () => {
 
   it("shows every figure in the full view", async () => {
     vi.spyOn(AuthContext, "useAuth").mockReturnValue({
-      user: { id: "user-admin", is_super_admin: true, name: "Boss Admin" },
+      user: { id: "user-admin", accessRights: { super_admin: "full" }, name: "Boss Admin" },
     });
 
     commissionService.getCommissionBreakdownForOpportunity.mockResolvedValue({
@@ -102,7 +102,7 @@ describe("OpportunityCommissionFooter", () => {
 
   it("navigates to commission dashboard on click", async () => {
     vi.spyOn(AuthContext, "useAuth").mockReturnValue({
-      user: { id: "user-admin", is_super_admin: true },
+      user: { id: "user-admin", accessRights: { super_admin: "full" } },
     });
 
     commissionService.getCommissionBreakdownForOpportunity.mockResolvedValue({

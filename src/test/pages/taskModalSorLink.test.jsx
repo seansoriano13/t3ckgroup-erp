@@ -25,7 +25,7 @@ describe("the SOR link on task modals", () => {
     opened = []
     window.addEventListener("OPEN_ENTITY_DETAILS", onOpen)
     const me = makeEmployee({ name: "Ana Reyes" })
-    authUser = { id: me.id, name: me.name, isSuperAdmin: true }
+    authUser = { id: me.id, name: me.name, accessRights: { super_admin: "full" } }
   })
   afterEach(() => window.removeEventListener("OPEN_ENTITY_DETAILS", onOpen))
 

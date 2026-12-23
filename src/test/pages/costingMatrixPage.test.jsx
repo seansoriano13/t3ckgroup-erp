@@ -186,15 +186,15 @@ describe("the S0 Evaluation page", () => {
   });
 
   it("lets a Super Admin in", async () => {
-    authUser = { id: "bbbbbbbb-0000-4000-8000-000000000002", isSuperAdmin: true };
+    authUser = { id: "bbbbbbbb-0000-4000-8000-000000000002", accessRights: { super_admin: "full" } };
     renderPage();
     expect(await rowFor("SOR-101")).toBeInTheDocument();
   });
 
   it.each([
-    ["Purchasing", { has_purchasing_flow: true }],
-    ["Finance", { has_finance_flow: true }],
-    ["the Deal Team", { has_sales_flow: true }],
+    ["Purchasing", { accessRights: { purchasing: "full" } }],
+    ["Finance", { accessRights: { finance: "full" } }],
+    ["the Deal Team", { accessRights: { sales: "full" } }],
     ["a Head", { isHead: true }],
   ])("sends %s home, and never asks the database", async (_who, flags) => {
     authUser = { id: "bbbbbbbb-0000-4000-8000-000000000003", ...flags };

@@ -23,7 +23,7 @@ vi.mock("react-hot-toast", () => ({ default: { error: vi.fn(), success: vi.fn() 
 
 beforeEach(() => {
   const e = makeEmployee({ name: "Dani" })
-  authUser = { id: e.id, name: "Dani", email: "dani@x.com", isHead: false, isHr: false, isSuperAdmin: false, dashboardQuote: "" }
+  authUser = { id: e.id, name: "Dani", email: "dani@x.com", isHead: false, dashboardQuote: "" }
   URL.createObjectURL ??= () => "blob:preview"
   URL.revokeObjectURL ??= () => {}
 })

@@ -14,7 +14,7 @@ import { renderWithProviders } from "../support";
  * `.from().select().order().is()` chain needs something to await.
  */
 vi.mock("../../context/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "user-1", name: "Admin", is_super_admin: true } }),
+  useAuth: () => ({ user: { id: "user-1", name: "Admin", accessRights: { super_admin: "full" } } }),
 }));
 
 function chainable() {

@@ -8,8 +8,8 @@ vi.mock("react-router", async () => ({
   ...(await vi.importActual("react-router")),
   useNavigate: () => vi.fn(),
 }));
-vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "a", isSuperAdmin: true } }) }));
-vi.mock("../../context/AuthContext", () => ({ useAuth: () => ({ user: { id: "a", isSuperAdmin: true } }) }));
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "a", accessRights: { super_admin: "full" } } }) }));
+vi.mock("../../context/AuthContext", () => ({ useAuth: () => ({ user: { id: "a", accessRights: { super_admin: "full" } } }) }));
 
 const flowStages = [
   { id: "fs-lead", flow_id: "flow-1", name: "Lead", sort_order: 0 },

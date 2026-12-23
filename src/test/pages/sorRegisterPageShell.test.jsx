@@ -44,7 +44,7 @@ describe("SORS opens on My work", () => {
   });
 
   it("opens a first visit on My work, with the register's views one click away", async () => {
-    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), has_sales_flow: true };
+    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), accessRights: { sales: "full" } };
     renderRegister();
 
     expect(await screen.findByRole("tab", { name: /^My work/i, selected: true })).toBeInTheDocument();
@@ -53,7 +53,7 @@ describe("SORS opens on My work", () => {
   });
 
   it("remembers the List for someone who last used it", async () => {
-    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), has_sales_flow: true };
+    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), accessRights: { sales: "full" } };
     localStorage.setItem("opportunitiesView", "list");
     renderRegister();
 
@@ -62,7 +62,7 @@ describe("SORS opens on My work", () => {
 
   // Hotfix 2026-12-09: My work was read on every visit, whatever view was showing.
   it("does not read My work while another view is showing, and reads it once it is chosen", async () => {
-    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), has_sales_flow: true };
+    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), accessRights: { sales: "full" } };
     localStorage.setItem("opportunitiesView", "list");
     const getMySors = vi.spyOn(opportunityService, "getMySors");
     renderRegister();
@@ -89,7 +89,7 @@ describe("SORS opens on My work", () => {
 
 describe("SOR Register on PageShell", () => {
   beforeEach(() => {
-    mockUser.current = { ...makeEmployee({ name: "Reg Ister" }), has_sales_flow: true };
+    mockUser.current = { ...makeEmployee({ name: "Reg Ister" }), accessRights: { sales: "full" } };
     localStorage.clear();
     localStorage.setItem("opportunitiesView", "list");
   });

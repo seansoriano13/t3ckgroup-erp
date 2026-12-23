@@ -9,6 +9,7 @@
  * this harness exists to catch.
  */
 
+import { fullAccess } from "./access"
 import { getColumn, getTable, pgrstError, resolveRelation } from "./schema"
 import { db } from "./store"
 
@@ -22,6 +23,7 @@ const UNKNOWN = null
  * functions, so each one the app selects is mirrored here, by table and name.
  */
 const COMPUTED_FIELDS = {
+  employees: { full_access: fullAccess },
   ipas: {
     // #928: the Odoo copy without line detail; each line keeps analytic and price_subtotal.
     ipas_list_copy: (row) => {

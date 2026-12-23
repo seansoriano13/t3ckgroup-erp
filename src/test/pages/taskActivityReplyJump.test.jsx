@@ -25,7 +25,7 @@ function seedLongChat() {
   const category = makeCategory({ category_id: "IT-01" })
   const owner = makeEmployee({ name: "Ana Reyes" })
   const boss = makeEmployee({ name: "Ben Cruz" })
-  authUser = { id: owner.id, is_head: false, is_hr: false, isSuperAdmin: false }
+  authUser = { id: owner.id, is_head: false }
   const task = makeTask({ logged_by: owner.id, category_id: category.category_id, task_description: "Count the tents" })
   const comment = (minute, extra) => ({ task_id: task.id, type: "COMMENT", created_at: at(minute), ...extra })
   db.seed("task_activity", [

@@ -7,8 +7,8 @@ import * as AuthContext from "../../../context/AuthContext";
 import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
 import { stubRpc } from "@/test/msw/server";
 
-const dina = { id: "e-1", name: "Dina Owner", department: "Sales", has_sales_flow: true };
-const boss = { id: "e-9", name: "Admin Boss", is_super_admin: true };
+const dina = { id: "e-1", name: "Dina Owner", department: "Sales", accessRights: { sales: "full" } };
+const boss = { id: "e-9", name: "Admin Boss", accessRights: { super_admin: "full" } };
 
 const page = (overrides) => ({
   employee: { id: "e-1", name: "Dina Owner" },

@@ -37,7 +37,7 @@ describe("Bug Reports page", () => {
   let reporter;
 
   beforeEach(() => {
-    reader = makeEmployee({ name: "Ian", has_bug_report_access: true });
+    reader = makeEmployee({ name: "Ian", accessRights: { bug_reports: "full" } });
     reporter = makeEmployee({ name: "Ana Reyes" });
     mockUser.current = reader;
   });
@@ -132,7 +132,7 @@ describe("Bug Reports links that cannot be opened", () => {
   const MESSAGE = "This bug report could not be found.";
 
   it("tells a reader a link to a missing report cannot be found, and clears the address", async () => {
-    mockUser.current = makeEmployee({ name: "Ian", has_bug_report_access: true });
+    mockUser.current = makeEmployee({ name: "Ian", accessRights: { bug_reports: "full" } });
     const sender = makeEmployee({ name: "Ana Reyes" });
     db.seed("bug_reports", { reporter_id: sender.id, description: "Save does nothing", page_url: "/tasks", environment: "staging" });
 
@@ -167,7 +167,7 @@ describe("Bug Reports links that cannot be opened", () => {
   });
 
   it("still opens a resolved report a person can see, with the Open pill picked", async () => {
-    const reader = makeEmployee({ name: "Ian", has_bug_report_access: true });
+    const reader = makeEmployee({ name: "Ian", accessRights: { bug_reports: "full" } });
     mockUser.current = reader;
     const sender = makeEmployee({ name: "Ana Reyes" });
     const resolved = db.seed("bug_reports", {
@@ -192,7 +192,7 @@ describe("Bug Reports links that cannot be opened", () => {
 
 describe("Bug Reports paging", () => {
   it("pages through reports with the shared pager", async () => {
-    const reader = makeEmployee({ name: "Ian", has_bug_report_access: true });
+    const reader = makeEmployee({ name: "Ian", accessRights: { bug_reports: "full" } });
     const reporter = makeEmployee({ name: "Ana Reyes" });
     mockUser.current = reader;
     for (let i = 0; i < 30; i++) {

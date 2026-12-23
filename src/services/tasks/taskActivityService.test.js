@@ -123,7 +123,7 @@ describe("taskActivityService", () => {
     })
 
     it("records an HR note", async () => {
-      const hr = makeEmployee({ name: "HR Officer", is_hr: true })
+      const hr = makeEmployee({ name: "HR Officer", accessRights: { hr: "full" } })
 
       await taskActivityService.addHrEntry(task.id, hr.id, "Verified against the payroll run")
 

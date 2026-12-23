@@ -292,9 +292,9 @@ Restoring the dump would **erase everything staff wrote since the unlock**.
 
 ## Rehearsal
 
-`Cutover rehearsal` workflow (#336): push any `rehearsal/**` branch cut from the freeze commit. `scripts/rehearse-cutover.sh` runs steps 3–7 plus the RLS checks on a CI runner against a fresh read-only dump of prod. Its step labels match this runbook. A `baseline-gap` job runs alongside.
+`Release rehearsal` workflow: push any `rehearsal/**` branch cut from the release commit. `scripts/rehearse-release.sh` copies prod (read-only) to a CI runner, applies the pending migrations, compares everyone's access before and after, and compares the functions and access rules with staging. The repo is public and so are its logs: the script prints counts, table names and error codes only, never a row, a name or an address.
 
-The RLS checks prove three things:
+It replaced `scripts/rehearse-cutover.sh` (#336) in #1853, which ran steps 3–7 of this one-time cutover and printed a staff email. Its RLS checks proved three things:
 - a Super Admin sees every SOR;
 - Legacy Pipeline is open to Everyone;
 - Deal Team privacy on a throwaway Government SOR created on the clone: its owner sees it, and an employee outside its Deal Team doesn't.

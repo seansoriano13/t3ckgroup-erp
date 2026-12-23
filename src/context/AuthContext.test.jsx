@@ -9,7 +9,8 @@ import { markRecoveryActive } from "@/lib/recoveryFlag"
 import { makeEmployee, makeHrEmployee } from "@/test/factories"
 import { disablePushNotifications } from "@/utils/pushNotifications"
 import { http, HttpResponse } from "msw"
-import { db, updateRow } from "@/test/db/store"
+import { giveAccess } from "@/test/db/access"
+import { db } from "@/test/db/store"
 import { server } from "@/test/msw/server"
 
 vi.mock("@/utils/pushNotifications", () => ({ disablePushNotifications: vi.fn(async () => {}) }))
@@ -30,7 +31,7 @@ function Probe() {
       <span data-testid="connection-problem">{String(connectionProblem)}</span>
       <button onClick={() => retryProfile()}>Try again</button>
       <span data-testid="name">{user?.name ?? "anonymous"}</span>
-      <span data-testid="is-hr">{String(user?.isHr ?? false)}</span>
+      <span data-testid="is-hr">{String(user?.accessRights?.hr === "full")}</span>
       <span data-testid="picture">{user?.picture ?? ""}</span>
       <button onClick={() => logout()}>Log out</button>
       <button onClick={() => updateUserPreferences({ dashboardQuote: "New quote" })}>
@@ -212,7 +213,7 @@ describe("AuthContext", () => {
     it("keeps the cached profile rather than logging the user out", async () => {
       localStorage.setItem(
         "t3ck_user_profile",
-        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)", isHr: false }),
+        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)", accessRights: {} }),
       )
       vi.spyOn(supabase.auth, "signOut")
       const lookup = vi
@@ -226,6 +227,23 @@ describe("AuthContext", () => {
         expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes (cached)"),
       )
       expect(lookup).toHaveBeenCalled()
+    })
+
+    it("ignores a cached profile that says nothing about access, saved by a version before #1853", async () => {
+      localStorage.setItem(
+        "t3ck_user_profile",
+        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)", isHr: true }),
+      )
+      vi.spyOn(
+        await import("@/services/employeeService").then((m) => m.employeeService),
+        "getEmployeeByEmail",
+      ).mockRejectedValue(new Error("Network down"))
+      stubAuthState(sessionFor("ana@t3ckgroup.test"))
+
+      renderAuth()
+
+      await waitFor(() => expect(screen.getByTestId("connection-problem")).toHaveTextContent("true"))
+      expect(screen.getByTestId("name")).toHaveTextContent("anonymous")
     })
 
     it("ignores a cached profile belonging to a different account", async () => {
@@ -274,7 +292,7 @@ describe("AuthContext", () => {
       makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
       localStorage.setItem(
         "t3ck_user_profile",
-        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)" }),
+        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)", accessRights: { sales: "full" } }),
       )
       const signOut = vi.spyOn(supabase.auth, "signOut")
       stubAuthState(sessionFor("ana@t3ckgroup.test"))
@@ -286,6 +304,20 @@ describe("AuthContext", () => {
       expect(navigate).not.toHaveBeenCalled()
       expect(sessionStorage.getItem("t3ck_inactive_notice")).toBeNull()
       expect(screen.getByTestId("connection-problem")).toHaveTextContent("false")
+    })
+
+    it("does not use a profile saved before Access Groups, which says nothing about access", async () => {
+      makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
+      localStorage.setItem(
+        "t3ck_user_profile",
+        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)" }),
+      )
+      stubAuthState(sessionFor("ana@t3ckgroup.test"))
+
+      renderAuth()
+
+      await waitFor(() => expect(screen.getByTestId("connection-problem")).toHaveTextContent("true"))
+      expect(screen.getByTestId("name")).toHaveTextContent("anonymous")
     })
 
     it("with no saved profile, keeps the session and shows the connection problem instead", async () => {
@@ -428,7 +460,7 @@ describe("AuthContext", () => {
       )
       expect(screen.getByTestId("is-hr")).toHaveTextContent("false")
 
-      updateRow("employees", db.internal.rowsOf("employees").find((e) => e.id === person.id), { is_hr: true })
+      giveAccess(person.id, { hr: "full" })
       await announce()
 
       await waitFor(() => expect(screen.getByTestId("is-hr")).toHaveTextContent("true"))

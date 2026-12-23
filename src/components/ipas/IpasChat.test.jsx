@@ -16,8 +16,8 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: authUser }) })
 let buyer, finance, sales, ipas
 
 beforeEach(() => {
-  buyer = makeEmployee({ name: "Ben Cruz", has_purchasing_flow: true })
-  finance = makeEmployee({ name: "Fe Lim", has_finance_flow: true })
+  buyer = makeEmployee({ name: "Ben Cruz", accessRights: { purchasing: "full" } })
+  finance = makeEmployee({ name: "Fe Lim", accessRights: { finance: "full" } })
   sales = makeEmployee({ name: "Sam Ong", department: "SALES" })
   ipas = db.seed("ipas", {
     number: "TGIPAS_101",

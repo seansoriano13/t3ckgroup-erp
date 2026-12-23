@@ -1,37 +1,37 @@
 import { describe, it, expect } from "vitest"
-import { callOnce, compareRuns, mismatches, policyExpression, summarize, targetRefusal } from "../../../scripts/lib/accessCheck.mjs"
+import { callOnce, compareRuns, RIGHTS, policyExpression, summarize, targetRefusal } from "../../../scripts/lib/accessCheck.mjs"
+import { OLD_SWITCHES, rightsOfOldRow } from "../../../scripts/lib/accessGroups.mjs"
 import { takeRun } from "../../../scripts/lib/accessRun.mjs"
 
 // pnpm access:run / access:compare (#1833): the proof that nobody's access changed.
 
-const right = (on, engine = null) => ({ switch: on, engine })
 const person = (id, name, rights, tables) => ({ id, name, rights, tables })
 const run = (people, tables = null) => ({ people, tables })
 const can = (read, insert = false, update = 0, remove = 0) => ({ read, insert, update, delete: remove })
 
 describe("compareRuns", () => {
-  const before = run([person("1", "Ana", { finance: right(true) }, { "public.a": can(3) })], { "public.a": 3 })
+  const before = run([person("1", "Ana", { finance: "full" }, { "public.a": can(3) })], { "public.a": 3 })
 
-  it("finds nothing when the engine says what the switch said", () => {
-    const after = run([person("1", "Ana", { finance: right(true, "full") }, { "public.a": can(3) })], { "public.a": 3 })
+  it("finds nothing when nothing changed", () => {
+    const after = run([person("1", "Ana", { finance: "full" }, { "public.a": can(3) })], { "public.a": 3 })
     expect(compareRuns(before, after)).toEqual({ differences: [], notes: [] })
   })
 
   it("names the person, the right and both answers", () => {
-    const after = run([person("1", "Ana", { finance: right(false, "view") }, { "public.a": can(3) })], { "public.a": 3 })
+    const after = run([person("1", "Ana", { finance: "view" }, { "public.a": can(3) })], { "public.a": 3 })
     expect(compareRuns(before, after).differences.map((d) => d.text)).toEqual([
       "Ana, Finance: was Full access, now View only.",
     ])
   })
 
-  it("catches a switch that changed under an unchanged engine answer", () => {
-    const first = run([person("1", "Ana", { hr: right(true, "full") })])
-    const second = run([person("1", "Ana", { hr: right(false, "full") })])
-    expect(compareRuns(first, second).differences[0].text).toBe("Ana, HR (old switch): was on, now off.")
+  it("takes a right one run does not know as no access", () => {
+    const first = run([person("1", "Ana", {})])
+    const second = run([person("1", "Ana", { hr: "full" })])
+    expect(compareRuns(first, second).differences[0].text).toBe("Ana, HR: was no access, now Full access.")
   })
 
   it("names the table and both answers, and says when the table's own rows moved", () => {
-    const after = run([person("1", "Ana", { finance: right(true) }, { "public.a": can(4, true) })], { "public.a": 5 })
+    const after = run([person("1", "Ana", { finance: "full" }, { "public.a": can(4, true) })], { "public.a": 5 })
     expect(compareRuns(before, after).differences.map((d) => d.text)).toEqual([
       "Ana, public.a, rows they can read: was 3, now 4. The table itself went from 3 to 5 rows, so this may be new data.",
       "Ana, public.a, can add rows: was no, now yes.",
@@ -49,7 +49,7 @@ describe("compareRuns", () => {
   })
 
   it("compares rights alone against a prod run, and says so", () => {
-    const after = run([person("1", "Ana", { finance: right(true, "full") })])
+    const after = run([person("1", "Ana", { finance: "full" })])
     expect(compareRuns(before, after)).toEqual({
       differences: [],
       notes: ["Tables were not compared: at least one run has rights only."],
@@ -66,9 +66,9 @@ it("summarize counts people without naming them", () => {
   expect(lines).toEqual(["  finance: 2 people"])
 })
 
-it("mismatches lists where the switch and the engine disagree", () => {
-  const found = mismatches(run([person("1", "Ana", { finance: right(true, "none"), hr: right(false, "view") })]))
-  expect(found.map((d) => d.text)).toEqual(["Ana, Finance: the old switch is on, the engine says no access."])
+it("reads the old switches of a row from before the engine (prod until 1.101.0, an old seed dump)", () => {
+  expect(rightsOfOldRow({ has_finance_flow: true, is_hr: true, has_sales_flow: false, name: "Ana" })).toEqual(["finance", "hr"])
+  expect(Object.keys(OLD_SWITCHES)).toEqual(Object.keys(RIGHTS))
 })
 
 describe("policyExpression", () => {

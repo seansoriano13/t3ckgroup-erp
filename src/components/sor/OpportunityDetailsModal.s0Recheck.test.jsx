@@ -44,7 +44,7 @@ function stubRecheck(card, answer) {
 
 function renderModal() {
   const owner = makeEmployee()
-  authUser = { id: owner.id, isSuperAdmin: true }
+  authUser = { id: owner.id, accessRights: { super_admin: "full" } }
   const opportunity = makeOpportunity({ registered_by: owner.id, sales_reference: "S01237" })
   renderWithProviders(<OpportunityDetailsModal isOpen onClose={() => {}} opportunity={opportunity} />)
   return opportunity

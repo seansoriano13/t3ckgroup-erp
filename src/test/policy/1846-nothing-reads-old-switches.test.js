@@ -5,17 +5,13 @@
 import { describe, it, expect, beforeAll, afterAll } from "vitest";
 import { clientFor, ensureCastLoaded } from "./support/cast.js";
 import { switchReaders } from "./support/switchReaders.js";
+import { FIXTURE_FUNCTIONS } from "./support/switchFixtures.js";
 import { sql } from "./support/stack.js";
 
-// Only the engine itself and names that are not reads. A new entry here needs a reason.
+// Only names that are not reads. A new entry here needs a reason.
 const ALLOWED = [
-  // The engine: it keeps the old switches filled from the Access Groups (ADR 0064).
-  "_access_switches",
-  "_access_sync",
-  "access_create_employee",
-  // The engine's guards on writing those columns.
-  "prevent_role_escalation",
-  "prevent_privileged_flags_on_insert",
+  // The test database's own stand-in for the switches (support/switchFixtures.js).
+  ...FIXTURE_FUNCTIONS,
   // Not reads: each selects is_super_admin() as a column of that name and uses it.
   "sor_locked_summaries",
   "sor_logs_for_sors",

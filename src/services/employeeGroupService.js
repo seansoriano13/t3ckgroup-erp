@@ -2,7 +2,7 @@ import { supabase } from "../lib/supabase";
 import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { systemAuditLogService } from "./systemAuditLogService";
 import { normaliseTeam, resolveGroupMemberIds } from "../utils/resolvePeople";
-import { SUPER_ADMIN_COLUMN, isSuperAdminRow } from "../utils/personAccess";
+import { ACCESS_COLUMN, isSuperAdminRow } from "../utils/personAccess";
 
 /**
  * Issue #201 — Employee Groups, managed once in Settings and pointed at by
@@ -20,7 +20,7 @@ async function requireSuperAdmin(actorId) {
   if (!actorId) throw new Error("Only a Super Admin can change Employee Groups.");
   const { data, error } = await supabase
     .from("employees")
-    .select(SUPER_ADMIN_COLUMN)
+    .select(ACCESS_COLUMN)
     .eq("id", actorId)
     .maybeSingle();
   if (error) throw error;

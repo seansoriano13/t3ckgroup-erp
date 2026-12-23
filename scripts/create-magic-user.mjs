@@ -2,6 +2,7 @@ import pg from 'pg';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { DEFAULT_LOCAL_DB_URL, loadDotEnvLocal } from './lib/seedShared.mjs';
+import { setStartingGroups } from './lib/accessGroups.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const repoRoot = path.join(__dirname, '..');
@@ -103,7 +104,6 @@ async function run() {
         name,
         department,
         role,
-        is_super_admin,
         is_deleted
       )
       VALUES (
@@ -112,14 +112,13 @@ async function run() {
         'Local Solo Dev',
         'Engineering',
         'Super Admin',
-        true,
         false
       )
       ON CONFLICT (id) DO UPDATE SET
         email = EXCLUDED.email,
-        is_super_admin = true,
         is_deleted = false;
     `, [userId, email]);
+    await setStartingGroups(client, userId, ["super_admin"]);
 
     console.log(`Magic dev user successfully ensured for: ${email}`);
   } catch (err) {

@@ -47,7 +47,7 @@ function seedAccess(person, keys = [], options = {}) {
 
 describe("Settings > Access: who may open it", () => {
   it("is not offered to anyone else, by menu or by address", async () => {
-    mockUser.current = makeEmployee({ name: "Rank And File", has_purchasing_flow: true, has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Rank And File", accessRights: { purchasing: "full", finance: "full" } });
     renderSettings("?tab=access&view=group");
 
     await screen.findByText("App preferences");

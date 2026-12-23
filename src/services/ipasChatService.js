@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { newestFirst, olderThan } from "../lib/chatCursor";
-import { IPAS_ACCESS_FILTER } from "../utils/personAccess";
+import { ACCESS_COLUMN, readsIpasByAccess } from "../utils/personAccess";
 
 const MESSAGE_SELECT = "*, author:employees!ipas_messages_author_id_fkey(id, name, avatar_path)";
 const PERSON_SELECT = "id, name, avatar_path";
@@ -34,17 +34,18 @@ export const ipasChatService = {
    * and the Transmittal lists don't open an IPAS, so a mention of them would reach nobody.
    */
   async listPeople() {
-    const [flags, lists] = await Promise.all([
+    const [everyone, lists] = await Promise.all([
       supabase
         .from("employees")
-        .select(PERSON_SELECT)
-        .or(IPAS_ACCESS_FILTER)
+        .select(`${PERSON_SELECT}, ${ACCESS_COLUMN}`)
         .not("is_deleted", "is", true),
       supabase.from("ipas_signer_lists").select(`list_key, employee:employees(${PERSON_SELECT}, is_deleted)`),
     ]);
-    if (flags.error) throw flags.error;
+    if (everyone.error) throw everyone.error;
     if (lists.error) throw lists.error;
-    const byId = new Map((flags.data || []).map((p) => [p.id, p]));
+    const byId = new Map(
+      (everyone.data || []).filter(readsIpasByAccess).map(({ id, name, avatar_path }) => [id, { id, name, avatar_path }]),
+    );
     for (const row of lists.data || []) {
       const e = row.employee;
       const key = String(row.list_key || "");

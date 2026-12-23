@@ -57,7 +57,7 @@ describe("resolveDepartmentHeads", () => {
   });
 
   it("matches an Executive head for Executive employees only", () => {
-    const head = { id: "x", department: "EXECUTIVE", sub_department: null, is_super_admin: true };
+    const head = { id: "x", department: "EXECUTIVE", sub_department: null, accessRights: { super_admin: "full" } };
     expect(resolveDepartmentHeads({ department: "Engineering" }, [head])).toEqual([]);
     expect(resolveDepartmentHeads({ department: "EXECUTIVE" }, [head])).toEqual([head]);
   });
@@ -70,8 +70,8 @@ describe("resolveDepartmentHeads", () => {
 });
 
 describe("resolveOrgWideHeads", () => {
-  it("returns heads flagged is_super_admin", () => {
-    const heads = [{ id: "h1", is_super_admin: true }, { id: "h2" }];
+  it("returns Super Admins", () => {
+    const heads = [{ id: "h1", accessRights: { super_admin: "full" } }, { id: "h2" }];
     expect(resolveOrgWideHeads(heads).map((h) => h.id)).toEqual(["h1"]);
   });
 

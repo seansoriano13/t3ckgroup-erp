@@ -77,7 +77,7 @@ describe("Compliance Requirements on the IPAS page", () => {
 
   const signIn = (person) => {
     mockUser.current = { ...person, isIpasApprover: true };
-    stubIpasRpcs({ actorId: person.id, purchasing: Boolean(person.has_purchasing_flow) });
+    stubIpasRpcs({ actorId: person.id, purchasing: person.accessRights?.purchasing === "full" });
   };
 
   /** An open IPAS that asks, with the given answer and kinds: `[label, doneOn, note]`. */
@@ -105,7 +105,7 @@ describe("Compliance Requirements on the IPAS page", () => {
     counter = 600;
     tick = 0;
     stubRoomyScreen();
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     boss = makeEmployee({ name: "Boss Lito" });
     receiver = makeEmployee({ name: "Rita Receiver" });
     noter = makeEmployee({ name: "Nina Noter" });
@@ -189,7 +189,7 @@ describe("Compliance Requirements on the IPAS page", () => {
     });
 
     it("reads without buttons for Finance", async () => {
-      const finance = makeEmployee({ name: "Fin Ance", has_finance_flow: true });
+      const finance = makeEmployee({ name: "Fin Ance", accessRights: { finance: "full" } });
       const row = asking(true, [["DENR", "2020-11-02", "ECC no. 5"], ["MARINA"]]);
       signIn(finance);
       renderDetail(row.id, "documents");
@@ -265,7 +265,7 @@ describe("Compliance Requirements on the IPAS page", () => {
       });
 
       it("reads the files without Attach or Remove for Finance", async () => {
-        const finance = makeEmployee({ name: "Fin Ance", has_finance_flow: true });
+        const finance = makeEmployee({ name: "Fin Ance", accessRights: { finance: "full" } });
         const row = asking(true, [["DENR", "2020-11-02"], ["FDA"]]);
         seedFile(requirementOf(row, "DENR").id, "denr-permit.pdf");
         signIn(finance);

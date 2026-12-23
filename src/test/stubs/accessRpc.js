@@ -1,41 +1,11 @@
 import { stubRpc } from "@/test/msw/server"
 import { db, insertRow, updateRow } from "@/test/db/store"
-
-/** right key -> the old switch on `employees` it fills. */
-const SWITCH = {
-  sales: "has_sales_flow",
-  retail: "has_retail_access",
-  bug_reports: "has_bug_report_access",
-  purchasing: "has_purchasing_flow",
-  finance: "has_finance_flow",
-  logistics: "has_logistics_flow",
-  task_flow: "has_task_flow",
-  leave_management: "can_manage_leaves",
-  flow_editor: "can_edit_sales_flows",
-  hr: "is_hr",
-  super_admin: "is_super_admin",
-}
-
-/** right key -> the label `access_rights` holds. */
-const LABEL = {
-  sales: "Sales",
-  retail: "Retail",
-  bug_reports: "Bug Reports",
-  purchasing: "Purchasing",
-  finance: "Finance",
-  logistics: "Logistics",
-  task_flow: "Task Flow",
-  leave_management: "Leave management",
-  flow_editor: "Flow editor",
-  hr: "HR",
-  super_admin: "Super Admin",
-}
+import { seedStartingGroups } from "@/test/db/access"
 
 /**
  * The access engine (20270125090000_1831, 20270125100000_1836) lives in Postgres, which the fake
  * database does not execute. This seeds the rights and starting Access Groups and stands in for the
- * functions: they change the person's groups, fill the old switches from them and leave a history
- * line. Who may change what is the policy tier's to prove (1831-access-engine, 1836-access-page,
+ * functions: they change the person's groups and leave a history line. Who may change what is the policy tier's to prove (1831-access-engine, 1836-access-page,
  * 1837-edit-access-groups);
  * `refusals(employeeId)` says which groups this test's viewer finds locked, `{ [right]: reason }`.
  * Returns `groupId(key)`.
@@ -43,11 +13,7 @@ const LABEL = {
 export function stubAccessRpc({ actorId = null, refusals = () => ({}) } = {}) {
   const rows = (table) => db.internal.rowsOf(table)
   const groupId = (key) => rows("access_groups").find((g) => g.key === key).id
-  for (const key of Object.keys(SWITCH)) {
-    insertRow("access_rights", { key, label: LABEL[key], has_view: ["sales", "purchasing", "finance"].includes(key) })
-    const group = insertRow("access_groups", { key, name: LABEL[key] })
-    insertRow("access_group_rights", { group_id: group.id, right_key: key, level: "full" })
-  }
+  seedStartingGroups()
 
   const setGroups = (employeeId, groupIds) => {
     const members = rows("access_group_members")
@@ -63,12 +29,6 @@ export function stubAccessRpc({ actorId = null, refusals = () => ({}) } = {}) {
         insertRow("access_log", { employee_id: employeeId, group_id, group_name, action, actor_id: actorId })
       }
     }
-
-    const employee = rows("employees").find((e) => e.id === employeeId)
-    const switches = Object.fromEntries(
-      Object.entries(SWITCH).map(([key, column]) => [column, groupIds.includes(groupId(key))]),
-    )
-    updateRow("employees", employee, switches)
   }
   const groupsOf = (employeeId) => rows("access_group_members").filter((m) => m.employee_id === employeeId).map((m) => m.group_id)
 
