@@ -14,6 +14,7 @@ import { APPROVE_CLASS } from "../../ui/approveClass";
 import StatusBadge from "../../StatusBadge";
 import { CONFIRMATION_STATE, formatContractDate, formatPercent, partLabel, releaseCycle, releaseName } from "./commissionView";
 import ConfirmationHistory from "./ConfirmationHistory";
+import DepartmentTotals from "./DepartmentTotals";
 import { refreshCommission } from "./refreshCommission";
 
 /** The person's answer: Received (final) or Not received with a note. */
@@ -64,9 +65,11 @@ function Confirm({ releaseId, total }) {
   );
 }
 
+const DEPARTMENT_HINT = "The department's whole share of the pool on this release, before any adjustment. Its head also sees what each person gets.";
+
 /**
- * One person's card on a Released Commission Release (#1617): their lines, their total and their
- * Received Confirmation. Their own unless `employeeId` names someone else, which the database allows
+ * One person's card on a Released Commission Release (#1617): their lines, their total, their
+ * department's total (with its people, for its head) and their Received Confirmation. Their own unless `employeeId` names someone else, which the database allows
  * to the full view only (the per-person page, #1618).
  */
 export default function ReleaseCard({ releaseId, employeeId = null }) {
@@ -115,10 +118,16 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
           </li>
         ))}
       </ul>
-      <p className="flex items-baseline justify-between gap-3 border-t border-border pt-2 text-sm font-semibold text-foreground">
-        <span>Total</span>
-        <span className="font-mono tabular-nums">{formatPHP(data.total)}</span>
-      </p>
+      {data.lines.length === 0 ? (
+        // A head it pays nothing still sees their people below.
+        <p className="text-sm text-muted-foreground">{data.isMine ? "There is no amount for you" : "There is no amount for them"} on this release.</p>
+      ) : (
+        <p className="flex items-baseline justify-between gap-3 border-t border-border pt-2 text-sm font-semibold text-foreground">
+          <span>Total</span>
+          <span className="font-mono tabular-nums">{formatPHP(data.total)}</span>
+        </p>
+      )}
+      <DepartmentTotals departments={data.departments} title={data.isMine ? "Your department" : "Their department"} hint={DEPARTMENT_HINT} />
 
       {data.proofUrl && (
         <ExternalLink href={data.proofUrl} className="text-[13px] font-medium text-foreground underline underline-offset-2">

@@ -36,14 +36,14 @@ const summary = {
 function show({ user = dina, props = {}, data = page(), shown = card } = {}) {
   vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user });
   const calls = stubCommissionRpc({ person: data, card: shown, taskSummary: summary });
-  render(
+  const view = render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
         <PersonPage {...props} />
       </MemoryRouter>
     </QueryClientProvider>,
   );
-  return calls;
+  return Object.assign(calls, { view });
 }
 
 beforeEach(() => vi.restoreAllMocks());
@@ -60,6 +60,19 @@ describe("a normal employee's own page", () => {
     expect(shares.getByText("SOR-002")).toBeInTheDocument();
     expect(shares.getByText(/Operations: Driver 100%/)).toBeInTheDocument();
     expect(calls.find((c) => c.name === "commission_person").args).toEqual({});
+  });
+
+  it("adds up their department's total, and gives a head the way to their people", async () => {
+    const row = page().realized[0];
+    const departments = (isHead) => [{ name: "Sales", amount: 1000.5, ...(isHead ? { isHead } : {}) }];
+    const rows = (isHead) => [{ ...row, departments: departments(isHead) }, { ...row, id: "o-3", sorCode: "SOR-003", departments: departments(isHead) }];
+    const plain = { ...dina, has_sales_flow: false };
+    const { unmount } = show({ user: plain, data: page({ realized: rows(false) }) }).view;
+    expect(await screen.findByRole("region", { name: "Your department" })).toHaveTextContent("Sales total₱2,001.00");
+    expect(screen.queryByText("All commissions")).not.toBeInTheDocument();
+    unmount();
+    show({ user: plain, data: page({ realized: rows(true) }) });
+    expect(await screen.findByText("All commissions")).toHaveAttribute("href", "/sors/commission?tab=pool");
   });
 
   it("has their release card with the confirm buttons, and no one to pick", async () => {

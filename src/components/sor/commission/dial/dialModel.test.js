@@ -53,6 +53,15 @@ describe("the Commission Pool as a dial", () => {
   });
 });
 
+it("keeps a viewer's own department total, and none of its parts, without the full view", () => {
+  const totals = [{ name: "Sales", isSales: true, allocationPercent: 50 }, { name: "Operations", allocationPercent: 50, amount: 500 }];
+  const setUp = [{ key: "operations", name: "Operations", positions: [{ id: "p1", name: "Warehouse Personnel", percent: 60 }] }];
+  const dial = poolDial({ totals, ledger: [], setUp, fullView: false });
+  expect(dial.departments.map((d) => d.amount)).toEqual([null, 500]);
+  expect(allParts(dial).every((p) => p.amount === null)).toBe(true);
+  expect(say(dial, null, "operations")).toBe("Operations gets ₱500.00 of the pool.");
+});
+
 it("shortens a name for the ring, longest first", () => {
   expect(shortNames("Supporting Sales")).toEqual(["Supporting Sales", "Supporting", "SS"]);
   expect(shortNames("Finance & Accounting")).toEqual(["Finance & Accounting", "Finance", "F&A"]);

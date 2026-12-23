@@ -13,9 +13,19 @@ export const MASK = "••••••";
 export const formatPercent = (value) => `${Number(Number(value).toFixed(2))}%`;
 
 /** Said to a viewer in the normal view, with the longer wording on hover. */
-export const OWN_AMOUNTS_ONLY = "You see your own amounts only.";
+export const OWN_AMOUNTS_ONLY = "You see your own amounts and your department's total.";
 export const FULL_VIEW_WHO =
-  "Contract values, pool and Department totals and other people's amounts show only to a Super Admin, the Commission Management list, the Commission Final Approvers and Finance access.";
+  "Contract values, pool totals, other departments' totals and other people's amounts show only to a Super Admin, the Commission Management list, the Commission Final Approvers and Finance access. The head of a department also sees each person in it.";
+
+/** The Commission Departments whose total the database sent: the viewer's own, or all of them in the full view. */
+export const seenDepartments = (shares = []) => shares.filter((d) => d.amount != null);
+
+/** Said to a head on top of OWN_AMOUNTS_ONLY; nothing to anyone else. */
+export const headNote = (departments) => {
+  const names = departments.filter((d) => d.isHead).map((d) => d.name);
+  return names.length === 0 ? null : `You head ${names.join(" and ")}, so you also see each person there.`;
+};
+export const HEAD_WHO = "On the SORs you head: outside Sales, those won while you hold the manager position. In Sales, those that name you as Sales Director.";
 
 /** One person's total across the shares that carry their amount. */
 export const ownAmount = (shares = [], employeeId) =>

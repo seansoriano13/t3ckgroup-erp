@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import DepartmentsSection from "./DepartmentsSection";
 import { commissionService } from "../../../services/commissionService";
@@ -11,6 +12,7 @@ vi.mock("../../../services/commissionService", () => ({
     getPositions: vi.fn(),
     getPositionHolders: vi.fn(),
     setPositionHolders: vi.fn(),
+    setManagerPosition: vi.fn(),
     listCommissionChanges: vi.fn(),
   },
 }));
@@ -56,6 +58,36 @@ describe("Position Holders on the Formula tab", () => {
     fireEvent.click(await screen.findByRole("button", { name: /Operations/ }));
     expect(await screen.findByText("Ana Cruz")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /holders/ })).toBeNull();
+  });
+
+  it("lets a Super Admin choose the manager position, never the fund", async () => {
+    commissionService.getPositions.mockResolvedValue([
+      { id: "p1", name: "Warehouse", allocationPercent: 50, isManager: true },
+      { id: "p3", name: "Driver", allocationPercent: 30 },
+      { id: "p2", name: "Department Reserve Fund", allocationPercent: 20 },
+    ]);
+    commissionService.setManagerPosition.mockResolvedValue();
+    show(true);
+    fireEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+    expect(await screen.findByText("Manager")).toBeInTheDocument();
+    const user = userEvent.setup();
+    const choose = async (name) => {
+      await user.click(screen.getByRole("combobox", { name: "Operations manager position" }));
+      expect(screen.queryByRole("option", { name: /Reserve Fund/ })).toBeNull();
+      await user.click(await screen.findByRole("option", { name }));
+    };
+    await choose("Driver");
+    await waitFor(() => expect(commissionService.setManagerPosition).toHaveBeenCalledWith("d1", "p3"));
+    await choose("None");
+    await waitFor(() => expect(commissionService.setManagerPosition).toHaveBeenLastCalledWith("d1", null));
+  });
+
+  it("shows which one it is to everyone, without the choice", async () => {
+    commissionService.getPositions.mockResolvedValue([{ id: "p1", name: "Warehouse", allocationPercent: 100, isManager: true }]);
+    show(false);
+    fireEvent.click(await screen.findByRole("button", { name: /Operations/ }));
+    expect(await screen.findByText("Manager")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: /manager position/ })).toBeNull();
   });
 
   const rowOf = (name) => screen.getByText(name).closest("li");

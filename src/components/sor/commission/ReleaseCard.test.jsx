@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
+import { cleanup, render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ReleaseCard from "./ReleaseCard";
 import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
@@ -47,6 +47,25 @@ describe("a person's release card", () => {
     expect(screen.getAllByText("₱410.71")).toHaveLength(2);
     expect(screen.getByText("₱821.42")).toBeInTheDocument();
     expect(screen.getByText(/10% off/)).toBeInTheDocument();
+  });
+
+  it("shows their department's total, and a head each of their people", async () => {
+    show({ ...card, departments: [{ name: "Operations", amount: 2567.8 }] });
+    expect(await screen.findByRole("region", { name: "Your department" })).toHaveTextContent("Operations total₱2,567.80");
+    expect(screen.queryByRole("list", { name: "People in Operations" })).not.toBeInTheDocument();
+    cleanup();
+
+    // A head it pays nothing: no lines and nothing to confirm.
+    show({
+      ...card, lines: [], total: 0, state: null, canConfirm: false,
+      departments: [{ name: "Operations", amount: 2567.8, isHead: true, people: [{ employee: { id: "e-5", name: "Pat Packer", avatar_path: null }, amount: 321.09 }] }],
+    });
+    const people = within(await screen.findByRole("list", { name: "People in Operations" }));
+    expect(people.getByText("Pat Packer")).toBeInTheDocument();
+    expect(people.getByText("₱321.09")).toBeInTheDocument();
+    expect(screen.getByText("There is no amount for you on this release.")).toBeInTheDocument();
+    expect(screen.queryByText("Total")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Received" })).not.toBeInTheDocument();
   });
 
   it("confirms Received after asking once more", async () => {

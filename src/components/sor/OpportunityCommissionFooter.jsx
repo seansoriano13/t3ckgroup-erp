@@ -8,8 +8,9 @@ import Spinner from "../ui/Spinner";
 import { Button } from "../ui/button";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import SorPositionHolders from "./commission/SorPositionHolders";
+import DepartmentTotals from "./commission/DepartmentTotals";
 import ReleaseConditions from "./commission/ReleaseConditions";
-import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, formatPercent } from "./commission/commissionView";
+import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, formatPercent, seenDepartments } from "./commission/commissionView";
 
 function useSafeNavigate() {
   try {
@@ -118,14 +119,18 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
               Sales Dept{salesDept ? ` (${formatPercent(salesDept.allocationPercent)})` : ""}
             </span>
             <p className="text-sm font-extrabold tabular-nums text-foreground">
-              {fullView ? formatPHP(salesDept?.amount || 0) : salesDept ? `${formatPercent(salesDept.allocationPercent)} of the pool` : MASK}
+              {fullView || salesDept?.amount != null ? formatPHP(salesDept?.amount || 0) : salesDept ? `${formatPercent(salesDept.allocationPercent)} of the pool` : MASK}
             </p>
           </div>
         </div>
       )}
 
       {!isLoading && !error && !fullView && (
-        <p className="text-xs text-muted-foreground" title={FULL_VIEW_WHO}>{OWN_AMOUNTS_ONLY}</p>
+        <>
+          <p className="text-xs text-muted-foreground" title={FULL_VIEW_WHO}>{OWN_AMOUNTS_ONLY}</p>
+          {/* Sales has its figure above, and each Position's people are listed below. */}
+          <DepartmentTotals departments={seenDepartments(breakdown?.departmentShares).filter((d) => !d.isSales)} />
+        </>
       )}
 
       {/* Participant Allocation Breakdown (Deal Owner, Support Cast, Sales Director) */}

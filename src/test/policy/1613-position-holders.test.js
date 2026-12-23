@@ -154,7 +154,8 @@ describe("company Position Holders", () => {
                 for (const hidden of ["contractValue", "commissionPool", "commissionableRevenue", "totalCommissionPool"]) {
                     expect(object).not.toHaveProperty(hidden)
                 }
-                if ("amount" in object) expect(object.employee.id).toBe(ids.technical)
+                // Their own share, and since #1903 their department's total.
+                if ("amount" in object) expect([ids.technical, "Operations"]).toContain(object.employee?.id ?? object.name)
             }
         }
         expect(positionOf(one, "Warehouse").holders.map((h) => h.percent)).toEqual([50, 50])

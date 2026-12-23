@@ -37,6 +37,7 @@ export const computationDial = (result) => ({
  * `setUp` the departments with their Positions. Positions always take their percentage of the
  * department's money, whatever share one SOR gave that department. Sales is added up role by role,
  * because its split depends on each SOR's Project Type; without amounts it stays in one piece.
+ * Without the full view a department may still have its total (the viewer's own), never its parts.
  */
 export function poolDial({ totals, total, ledger, setUp, fullView }) {
   const roleTotals = SHARE_ROLES.map((r) => ({
@@ -46,13 +47,14 @@ export function poolDial({ totals, total, ledger, setUp, fullView }) {
   return {
     amount: fullView ? total : null,
     departments: totals.map((t) => {
+      const own = (d) => (fullView ? d : { ...d, amount: t.amount ?? null });
       const known = setUp.find((d) => d.name === t.name);
       const amount = fullView ? Number(t.amount) || 0 : null;
       // What it really got: an SOR may give a department a share of its own.
       const percent = fullView && total > 0 ? (amount / total) * 100 : Number(t.allocationPercent) || 0;
       const base = { key: known?.key ?? t.name, name: t.name, percent, amount };
       if (t.isSales) {
-        if (!fullView || !amount) return department({ ...base, parts: [{ key: "sales", label: "Split by Project Type", percent: 100, amount }] });
+        if (!fullView || !amount) return own(department({ ...base, parts: [{ key: "sales", label: "Split by Project Type", percent: 100, amount }] }));
         const named = roleTotals.reduce((sum, r) => sum + r.amount, 0);
         return department({
           ...base,
@@ -67,7 +69,7 @@ export function poolDial({ totals, total, ledger, setUp, fullView }) {
         amount: amount == null ? null : (amount * p.percent) / 100,
         fund: isFundPosition(p.name),
       }));
-      return department({ ...base, parts, rest: { amount: amount == null ? null : amount - parts.reduce((sum, p) => sum + p.amount, 0) } });
+      return own(department({ ...base, parts, rest: { amount: amount == null ? null : amount - parts.reduce((sum, p) => sum + p.amount, 0) } }));
     }),
   };
 }

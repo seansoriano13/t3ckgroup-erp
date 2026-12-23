@@ -3,7 +3,7 @@ const RELEASE_APPROVAL = ["approval-engine", "commission_release"];
 
 /** The commission queries each kind of change can move: the one list, so no screen keeps its own. */
 // A holder moves the figures of every Draft line and person's page too: they are worked out live.
-const HOLDERS = ["commissionHolders", "commissionChanges", "commissionDashboard", "commissionBreakdown", "commissionRelease", "commissionPerson"];
+const HOLDERS = ["commissionHolders", "commissionChanges", "commissionDashboard", "commissionBreakdown", "commissionRelease", "commissionPerson", "commissionReleaseCard"];
 
 const MOVED_BY = {
   // A Release Condition, or a line's approval (which is its Management Approval).
