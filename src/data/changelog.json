@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-23",
+        "time": "09:34",
+        "title": "Yearly record in Excel",
+        "version": "1.100.0",
+        "modules": [
+            "admin.flowCanvas"
+        ],
+        "changes": [
+            "Settings has a new Yearly record section for Super Admins: pick a year and make one Excel file for each part of the app, then download them one by one or all together. Nothing is removed from the app.",
+            "Each time a record is made or downloaded, a history line says who did it and when."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "08:53",
         "title": "Slips fill in what's left, and a clearer HR Dashboard",
         "version": "1.99.0",

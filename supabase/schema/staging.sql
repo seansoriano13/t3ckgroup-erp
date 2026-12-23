@@ -2414,6 +2414,42 @@ create table if not exists public."verification_rate_limits" (
   "last_request" timestamp with time zone not null default now()
 );
 
+create table if not exists public."yearly_record_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "run_id" uuid not null,
+  "year" integer not null,
+  "actor_id" uuid,
+  "action" text not null,
+  "detail" text not null,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."yearly_record_files" (
+  "id" uuid not null default gen_random_uuid(),
+  "run_id" uuid not null,
+  "module" text not null,
+  "name" text not null,
+  "position" integer not null,
+  "status" text not null default 'pending'::text,
+  "path" text,
+  "row_counts" jsonb,
+  "bytes" bigint,
+  "done_at" timestamp with time zone,
+  "removed_at" timestamp with time zone
+);
+
+create table if not exists public."yearly_record_runs" (
+  "id" uuid not null default gen_random_uuid(),
+  "year" integer not null,
+  "status" text not null default 'running'::text,
+  "started_by" uuid,
+  "started_at" timestamp with time zone not null default now(),
+  "heartbeat_at" timestamp with time zone not null default now(),
+  "finished_at" timestamp with time zone,
+  "failed_file" text,
+  "error" text
+);
+
 -- ============================================================
 -- Constraints (primary key, unique, foreign key, check)
 -- ============================================================
@@ -2596,6 +2632,9 @@ alter table transmittal_stages add constraint "transmittal_stages_pkey" PRIMARY 
 alter table transmittals add constraint "transmittals_pkey" PRIMARY KEY (id);
 alter table undertime_requests add constraint "undertime_requests_pkey" PRIMARY KEY (id);
 alter table verification_rate_limits add constraint "verification_rate_limits_pkey" PRIMARY KEY (ip_address);
+alter table yearly_record_events add constraint "yearly_record_events_pkey" PRIMARY KEY (id);
+alter table yearly_record_files add constraint "yearly_record_files_pkey" PRIMARY KEY (id);
+alter table yearly_record_runs add constraint "yearly_record_runs_pkey" PRIMARY KEY (id);
 alter table approval_steps add constraint "approval_steps_type_key_position_key" UNIQUE (type_key, "position");
 alter table approvals add constraint "approvals_type_key_record_id_round_key" UNIQUE (type_key, record_id, round);
 alter table categories add constraint "categories_category_id_key" UNIQUE (category_id);
@@ -2658,6 +2697,7 @@ alter table transmittal_sors add constraint "transmittal_sors_key" UNIQUE (trans
 alter table transmittal_stages add constraint "transmittal_stages_key" UNIQUE (transmittal_id, stage);
 alter table transmittals add constraint "transmittals_number_key" UNIQUE (number);
 alter table undertime_requests add constraint "undertime_requests_verification_token_key" UNIQUE (verification_token);
+alter table yearly_record_files add constraint "yearly_record_files_run_id_module_key" UNIQUE (run_id, module);
 alter table activity_general_settings add constraint "activity_general_default_chk" CHECK (((default_start < default_end) AND (default_start >= earliest_start) AND (default_end <= latest_end)));
 alter table activity_general_settings add constraint "activity_general_one_meeting_type_chk" CHECK ((meeting_onsite OR meeting_online OR meeting_hybrid));
 alter table activity_general_settings add constraint "activity_general_settings_id_check" CHECK (id);
@@ -3015,6 +3055,9 @@ alter table undertime_requests add constraint "undertime_requests_date_range_che
 alter table undertime_requests add constraint "undertime_requests_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
 alter table undertime_requests add constraint "undertime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
+alter table yearly_record_events add constraint "yearly_record_events_action_check" CHECK ((action = ANY (ARRAY['started'::text, 'downloaded'::text, 'finished'::text, 'failed'::text])));
+alter table yearly_record_files add constraint "yearly_record_files_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'working'::text, 'done'::text])));
+alter table yearly_record_runs add constraint "yearly_record_runs_status_check" CHECK ((status = ANY (ARRAY['running'::text, 'current'::text, 'replaced'::text, 'failed'::text])));
 alter table activity_series add constraint "activity_series_filed_by_fkey" FOREIGN KEY (filed_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_hidden_by_fkey" FOREIGN KEY (hidden_by) REFERENCES employees(id);
@@ -3426,6 +3469,10 @@ alter table undertime_requests add constraint "undertime_requests_employee_id_fk
 alter table undertime_requests add constraint "undertime_requests_head_id_fkey" FOREIGN KEY (head_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table undertime_requests add constraint "undertime_requests_hr_processed_by_fkey" FOREIGN KEY (hr_processed_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table undertime_requests add constraint "undertime_requests_printed_by_fkey" FOREIGN KEY (printed_by) REFERENCES employees(id);
+alter table yearly_record_events add constraint "yearly_record_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table yearly_record_events add constraint "yearly_record_events_run_id_fkey" FOREIGN KEY (run_id) REFERENCES yearly_record_runs(id) ON DELETE CASCADE;
+alter table yearly_record_files add constraint "yearly_record_files_run_id_fkey" FOREIGN KEY (run_id) REFERENCES yearly_record_runs(id) ON DELETE CASCADE;
+alter table yearly_record_runs add constraint "yearly_record_runs_started_by_fkey" FOREIGN KEY (started_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table ipas add constraint "ipas_sor_rule_on_ipas" TRIGGER DEFERRABLE INITIALLY DEFERRED;
 alter table ipas_sors add constraint "ipas_sor_rule_on_sors" TRIGGER DEFERRABLE INITIALLY DEFERRED;
 alter table meeting_request_days add constraint "meeting_request_days_meeting_check" TRIGGER DEFERRABLE INITIALLY DEFERRED;
@@ -3691,6 +3738,8 @@ CREATE INDEX transmittals_state_idx ON public.transmittals USING btree (state, c
 CREATE INDEX undertime_requests_attachments_gin ON public.undertime_requests USING gin (attachments jsonb_path_ops);
 CREATE INDEX undertime_requests_employee_id_idx ON public.undertime_requests USING btree (employee_id);
 CREATE INDEX undertime_requests_head_id_idx ON public.undertime_requests USING btree (head_id);
+CREATE UNIQUE INDEX yearly_record_runs_one_current ON public.yearly_record_runs USING btree (year) WHERE (status = 'current'::text);
+CREATE UNIQUE INDEX yearly_record_runs_one_running ON public.yearly_record_runs USING btree (year) WHERE (status = 'running'::text);
 
 -- ============================================================
 -- Row Level Security (enable/force)
@@ -3874,6 +3923,9 @@ alter table public."transmittal_stages" enable row level security;
 alter table public."transmittals" enable row level security;
 alter table public."undertime_requests" enable row level security;
 alter table public."verification_rate_limits" enable row level security;
+alter table public."yearly_record_events" enable row level security;
+alter table public."yearly_record_files" enable row level security;
+alter table public."yearly_record_runs" enable row level security;
 
 -- ============================================================
 -- RLS Policies
@@ -5933,6 +5985,21 @@ create policy "undertime_requests_withdraw" on public."undertime_requests"
   to authenticated
   using (((employee_id = get_employee_id()) AND (status = 'PENDING'::text)))
   with check (((employee_id = get_employee_id()) AND (status = 'CANCELLED'::text)));
+create policy "yearly_record_events_super_admin_read" on public."yearly_record_events"
+  as permissive
+  for select
+  to authenticated
+  using ((is_super_admin() IS TRUE));
+create policy "yearly_record_files_super_admin_read" on public."yearly_record_files"
+  as permissive
+  for select
+  to authenticated
+  using ((is_super_admin() IS TRUE));
+create policy "yearly_record_runs_super_admin_read" on public."yearly_record_runs"
+  as permissive
+  for select
+  to authenticated
+  using ((is_super_admin() IS TRUE));
 
 -- ============================================================
 -- Functions
@@ -17238,6 +17305,24 @@ begin
   return v_warnings || public._transmittal_over_claims(p_transmittal_id);
 end;
 $function$
+;
+CREATE OR REPLACE FUNCTION public._yearly_record_failed(p_run_id uuid, p_file text, p_error text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_run public.yearly_record_runs;
+begin
+  update public.yearly_record_runs
+     set status = 'failed', finished_at = now(), failed_file = p_file, error = left(p_error, 500)
+   where id = p_run_id and status = 'running'
+  returning * into v_run;
+  if v_run.id is null then return; end if;
+  insert into public.yearly_record_events (run_id, year, actor_id, action, detail)
+  values (v_run.id, v_run.year, v_run.started_by, 'failed',
+          'Making the ' || v_run.year || ' record failed' || coalesce(' at the ' || p_file || ' file', '') || '.');
+end $function$
 ;
 CREATE OR REPLACE FUNCTION public.activity_booked_dates(p_items jsonb, p_exclude_series uuid DEFAULT NULL::uuid)
  RETURNS TABLE(item_date date, venue_id uuid, holder_id uuid, purpose text, starts_at timestamp with time zone, ends_at timestamp with time zone, applicant_name text, venue_name text)
@@ -45979,6 +46064,212 @@ BEGIN
   );
 END;
 $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_claim(p_run_id uuid)
+ RETURNS TABLE(file_id uuid, module text, year integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+declare
+  v_run public.yearly_record_runs;
+  v_file public.yearly_record_files;
+begin
+  select * into v_run from public.yearly_record_runs r where r.id = p_run_id and r.status = 'running' for update;
+  if v_run.id is null then return; end if;
+  if exists (select 1 from public.yearly_record_files f where f.run_id = p_run_id and f.status = 'working') then return; end if;
+  select * into v_file from public.yearly_record_files f
+   where f.run_id = p_run_id and f.status = 'pending' order by f.position limit 1;
+  if v_file.id is null then return; end if;
+  update public.yearly_record_files f set status = 'working' where f.id = v_file.id;
+  update public.yearly_record_runs r set heartbeat_at = now() where r.id = p_run_id;
+  return query select v_file.id, v_file.module, v_run.year;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_download(p_run_id uuid, p_file_id uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(file_id uuid, year integer, name text, path text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+declare
+  v_run public.yearly_record_runs;
+  v_name text;
+begin
+  if public.is_super_admin() is not true then
+    raise exception 'Only Super Admins can download a yearly record.' using errcode = '42501';
+  end if;
+  select * into v_run from public.yearly_record_runs r where r.id = p_run_id and r.status = 'current';
+  if v_run.id is null then
+    raise exception 'These files were replaced. Reload the page.';
+  end if;
+  if p_file_id is not null then
+    select f.name into v_name from public.yearly_record_files f
+     where f.id = p_file_id and f.run_id = p_run_id and f.path is not null and f.removed_at is null;
+    if v_name is null then raise exception 'That file is not there. Reload the page.'; end if;
+  end if;
+  insert into public.yearly_record_events (run_id, year, actor_id, action, detail)
+  values (v_run.id, v_run.year, public.get_employee_id(), 'downloaded',
+          'Downloaded ' || coalesce('the ' || v_name || ' file', 'all files') || ' of the ' || v_run.year || ' record.');
+  return query
+    select f.id, v_run.year, f.name, f.path from public.yearly_record_files f
+     where f.run_id = p_run_id and f.path is not null and f.removed_at is null
+       and (p_file_id is null or f.id = p_file_id)
+     order by f.position;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_fail(p_run_id uuid, p_file_id uuid, p_error text)
+ RETURNS SETOF text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  perform public._yearly_record_failed(
+    p_run_id, (select name from public.yearly_record_files where id = p_file_id and run_id = p_run_id), p_error);
+  return query
+    select f.path from public.yearly_record_files f
+      join public.yearly_record_runs r on r.id = f.run_id
+     where r.id = p_run_id and r.status = 'failed' and f.path is not null and f.removed_at is null;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_file_done(p_file_id uuid, p_path text, p_row_counts jsonb, p_bytes bigint)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_run_id uuid;
+begin
+  select r.id into v_run_id from public.yearly_record_runs r
+    join public.yearly_record_files f on f.run_id = r.id
+   where f.id = p_file_id and r.status = 'running' for update of r;
+  if v_run_id is null then return null; end if;
+  update public.yearly_record_files
+     set status = 'done', path = p_path, row_counts = p_row_counts, bytes = p_bytes, done_at = now()
+   where id = p_file_id;
+  update public.yearly_record_runs set heartbeat_at = now() where id = v_run_id;
+  return exists (select 1 from public.yearly_record_files where run_id = v_run_id and status <> 'done');
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_files_removed(p_paths text[])
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  update public.yearly_record_files set removed_at = now() where path = any(p_paths);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_overview()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if public.is_super_admin() is not true then
+    raise exception 'Only Super Admins can see yearly records.' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'runs', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'id', r.id, 'year', r.year, 'status', r.status,
+          'started_at', r.started_at, 'finished_at', r.finished_at,
+          'made_by', e.name,
+          'stalled', r.status = 'running' and r.heartbeat_at <= now() - interval '5 minutes',
+          'failed_file', r.failed_file, 'error', r.error,
+          'files', (select coalesce(jsonb_agg(jsonb_build_object(
+                        'id', f.id, 'name', f.name, 'status', f.status, 'row_counts', f.row_counts, 'bytes', f.bytes)
+                      order by f.position), '[]'::jsonb)
+                      from public.yearly_record_files f where f.run_id = r.id))
+        order by r.year desc, r.started_at desc)
+        from public.yearly_record_runs r
+        left join public.employees e on e.id = r.started_by
+       where r.status <> 'replaced'), '[]'::jsonb),
+    'events', coalesce((
+      select jsonb_agg(to_jsonb(h) order by h.created_at desc)
+        from (select ev.id, ev.year, ev.action, ev.detail, ev.created_at, e.name as actor
+                from public.yearly_record_events ev
+                left join public.employees e on e.id = ev.actor_id
+               order by ev.created_at desc limit 100) h), '[]'::jsonb));
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_publish(p_run_id uuid)
+ RETURNS SETOF text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_run public.yearly_record_runs;
+begin
+  select * into v_run from public.yearly_record_runs where id = p_run_id and status = 'running' for update;
+  if v_run.id is null then return; end if;
+  if exists (select 1 from public.yearly_record_files where run_id = p_run_id and status <> 'done') then
+    raise exception 'The record is not finished.';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('yearly_record'), v_run.year);
+  update public.yearly_record_runs set status = 'replaced' where year = v_run.year and status = 'current';
+  update public.yearly_record_runs set status = 'current', finished_at = now() where id = p_run_id;
+  insert into public.yearly_record_events (run_id, year, actor_id, action, detail)
+  values (v_run.id, v_run.year, v_run.started_by, 'finished', 'The ' || v_run.year || ' record is ready.');
+  return query
+    select f.path from public.yearly_record_files f
+      join public.yearly_record_runs r on r.id = f.run_id
+     where r.year = v_run.year and r.status in ('replaced', 'failed') and f.path is not null and f.removed_at is null;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_start(p_year integer)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_run public.yearly_record_runs;
+  v_id uuid;
+  v_me uuid := public.get_employee_id();
+begin
+  if public.is_super_admin() is not true then
+    raise exception 'Only Super Admins can make a yearly record.' using errcode = '42501';
+  end if;
+  if p_year is null or p_year < 2000 or p_year > extract(year from now() at time zone 'Asia/Manila') then
+    raise exception 'Pick a year from 2000 to this year.';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('yearly_record'), p_year);
+
+  select * into v_run from public.yearly_record_runs where year = p_year and status = 'running' for update;
+  if v_run.id is not null then
+    if v_run.heartbeat_at > now() - interval '5 minutes' then
+      raise exception 'The % record is already being made.', p_year;
+    end if;
+    perform public._yearly_record_failed(
+      v_run.id,
+      (select name from public.yearly_record_files where run_id = v_run.id and status <> 'done' order by position limit 1),
+      'Stopped part way.');
+  end if;
+
+  insert into public.yearly_record_runs (year, started_by) values (p_year, v_me) returning id into v_id;
+  insert into public.yearly_record_files (run_id, module, name, position)
+  select v_id, m.module, m.name, m.position
+    from (values
+      (1, 'sors', 'SORs'),
+      (2, 's0_evaluations', 'S0 Evaluations'),
+      (3, 'purchase_requests', 'Purchase Requests'),
+      (4, 'canvasses', 'Canvasses'),
+      (5, 'ipas', 'IPAS'),
+      (6, 'transmittals', 'Transmittals'),
+      (7, 'tasks', 'Tasks'),
+      (8, 'group_tasks', 'Group Tasks'),
+      (9, 'time_off_overtime', 'Time off and overtime'),
+      (10, 'activities', 'Activities')
+    ) as m(position, module, name);
+  insert into public.yearly_record_events (run_id, year, actor_id, action, detail)
+  values (v_id, p_year, v_me, 'started', 'Started making the ' || p_year || ' record.');
+  return v_id;
+end $function$
 ;
 
 -- ============================================================

@@ -26,6 +26,7 @@ import DayShiftConfig from "../../components/settings/DayShiftConfig";
 import LeadSourceManager from "../../components/settings/LeadSourceManager";
 import EmployeeGroupManager from "../../components/settings/EmployeeGroupManager";
 import BetaTagSettings from "../../components/settings/BetaTagSettings";
+import YearlyRecordSettings from "../../components/settings/YearlyRecordSettings";
 import BetaTag from "@/components/ui/BetaTag";
 import PurchasingSettings from "../../components/settings/PurchasingSettings";
 import ApproversSettings from "../../components/settings/approvers/ApproversSettings";
@@ -286,6 +287,7 @@ const TAB_DEFS = [
   { value: "approvers", group: "People and schedule", label: "Approvers", isPermitted: (c) => c.isSuperAdmin, Panel: ApproversSettings },
   { value: "groups", group: "People and schedule", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupManager },
   { value: "beta", group: "System", label: "Beta tags", isPermitted: (c) => c.isSuperAdmin, Panel: BetaTagSettings },
+  { value: "yearly-record", group: "System", label: "Yearly record", isPermitted: (c) => c.isSuperAdmin, Panel: YearlyRecordSettings },
   { value: "announcements", group: "System", label: "System Announcements", isPermitted: (c) => c.isSuperAdmin, Panel: AnnouncementsPanel },
 ];
 
