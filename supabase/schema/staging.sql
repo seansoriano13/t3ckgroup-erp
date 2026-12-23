@@ -70,7 +70,6 @@ create table if not exists public."access_stamps" (
   "changed_at" timestamp with time zone not null default now()
 );
 
-
 create table if not exists public."accreditation_bank_details" (
   "accreditation_id" uuid not null,
   "details" jsonb not null default '{}'::jsonb
@@ -2650,7 +2649,6 @@ alter table access_groups add constraint "access_groups_pkey" PRIMARY KEY (id);
 alter table access_log add constraint "access_log_pkey" PRIMARY KEY (id);
 alter table access_rights add constraint "access_rights_pkey" PRIMARY KEY (key);
 alter table access_stamps add constraint "access_stamps_pkey" PRIMARY KEY (employee_id);
-
 alter table accreditation_bank_details add constraint "accreditation_bank_details_pkey" PRIMARY KEY (accreditation_id);
 alter table accreditation_certificate_counters add constraint "accreditation_certificate_counters_pkey" PRIMARY KEY (series, year);
 alter table accreditation_document_types add constraint "accreditation_document_types_pkey" PRIMARY KEY (id);
@@ -3744,7 +3742,6 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 CREATE INDEX access_group_members_employee_idx ON public.access_group_members USING btree (employee_id);
 CREATE UNIQUE INDEX access_groups_name_key ON public.access_groups USING btree (lower(btrim(name)));
 CREATE INDEX access_log_employee_idx ON public.access_log USING btree (employee_id, created_at DESC);
-
 CREATE UNIQUE INDEX accreditation_document_types_label_key ON public.accreditation_document_types USING btree (lower(btrim(label)));
 CREATE INDEX accreditation_emails_accreditation_idx ON public.accreditation_emails USING btree (accreditation_id);
 CREATE INDEX accreditation_emails_due_idx ON public.accreditation_emails USING btree (next_attempt_at) WHERE (status = ANY (ARRAY['queued'::text, 'sending'::text]));
@@ -4023,7 +4020,6 @@ alter table public."access_groups" enable row level security;
 alter table public."access_log" enable row level security;
 alter table public."access_rights" enable row level security;
 alter table public."access_stamps" enable row level security;
-
 alter table public."accreditation_bank_details" enable row level security;
 alter table public."accreditation_certificate_counters" enable row level security;
 alter table public."accreditation_document_types" enable row level security;
@@ -4253,7 +4249,6 @@ create policy "access_stamps_own_read" on public."access_stamps"
   for select
   to authenticated
   using ((employee_id = ( SELECT get_employee_id() AS get_employee_id)));
-
 create policy "accreditation_bank_details_read" on public."accreditation_bank_details"
   as permissive
   for select
@@ -6877,7 +6872,6 @@ begin
 end;
 $function$
 ;
-
 CREATE OR REPLACE FUNCTION public._accreditation_all_required_ok(p_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -49826,7 +49820,6 @@ CREATE TRIGGER access_group_right_level BEFORE INSERT OR UPDATE ON public.access
 CREATE TRIGGER access_group_rights_changed AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_changed();
 CREATE TRIGGER access_group_rights_stamp AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_stamp();
 CREATE TRIGGER access_group_rights_super_admin_left AFTER DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_super_admin_guard();
-
 CREATE TRIGGER accreditation_document_types_group_2_guard BEFORE UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_group_2_guard();
 CREATE TRIGGER accreditation_document_types_history AFTER INSERT OR UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_document_types_history();
 CREATE TRIGGER accreditation_events_queue_email AFTER INSERT ON public.accreditation_events FOR EACH ROW EXECUTE FUNCTION _accreditation_email_on_event();
