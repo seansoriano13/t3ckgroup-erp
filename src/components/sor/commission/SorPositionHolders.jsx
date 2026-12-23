@@ -9,6 +9,7 @@ import StatusBadge from "../../StatusBadge";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
 import { formatPercent } from "./commissionView";
+import { EstimatedAmount } from "./parts";
 import { refreshCommission } from "./refreshCommission";
 import HoldersEditor from "./HoldersEditor";
 import ChangeHistory from "./ChangeHistory";
@@ -84,7 +85,7 @@ function AllocationEditor({ opportunityId, breakdown, onClose }) {
 }
 
 /** One Position on this SOR: its holders and what is left unattributed. */
-function Position({ position, opportunityId, canOverride, asOf }) {
+function Position({ position, opportunityId, canOverride, asOf, viewerId }) {
   const [editing, setEditing] = useState(false);
   const { data: rows } = useQuery({
     queryKey: ["commissionHolders", opportunityId],
@@ -131,7 +132,7 @@ function Position({ position, opportunityId, canOverride, asOf }) {
               <span className="text-muted-foreground">
                 {h.employee.name} · {formatPercent(h.percent)}
               </span>
-              {h.amount != null && <span className="font-semibold tabular-nums text-foreground">{formatPHP(h.amount)}</span>}
+              {h.amount != null && <EstimatedAmount mine={h.employee.id === viewerId} className="font-semibold">{formatPHP(h.amount)}</EstimatedAmount>}
             </div>
           ))}
           {position.unattributedPercent > 0 && (
@@ -154,7 +155,7 @@ function Position({ position, opportunityId, canOverride, asOf }) {
  * its own set. A Super Admin or a Commission Management list member
  * (`canOverride`) sets that here.
  */
-export default function SorPositionHolders({ opportunityId, breakdown }) {
+export default function SorPositionHolders({ opportunityId, breakdown, viewerId }) {
   const [editingAllocation, setEditingAllocation] = useState(false);
   const departments = (breakdown.departmentShares || []).filter((d) => !d.isSales);
   const { canOverride, usesOwnDepartments, usesOwnHolders } = breakdown;
@@ -190,7 +191,7 @@ export default function SorPositionHolders({ opportunityId, breakdown }) {
           {d.positions?.length ? (
             <ul className="divide-y divide-border/60">
               {d.positions.map((p) => (
-                <Position key={p.id} position={p} opportunityId={opportunityId} canOverride={canOverride} asOf={breakdown.rateAsOfDate} />
+                <Position key={p.id} position={p} opportunityId={opportunityId} canOverride={canOverride} asOf={breakdown.rateAsOfDate} viewerId={viewerId} />
               ))}
             </ul>
           ) : (

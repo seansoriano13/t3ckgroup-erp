@@ -11,7 +11,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import Avatar from "../../Avatar";
 import HighlightText from "../../HighlightText";
 import { formatPHP } from "../../../constants/sor";
-import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, downloadLedgerCsv, monthlyPool, ownAmount, projectTypeInfo } from "./commissionView";
+import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, downloadLedgerCsv, monthlyPool, ownAmount, paidIfRegular, projectTypeInfo } from "./commissionView";
 import { DealStageBadge, Pager } from "./parts";
 import DialBoard from "./dial/DialBoard";
 import { poolDial } from "./dial/dialModel";
@@ -188,7 +188,7 @@ export default function PoolTab({ access, departments }) {
                     <TableHead className="text-right">Pool</TableHead>
                   </>
                 ) : (
-                  <TableHead className="text-right">Your commission</TableHead>
+                  <TableHead className="text-right" title={paidIfRegular()}>Your commission</TableHead>
                 )}
                 <TableHead className="text-right md:max-lg:hidden" phone="hide">Contract Date</TableHead>
               </TableRow>
@@ -231,7 +231,7 @@ export default function PoolTab({ access, departments }) {
                 <TableHead phone="title">Person</TableHead>
                 <TableHead className="text-right">Won</TableHead>
                 {canViewAllFinancials && <TableHead>Share of the Sales fund</TableHead>}
-                <TableHead className="text-right" phone="badge">Commission</TableHead>
+                <TableHead className="text-right" phone="badge" title={paidIfRegular(!canViewAllFinancials)}>Commission</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

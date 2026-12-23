@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import ReleaseList from "./ReleaseList";
+import * as AuthContext from "../../../context/AuthContext";
 import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
 
 const header = { id: "rel-1", kind: "may", year: 2026, status: "released", coverageStart: "2025-10-01", coverageEnd: "2026-03-31", releasedOn: "2026-05-15" };
@@ -17,6 +18,7 @@ const confirmations = {
 const released = { ...header, lineCount: 0, canManage: false, canRelease: true, referenceNo: "CHK-1001", proofUrl: "https://example.test/p.pdf", releasedBy: { name: "Fin" }, approvedBy: { name: "Mara" }, approvedAt: "2026-05-01T03:00:00Z", lines: [], finalApproval: { people: [] } };
 
 function show(stubs, path = "/sors/commission?tab=releases&release=rel-1") {
+  vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user: { id: "u-1", name: "Rae" } });
   const calls = stubCommissionRpc(stubs);
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>

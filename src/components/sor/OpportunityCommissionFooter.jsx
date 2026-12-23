@@ -9,6 +9,7 @@ import { Button } from "../ui/button";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import SorPositionHolders from "./commission/SorPositionHolders";
 import ReleaseConditions from "./commission/ReleaseConditions";
+import { EstimatedAmount } from "./commission/parts";
 import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, formatPercent } from "./commission/commissionView";
 
 function useSafeNavigate() {
@@ -152,8 +153,7 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
                   ? "Sales Director"
                   : "Supporting Sales";
 
-                const displayAmount =
-                  share.amount != null ? formatPHP(share.amount) : share.percent != null ? `${formatPercent(share.percent)} Share` : MASK;
+                const shareText = share.percent != null ? `${formatPercent(share.percent)} Share` : MASK;
 
                 return (
                   <div
@@ -187,9 +187,11 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
                       </div>
                     </div>
                     <div className="text-right shrink-0">
-                      <p className="text-xs font-extrabold tabular-nums text-foreground">
-                        {displayAmount}
-                      </p>
+                      {share.amount != null ? (
+                        <EstimatedAmount mine={isCurrentUser} className="text-xs font-extrabold">{formatPHP(share.amount)}</EstimatedAmount>
+                      ) : (
+                        <p className="text-xs font-extrabold tabular-nums text-foreground">{shareText}</p>
+                      )}
                     </div>
                   </div>
                 );
@@ -199,7 +201,7 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
         </div>
       )}
 
-      {!isLoading && !error && breakdown && <SorPositionHolders opportunityId={opportunity.id} breakdown={breakdown} />}
+      {!isLoading && !error && breakdown && <SorPositionHolders opportunityId={opportunity.id} breakdown={breakdown} viewerId={user?.id} />}
 
       <ReleaseConditions opportunityId={opportunity.id} />
     </div>

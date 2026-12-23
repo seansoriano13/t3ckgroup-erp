@@ -33,9 +33,9 @@ const summary = {
   groupTasks: { count: 4, graded: 3, averageGrade: 3.5, onTime: 2, dueCount: 3, noDueDate: 1, noRecord: 0 },
 };
 
-function show({ user = dina, props = {}, data = page(), shown = card } = {}) {
+function show({ user = dina, props = {}, data = page(), shown = card, employment } = {}) {
   vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user });
-  const calls = stubCommissionRpc({ person: data, card: shown, taskSummary: summary });
+  const calls = stubCommissionRpc({ person: data, card: shown, taskSummary: summary, employment });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
       <MemoryRouter>
@@ -47,6 +47,27 @@ function show({ user = dina, props = {}, data = page(), shown = card } = {}) {
 }
 
 beforeEach(() => vi.restoreAllMocks());
+
+describe("when an estimate is paid (#1902)", () => {
+  it("says so on hover to everyone, and in words to someone who is not Regular", async () => {
+    show({ employment: { status: "Probationary", regular: false } });
+    expect(await screen.findByText("Your employment status is Probationary. Paid only if you are Regular when the release is approved.")).toBeInTheDocument();
+    expect(screen.getAllByText("₱410.71").length).toBeGreaterThan(0);
+  });
+
+  it("only on hover for someone Regular", async () => {
+    show();
+    fireEvent.focus(await screen.findByText(/An estimate/));
+    expect(await screen.findByText(/Paid only if you are Regular when the release is approved\./)).toBeInTheDocument();
+    expect(screen.queryByText(/Your employment status/)).not.toBeInTheDocument();
+  });
+
+  it("names a blank status, about someone else", async () => {
+    const calls = show({ user: boss, props: { employeeId: "e-1" }, data: page({ isMine: false, fullView: true }), employment: { status: null, regular: false } });
+    expect(await screen.findByText("Their employment status is blank. Paid only if they are Regular when the release is approved.")).toBeInTheDocument();
+    expect(calls.find((c) => c.name === "commission_person_employment").args).toEqual({ p_employee_id: "e-1" });
+  });
+});
 
 describe("a normal employee's own page", () => {
   it("shows their shares, Realized then Projected", async () => {

@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter } from "react-router";
 import ReleaseList from "./ReleaseList";
+import * as AuthContext from "../../../context/AuthContext";
 import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
 import { stubRpc } from "@/test/msw/server";
 
@@ -72,8 +73,19 @@ function stubApproval(calls, { approved = false } = {}) {
 
 const approvedLine = { ...release.lines[0], approved: { at: "2027-04-03T03:00:00Z", by: { name: "Mara" } } };
 
-function show({ releases = { canSee: true, canManage: true, releases: [header] }, detail = release, path = "/sors/commission?tab=releases" } = {}) {
-  const calls = stubCommissionRpc({ releases, release: detail });
+const hrUser = { id: "u-hr", name: "Hana", is_hr: true };
+const notRegular = {
+  id: "rel-1", kind: "may", year: 2027,
+  people: [
+    { employee: { id: "e-1", name: "Dina Owner" }, status: "Probationary", removed: false },
+    { employee: { id: "e-2", name: "Ben Blank" }, status: null, removed: false },
+    { employee: { id: "e-3", name: "Lea Left" }, status: "Regular", removed: true },
+  ],
+};
+
+function show({ releases = { canSee: true, canManage: true, releases: [header] }, detail = release, path = "/sors/commission?tab=releases", user = { id: "u-1", name: "Rae" }, statuses = null } = {}) {
+  vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user });
+  const calls = stubCommissionRpc({ releases, release: detail, notRegular: statuses });
   stubApproval(calls, { approved: !!detail.lines[0]?.approved });
   render(
     <QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}>
@@ -89,13 +101,19 @@ const openRelease = "/sors/commission?release=rel-1";
 /** The release with every line approved, seen by a Final Approver whose move it is. */
 const ready = (extra = {}) => ({ ...release, waitingCount: 0, approvedCount: 1, lines: [approvedLine], finalApproval: { ...finalApproval, canAnswer: true, ...extra } });
 const answered = { p_type: "commission_release", p_record: "rel-1", p_step: "approve", p_answer: "approved", p_detail: { fingerprint: "fp-1" } };
+/** Presses Approve in the question, once who is not Regular has been read again (#1902). */
+const confirmApproval = async (dialog) => {
+  const confirm = within(dialog).getByRole("button", { name: "Approve release" });
+  await waitFor(() => expect(confirm).toBeEnabled());
+  fireEvent.click(confirm);
+};
 const openLine = async () => fireEvent.click(await screen.findByRole("button", { name: /Acme/ }));
 
 describe("Commission Releases", () => {
   it("shows nothing to someone without the full view", async () => {
     const calls = show({ releases: { canSee: false, canManage: false, releases: [] } });
-    // The second read is the follow-up list, which the database leaves empty for them.
-    await waitFor(() => expect(calls.length).toBe(2));
+    // The other reads are the follow-up list and who is not Regular, which the database leaves empty for them.
+    await waitFor(() => expect(calls.length).toBe(3));
     expect(screen.queryByText("Releases")).not.toBeInTheDocument();
     expect(screen.queryByRole("button")).not.toBeInTheDocument();
   });
@@ -239,7 +257,7 @@ describe("Commission Releases", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Approve release" }));
     const dialog = screen.getByRole("dialog", { name: "Approve May 2027" });
     expect(within(dialog).getByText(/nobody gets an amount/)).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Approve release" }));
+    await confirmApproval(dialog);
     await waitFor(() => expect(sent(calls, "approval_answer")).toMatchObject(answered));
   });
 
@@ -278,7 +296,7 @@ describe("Commission Releases", () => {
     const calls = show({ detail: ready(), path: openRelease });
     fireEvent.click(await screen.findByRole("button", { name: "Approve release" }));
     const dialog = screen.getByRole("dialog", { name: "Approve May 2027" });
-    fireEvent.click(within(dialog).getByRole("button", { name: "Approve release" }));
+    await confirmApproval(dialog);
     await waitFor(() => expect(sent(calls, "approval_answer")).toMatchObject(answered));
   });
 
@@ -340,5 +358,63 @@ describe("Commission Releases", () => {
     for (const name of ["Adjust Dina Owner", "Hold back", "Paid outside the app", "Remove adjustment for Dina Owner"]) {
       expect(screen.queryByRole("button", { name })).not.toBeInTheDocument();
     }
+  });
+});
+
+describe("who is not Regular (#1902)", () => {
+  const item = (name) => within(screen.getByRole("region", { name: "Not Regular" })).getByRole("listitem", { name });
+
+  it("gives HR names and statuses on the Releases tab, each with a link to the employee record", async () => {
+    show({ releases: { canSee: false, canManage: false, releases: [] }, user: hrUser, statuses: notRegular });
+    expect(await screen.findByText("Not paid from May 2027 unless they are Regular when it is approved.")).toBeInTheDocument();
+    expect(within(item("Dina Owner")).getByText("Probationary")).toBeInTheDocument();
+    expect(within(item("Dina Owner")).getByRole("link", { name: "Dina Owner" })).toHaveAttribute("href", "/hr/management?employee=e-1");
+    expect(within(item("Ben Blank")).getByText("No status")).toBeInTheDocument();
+    // A deleted employee has no record to open.
+    expect(within(item("Lea Left")).getByText("Former employee")).toBeInTheDocument();
+    expect(within(item("Lea Left")).queryByRole("link")).not.toBeInTheDocument();
+    expect(screen.queryByText(/₱/)).not.toBeInTheDocument();
+  });
+
+  it("shows the list inside the Draft and warns beside each person, with their share still there", async () => {
+    show({ path: openRelease, statuses: notRegular });
+    expect(await screen.findByRole("region", { name: "Not Regular" })).toBeInTheDocument();
+    // Someone who cannot open HR Management gets no link.
+    expect(within(item("Dina Owner")).queryByRole("link")).not.toBeInTheDocument();
+    await openLine();
+    const person = screen.getAllByRole("listitem", { name: "Dina Owner" }).at(-1);
+    expect(within(person).getByText("Probationary. Not paid unless they are Regular when the release is approved.")).toBeInTheDocument();
+    expect(within(person).getByText("₱499.21")).toBeInTheDocument();
+  });
+
+  it("shows nothing when everyone is Regular", async () => {
+    show({ path: openRelease, statuses: { ...notRegular, people: [] } });
+    await openLine();
+    expect(screen.queryByRole("region", { name: "Not Regular" })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Not paid unless/)).not.toBeInTheDocument();
+  });
+
+  it("reads the list again before a Final Approver answers", async () => {
+    show({ detail: ready(), path: openRelease, statuses: { ...notRegular, people: [] } });
+    const approve = await screen.findByRole("button", { name: "Approve release" });
+    // HR changed a status after the page opened.
+    stubRpc("commission_draft_not_regular", () => ({ ...notRegular, people: notRegular.people.slice(0, 2) }));
+    fireEvent.click(approve);
+    const dialog = screen.getByRole("dialog", { name: "Approve May 2027" });
+    expect(within(dialog).getByRole("button", { name: "Approve release" })).toBeDisabled();
+    expect(await within(dialog).findByText(/the company keeps their share: Dina Owner \(Probationary\), Ben Blank \(No status\)/)).toBeInTheDocument();
+    expect(within(dialog).getByRole("button", { name: "Approve release" })).toBeEnabled();
+  });
+
+  it("says on an Approved line what the company kept, and on which day", async () => {
+    const [dina] = release.lines[0].people;
+    const line = { ...approvedLine, regularOn: "2027-05-05", people: [{ ...dina, releaseAmount: 0, notRegular: { status: "Probationary", removed: false, keptAmount: 499.21 } }] };
+    const calls = show({ detail: { ...release, status: "approved", approvedAt: "2027-05-05T03:00:00Z", lines: [line] }, path: openRelease, statuses: notRegular });
+    await openLine();
+    const person = screen.getByRole("listitem", { name: "Dina Owner" });
+    expect(within(person).getByText(/Kept by the company: not Regular on .*May.*2027 \(₱499\.21\)/)).toBeInTheDocument();
+    expect(within(person).getByText("₱0.00")).toBeInTheDocument();
+    expect(within(person).queryByText(/Not paid unless/)).not.toBeInTheDocument();
+    expect(sent(calls, "commission_draft_not_regular")).toBeUndefined();
   });
 });

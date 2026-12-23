@@ -269,6 +269,12 @@ export function waitingReasons({ waiting = [], lateFor, cycleEnd }) {
   return waiting.filter((key) => reasons[key]).map((key) => reasons[key]());
 }
 
+/** The hover text on every estimate (#1902). `mine` is the viewer's own amount. */
+export const paidIfRegular = (mine = true) => `Paid only if ${mine ? "you" : "they"} are Regular when the release is approved.`;
+
+/** An employment status as the lists show it: a deleted employee's no longer counts, and a blank one says so. */
+export const employmentLabel = ({ status, removed }) => (removed ? "Former employee" : status || "No status");
+
 /** One person's share on a release line, in words: their Sales role, or their Position. */
 export const partLabel = (part) =>
   part.role
