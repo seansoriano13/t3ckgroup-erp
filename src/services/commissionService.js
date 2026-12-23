@@ -402,7 +402,11 @@ async function undoReleaseCondition(opportunityId, condition, reason) {
   if (error) throw error;
 }
 
-/** Where the SORs with a Contract Date stand: `scope` "all", or "mine" for an Operations Position Holder. */
+/**
+ * Where the SORs with a Contract Date stand: `scope` "all", or "mine" for an Operations Position Holder.
+ * With "all", each row also has its `cycleStart`/`cycleEnd`, the `release` it is on or will join, and
+ * why it is `waiting` (conditions, cycle, collected_late, held_back; #1899).
+ */
 async function getReleaseReadiness() {
   const { data, error } = await supabase.rpc("commission_release_readiness");
   if (error) throw error;
@@ -442,6 +446,12 @@ async function createRelease(kind, year = null) {
   const { data, error } = await supabase.rpc("commission_create_release", { p_kind: kind, p_year: year });
   if (error) throw error;
   return data;
+}
+
+/** Moves a Draft's Collection Cut-off (#1899); its lines join and leave at once. */
+async function setReleaseCutoff(releaseId, cutoff) {
+  const { error } = await supabase.rpc("commission_set_release_cutoff", { p_release_id: releaseId, p_cutoff: cutoff });
+  if (error) throw error;
 }
 
 /** Sets or, with `percent` null, removes one person's Commission Adjustment on one line. */
@@ -565,6 +575,7 @@ export const commissionService = {
   getLineRelease,
   approveRelease,
   createRelease,
+  setReleaseCutoff,
   setReleaseAdjustment,
   setReleaseLineAside,
   markReleased,

@@ -251,10 +251,23 @@ export const RELEASE_CONDITIONS = {
 export const releaseName = ({ kind, year }) =>
   kind === "catch_up" ? `${year} catch-up` : `${kind === "may" ? "May" : "November"} ${year}`;
 
-export const releaseCoverage = ({ coverageStart, coverageEnd }) =>
-  coverageStart
-    ? `${formatContractDate(coverageStart)} to ${formatContractDate(coverageEnd)}`
-    : `Up to ${formatContractDate(coverageEnd)}`;
+/** The Contract Dates a release takes: its Commission Cycle. The 2026 catch-up looks at the collected date only. */
+export const releaseCycle = ({ coverageStart, coverageEnd }) =>
+  coverageStart ? `${formatContractDate(coverageStart)} to ${formatContractDate(coverageEnd)}` : "Any Contract Date";
+
+/** The hover text beside a release's two limits (ADR 0066). */
+export const CYCLE_HELP = "The Contract Dates this release is for. An older SOR that has not been on a release yet joins too.";
+export const CUTOFF_HELP = "The last day a client's payment counts for this release. An SOR collected later joins the next one.";
+
+/** Why an SOR waits for a later release (#1899), besides its missing Release Conditions. */
+export function waitingReasons({ waiting = [], lateFor, cycleEnd }) {
+  const reasons = {
+    cycle: () => `Waits for its cycle (up to ${formatContractDate(cycleEnd)})`,
+    collected_late: () => `Collected too late for ${releaseName(lateFor)} (cut-off ${formatContractDate(lateFor.collectionCutoff)})`,
+    held_back: () => "Held back from the draft",
+  };
+  return waiting.filter((key) => reasons[key]).map((key) => reasons[key]());
+}
 
 /** One person's share on a release line, in words: their Sales role, or their Position. */
 export const partLabel = (part) =>

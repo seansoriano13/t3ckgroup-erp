@@ -6,7 +6,7 @@ import ReleaseList from "./ReleaseList";
 import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
 import { stubRpc } from "@/test/msw/server";
 
-const header = { id: "rel-1", kind: "may", year: 2027, status: "draft", coverageStart: "2026-10-01", coverageEnd: "2027-03-31", lineCount: 1, waitingCount: 1, approvedCount: 0 };
+const header = { id: "rel-1", kind: "may", year: 2027, status: "draft", coverageStart: "2026-10-01", coverageEnd: "2027-03-31", collectionCutoff: "2027-04-30", cutoffChanges: [], lineCount: 1, waitingCount: 1, approvedCount: 0 };
 const release = {
   ...header,
   canManage: true,
@@ -96,6 +96,47 @@ describe("Commission Releases", () => {
     expect(await screen.findByText("May 2027")).toBeInTheDocument();
     expect(screen.getByText("Draft")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "New release" })).toBeDisabled();
+  });
+
+  it("shows each release's cycle and cut-off", async () => {
+    const catchUp = { ...header, id: "rel-0", kind: "catch_up", year: 2026, status: "approved", coverageStart: null, coverageEnd: "2026-12-31", collectionCutoff: "2026-12-31" };
+    show({ releases: { canSee: true, canManage: true, releases: [header, catchUp] } });
+    const may = (await screen.findByText("May 2027")).closest("tr");
+    expect(within(may).getByText(/2026 to .*2027/)).toBeInTheDocument();
+    expect(within(may).getByText(/Apr.*2027/)).toBeInTheDocument();
+    const other = screen.getByText("2026 catch-up").closest("tr");
+    expect(within(other).getByText("Any Contract Date")).toBeInTheDocument();
+    expect(within(other).getByText(/Dec.*2026/)).toBeInTheDocument();
+  });
+
+  it("changes a Draft's cut-off, to no earlier than the end of its cycle", async () => {
+    const calls = show({ path: "/sors/commission?release=rel-1" });
+    fireEvent.click(await screen.findByRole("button", { name: "Change cut-off" }));
+    const dialog = within(screen.getByRole("dialog", { name: "Change the cut-off of May 2027" }));
+    const save = dialog.getByRole("button", { name: "Change cut-off" });
+    expect(save).toBeDisabled();
+    for (const day of ["2027-03-30", ""]) {
+      fireEvent.change(dialog.getByLabelText("Cut-off"), { target: { value: day } });
+      expect(save).toBeDisabled();
+    }
+    fireEvent.change(dialog.getByLabelText("Cut-off"), { target: { value: "2027-05-07" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(sent(calls, "commission_set_release_cutoff")).toEqual({ p_release_id: "rel-1", p_cutoff: "2027-05-07" }));
+  });
+
+  it("lists each move of the cut-off", async () => {
+    show({ detail: { ...release, cutoffChanges: [{ from: "2027-04-30", to: "2027-05-07", at: "2027-04-28T03:00:00Z", by: { name: "Mara" } }] }, path: "/sors/commission?release=rel-1" });
+    expect(await screen.findByText(/Cut-off moved from .*Apr.* to .*May.* by Mara/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ["a reader who cannot act", { canManage: false }],
+    ["an Approved release", { status: "approved", approvedBy: { name: "Mara" }, approvedAt: "2027-05-05T03:00:00Z" }],
+    ["the 2026 catch-up", { kind: "catch_up", year: 2026, coverageStart: null, coverageEnd: "2026-12-31", collectionCutoff: "2026-12-31" }],
+  ])("offers no cut-off change to %s", async (_who, over) => {
+    show({ detail: { ...release, ...over }, path: "/sors/commission?release=rel-1" });
+    expect(await screen.findByText(/^Cut-off:/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Change cut-off" })).not.toBeInTheDocument();
   });
 
   it("makes a release", async () => {

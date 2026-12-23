@@ -12,7 +12,7 @@ import { Input } from "../../ui/input";
 import PageLoading from "../../ui/PageLoading";
 import { APPROVE_CLASS } from "../../ui/approveClass";
 import StatusBadge from "../../StatusBadge";
-import { CONFIRMATION_STATE, formatContractDate, formatPercent, partLabel, releaseName } from "./commissionView";
+import { CONFIRMATION_STATE, formatContractDate, formatPercent, partLabel, releaseCycle, releaseName } from "./commissionView";
 import ConfirmationHistory from "./ConfirmationHistory";
 import { refreshCommission } from "./refreshCommission";
 
@@ -90,6 +90,11 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
           <p className="text-xs text-muted-foreground">
             Released on {formatContractDate(data.releasedOn)} · Reference: {data.referenceNo}
           </p>
+          {data.collectionCutoff && (
+            <p className="text-xs text-muted-foreground">
+              Cycle: {releaseCycle(data)} · Cut-off: {formatContractDate(data.collectionCutoff)}
+            </p>
+          )}
           {!data.isMine && <p className="text-xs text-muted-foreground">{data.employee?.name}</p>}
         </div>
         {data.state && <StatusBadge {...CONFIRMATION_STATE[data.state]} />}

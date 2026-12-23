@@ -9,6 +9,9 @@ const card = {
   id: "rel-1",
   kind: "may",
   year: 2026,
+  coverageStart: "2025-10-01",
+  coverageEnd: "2026-03-31",
+  collectionCutoff: "2026-04-30",
   releasedOn: "2026-05-15",
   referenceNo: "CHK-1001",
   employee: { id: "e-1", name: "Dina Owner" },
@@ -40,6 +43,7 @@ describe("a person's release card", () => {
     show();
     expect(await screen.findByText("May 2026")).toBeInTheDocument();
     expect(screen.getByText(/CHK-1001/)).toBeInTheDocument();
+    expect(screen.getByText(/^Cycle: .*2025 to .*2026 · Cut-off: .*Apr.*2026/)).toBeInTheDocument();
     expect(screen.getAllByText("₱410.71")).toHaveLength(2);
     expect(screen.getByText("₱821.42")).toBeInTheDocument();
     expect(screen.getByText(/10% off/)).toBeInTheDocument();

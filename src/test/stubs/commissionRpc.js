@@ -21,6 +21,7 @@ export function stubCommissionRpc({ dashboard = null, breakdown = null, conditio
   answer("commission_releases", releases)
   answer("commission_release", release)
   answer("commission_create_release", release?.id ?? "release-new")
+  answer("commission_set_release_cutoff", null)
   answer("commission_set_adjustment", null)
   answer("commission_set_line_aside", null)
   answer("commission_line_release", release?.id ?? null)

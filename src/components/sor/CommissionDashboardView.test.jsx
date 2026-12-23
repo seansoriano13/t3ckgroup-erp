@@ -588,6 +588,30 @@ describe("CommissionDashboardView Releases tab", () => {
     expect(await screen.findByRole("region", { name: "Release Conditions" })).toBeInTheDocument();
   });
 
+  it("says which release an SOR waits for, and why, even when no condition is missing", async () => {
+    const waitingRow = (over) => ({ contractDate: "2028-01-10", ready: true, missing: [], cycleStart: "2027-10-01", cycleEnd: "2028-03-31", onRelease: false, paidOutside: false, lateFor: null, ...over });
+    commissionService.getReleaseReadiness.mockResolvedValue({
+      scope: "all",
+      rows: [
+        waitingRow({ opportunityId: "late", sorNo: "SOR-1", clientName: "Late Client", release: { id: null, kind: "november", year: 2028, status: null }, waiting: ["collected_late"], lateFor: { kind: "may", year: 2028, collectionCutoff: "2028-04-30" } }),
+        waitingRow({ opportunityId: "early", sorNo: "SOR-2", clientName: "Early Client", cycleEnd: "2028-09-30", release: { id: null, kind: "november", year: 2028, status: null }, waiting: ["cycle"] }),
+        waitingRow({ opportunityId: "on", sorNo: "SOR-3", clientName: "On Client", release: { id: "r", kind: "may", year: 2028, status: "draft" }, onRelease: true, waiting: [] }),
+        waitingRow({ opportunityId: "out", sorNo: "SOR-4", clientName: "Outside Client", release: null, paidOutside: true, waiting: [] }),
+      ],
+    });
+    asUser({ id: "u-hr", isHr: true });
+    renderView({ path: "/sors/commission?tab=releases" });
+    const row = async (name) => within((await screen.findByText(name)).closest("tr"));
+    expect((await row("Late Client")).getByText("November 2028")).toBeInTheDocument();
+    expect((await row("Late Client")).getByText(/Collected too late for May 2028 \(cut-off .*Apr.*2028\)/)).toBeInTheDocument();
+    expect((await row("Early Client")).getByText(/Waits for its cycle \(up to .*Sep.*2028\)/)).toBeInTheDocument();
+    expect(screen.queryByText("On Client")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Ready" }));
+    expect((await row("On Client")).getByText("May 2028")).toBeInTheDocument();
+    expect((await row("Outside Client")).getByText("Paid outside the app")).toBeInTheDocument();
+    expect(screen.queryByText("Late Client")).not.toBeInTheDocument();
+  });
+
   it("gives an Operations holder their own waiting list only", async () => {
     commissionService.getReleaseReadiness.mockResolvedValue(readiness("mine"));
     asUser({ id: "u-ops", isOperationsHolder: true });
