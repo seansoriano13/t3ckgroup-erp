@@ -96,6 +96,15 @@ export function colourDepartments(departmentTotals = []) {
   }));
 }
 
+/** One colour per Commission Department, told apart by colour-blind readers in light and dark. */
+export const DEPARTMENT_COLOR = {
+  sales: "var(--indigo-9)",
+  operations: "var(--cyan-9)",
+  administration: "var(--tomato-9)",
+  human_resources: "var(--plum-9)",
+  finance_accounting: "var(--teal-9)",
+};
+
 export const SHARE_ROLES = [
   { key: "deal_owner", label: "Deal Owner" },
   { key: "closing_salesperson", label: "Closing Salesperson" },
@@ -274,6 +283,10 @@ export const RELEASE_STATUS = {
   approved: { label: "Approved", theme: "blue" },
   released: { label: "Released", theme: "green" },
 };
+
+/** Whether a saved Commission Computation was paid out, and when. */
+export const computationState = ({ releasedOn }) =>
+  releasedOn ? { label: `Released ${formatContractDate(releasedOn)}`, theme: "green" } : { label: "Not released", theme: "amber" };
 
 /** What an SOR still lacks, in words. */
 export const missingLabel = (key) =>

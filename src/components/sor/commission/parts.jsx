@@ -1,5 +1,5 @@
 import { FILL_CLASS, fillStyleFromPercent } from "@/utils/progressFill";
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Divide, Equal, Minus, X as Times } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { cn } from "@/lib/utils";
 import StatusBadge from "../../StatusBadge";
@@ -181,4 +181,27 @@ export function DealStageBadge({ deal }) {
   const flow = index.flowsById[stage.flow_id];
   const stagesOfFlow = index.stagesByFlow[stage.flow_id] || [];
   return <StatusBadge label={stage.name} theme={flowStageTone(stage, flow, stagesOfFlow)} />;
+}
+
+const OP_ICON = { "−": Minus, "÷": Divide, "×": Times, "=": Equal };
+
+/** One step of the formula: its sign, its amount and what it is. */
+export function FormulaStep({ op, amount, label, hint, strong, tone }) {
+  const Icon = OP_ICON[op];
+  return (
+    <li className="relative flex items-center gap-3 py-2.5 sm:gap-4">
+      <span
+        className={`relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full ${strong ? "bg-foreground text-background" : "border border-border bg-card text-muted-foreground"}`}
+        aria-label={op}
+      >
+        {Icon && <Icon size={12} strokeWidth={2.5} />}
+      </span>
+      <span className={`w-28 shrink-0 text-sm tabular-nums sm:w-36 text-foreground ${strong ? "font-semibold" : ""}`}>{amount}</span>
+      <span className="flex min-w-0 items-center gap-2 text-sm text-muted-foreground">
+        {tone && <Swatch tone={tone} />}
+        <span className={strong ? "font-medium text-foreground" : ""}>{label}</span>
+        {hint && <span className="hidden text-xs xl:inline">· {hint}</span>}
+      </span>
+    </li>
+  );
 }

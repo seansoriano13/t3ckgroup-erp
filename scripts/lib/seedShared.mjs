@@ -221,6 +221,10 @@ export const SEED_EXCLUDED_TABLES = {
     "The history of commission_releases, which the seed leaves out. It carries adjustment percentages, reasons and reference numbers.",
   commission_release_confirmations:
     "Received Confirmations and disputes (#1617): real people's notes about their own money. They follow commission_releases, which the seed leaves out.",
+  commission_computations:
+    "Commission Computations (#1605): clients, contract values and the names of the people paid. Confidential; a local stack makes its own.",
+  commission_computation_events:
+    "The history of commission_computations, which the seed leaves out. It repeats their amounts and names.",
   access_log:
     "Access engine (#1831): the history of real changes by real people. A local stack makes its own.",
   access_stamps:

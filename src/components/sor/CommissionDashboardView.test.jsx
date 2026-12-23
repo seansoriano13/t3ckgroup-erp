@@ -171,7 +171,7 @@ describe("CommissionDashboardView", () => {
       asUser(superAdmin);
       renderView();
 
-      const header = (await screen.findByRole("heading", { name: /Commission\s*Dashboard/ })).closest("div.border-b");
+      const header = (await screen.findByRole("heading", { name: "Commission" })).closest("div.border-b");
       expect(within(header).getByRole("combobox", { name: /period/i })).toBeInTheDocument();
       expect(within(screen.getByTestId("page-tabs")).getByRole("tab", { name: "Formula" })).toBeInTheDocument();
     });
@@ -242,13 +242,27 @@ describe("CommissionDashboardView", () => {
       expect(label.parentElement).toHaveTextContent("••••••");
     });
 
-    it("offers no real SOR to the calculator without the full view", async () => {
+    it("offers the Computation tab to the full view only; everyone else tries the formula instead", async () => {
       commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
       asUser(aliceUser);
-      renderView({ path: "/sors/commission?tab=formula" });
-
+      const { unmount } = renderView({ path: "/sors/commission?tab=formula" });
       await screen.findByLabelText("Contract value");
-      expect(screen.queryByText("Or load a real SOR")).not.toBeInTheDocument();
+      expect(screen.queryByRole("tab", { name: "Computation" })).not.toBeInTheDocument();
+      unmount();
+
+      commissionService.getCommissionDashboardData.mockResolvedValue(dashboardData());
+      for (const user of [superAdmin, { ...aliceUser, isCommissionManagement: true }, { ...aliceUser, accessRights: { finance: "full" } }]) {
+        asUser(user);
+        const view = renderView({ path: "/sors/commission?tab=formula" });
+        await screen.findByText("Split rules");
+        expect(screen.getByRole("tab", { name: "Computation" })).toBeInTheDocument();
+        expect(screen.queryByText("Try it")).not.toBeInTheDocument();
+        view.unmount();
+      }
+      asUser({ ...aliceUser, accessRights: { finance: "view" } });
+      renderView({ path: "/sors/commission?tab=formula" });
+      await screen.findByText("Split rules");
+      expect(screen.queryByRole("tab", { name: "Computation" })).not.toBeInTheDocument();
     });
 
     it("filters SORs by search", async () => {
@@ -519,6 +533,7 @@ describe("CommissionDashboardView", () => {
     });
 
     it("works the formula through for a typed contract value", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
       asUser(aliceUser);
       renderView({ path: "/sors/commission?tab=formula" });
 
@@ -576,7 +591,7 @@ describe("CommissionDashboardView Releases tab", () => {
   });
 });
 
-describe("where the Commission Dashboard lands each viewer (#1618)", () => {
+describe("where the Commission page lands each viewer (#1618)", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     commissionService.getCommissionDashboardData.mockResolvedValue(dashboardData());

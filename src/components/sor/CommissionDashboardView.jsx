@@ -12,6 +12,7 @@ import { useCommissionDashboard } from "./commission/useCommissionDashboard";
 import { PeriodField, Segmented } from "./commission/parts";
 import PoolTab from "./commission/PoolTab";
 import FormulaTab from "./commission/FormulaTab";
+import ComputationTab from "./commission/ComputationTab";
 import ReleasesTab from "./commission/ReleasesTab";
 import { getPermissionContext } from "../../utils/permissions";
 
@@ -21,8 +22,9 @@ const TABS = [
 ];
 
 /**
- * The Commission Dashboard: the live Commission Pool (Pool tab) and the rules
+ * The Commission page: the live Commission Pool (Pool tab) and the rules
  * that produce it (Formula tab) on one screen. `?tab=formula` opens the rules,
+ * `?tab=computation` works out one commission by hand (the full view only),
  * `?tab=releases` the Release Conditions of the SORs (for those who see or tick them);
  * a SOR link arrives with `?record=<sor id>` and opens that SOR's
  * receipt on the Pool tab.
@@ -44,7 +46,12 @@ function Dashboard() {
   const access = useCommissionDashboard();
   const departments = useMemo(() => colourDepartments(access.dashboard?.departmentTotals), [access.dashboard]);
 
-  const tabs = getPermissionContext(access.user).canSeeCommissionReleases ? [...TABS, { value: "releases", label: "Releases" }] : TABS;
+  const { canComputeCommission, canSeeCommissionReleases } = getPermissionContext(access.user);
+  const tabs = [
+    ...TABS,
+    ...(canComputeCommission ? [{ value: "computation", label: "Computation" }] : []),
+    ...(canSeeCommissionReleases ? [{ value: "releases", label: "Releases" }] : []),
+  ];
   const asked = params.get("tab");
   const tab = params.get("record") || !tabs.some((t) => t.value === asked) ? "pool" : asked;
   const setTab = (value) => {
@@ -56,6 +63,8 @@ function Dashboard() {
 
   const body = tab === "releases" ? (
     <ReleasesTab />
+  ) : tab === "computation" ? (
+    <ComputationTab rates={access.rates} ratesLoading={access.ratesLoading} />
   ) : access.isLoading ? (
     <div className="flex h-64 flex-col items-center justify-center gap-3">
       <Spinner size="lg" />
@@ -71,14 +80,14 @@ function Dashboard() {
 
   return (
     <PageShell
-      title="Commission Dashboard"
+      title="Commission"
       description="How a signed contract becomes commission, and who it reaches. Always an estimate."
       action={
         <>
           <Button asChild variant="outline" size="sm">
             <Link to="/sors/commission/mine">My commission</Link>
           </Button>
-          {tab !== "releases" && (
+          {(tab === "pool" || tab === "formula") && (
         <>
           <Segmented
             label="Scope"

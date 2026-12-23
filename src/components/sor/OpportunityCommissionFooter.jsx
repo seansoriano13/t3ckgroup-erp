@@ -75,7 +75,7 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
           onClick={handleOpenDashboard}
           className="self-end shrink-0 sm:self-center"
         >
-          <span>View in Commission Dashboard</span>
+          <span>View in Commission</span>
           <ArrowRight size={13} className="text-muted-foreground" />
         </Button>
       </div>

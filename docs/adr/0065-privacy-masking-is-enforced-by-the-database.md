@@ -35,4 +35,4 @@ employee.
 - The commission set-up tables (rates, allocations, splits) hold percentages only and stay
   readable.
 - A change to the math is made in two places: the database, and `src/utils/commission.js`
-  for the calculator and Project Evaluation.
+  for the Formula and Computation tabs and Project Evaluation.

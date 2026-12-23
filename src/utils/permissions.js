@@ -59,6 +59,8 @@ export function getPermissionContext(user) {
   const isOperationsHolder = !!(user?.is_operations_holder ?? user?.isOperationsHolder);
   // Has the Commission Dashboard's Releases tab; the database decides what it lists.
   const canSeeCommissionReleases = isSuperAdmin || isHr || hasFinanceFlow || isCommissionManagement || isOperationsHolder;
+  // Sees everyone's commission (the full view, ADR 0065): the Computation tab.
+  const canComputeCommission = isSuperAdmin || hasFinanceFlow || isCommissionManagement;
   // On a sign-off list (ipas_signer_lists); derived by employeeService.
   const isIpasSigner = !!(user?.is_ipas_signer ?? user?.isIpasSigner);
   // On the Payers list (#1223): the For payment count; no other right.
@@ -116,6 +118,7 @@ export function getPermissionContext(user) {
     isCommissionManagement,
     isOperationsHolder,
     canSeeCommissionReleases,
+    canComputeCommission,
     canViewSales,
     canViewPurchasing,
     canViewFinance,

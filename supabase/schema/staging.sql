@@ -277,6 +277,37 @@ create table if not exists public."commission_change_log" (
   "created_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."commission_computation_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "computation_id" uuid not null,
+  "action" text not null,
+  "changes" jsonb not null default '[]'::jsonb,
+  "actor_id" uuid,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."commission_computations" (
+  "id" uuid not null default gen_random_uuid(),
+  "number" integer not null generated always as identity,
+  "client_name" text not null,
+  "project_title" text,
+  "contract_value" numeric(16,2) not null,
+  "project_type" text not null,
+  "vat_percent" numeric(6,3) not null,
+  "withholding_percent" numeric(6,3) not null,
+  "pool_percent" numeric(6,3) not null,
+  "departments" jsonb not null,
+  "collected_on" date,
+  "released_on" date,
+  "note" text,
+  "created_by" uuid not null,
+  "created_at" timestamp with time zone not null default now(),
+  "updated_by" uuid,
+  "updated_at" timestamp with time zone,
+  "deleted_by" uuid,
+  "deleted_at" timestamp with time zone
+);
+
 create table if not exists public."commission_departments" (
   "id" uuid not null default gen_random_uuid(),
   "key" text not null,
@@ -2623,6 +2654,8 @@ alter table categories add constraint "categories_pkey" PRIMARY KEY (id);
 alter table chat_read_receipts add constraint "chat_read_receipts_pkey" PRIMARY KEY (user_id, entity_type, entity_id);
 alter table chat_user_archives add constraint "chat_user_archives_pkey" PRIMARY KEY (user_id, entity_type, entity_id);
 alter table commission_change_log add constraint "commission_change_log_pkey" PRIMARY KEY (id);
+alter table commission_computation_events add constraint "commission_computation_events_pkey" PRIMARY KEY (id);
+alter table commission_computations add constraint "commission_computations_pkey" PRIMARY KEY (id);
 alter table commission_departments add constraint "commission_departments_pkey" PRIMARY KEY (id);
 alter table commission_position_holders add constraint "commission_position_holders_pkey" PRIMARY KEY (id);
 alter table commission_positions add constraint "commission_positions_pkey" PRIMARY KEY (id);
@@ -2799,6 +2832,7 @@ alter table access_groups add constraint "access_groups_key_key" UNIQUE (key);
 alter table approval_steps add constraint "approval_steps_type_key_position_key" UNIQUE (type_key, "position");
 alter table approvals add constraint "approvals_type_key_record_id_round_key" UNIQUE (type_key, record_id, round);
 alter table categories add constraint "categories_category_id_key" UNIQUE (category_id);
+alter table commission_computations add constraint "commission_computations_number_key" UNIQUE (number);
 alter table commission_departments add constraint "commission_departments_key_key" UNIQUE (key);
 alter table commission_departments add constraint "commission_departments_name_key" UNIQUE (name);
 alter table commission_positions add constraint "commission_positions_unique_name_per_department" UNIQUE (department_id, name);
@@ -2892,6 +2926,13 @@ alter table bug_report_notes add constraint "bug_report_notes_kind_check" CHECK 
 alter table bug_reports add constraint "bug_reports_description_not_blank" CHECK ((length(bug_report_trim(description)) > 0));
 alter table chat_read_receipts add constraint "chat_read_receipts_entity_type_check" CHECK ((entity_type = ANY (ARRAY['TASK'::text, 'SALES'::text, 'COMMITTEE_TASK'::text, 'GROUP_TASK'::text])));
 alter table commission_change_log add constraint "commission_change_log_subject_check" CHECK ((subject = ANY (ARRAY['position_holders'::text, 'sor_departments'::text])));
+alter table commission_computation_events add constraint "commission_computation_events_action_check" CHECK ((action = ANY (ARRAY['created'::text, 'changed'::text, 'deleted'::text])));
+alter table commission_computations add constraint "commission_computations_contract_value_check" CHECK ((contract_value > (0)::numeric));
+alter table commission_computations add constraint "commission_computations_departments_check" CHECK ((jsonb_typeof(departments) = 'array'::text));
+alter table commission_computations add constraint "commission_computations_pool_percent_check" CHECK (((pool_percent >= (0)::numeric) AND (pool_percent <= (100)::numeric)));
+alter table commission_computations add constraint "commission_computations_project_type_check" CHECK ((project_type = ANY (ARRAY['SSP'::text, 'CP'::text, 'STRATEGIC'::text])));
+alter table commission_computations add constraint "commission_computations_vat_percent_check" CHECK (((vat_percent >= (0)::numeric) AND (vat_percent <= (100)::numeric)));
+alter table commission_computations add constraint "commission_computations_withholding_percent_check" CHECK (((withholding_percent >= (0)::numeric) AND (withholding_percent <= (100)::numeric)));
 alter table commission_departments add constraint "commission_departments_allocation_percent_range" CHECK (((allocation_percent >= (0)::numeric) AND (allocation_percent <= (100)::numeric)));
 alter table commission_position_holders add constraint "commission_position_holders_percent_check" CHECK (((percent >= (0)::numeric) AND (percent <= (100)::numeric)));
 alter table commission_positions add constraint "commission_positions_allocation_percent_range" CHECK (((allocation_percent >= (0)::numeric) AND (allocation_percent <= (100)::numeric)));
@@ -3260,6 +3301,11 @@ alter table chat_read_receipts add constraint "chat_read_receipts_user_id_fkey" 
 alter table chat_user_archives add constraint "chat_user_archives_user_id_fkey" FOREIGN KEY (user_id) REFERENCES employees(id);
 alter table commission_change_log add constraint "commission_change_log_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table commission_change_log add constraint "commission_change_log_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
+alter table commission_computation_events add constraint "commission_computation_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table commission_computation_events add constraint "commission_computation_events_computation_id_fkey" FOREIGN KEY (computation_id) REFERENCES commission_computations(id) ON DELETE CASCADE;
+alter table commission_computations add constraint "commission_computations_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
+alter table commission_computations add constraint "commission_computations_deleted_by_fkey" FOREIGN KEY (deleted_by) REFERENCES employees(id);
+alter table commission_computations add constraint "commission_computations_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
 alter table commission_position_holders add constraint "commission_position_holders_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table commission_position_holders add constraint "commission_position_holders_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
 alter table commission_position_holders add constraint "commission_position_holders_position_id_fkey" FOREIGN KEY (position_id) REFERENCES commission_positions(id) ON DELETE CASCADE;
@@ -3707,6 +3753,7 @@ CREATE INDEX bug_report_notes_report_idx ON public.bug_report_notes USING btree 
 CREATE INDEX bug_reports_created_at_idx ON public.bug_reports USING btree (created_at DESC);
 CREATE UNIQUE INDEX calendar_venues_name_lower_key ON public.calendar_venues USING btree (lower(name));
 CREATE INDEX commission_change_log_sor_idx ON public.commission_change_log USING btree (opportunity_id, created_at DESC);
+CREATE INDEX commission_computation_events_idx ON public.commission_computation_events USING btree (computation_id, created_at DESC);
 CREATE UNIQUE INDEX commission_position_holders_company_key ON public.commission_position_holders USING btree (position_id, employee_id) WHERE (opportunity_id IS NULL);
 CREATE INDEX commission_position_holders_employee_idx ON public.commission_position_holders USING btree (employee_id);
 CREATE UNIQUE INDEX commission_position_holders_sor_key ON public.commission_position_holders USING btree (opportunity_id, position_id, employee_id) WHERE (opportunity_id IS NOT NULL);
@@ -3995,6 +4042,8 @@ alter table public."categories" enable row level security;
 alter table public."chat_read_receipts" enable row level security;
 alter table public."chat_user_archives" enable row level security;
 alter table public."commission_change_log" enable row level security;
+alter table public."commission_computation_events" enable row level security;
+alter table public."commission_computations" enable row level security;
 alter table public."commission_departments" enable row level security;
 alter table public."commission_position_holders" enable row level security;
 alter table public."commission_positions" enable row level security;
@@ -4353,6 +4402,16 @@ create policy "commission_change_log_read" on public."commission_change_log"
   for select
   to authenticated
   using (commission_full_view());
+create policy "commission_computation_events_read" on public."commission_computation_events"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT commission_full_view() AS commission_full_view));
+create policy "commission_computations_read" on public."commission_computations"
+  as permissive
+  for select
+  to authenticated
+  using (((deleted_at IS NULL) AND ( SELECT commission_full_view() AS commission_full_view)));
 create policy "commission_departments_read" on public."commission_departments"
   as permissive
   for select
@@ -11926,6 +11985,92 @@ AS $function$
                     where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin'))
            or public._ipas_on_list('commission_management', e.id))
   );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_computation_facts(p commission_computations)
+ RETURNS TABLE(field text, value text, place integer)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select * from (values
+    ('Client', p.client_name, 1),
+    ('Project', p.project_title, 2),
+    ('Contract value', '₱' || to_char(p.contract_value, 'FM999,999,999,999,990.00'), 3),
+    ('Project Type', case p.project_type when 'SSP' then 'Single' when 'CP' then 'Collaborative' else 'Strategic' end, 4),
+    ('VAT', trim_scale(p.vat_percent)::text || '%', 5),
+    ('Withholding', trim_scale(p.withholding_percent)::text || '%', 6),
+    ('Pool rate', trim_scale(p.pool_percent)::text || '%', 7),
+    ('Date collected', to_char(p.collected_on, 'FMMon FMDD, YYYY'), 8),
+    ('Date released', to_char(p.released_on, 'FMMon FMDD, YYYY'), 9),
+    ('Note', p.note, 10)
+  ) f (field, value, place)
+  union all
+  select d.value ->> 'name', trim_scale((d.value ->> 'percent')::numeric)::text || '%', 100 * d.ordinality::integer
+    from jsonb_array_elements(p.departments) with ordinality d
+  union all
+  select (d.value ->> 'name') || ': ' || (q.value ->> 'label'),
+         concat_ws(', ', trim_scale((q.value ->> 'percent')::numeric)::text || '%',
+                   (select string_agg(n.value, ', ' order by n.ordinality)
+                      from jsonb_array_elements_text(q.value -> 'names') with ordinality n)),
+         100 * d.ordinality::integer + q.ordinality::integer
+    from jsonb_array_elements(p.departments) with ordinality d
+    cross join lateral jsonb_array_elements(d.value -> 'parts') with ordinality q;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_computation_shares(p_departments jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_department jsonb;
+  v_total numeric;
+begin
+  if p_departments is null or jsonb_typeof(p_departments) <> 'array' or jsonb_array_length(p_departments) not between 1 and 30 then
+    raise exception 'The computation has no department shares.' using errcode = '22023';
+  end if;
+  for v_department in select value from jsonb_array_elements(p_departments) loop
+    if coalesce(btrim(v_department ->> 'name'), '') = '' or jsonb_typeof(v_department -> 'percent') is distinct from 'number' then
+      raise exception 'Every department needs a name and a percentage.' using errcode = '22023';
+    end if;
+    if jsonb_typeof(coalesce(v_department -> 'parts', '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(v_department -> 'parts', '[]'::jsonb)) > 50 then
+      raise exception 'The positions of % are not a list.', v_department ->> 'name' using errcode = '22023';
+    end if;
+    if exists (select 1 from jsonb_array_elements(coalesce(v_department -> 'parts', '[]'::jsonb)) p
+                where coalesce(btrim(p ->> 'label'), '') = '' or jsonb_typeof(p -> 'percent') is distinct from 'number'
+                   or (p ->> 'percent')::numeric not between 0 and 100
+                   or jsonb_typeof(coalesce(p -> 'names', '[]'::jsonb)) <> 'array') then
+      raise exception 'Every position of % needs a name and a percentage from 0 to 100.', v_department ->> 'name' using errcode = '22023';
+    end if;
+    select coalesce(sum((p ->> 'percent')::numeric), 0) into v_total
+      from jsonb_array_elements(coalesce(v_department -> 'parts', '[]'::jsonb)) p;
+    if v_total > 100.01 then
+      raise exception 'The positions of % add up to more than 100%%.', v_department ->> 'name' using errcode = '22023';
+    end if;
+  end loop;
+  select sum((d ->> 'percent')::numeric) into v_total from jsonb_array_elements(p_departments) d;
+  if v_total > 100.01 or exists (select 1 from jsonb_array_elements(p_departments) d where (d ->> 'percent')::numeric < 0) then
+    raise exception 'The department shares must add up to 100%% or less.' using errcode = '22023';
+  end if;
+
+  return (
+    select jsonb_agg(jsonb_build_object(
+             'key', d.value ->> 'key', 'name', btrim(d.value ->> 'name'), 'percent', (d.value ->> 'percent')::numeric,
+             'parts', (
+               select coalesce(jsonb_agg(jsonb_build_object(
+                        'key', p.value ->> 'key', 'label', btrim(p.value ->> 'label'), 'percent', (p.value ->> 'percent')::numeric,
+                        'fund', coalesce(p.value ->> 'fund', '') = 'true',
+                        'names', (
+                          select coalesce(jsonb_agg(left(btrim(n.value #>> '{}'), 200) order by n.ordinality), '[]'::jsonb)
+                            from jsonb_array_elements(coalesce(p.value -> 'names', '[]'::jsonb)) with ordinality n
+                           where coalesce(btrim(n.value #>> '{}'), '') <> '' and coalesce(p.value ->> 'fund', '') <> 'true')
+                      ) order by p.ordinality), '[]'::jsonb)
+                 from jsonb_array_elements(coalesce(d.value -> 'parts', '[]'::jsonb)) with ordinality p)
+           ) order by d.ordinality)
+      from jsonb_array_elements(p_departments) with ordinality d);
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._commission_confirmation_history(p_release_id uuid, p_employee_id uuid, p_notes boolean)
@@ -22862,6 +23007,26 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.commission_delete_computation(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if not public._commission_full_view(v_actor) then
+    raise exception 'Only a Super Admin, the Commission Management list or Finance access can delete a Commission Computation.' using errcode = '42501';
+  end if;
+  update commission_computations set deleted_by = v_actor, deleted_at = now() where id = p_id and deleted_at is null;
+  if not found then
+    raise exception 'This Commission Computation is already deleted.' using errcode = 'P0002';
+  end if;
+  insert into commission_computation_events (computation_id, action, actor_id) values (p_id, 'deleted', v_actor);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.commission_follow_up_releases()
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -23235,6 +23400,89 @@ begin
     'releases', case when v_full then coalesce(
       (select jsonb_agg(public._commission_release_header(r) order by r.coverage_end desc, r.created_at desc)
          from commission_releases r), '[]'::jsonb) else '[]'::jsonb end);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_save_computation(p_id uuid, p_values jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_old commission_computations;
+  v_new commission_computations;
+  v_changes jsonb;
+begin
+  if not public._commission_full_view(v_actor) then
+    raise exception 'Only a Super Admin, the Commission Management list or Finance access can save a Commission Computation.' using errcode = '42501';
+  end if;
+
+  if p_id is not null then
+    select * into v_old from commission_computations where id = p_id and deleted_at is null for update;
+    if not found then
+      raise exception 'This Commission Computation was deleted. Save it as a new one.' using errcode = 'P0002';
+    end if;
+  end if;
+
+  v_new := v_old;
+  v_new.client_name := btrim(coalesce(p_values ->> 'clientName', ''));
+  v_new.project_title := nullif(btrim(coalesce(p_values ->> 'projectTitle', '')), '');
+  v_new.contract_value := round((p_values ->> 'contractValue')::numeric, 2);
+  v_new.project_type := p_values ->> 'projectType';
+  v_new.vat_percent := (p_values ->> 'vatPercent')::numeric;
+  v_new.withholding_percent := (p_values ->> 'withholdingPercent')::numeric;
+  v_new.pool_percent := (p_values ->> 'poolPercent')::numeric;
+  v_new.departments := public._commission_computation_shares(p_values -> 'departments');
+  v_new.collected_on := nullif(p_values ->> 'collectedOn', '')::date;
+  v_new.released_on := nullif(p_values ->> 'releasedOn', '')::date;
+  v_new.note := nullif(btrim(coalesce(p_values ->> 'note', '')), '');
+
+  if v_new.client_name = '' then
+    raise exception 'Give the client''s name.' using errcode = '22023';
+  end if;
+  if coalesce(v_new.contract_value, 0) <= 0 then
+    raise exception 'Give the contract value.' using errcode = '22023';
+  end if;
+  if v_new.project_type is null or v_new.project_type not in ('SSP', 'CP', 'STRATEGIC') then
+    raise exception 'Choose the Project Type.' using errcode = '22023';
+  end if;
+  if v_new.vat_percent is null or v_new.withholding_percent is null or v_new.pool_percent is null
+     or v_new.vat_percent not between 0 and 100 or v_new.withholding_percent not between 0 and 100
+     or v_new.pool_percent not between 0 and 100 then
+    raise exception 'VAT, withholding and the pool rate go from 0 to 100.' using errcode = '22023';
+  end if;
+
+  if p_id is null then
+    insert into commission_computations (client_name, project_title, contract_value, project_type, vat_percent,
+      withholding_percent, pool_percent, departments, collected_on, released_on, note, created_by)
+    values (v_new.client_name, v_new.project_title, v_new.contract_value, v_new.project_type, v_new.vat_percent,
+      v_new.withholding_percent, v_new.pool_percent, v_new.departments, v_new.collected_on, v_new.released_on, v_new.note, v_actor)
+    returning * into v_new;
+    insert into commission_computation_events (computation_id, action, actor_id) values (v_new.id, 'created', v_actor);
+    return v_new.id;
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object('field', coalesce(o.field, n.field), 'old', o.value, 'new', n.value)
+                            order by coalesce(n.place, o.place)), '[]'::jsonb)
+    into v_changes
+    from public._commission_computation_facts(v_old) o
+    full join public._commission_computation_facts(v_new) n on n.field = o.field
+   where o.value is distinct from n.value;
+  if v_changes = '[]'::jsonb then
+    return p_id;
+  end if;
+
+  update commission_computations
+     set client_name = v_new.client_name, project_title = v_new.project_title, contract_value = v_new.contract_value,
+         project_type = v_new.project_type, vat_percent = v_new.vat_percent, withholding_percent = v_new.withholding_percent,
+         pool_percent = v_new.pool_percent, departments = v_new.departments, collected_on = v_new.collected_on,
+         released_on = v_new.released_on, note = v_new.note, updated_by = v_actor, updated_at = now()
+   where id = p_id;
+  insert into commission_computation_events (computation_id, action, changes, actor_id)
+  values (p_id, 'changed', v_changes, v_actor);
+  return p_id;
 end;
 $function$
 ;

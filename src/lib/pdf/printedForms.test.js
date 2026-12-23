@@ -22,9 +22,10 @@ import { buildTsrDocument } from './tsrDocument';
 import { buildTsrViewModel } from './tsrViewModel';
 import { printTsr } from './tsrPrinter';
 import { buildMemoDocument } from './memoDocument';
+import { buildCommissionComputationDocument } from './commissionComputationDocument';
 import { TG_FORMS } from './formCodes';
 
-const KEYS = ['ipas', 'canvass', 's0Evaluation', 'transmittal', 'tsr', 'leave', 'overtime', 'undertime', 'memo'];
+const KEYS = ['ipas', 'canvass', 's0Evaluation', 'transmittal', 'tsr', 'leave', 'overtime', 'undertime', 'memo', 'commissionComputation'];
 const rows = (code, revision) => KEYS.map((key) => ({ print_key: key, code, revision }));
 
 const hr = (builder, type) => ({
@@ -64,6 +65,8 @@ const PRINTS = {
   undertime: (forms) => buildPrintableDocument([hr(buildTG13ViewModel, 'UNDERTIME')], { forms }),
   memo: (forms) =>
     buildMemoDocument({ number: 'HR-1', subject: 'S', version: 1, postedOn: '', printed: '', body: '', facts: [], total: 0, signed: [], notSigned: [] }, [], { forms }),
+  commissionComputation: (forms) =>
+    buildCommissionComputationDocument({ number: 1, clientName: 'C', projectTitle: '', contractValue: 1, projectType: 'CP', vatPercent: 12, withholdingPercent: 8, poolPercent: 1, departments: [], createdAt: '2026-12-01T00:00:00Z' }, { forms }),
   'leave, four to a sheet': (forms) => buildQuadDocument([hr(buildTG11ViewModel, 'SIL')], { forms }),
 };
 

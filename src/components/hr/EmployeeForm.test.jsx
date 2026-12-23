@@ -44,7 +44,7 @@ describe("EmployeeForm hidden-from-navigation editor", () => {
     // Dashboard, My Leaves and the Commission Dashboard (#1618) are permitted unconditionally.
     expect(screen.getByText("Dashboard")).toBeInTheDocument()
     expect(screen.getByText("My Requests")).toBeInTheDocument()
-    expect(screen.getByText("Commission Dashboard")).toBeInTheDocument()
+    expect(screen.getByText("Commission")).toBeInTheDocument()
   })
 
   it("adds an entry to the offered list live when a group that permits it is picked", async () => {

@@ -10,7 +10,7 @@ import { Input } from "../../ui/input";
 import { SPLIT_PROJECT_TYPES, TONE, shareRoleLabel, splitRows } from "./commissionView";
 import { useCommissionSplits } from "./useCommissionDashboard";
 import { SplitBar, Swatch, UsageRow, UsageSection } from "./parts";
-import CommissionCalculator from "./CommissionCalculator";
+import TryFormula from "./TryFormula";
 import RatesSection from "./RatesSection";
 import DepartmentsSection from "./DepartmentsSection";
 
@@ -106,8 +106,8 @@ function SplitDetail({ projectType, splits, canEdit, actorId }) {
  * The rules behind the pool, as label · meter · number rows, and the only place
  * they are edited: the dated Commission Rates and Department Allocations (with
  * their positions) by a Super Admin, the Commission Split per Project Type by a
- * Sales Director or Super Admin. Everyone else reads. A calculator tries the
- * rules on any contract value.
+ * Sales Director or Super Admin. Everyone else reads, and can try the rules on any
+ * contract value; the full view does that on the Computation tab.
  */
 export default function FormulaTab({ access, departments }) {
   const { rates, rateHistory, salesPercent, canViewAllFinancials } = access;
@@ -149,7 +149,7 @@ export default function FormulaTab({ access, departments }) {
         })}
       </UsageSection>
 
-      <CommissionCalculator access={access} splits={splits} />
+      {!canViewAllFinancials && <TryFormula access={access} splits={splits} />}
     </div>
   );
 }
