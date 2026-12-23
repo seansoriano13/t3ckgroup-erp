@@ -47880,6 +47880,14 @@ begin
   end if;
   select coalesce(sum(cardinality(failed)), 0) into v_failed from public.yearly_record_pdf_forms where run_id = p_run_id;
   perform pg_advisory_xact_lock(hashtext('yearly_record'), v_run.year);
+  -- A less complete run never replaces the record: more PDFs failed and fewer were made, for any form.
+  if exists (select 1 from public.yearly_record_pdf_forms n
+               join public.yearly_record_pdf_forms o on o.form = n.form
+               join public.yearly_record_runs c on c.id = o.run_id
+              where n.run_id = p_run_id and c.year = v_run.year and c.status = 'current'
+                and cardinality(n.failed) > cardinality(o.failed) and n.made < o.made) then
+    raise exception 'Some PDFs could not be made, so the last record was kept.';
+  end if;
   update public.yearly_record_runs set status = 'replaced' where year = v_run.year and status = 'current';
   update public.yearly_record_runs set status = 'current', finished_at = now() where id = p_run_id;
   insert into public.yearly_record_events (run_id, year, actor_id, action, detail)

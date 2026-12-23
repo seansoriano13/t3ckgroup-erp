@@ -226,6 +226,34 @@ describe("the PDF stage of a run", () => {
         expect((await (await as("superAdmin")).from("yearly_record_pdf_forms").select("form")).data.length).toBeGreaterThanOrEqual(FORMS.length)
     })
 
+    it("does not replace the record with a less complete one", async () => {
+        const good = (await overview()).runs.find((r) => r.year === RUN_YEAR && r.status === "current")
+        /** A run of which only the IPAS form holds records. */
+        const attempt = async (counts) => {
+            const runId = await waitingRun()
+            await call("yearly_record_pdf_claim", { p_job: job })
+            for (const [index, form] of FORMS.entries()) await call("yearly_record_pdf_form", {
+                p_run_id: runId, p_job: job, p_form: form[0], p_name: form[1],
+                ...(index === 0 ? counts : { p_expected: 0, p_made: 0, p_failed: [] }),
+            })
+            return { runId, ...(await svc().rpc("yearly_record_publish", { p_run_id: runId })) }
+        }
+
+        // The record has 1 made and 2 failed: more failed and fewer made is refused.
+        const worse = await attempt({ p_expected: 3, p_made: 0, p_failed: ["5", "7", "9"] })
+        expect(worse.error?.message).toBe("Some PDFs could not be made, so the last record was kept.")
+        expect((await runOf(worse.runId)).status).toBe("running")
+        expect((await runOf(good.id)).status).toBe("current")
+        await call("yearly_record_fail", { p_run_id: worse.runId, p_file_id: null, p_error: worse.error.message })
+        expect(await runOf(worse.runId)).toMatchObject({ status: "failed", error: worse.error.message })
+        expect((await overview()).events[0]).toMatchObject({ action: "failed", detail: `Making the ${RUN_YEAR} record failed at the PDFs.` })
+
+        // More failed, but no fewer made (the year grew): it publishes and lists them.
+        const grown = await attempt({ p_expected: 5, p_made: 1, p_failed: ["5", "6", "7", "9"] })
+        expect(grown.error).toBeNull()
+        expect((await runOf(grown.runId)).status).toBe("current")
+    })
+
     it("fails the run when the stage cannot run, and keeps the last good record", async () => {
         const good = (await overview()).runs.find((r) => r.year === RUN_YEAR && r.status === "current")
         const runId = await waitingRun()
@@ -340,12 +368,28 @@ describe("the job", () => {
         for (const secret of [seed.ipasNumber, seed.slipNumber, `S0${YEAR}1`, seed.ipasId, "Sample"]) expect(text).not.toContain(secret)
     })
 
-    it("lists a record that fails by number, finishes the rest, and replaces the earlier files", async () => {
+    const noIpas = async (form, r) => {
+        if (form === "ipas") throw new Error(`could not draw ${r.number} for Sample Supplier`)
+        return "pdf"
+    }
+
+    it("keeps the record and its files when a new run could make fewer PDFs", async () => {
         const runId = await excelRun()
-        const result = await job({ render: async (form, r) => {
-            if (form === "ipas") throw new Error(`could not draw ${r.number} for Sample Supplier`)
-            return "pdf"
-        } })
+        logged.length = 0
+        expect(await job({ render: noIpas })).toEqual({ runs: 1, failedRuns: 1, made: 0, failed: 0 })
+        expect(await runOf(runId)).toMatchObject({ status: "failed", error: "Some PDFs could not be made, so the last record was kept." })
+        expect((await runOf(first)).status).toBe("current")
+        expect([...stored.keys()].filter((path) => path.startsWith(runId))).toEqual([])
+        expect([...stored.keys()].some((path) => path.startsWith(first))).toBe(true)
+        expect(logged.join("\n")).toContain("A record failed.")
+        for (const secret of [seed.ipasNumber, "Sample"]) expect(logged.join("\n")).not.toContain(secret)
+    })
+
+    it("lists a record that fails by number, finishes the rest, and replaces the earlier files", async () => {
+        // With no record to compare with, a run with a failure still publishes.
+        await sql().query("update public.yearly_record_runs set status = 'failed' where year = $1 and status = 'current'", [YEAR])
+        const runId = await excelRun()
+        const result = await job({ render: noIpas })
         expect(result).toEqual({ runs: 1, failedRuns: 0, made: 6, failed: 1 })
         const run = await runOf(runId)
         expect(run.status).toBe("current")

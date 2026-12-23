@@ -42,6 +42,7 @@ rows and files.
 | The PDFs did not start | The job did not run for three hours. Check the workflow's page, then make the record again. |
 | Making the PDFs stopped part way | The job was cut off. Make the record again. |
 | The PDFs could not be made | The stage could not run at all. The message on hover says why. The last good record is still there. |
+| Some PDFs could not be made, so the last record was kept | The new try made fewer PDFs of a form, and failed more, than the current record, so the current record and its files stay. Print the listed numbers from the app to find the cause, then make the record again. The job's workflow run shows as failed. |
 | Records listed as "could not be made" | Open each in the app and print it. A missing signature or Packing List file is the usual cause. Fix it, then make the record again. |
 
 The job's log shows totals only, because the repository is public. Nothing about a record is in it.
