@@ -11,6 +11,7 @@ import PageLoading from "../../ui/PageLoading";
 import RecordNotFound from "../../ui/RecordNotFound";
 import { TablePager } from "../../ui/TablePager";
 import FinalApproval from "./FinalApproval";
+import NegligenceCharges from "./negligence/NegligenceCharges";
 import NotRegularList from "./NotRegularList";
 import OpenBeforeApproval from "./OpenBeforeApproval";
 import { RELEASE_STATUS, releaseName } from "./commissionView";
@@ -24,8 +25,6 @@ const VIEWS = [
   { value: "held_back", label: "Held back" },
   { value: "paid_outside", label: "Paid outside the app" },
 ];
-
-const sum = (lines, key) => lines.reduce((total, line) => total + (line[key] || 0), 0);
 
 const badgeFor = (line) => {
   if (line.approved) return { label: "Approved", theme: "green" };
@@ -52,7 +51,6 @@ function Lines({ release, focusLineId }) {
   // The line a link names comes first, so it is on the first page.
   const lines = release.lines.filter((l) => l.status === view).sort((a, b) => (b.id === focusLineId) - (a.id === focusLineId));
   const paging = usePaging(lines);
-  const current = release.lines.filter((l) => l.status === "in_release");
   const canManage = release.canManage && release.status === "draft";
 
   return (
@@ -66,13 +64,14 @@ function Lines({ release, focusLineId }) {
       </div>
       <NumbersStrip
         stats={[
-          { label: "To be released", value: formatPHP(sum(current, "releaseAmount")) },
-          { label: "Kept by company", value: formatPHP(sum(current, "keptByCompany")) },
-          { label: "Not assigned", value: formatPHP(sum(current, "unassignedAmount")) },
-          { label: "SORs", value: current.length },
+          { label: "To be released", value: formatPHP(release.totals.released) },
+          { label: "Kept by company", value: formatPHP(release.totals.keptByCompany) },
+          { label: "Not assigned", value: formatPHP(release.totals.notAssigned) },
+          { label: "SORs", value: release.lineCount },
         ]}
       />
       {release.status === "draft" && <NotRegularList release={release} />}
+      <NegligenceCharges release={release} />
       <OpenBeforeApproval release={release} />
       <FinalApproval release={release} />
       {release.status === "released" && <ReleaseConfirmations releaseId={release.id} />}

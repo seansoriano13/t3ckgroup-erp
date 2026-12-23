@@ -15,6 +15,8 @@ const release = {
   ...header,
   canManage: true,
   finalApproval,
+  charges: [],
+  totals: { released: 500, keptByCompany: 111.5, notAssigned: 415.29 },
   lines: [
     {
       id: "line-1",
@@ -374,16 +376,18 @@ describe("what is open before the final approval (#1908)", () => {
     { kind: "kpi_table", text: "The KPI table is not typed yet. A Super Admin types it on the Formula tab." },
     { kind: "kpi_to_type", employee: { id: "e-1", name: "Dina Owner" }, text: "Dina Owner has no KPI Score yet. Fay has to type it." },
     { kind: "negligence_open", opportunityId: "opp-1", text: "A case on SOR-001 is not decided." },
+    { kind: "negligence_rate", text: "The Major rate of Operations is not typed yet." },
   ];
 
   it("lists each thing with the way to settle it, and offers no approval", async () => {
     show({ detail: { ...ready({ canAnswer: false }), open }, path: openRelease });
     const list = within(await screen.findByRole("region", { name: "Before final approval" }));
     for (const { text } of open) expect(list.getByText(text)).toBeInTheDocument();
-    expect(list.getByRole("link", { name: "Formula tab" })).toHaveAttribute("href", "/sors/commission?tab=formula");
+    for (const link of list.getAllByRole("link", { name: "Formula tab" })) expect(link).toHaveAttribute("href", "/sors/commission?tab=formula");
+    expect(list.getAllByRole("link", { name: "Formula tab" })).toHaveLength(2);
     expect(list.getByRole("link", { name: "Open score" })).toHaveAttribute("href", "/sors/commission?tab=scores&cycle=2026-10-01&person=e-1");
     expect(list.getByRole("button", { name: "Open SOR" })).toBeInTheDocument();
-    expect(screen.getByText("Still open: 3. See the list above.")).toBeInTheDocument();
+    expect(screen.getByText("Still open: 4. See the list above.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Approve release" })).not.toBeInTheDocument();
   });
 
@@ -397,6 +401,27 @@ describe("what is open before the final approval (#1908)", () => {
     show({ detail: ready(), path: openRelease });
     await openLine();
     expect(await screen.findByText("Approved. Its shares are fixed. The cuts are fixed when the whole release is approved.")).toBeInTheDocument();
+  });
+});
+
+describe("what is taken for a case decided after payment (#1910)", () => {
+  const charge = { caseId: "c-1", opportunityId: "opp-0", sorNo: "SOR-000", paidOn: { kind: "november", year: 2026 }, employee: { id: "e-1", name: "Dina Owner" }, percent: 40, reason: "Major case, for Oct 3, 2026: Two crates fell.", amount: 150, taken: 100, dropped: 50 };
+
+  it("has its own list with who, which SOR and why, and is in the totals of the release", async () => {
+    show({ detail: { ...release, charges: [charge], totals: { released: 400, keptByCompany: 211.5, notAssigned: 415.29 } }, path: openRelease });
+    const row = within(within(await screen.findByRole("region", { name: "Taken for earlier SORs" })).getByRole("listitem", { name: "Dina Owner" }));
+    expect(row.getByText("Negligence Case on SOR-000")).toBeInTheDocument();
+    expect(row.getByText("40% off what they were paid for it on the November 2026 release. Major case, for Oct 3, 2026: Two crates fell.")).toBeInTheDocument();
+    expect(row.getByText("−₱100.00")).toBeInTheDocument();
+    expect(row.getByText(/The other ₱50.00 is dropped/)).toBeInTheDocument();
+    expect(screen.getByText("₱400.00")).toBeInTheDocument();
+    expect(screen.getByText("₱211.50")).toBeInTheDocument();
+  });
+
+  it("is not there when a release takes nothing", async () => {
+    show({ path: openRelease });
+    await openLine();
+    expect(screen.queryByRole("region", { name: "Taken for earlier SORs" })).not.toBeInTheDocument();
   });
 });
 

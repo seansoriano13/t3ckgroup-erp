@@ -80,8 +80,12 @@ export async function negligenceFixture(restore) {
     const events = async (id) => (await svc().from("commission_negligence_case_events").select("*").eq("case_id", id).order("created_at")).data
     const notices = async (id, type) =>
         (await svc().from("notifications").select("*").eq("reference_id", id).eq("type", type)).data
+    /** The decided cases in a department that name this person: what #1910 lowers their share by. */
     const decided = async (department, about) =>
-        (await sql().query("select * from public._commission_negligence_decided($1, $2, $3)", [sor, departments[department], ids[about]])).rows
+        (await sql().query(
+            `select c.id as case_id, c.first_level as level, c.first_reason as reason, c.happened_on::text from public.commission_negligence_cases c
+              where c.opportunity_id = $1 and c.department_id = $2 and c.status = 'decided' and public._commission_negligence_names(c.id, $3)`,
+            [sor, departments[department], ids[about]])).rows
 
     const clear = async () => {
         await svc().from("notifications").delete().like("type", "NEGLIGENCE_CASE%")
