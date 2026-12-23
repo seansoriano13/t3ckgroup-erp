@@ -21,10 +21,10 @@ export function LayoutSwitch({ layout, onChange }) {
   return <TabGroup label="Layout" tabs={LAYOUT_SWITCH} activeTab={layout} onChange={onChange} />;
 }
 
-const LAYER_DOT = { meetings: 'bg-teal-9', timeOff: 'bg-green-9', overtime: 'bg-violet-9', sorDates: 'bg-orange-9' };
+const LAYER_DOT = { meetings: 'bg-teal-9', timeOff: 'bg-green-9', overtime: 'bg-violet-9', sorDates: 'bg-orange-9', dueDates: 'bg-cyan-9' };
 
 /** Layer toggles that double as the legend; each shows how many entries it holds in the loaded range. */
-export function LayerToggles({ layers, toggleLayer, all }) {
+export function LayerToggles({ layers, toggleLayer, all, offered = LAYERS }) {
   const counts = {};
   for (const e of all ?? []) {
     const layer = kindOf(e.kind)?.layer;
@@ -32,7 +32,7 @@ export function LayerToggles({ layers, toggleLayer, all }) {
   }
   return (
     <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Layers">
-      {LAYERS.map(({ key, label }) => {
+      {offered.map(({ key, label }) => {
         const on = layers[key];
         return (
           <Button
@@ -61,6 +61,16 @@ export function LayerToggles({ layers, toggleLayer, all }) {
           </Button>
         );
       })}
+    </div>
+  );
+}
+
+/** Due Dates of Group Tasks the viewer can open but is not on (#1840), for viewers who have some. */
+export function RestSwitch({ showRest, setShowRest }) {
+  return (
+    <div className="flex items-center justify-between gap-3 rounded-md px-1.5 py-1 text-sm font-medium">
+      <span aria-hidden>Show Group Tasks I am not on</span>
+      <Switch checked={showRest} onCheckedChange={setShowRest} aria-label="Show Group Tasks I am not on" />
     </div>
   );
 }
@@ -166,8 +176,8 @@ export function ActivityTypeFilter({ selected, onToggle, onClear, all }) {
   );
 }
 
-/** The colour key under each layout. */
-export function KindKey() {
+/** The colour key under each layout; `offered` is the layers the view has. */
+export function KindKey({ offered = LAYERS }) {
   return (
     <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-muted-foreground" aria-label="Colour key">
       {Object.entries(ACTIVITY_TYPES).map(([type, def]) => (
@@ -177,7 +187,7 @@ export function KindKey() {
         </span>
       ))}
       {Object.entries(ENTRY_KINDS)
-        .filter(([kind]) => kind !== 'MEETING')
+        .filter(([kind, def]) => kind !== 'MEETING' && offered.some((layer) => layer.key === def.layer))
         .map(([kind, def]) => (
           <span key={kind} className="flex items-center gap-1.5">
             <KindDot kind={kind} />

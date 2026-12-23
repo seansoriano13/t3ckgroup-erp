@@ -78,7 +78,7 @@ const EXTRA_CSS = `
 const printedOn = (vm) => (vm.printedAt ? vm.printedAt.slice(0, vm.printedAt.lastIndexOf(' ')) : '');
 const printedOf = (vm) => printedLine({ printedOn: vm.printedAt, printedBy: vm.printedBy });
 
-const rail = (vm) => tgHeaderHtml('s0Evaluation', { number: vm.number, date: printedOn(vm) });
+const rail = (vm, forms) => tgHeaderHtml('s0Evaluation', { number: vm.number, date: printedOn(vm), forms });
 
 const section = (title, aside, body) =>
   `<section class="sec"><h3><span>${title}</span>${aside ? `<b>${aside}</b>` : ''}</h3><div class="body">${body}</div></section>`;
@@ -190,13 +190,13 @@ function figures(money) {
     <div class="fine">Every figure on this sheet is the bid estimate. Landed Cost replaces nothing: it prints beside these once the purchases are made.</div>`;
 }
 
-function moneySheet(vm) {
+function moneySheet(vm, forms) {
   const m = vm.money;
   const boxes = m.signoffs
     .map((s) => sigBlock({ role: esc(s.role), who: esc(s.who), title: esc(s.title), state: s.state, signatureBase64: s.signatureBase64, stamp: s.stamp ? esc(s.stamp) : undefined }))
     .join('');
   return `<div class="sheet dense money">
-    ${rail(vm)}${moneyHead(vm)}
+    ${rail(vm, forms)}${moneyHead(vm)}
     <div class="cols">
       <div class="cL">${section('Tender lines', `${m.lines.length} ${m.lines.length === 1 ? 'line' : 'lines'}`, moneyTable(m))}${section('Evaluation and Bid Decision', '', findings(m))}</div>
       <div class="cR">${figures(m)}</div>
@@ -256,10 +256,10 @@ function appendixLine(line) {
   return section(`Tender line ${esc(line.number)} · ${esc(line.name)}`, line.quantity ? esc(line.quantity) : '', `${entries}${line.inclusions.map(inclusions).join('')}`);
 }
 
-function appendixSheet(vm) {
+function appendixSheet(vm, forms) {
   const body = vm.appendix.lines.length ? vm.appendix.lines.map(appendixLine).join('') : '<div class="empty">No Tender Lines yet.</div>';
   return `<div class="sheet dense appendix">
-    ${rail(vm)}
+    ${rail(vm, forms)}
     <div class="head"><div class="l"><div class="kind">S0 Evaluation · specification appendix</div>
       <div class="who">${esc(vm.projectTitle)}</div><div class="meta">${esc(vm.clientName)}</div></div></div>
     ${body}
@@ -273,11 +273,11 @@ export const CSS = `${PAPER_CSS}${EXTRA_CSS}`;
 
 const cssFor = (vm) => `${CSS}${tgFormCss('s0Evaluation', { number: vm.number, printed: printedOf(vm) })}`;
 
-export function buildCostingMatrixPagesHtml(vm) {
-  return `${vm.money ? moneySheet(vm) : ''}${appendixSheet(vm)}`;
+export function buildCostingMatrixPagesHtml(vm, { forms } = {}) {
+  return `${vm.money ? moneySheet(vm, forms) : ''}${appendixSheet(vm, forms)}`;
 }
 
-export function buildCostingMatrixDocument(vm) {
+export function buildCostingMatrixDocument(vm, { forms } = {}) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -288,7 +288,7 @@ export function buildCostingMatrixDocument(vm) {
 <style>${cssFor(vm)}</style>
 </head>
 <body>
-${buildCostingMatrixPagesHtml(vm)}
+${buildCostingMatrixPagesHtml(vm, { forms })}
 </body>
 </html>`;
 }

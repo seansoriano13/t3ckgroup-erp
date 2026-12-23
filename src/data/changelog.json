@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-23",
+        "time": "10:20",
+        "title": "Due Dates on the Calendar, and one list of company forms",
+        "version": "1.100.0",
+        "changes": [
+            "The Calendar now shows the Due Date of every Group Task you are on, by itself. Click one to see its status and members and to open the task. An overdue one says so.",
+            "You can switch Due Dates off in the Calendar's Filters. If you can open Group Tasks you are not on, a switch there shows those too.",
+            "Files has a new Forms tab: every company form with its code, its revision and a blank copy to download.",
+            "HR can add a form, put up a new revision and retire a form there. Earlier revisions and the history are kept.",
+            "Printed forms now take their code and revision from that list, so HR can fill one in without waiting for an update."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "08:53",
         "title": "Slips fill in what's left, and a clearer HR Dashboard",
         "version": "1.99.0",

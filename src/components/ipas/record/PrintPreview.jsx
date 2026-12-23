@@ -14,6 +14,7 @@ import Spinner from "@/components/ui/Spinner";
 import { buildIpasDocument } from "@/lib/pdf/ipasDocument";
 import { hydrateIpasSignatures } from "@/lib/pdf/ipasPrinter";
 import { buildIpasViewModel } from "@/lib/pdf/ipasViewModel";
+import { loadPrintedForms } from "@/lib/pdf/printedForms";
 
 // The desk and the sheet's lift are the `--preview-desk` and `--preview-sheet-shadow`
 // tokens (index.css). The frame is its own document with no app CSS, so the
@@ -53,8 +54,8 @@ export function PreviewFrame({ ctx, filingCopy, frame }) {
     (async () => {
       try {
         const vm = buildIpasViewModel({ ...ipas, refresh: refresh ?? null }, { filingCopy, printedAt: new Date().toISOString(), printedBy });
-        await hydrateIpasSignatures(vm);
-        if (live) setHtml(buildIpasDocument(vm).replace("</head>", `${deskStyle()}</head>`));
+        const [forms] = await Promise.all([loadPrintedForms(), hydrateIpasSignatures(vm)]);
+        if (live) setHtml(buildIpasDocument(vm, { forms }).replace("</head>", `${deskStyle()}</head>`));
       } catch {
         if (live) setFailed(true);
       }

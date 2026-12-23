@@ -29,16 +29,16 @@ const MEMO_CSS = `
   .memo-list .sub { font-size: var(--t-micro); }
 `;
 
-const header = (vm) => tgHeaderHtml('memo', { number: vm.number, date: vm.postedOn, note: vm.version > 1 ? `Version ${vm.version}` : '' });
+const header = (vm, forms) => tgHeaderHtml('memo', { number: vm.number, date: vm.postedOn, note: vm.version > 1 ? `Version ${vm.version}` : '', forms });
 const footer = (vm) => tgFooterHtml('memo', { number: vm.number, printed: vm.printed });
 
 const facts = (vm) =>
   `<div class="hdr">${vm.facts.map((f) => `<div class="f"><span class="k">${esc(f.label)}</span><span class="v">${esc(f.value)}</span></div>`).join('')}</div>`;
 
 /** The typed text of an older Memo, on its own TG sheet. */
-function textSheet(vm) {
+function textSheet(vm, forms) {
   if (!vm.body) return '';
-  return `<div class="sheet">${header(vm)}
+  return `<div class="sheet">${header(vm, forms)}
     <div class="head"><div class="l"><div class="kind">Memo</div><div class="who">${esc(vm.subject)}</div></div></div>
     ${facts(vm)}
     <p class="lede memo-text">${esc(vm.body)}</p>
@@ -65,12 +65,12 @@ function listHtml(title, people, { from, total, empty }) {
 }
 
 /** Part 2: everyone asked to sign this Version. */
-function signingSheet(vm) {
+function signingSheet(vm, forms) {
   const lists = vm.total
     ? `${listHtml('Signed', vm.signed, { from: 1, total: vm.total, empty: 'Nobody has signed yet.' })}
        ${listHtml('Not signed', vm.notSigned, { from: vm.signed.length + 1, total: vm.total, empty: 'Everyone has signed.' })}`
     : '<div class="empty">Nobody was asked to sign this Memo.</div>';
-  return `<div class="sheet">${header(vm)}
+  return `<div class="sheet">${header(vm, forms)}
     <div class="head"><div class="l"><div class="kind">Memo signatures</div><div class="who">${esc(vm.subject)}</div></div>
       <div class="r"><div class="k">Signed</div><div class="big">${vm.signed.length}<em>of ${vm.total}</em></div></div></div>
     ${facts(vm)}
@@ -84,8 +84,8 @@ export function memoPrintFileName(vm) {
   return [vm.number, subject, vm.version > 1 ? `v${vm.version}` : ''].filter(Boolean).join('_');
 }
 
-/** The full printable document: the same HTML the browser prints and "Save as PDF" converts. */
-export function buildMemoDocument(vm, pages = []) {
+/** The full printable document: the same HTML the browser prints and "Save as PDF" converts. `forms`: what the Forms list says (loadPrintedForms). */
+export function buildMemoDocument(vm, pages = [], { forms } = {}) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -96,7 +96,7 @@ export function buildMemoDocument(vm, pages = []) {
 <style>${PAPER_CSS}${tgFormCss('memo', { number: vm.number, printed: vm.printed })}${MEMO_CSS}${MEMO_PAGES_CSS}</style>
 </head>
 <body>
-${textSheet(vm)}${buildMemoPagesHtml(pages)}${signingSheet(vm)}
+${textSheet(vm, forms)}${buildMemoPagesHtml(pages)}${signingSheet(vm, forms)}
 </body>
 </html>`;
 }

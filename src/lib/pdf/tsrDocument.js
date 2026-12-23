@@ -41,14 +41,14 @@ function unitsHtml(units) {
 const printedOf = (vm) => printedLine({ printedOn: vm.printedOn, printedBy: vm.printedBy });
 
 /** The whole sheet as markup. `photos` are `{ src, fileName }` data URIs, embedded only with `withPhotographs`. */
-export function buildTsrSheetHtml(vm, { withPhotographs = false, photos = [] } = {}) {
+export function buildTsrSheetHtml(vm, { withPhotographs = false, photos = [], forms } = {}) {
   const f = vm.facts;
   const pictures = withPhotographs && photos.length
     ? `<div class="tsr-photos">${photos.map((p) => `<img src="${p.src}" alt="${esc(p.fileName)}">`).join('')}</div>`
     : '';
   const sigs = [vm.signatures.checkedBy, vm.signatures.notedBy].filter(Boolean).map(plateHtml).join('');
   return `<div class="sheet">
-    ${tgHeaderHtml('tsr', { number: vm.number, date: vm.recordDate ?? '' })}
+    ${tgHeaderHtml('tsr', { number: vm.number, date: vm.recordDate ?? '', forms })}
     <div class="head"><div class="l"><div class="kind">Technical Service Report</div>
       <div class="who">${esc(f.item)}</div></div></div>
     <div class="hdr tsr-facts">
