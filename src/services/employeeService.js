@@ -3,6 +3,8 @@ import { systemAuditLogService } from "./systemAuditLogService";
 import { COMMISSION_MANAGEMENT_LIST, IPAS_PAYERS_LIST, IPAS_SIGNER_LISTS, REQUEST_APPROVERS_LIST } from "../constants/ipas";
 import { ACCREDITATION_APPROVERS_LIST } from "../constants/accreditation";
 import { TRANSMITTAL_STAFF_LIST, TRANSMITTAL_STAFF_LISTS } from "../constants/transmittals";
+import { manilaToday } from "../lib/manilaDate";
+import { holdsOn } from "../utils/commissionHolders";
 
 async function prepareEmailForSave(email, currentEmployeeId = null) {
   if (!email) return null;
@@ -139,16 +141,18 @@ async function onFinalAcquireList(employee) {
 }
 
 /**
- * Does the employee hold an Operations Commission Position, company-wide or on some SOR (#1614)? They tick Project
+ * Does the employee hold an Operations Commission Position today, company-wide or on some SOR (#1614)? They tick Project
  * Completion, from the Commission Dashboard. A failure reads as "no": a convenience for the navigation, never the gate.
  */
 async function holdsOperationsPosition(employee) {
   try {
     const { data, error } = await supabase
       .from("commission_position_holders")
-      .select("position:commission_positions(department:commission_departments(key))")
+      .select("starts_on, ends_on, position:commission_positions(department:commission_departments(key))")
       .eq("employee_id", employee.id);
-    return !error && (data || []).some((row) => row.position?.department?.key === "operations");
+    const today = manilaToday();
+    return !error && (data || []).some((row) => row.position?.department?.key === "operations"
+      && holdsOn({ startsOn: row.starts_on, endsOn: row.ends_on }, today));
   } catch {
     return false;
   }
