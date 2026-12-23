@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { kpiScoreService } from "../../../services/kpiScoreService";
 import { usePaging } from "../../../hooks/usePaging";
 import StatusBadge from "../../StatusBadge";
@@ -11,8 +11,9 @@ import Spinner from "../../ui/Spinner";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { TablePager } from "../../ui/TablePager";
 import { Tooltip } from "../../ui/Tooltip";
+import KpiStanding from "./KpiStanding";
 import { formatContractDate } from "./commissionView";
-import { SHOWN_ONLY, TIMING, cycleOptions, describeMove, formatHalf, gradesNote, leftOutNote, movedNote, noScoreReason, onTimeNote, scoreHelp } from "./kpiView";
+import { SHOWN_ONLY, TIMING, cycleName, cycleOptions, describeMove, formatHalf, gradesNote, leftOutNote, movedNote, noScoreReason, onTimeNote, scoreHelp } from "./kpiView";
 
 /** The Due Date that counts, and what happened to it. */
 function Due({ task }) {
@@ -71,12 +72,19 @@ function Behind({ tasks }) {
 }
 
 /**
- * One person's KPI Score for a Commission Cycle (#1906): the score, its two halves and what is behind them.
+ * One person's KPI Score for a Commission Cycle (#1906): the score, its two halves, how it becomes final
+ * (#1907) and what is behind it.
  * Their own unless `employeeId` names someone the viewer may open. `initialCycle` is the first day of the cycle
- * to start on (null = the one running); `listLink` shows the way to the Scores list to whoever has one.
+ * to start on (null = the one running); `listLink` shows the way to the Scores list to whoever has one, and
+ * reads the cycle a notification names (`?cycle=`) from the page's address.
  */
 export default function KpiScore({ employeeId = null, initialCycle = null, listLink = false }) {
-  const [cycle, setCycle] = useState(initialCycle);
+  const [params] = useSearchParams();
+  const linked = listLink ? params.get("cycle") : null;
+  // A cycle picked here stands until another link is followed.
+  const [picked, setPicked] = useState(null);
+  const cycle = picked && picked.over === linked ? picked.cycle : (linked ?? initialCycle);
+  const setCycle = (next) => setPicked({ over: linked, cycle: next });
   const { data, error } = useQuery({
     queryKey: ["commissionKpi", employeeId, cycle],
     queryFn: () => kpiScoreService.getScore(employeeId, cycle),
@@ -85,11 +93,16 @@ export default function KpiScore({ employeeId = null, initialCycle = null, listL
     retry: false,
   });
   const { data: access } = useQuery({ queryKey: ["commissionKpiAccess"], queryFn: () => kpiScoreService.getAccess(), enabled: listLink });
+  const ref = useRef(null);
+  const loaded = !!data;
+  useEffect(() => {
+    if (linked && loaded) ref.current?.scrollIntoView?.({ block: "start" });
+  }, [linked, loaded]);
   const reason = data && noScoreReason(data);
   const leftOut = data && leftOutNote(data);
 
   return (
-    <section aria-label="KPI Score" className="space-y-3">
+    <section ref={ref} aria-label="KPI Score" className="scroll-mt-20 space-y-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <Tooltip content={scoreHelp(!employeeId)}>
@@ -112,6 +125,12 @@ export default function KpiScore({ employeeId = null, initialCycle = null, listL
         <Spinner />
       ) : (
         <>
+          {data.before && (
+            <div role="status" className="flex flex-wrap items-center gap-x-2 text-sm text-foreground">
+              You can ask about your score for {cycleName(data.before)} until {formatContractDate(data.before.questionsUntil)}.
+              <Button type="button" variant="link" size="sm" className="h-auto p-0" onClick={() => setCycle(data.before.start)}>Open it</Button>
+            </div>
+          )}
           <ReportFigure
             stats={[
               { label: reason ? "No score yet" : "Score", value: data.score ?? "—", sub: reason ?? "out of 100" },
@@ -120,6 +139,7 @@ export default function KpiScore({ employeeId = null, initialCycle = null, listL
             ]}
           />
           {leftOut && <p className="text-xs text-muted-foreground">Group Tasks not counted for on time: {leftOut}.</p>}
+          <KpiStanding key={`standing-${data.employee.id}-${data.cycleStart}`} data={data} />
           <Behind key={`${data.employee.id}-${data.cycleStart}`} tasks={data.tasks} />
         </>
       )}

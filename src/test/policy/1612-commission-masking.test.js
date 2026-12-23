@@ -218,6 +218,7 @@ describe("reading directly", () => {
         expect(rows.filter((r) => r.signed_in).map((r) => r.proname).sort()).toEqual(
             [
                 "commission_answer_dispute",
+                "commission_answer_kpi_question",
                 "commission_confirm_receipt",
                 "commission_create_release",
                 "commission_dashboard",
@@ -232,6 +233,7 @@ describe("reading directly", () => {
                 "commission_mark_released",
                 "commission_person",
                 "commission_person_employment",
+                "commission_question_kpi_score",
                 "commission_release",
                 "commission_release_card",
                 "commission_release_confirmations",
@@ -240,6 +242,7 @@ describe("reading directly", () => {
                 "commission_save_computation",
                 "commission_set_adjustment",
                 "commission_set_grade_points",
+                "commission_set_kpi_score",
                 "commission_set_line_aside",
                 "commission_set_manager_position",
                 "commission_set_position_holders",

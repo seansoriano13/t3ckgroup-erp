@@ -40,5 +40,8 @@ export function stubCommissionRpc({ dashboard = null, sorView = null, conditions
   answer("commission_kpi_scores", kpiScores)
   answer("commission_kpi_access", kpiAccess)
   answer("commission_set_grade_points", null)
+  answer("commission_question_kpi_score", null)
+  answer("commission_set_kpi_score", null)
+  answer("commission_answer_kpi_question", null)
   return calls
 }

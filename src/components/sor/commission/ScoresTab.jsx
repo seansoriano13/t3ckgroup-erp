@@ -1,10 +1,12 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AlertCircle, Search } from "lucide-react";
 import { kpiScoreService } from "../../../services/kpiScoreService";
 import { usePaging } from "../../../hooks/usePaging";
 import { useRecordParam } from "../../../hooks/useRecordParam";
 import Avatar from "../../Avatar";
+import StatusBadge from "../../StatusBadge";
 import { Button } from "../../ui/button";
 import EmptyState from "../../ui/EmptyState";
 import { Input } from "../../ui/input";
@@ -14,14 +16,22 @@ import { SelectField } from "../../ui/SelectField";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
 import { TablePager } from "../../ui/TablePager";
 import KpiScore from "./KpiScore";
-import { SHOWN_ONLY, cycleOptions, formatHalf, noScoreReason } from "./kpiView";
+import { SHOWN_ONLY, countOpen, cycleName, cycleOptions, formatHalf, noScoreReason, openFirst, openNote, standingBadge } from "./kpiView";
 
 /**
  * The KPI Scores of one cycle (#1906), no amounts: everyone for the full view and HR, a head's own people for a
- * head. The database refuses anyone else. A name opens that person's score (`?person=<id>`).
+ * head. The database refuses anyone else. A name opens that person's score (`?person=<id>`), `?cycle=<first day>`
+ * names the cycle. Once a cycle is over, what is still open comes first (#1907).
  */
 export default function ScoresTab() {
-  const [cycle, setCycle] = useState(null);
+  const [params, setParams] = useSearchParams();
+  const cycle = params.get("cycle");
+  const setCycle = (next) =>
+    setParams((prev) => {
+      const now = new URLSearchParams(prev);
+      now.set("cycle", next);
+      return now;
+    }, { replace: true });
   const [search, setSearch] = useState("");
   const { recordId, open, close } = useRecordParam("person");
   const { data, error } = useQuery({
@@ -32,13 +42,15 @@ export default function ScoresTab() {
     retry: false,
   });
   const words = search.trim().toLowerCase();
-  const people = (data?.people ?? []).filter((p) => `${p.employee.name} ${p.department ?? ""}`.toLowerCase().includes(words));
+  const people = openFirst(data?.people ?? []).filter((p) => `${p.employee.name} ${p.department ?? ""}`.toLowerCase().includes(words));
   const paging = usePaging(people);
 
   if (error) return <EmptyState icon={AlertCircle} title="Couldn't load the scores" description={error.message} />;
   if (!data) return <PageLoading />;
   const opened = recordId && data.people.find((p) => p.employee.id === recordId);
   const name = opened ? opened.employee.name : "KPI Score";
+  const isOver = !!data.standing?.isOver;
+  const nobodyDecides = data.level === "all" && data.standing && !data.standing.decider;
 
   return (
     <section aria-label="KPI Scores" className="space-y-3">
@@ -50,6 +62,16 @@ export default function ScoresTab() {
           </p>
           {data.people.some((p) => p.reason === "no_grade_points") && (
             <p className="text-xs text-amber-11">No scores yet: a Super Admin has to set what each grade is worth, on the Formula tab.</p>
+          )}
+          {nobodyDecides && (
+            <p className="text-xs text-amber-11">Nobody can type or answer scores yet: a Super Admin has to set the Commission Final Approvers in Settings &gt; Approvers.</p>
+          )}
+          {isOver && <p className="text-xs text-foreground">{openNote(countOpen(data.people)) ? `Still open: ${openNote(countOpen(data.people))}.` : "Nothing is open."}</p>}
+          {data.before && (
+            <p className="text-xs text-foreground">
+              {cycleName(data.before)} still has {openNote(data.before)}.{" "}
+              <Button type="button" variant="link" size="xs" className="h-auto p-0" onClick={() => setCycle(data.before.start)}>Open it</Button>
+            </p>
           )}
         </div>
         <div className="flex flex-wrap items-center gap-2">
@@ -70,12 +92,14 @@ export default function ScoresTab() {
                 <TableHead phone="hide">Department</TableHead>
                 <TableHead title="The average of what their grades are worth, out of 100">Grades</TableHead>
                 <TableHead title="Group Tasks with their own part marked done by the Due Date">On time</TableHead>
+                {isOver && <TableHead>Status</TableHead>}
                 <TableHead className="text-right" phone="badge">Score</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {paging.rows.map((p) => {
-                const reason = noScoreReason(p);
+                const reason = noScoreReason({ ...p, standing: data.standing && (p.employee.id === data.standing.decider?.id ? {} : data.standing) });
+                const badge = standingBadge(p);
                 return (
                   <TableRow key={p.employee.id} onClick={() => open(p.employee.id)} className="cursor-pointer">
                     <TableCell>
@@ -94,6 +118,7 @@ export default function ScoresTab() {
                       {p.groupTasks.dated === 0 ? "None" : `${p.groupTasks.onTime} of ${p.groupTasks.dated}`}
                       {!p.groupTasks.used && p.groupTasks.dated > 0 && <span className="text-xs"> (not counted)</span>}
                     </TableCell>
+                    {isOver && <TableCell phone={badge ? undefined : "hide"}>{badge ? <StatusBadge {...badge} /> : null}</TableCell>}
                     <TableCell className="text-right">
                       {reason ? <span className="text-xs text-muted-foreground" title={reason}>No score yet</span> : <span className="font-semibold tabular-nums text-foreground">{p.score}</span>}
                     </TableCell>
