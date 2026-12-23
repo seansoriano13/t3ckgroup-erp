@@ -335,7 +335,7 @@ Standalone tables holding the names and allocation percentages the Commission Po
 _Avoid_: Department, Position, Role (when meaning the employee-record fields)
 
 **Position Holder**:
-An employee named as holding a Commission Position. Set once per person, with the days it started and ended, and used on every SOR whose Contract Date falls in them, unless one SOR names someone else for it. Several holders of one Position split its share evenly unless other percentages are typed.
+An employee named as holding a Commission Position. Set once per person, with the days it started and ended, and used on every SOR whose Contract Date falls in them, unless one SOR names someone else for it. Several holders of one Position split its share evenly unless other percentages are typed. The holder of a Commission Department's **manager position**, which a Super Admin marks on the Formula tab, is its head for commission; Sales has none, since its head is the Sales Director named on the SOR.
 _Avoid_: Assignee, Member
 
 **Commission Split**:
@@ -363,7 +363,7 @@ One commission worked out by hand on the Computation tab for a contract that may
 _Avoid_: Calculator, Voucher, Statement
 
 **My commission**:
-One person's own commission page: their Releases, their Commission Shares per SOR and their task summary, with only that person's amounts. A full viewer may open anyone's. Not the Commission page, which adds up commission across SORs.
+One person's own commission page: their Releases, their Commission Shares per SOR and their task summary, with only that person's amounts and their Commission Department's total. A full viewer may open anyone's. Not the Commission page, which adds up commission across SORs.
 _Avoid_: Commission Dashboard, Person Dashboard
 
 **Realized Commission Pool**:

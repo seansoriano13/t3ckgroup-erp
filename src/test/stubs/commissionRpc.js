@@ -14,6 +14,7 @@ export function stubCommissionRpc({ dashboard = null, breakdown = null, conditio
     })
   answer("commission_dashboard", dashboard)
   answer("commission_sor_breakdown", breakdown)
+  answer("commission_set_manager_position", null)
   answer("commission_sor_conditions", conditions)
   answer("commission_release_readiness", readiness)
   answer("commission_tick_condition", null)

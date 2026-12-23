@@ -2,12 +2,13 @@
  * Privacy Masking is done by the database (#1612, ADR 0065).
  *
  * Full view: Super Admin, the Commission Management list, Finance access.
- * Everyone else gets their own amounts and the percentages; every other amount
- * is an absent key.
+ * Everyone else gets their own amounts, their department's total and the percentages; every other
+ * amount is an absent key.
  *
  * The cast on one CP SOR of 125,000:
  *   superAdmin, finance, checkByTwo (on the list)  -> full view
- *   dealOwner, support, head (director)            -> own share only
+ *   dealOwner, support                            -> own share and the Sales total
+ *   head (director)                               -> also each person in Sales
  *   ordinary (department "Finance & Accounting", no Finance access) -> normal
  *   outsider                                       -> no share
  */
@@ -135,7 +136,7 @@ describe("normal view", () => {
         ["head", 77.01, 15],
     ]
 
-    it.each(cases)("%s gets their own amount and the percentages only", async (key, amount, percent) => {
+    it.each(cases)("%s gets their own amount, their department's total and the percentages", async (key, amount, percent) => {
         const data = await dashboard(key)
         const { data: one, error } = await breakdown(key)
         expect(error).toBeNull()
@@ -144,8 +145,12 @@ describe("normal view", () => {
             expect(payload.fullView).toBe(false)
             const objects = objectsIn(payload)
             for (const object of objects) for (const hidden of HIDDEN_KEYS) expect(object).not.toHaveProperty(hidden)
-            // An amount sits only on the viewer's own share.
-            for (const object of objects.filter((o) => "amount" in o)) expect(object.employee.id).toBe(ids[key])
+            // An amount sits only on the viewer's own share and their department's total; the Sales
+            // Director (head) also sees each person in Sales (#1903, 1903-commission-view-levels.test.js).
+            for (const object of objects.filter((o) => "amount" in o)) {
+                if (object.employee) expect(key === "head" ? [ids.dealOwner, ids.support, ids.head] : [ids[key]]).toContain(object.employee.id)
+                else expect(object.name).toBe("Sales")
+            }
         }
 
         const mine = one.salesRoleShares.find((s) => s.employee.id === ids[key])
@@ -155,7 +160,7 @@ describe("normal view", () => {
 
         const deal = data.dealLedger.find((d) => d.id === sorId)
         expect(deal.salesRoleShares.find((s) => s.employee.id === ids[key]).percent).toBe(percent)
-        expect(data.salesEmployees.map((e) => e.employeeId)).toEqual([ids[key]])
+        expect(data.salesEmployees.map((e) => e.employeeId).sort()).toEqual((key === "head" ? [ids.dealOwner, ids.support, ids.head] : [ids[key]]).sort())
         expect(data.salesEmployees[0]).not.toHaveProperty("totalContractValue")
         for (const d of data.dealLedger) expect(d.salesRoleShares.some((s) => s.employee.id === ids[key])).toBe(true)
     })
@@ -232,6 +237,7 @@ describe("reading directly", () => {
                 "commission_save_computation",
                 "commission_set_adjustment",
                 "commission_set_line_aside",
+                "commission_set_manager_position",
                 "commission_set_position_holders",
                 "commission_set_release_cutoff",
                 "commission_set_sor_departments",

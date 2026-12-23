@@ -117,7 +117,8 @@ const dashboardData = (dealLedger = [alpha, beta]) => ({
 });
 
 /**
- * What the database serves Alice in the normal view (ADR 0065): her own amounts and the percentages.
+ * What the database serves Alice in the normal view (ADR 0065): her own amounts and the percentages
+ * (her department's total is added by the test that shows it).
  * Every other amount is an absent key.
  */
 const ownShare = (share) => (share.employee.id === alice.id ? share : { role: share.role, employee: share.employee, percent: share.percent });
@@ -207,7 +208,7 @@ describe("CommissionDashboardView", () => {
       renderView();
 
       await screen.findByText("SOR-001");
-      expect(screen.getByText("You see your own amounts only.")).toBeInTheDocument();
+      expect(screen.getByText("You see your own amounts and your department's total.")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Export CSV/i })).not.toBeInTheDocument();
       expect(screen.queryByRole("columnheader", { name: "Contract Value" })).not.toBeInTheDocument();
       expect(screen.getByRole("columnheader", { name: "Your commission" })).toBeInTheDocument();
@@ -246,6 +247,48 @@ describe("CommissionDashboardView", () => {
 
       const label = await screen.findByText("Sales fund");
       expect(label.parentElement).toHaveTextContent("••••••");
+    });
+
+    it("shows someone their department's total, and says nothing of heading it", async () => {
+      const data = aliceData();
+      const total = (d, amount) => ({ ...d, ...(d.isSales ? { amount } : {}) });
+      data.departmentTotals = data.departmentTotals.map((d) => total(d, 12321.43));
+      data.dealLedger = data.dealLedger.map((d) => ({ ...d, departmentShares: [total({ name: "Sales", allocationPercent: 50, isSales: true }, 6160.72), { name: "Operations", allocationPercent: 25, isSales: false }] }));
+      commissionService.getCommissionDashboardData.mockResolvedValue(data);
+      asUser(aliceUser);
+      renderView();
+
+      expect((await screen.findByText("Sales total")).parentElement).toHaveTextContent("₱12,321.43");
+      expect(screen.queryByText("Sales fund")).not.toBeInTheDocument();
+      expect(screen.getByRole("columnheader", { name: "Your department" })).toBeInTheDocument();
+      expect(screen.getAllByText("₱6,160.72")).toHaveLength(2);
+      expect(screen.queryByText(/You head/)).not.toBeInTheDocument();
+      fireEvent.click(screen.getByText("SOR-001"));
+      const dialog = await screen.findByRole("dialog");
+      expect(within(dialog).getByRole("region", { name: "Your department" })).toHaveTextContent("Sales total₱6,160.72");
+    });
+
+    it("shows a head each of their people", async () => {
+      const data = aliceData();
+      data.departmentTotals = data.departmentTotals.map((d) => (d.name === "Operations" ? { ...d, amount: 6160.71, isHead: true } : d));
+      data.salesEmployees = [...data.salesEmployees, { employeeId: "user-pat", name: "Pat Packer", avatarPath: null, wonDealsCount: 1, totalDealsCount: 1, totalCommissionShare: 432.1 }];
+      data.dealLedger = data.dealLedger.map((d) => ({
+        ...d,
+        departmentShares: [{ name: "Operations", allocationPercent: 25, isSales: false, amount: 3080.36, isHead: true }],
+        teamShares: [{ department: "Operations", position: "Packer", percent: 100, employee: { id: "user-pat", name: "Pat Packer" }, amount: 216.05 }],
+      }));
+      commissionService.getCommissionDashboardData.mockResolvedValue(data);
+      asUser(aliceUser);
+      renderView();
+
+      expect(await screen.findByText("You head Operations, so you also see each person there.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("tab", { name: /People 2/ }));
+      expect(screen.getByText("₱432.10")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("tab", { name: /SORs/ }));
+      fireEvent.click(screen.getByText("SOR-001"));
+      const people = within(await screen.findByRole("list", { name: "People in Operations" }));
+      expect(people.getByText("Pat Packer")).toBeInTheDocument();
+      expect(people.getByText("₱216.05")).toBeInTheDocument();
     });
 
     it("offers the Computation tab to the full view only; everyone else tries the formula instead", async () => {

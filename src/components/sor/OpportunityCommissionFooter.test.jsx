@@ -92,7 +92,7 @@ describe("OpportunityCommissionFooter", () => {
     render(<OpportunityCommissionFooter opportunity={{ id: "opp-123" }} />, { wrapper: createWrapper() });
 
     expect(await screen.findByText("₱2,464.29")).toBeInTheDocument();
-    expect(screen.getByText("You see your own amounts only.")).toBeInTheDocument();
+    expect(screen.getByText("You see your own amounts and your department's total.")).toBeInTheDocument();
     // Commissionable Revenue and the Commission Pool are masked; the Sales share is its percentage.
     expect(screen.getAllByText("••••••")).toHaveLength(2);
     expect(screen.getByText("50% of the pool")).toBeInTheDocument();

@@ -15,13 +15,23 @@ import PageShell from "../../ui/PageShell";
 import { Tooltip } from "../../ui/Tooltip";
 import PersonPicker from "./PersonPicker";
 import ReleaseCard from "./ReleaseCard";
+import DepartmentTotals from "./DepartmentTotals";
 import TaskSummary from "./TaskSummary";
 import { Pager, Segmented } from "./parts";
 import { formatContractDate, paidIfRegular, partLabel } from "./commissionView";
 
 const PAGE_SIZE = 10;
 
-/** The person's Commission Shares per SOR, Realized or Projected. Only their amounts come back. */
+const DEPARTMENT_HINT = "The department's whole share of the pool, on the SORs listed here. Not what any one person gets.";
+
+/** The total of each department the person has a share in, over these SORs. */
+const departmentTotals = (rows) => {
+  const totals = new Map();
+  for (const d of rows.flatMap((row) => row.departments ?? [])) totals.set(d.name, (totals.get(d.name) ?? 0) + d.amount);
+  return [...totals].map(([name, amount]) => ({ name, amount }));
+};
+
+/** The person's Commission Shares per SOR, Realized or Projected: their amounts and their department's total. */
 function Shares({ data }) {
   const [scope, setScope] = useState("realized");
   const [page, setPage] = useState(0);
@@ -99,6 +109,7 @@ function Shares({ data }) {
             </TableBody>
           </Table>
           <Pager page={safePage} pageSize={PAGE_SIZE} total={rows.length} onPage={setPage} />
+          <DepartmentTotals departments={departmentTotals(rows)} title={data.isMine ? "Your department" : "Their department"} hint={DEPARTMENT_HINT} />
         </>
       )}
     </section>
@@ -134,6 +145,8 @@ export default function PersonPage({ employeeId = null, releaseId = null }) {
   const context = getPermissionContext(user);
   const name = data && !data.isMine ? data.employee?.name : null;
   const released = data?.releases.map((r) => r.id) ?? [];
+  // A head's people are on the Pool tab, so they get the way there.
+  const isHead = data?.isMine && [...data.realized, ...data.projected].some((row) => row.departments?.some((d) => d.isHead));
   // A linked release they have no amount on still opens, and says so.
   const cards = releaseId && !released.includes(releaseId) ? [releaseId, ...released] : released;
 
@@ -149,7 +162,7 @@ export default function PersonPage({ employeeId = null, releaseId = null }) {
               <Link to="/sors/commission/mine">My commission</Link>
             </Button>
           )}
-          {(data?.fullView || context.canSeeCommissionReleases || context.hasSalesFlow) && (
+          {(data?.fullView || isHead || context.canSeeCommissionReleases || context.hasSalesFlow) && (
             <Button asChild variant="outline" size="sm">
               <Link to="/sors/commission?tab=pool">All commissions</Link>
             </Button>

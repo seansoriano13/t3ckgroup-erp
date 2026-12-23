@@ -43,20 +43,23 @@ set search_path = public
 as $$
 #variable_conflict use_column
 begin
+  -- Someone who was deleted keeps their place in the split, and is then left out: their part stays with
+  -- the company and never goes to the other holders (#1902).
   return query
-  select h.position_id, h.employee_id,
-         coalesce(h.percent, 100.0 / count(*) over (partition by h.position_id))
-    from commission_position_holders h
-    join commission_positions p on p.id = h.position_id and not public._commission_is_fund(p.name)
-    join commission_departments d on d.id = p.department_id
-     and not coalesce(d.key = 'sales' or lower(d.name) = 'sales', false)
-    join employees e on e.id = h.employee_id and not coalesce(e.is_deleted, false)
-   where case
-           when exists (select 1 from commission_position_holders own
-                         where own.opportunity_id = p_opportunity_id and own.position_id = h.position_id)
-             then h.opportunity_id = p_opportunity_id
-           else h.opportunity_id is null and public._commission_holds_on(h.starts_on, h.ends_on, p_day)
-         end;
+  select s.position_id, s.employee_id, s.percent
+    from (select h.position_id, h.employee_id,
+                 coalesce(h.percent, 100.0 / count(*) over (partition by h.position_id)) as percent
+            from commission_position_holders h
+            join commission_positions p on p.id = h.position_id and not public._commission_is_fund(p.name)
+            join commission_departments d on d.id = p.department_id
+             and not coalesce(d.key = 'sales' or lower(d.name) = 'sales', false)
+           where case
+                   when exists (select 1 from commission_position_holders own
+                                 where own.opportunity_id = p_opportunity_id and own.position_id = h.position_id)
+                     then h.opportunity_id = p_opportunity_id
+                   else h.opportunity_id is null and public._commission_holds_on(h.starts_on, h.ends_on, p_day)
+                 end) s
+    join employees e on e.id = s.employee_id and not coalesce(e.is_deleted, false);
 end;
 $$;
 revoke all on function public._commission_sor_holders_on(uuid, date) from public, anon, authenticated;

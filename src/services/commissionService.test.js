@@ -237,7 +237,17 @@ describe("commissionService", () => {
       const positions = await commissionService.getPositions(sales.id)
 
       expect(positions).toEqual([
-        expect.objectContaining({ name: "Account Executive", allocationPercent: 100 }),
+        expect.objectContaining({ name: "Account Executive", allocationPercent: 100, isManager: false }),
+      ])
+    })
+
+    it("marks the manager position through the database, which logs it (#1903)", async () => {
+      const calls = stubCommissionRpc()
+      await commissionService.setManagerPosition("dept-1", "pos-1")
+      await commissionService.setManagerPosition("dept-1", null)
+      expect(calls.map((c) => [c.name, c.args])).toEqual([
+        ["commission_set_manager_position", { p_department_id: "dept-1", p_position_id: "pos-1" }],
+        ["commission_set_manager_position", { p_department_id: "dept-1", p_position_id: null }],
       ])
     })
 

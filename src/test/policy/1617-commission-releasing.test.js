@@ -243,8 +243,17 @@ describe("Received Confirmation", () => {
             before: (lineId) => done(call("checkByTwo", "commission_set_adjustment", { p_line_id: lineId, p_employee_id: ids.head, p_percent: 100, p_reason: "Penalty" })),
         })
         expect((await confirm("head", releaseId)).error?.code).toBe("42501")
-        expect((await card("head", releaseId)).error?.code).toBe("P0002")
+        // As the Sales Director they still open the card for their people (#1903), with nothing of their own.
+        expect((await card("head", releaseId)).data).toMatchObject({ lines: [], total: 0, state: null, canConfirm: false })
         expect(await person(releaseId, "head")).toBeUndefined()
+    })
+
+    it("has no card for someone who is no head and whose amount is taken off in full", async () => {
+        const { releaseId } = await released({
+            sors: 1,
+            before: (lineId) => done(call("checkByTwo", "commission_set_adjustment", { p_line_id: lineId, p_employee_id: ids.dealOwner, p_percent: 100, p_reason: "Penalty" })),
+        })
+        expect((await card("dealOwner", releaseId)).error?.code).toBe("P0002")
     })
 
     it("needs a note for Not received, then Finance answers and the person is asked again", async () => {

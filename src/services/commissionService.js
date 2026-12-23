@@ -216,7 +216,7 @@ async function saveDepartmentAllocations(departments, actorId) {
 async function getPositions(departmentId) {
   const { data, error } = await supabase
     .from("commission_positions")
-    .select("id, name, allocation_percent")
+    .select("id, name, allocation_percent, is_manager")
     .eq("department_id", departmentId)
     .order("name", { ascending: true });
   if (error) throw error;
@@ -225,6 +225,7 @@ async function getPositions(departmentId) {
     id: position.id,
     name: position.name,
     allocationPercent: Number(position.allocation_percent),
+    isManager: position.is_manager === true,
   }));
 }
 
@@ -274,6 +275,15 @@ async function savePositionAllocations(departmentId, positions, actorId) {
 }
 
 /**
+ * Marks one Commission Position as its department's manager position, whose holder is the head (#1903), or
+ * none with `positionId` null. The database takes it from a Super Admin only and records the change.
+ */
+async function setManagerPosition(departmentId, positionId) {
+  const { error } = await supabase.rpc("commission_set_manager_position", { p_department_id: departmentId, p_position_id: positionId });
+  if (error) throw error;
+}
+
+/**
  * Replaces the Commission Split percentages for one Project Type. Validates
  * the percentages sum to 100 before writing anything. Restricted to a Sales
  * Director (see isSalesDirector) or Super Admin.
@@ -300,7 +310,9 @@ async function saveSplitsForProjectType(projectType, splits, actorId) {
  * One SOR's commission, worked out by the database (ADR 0065): Commissionable
  * Revenue, the Pool, the Department split and the Sales role split, with only
  * the amounts the caller may see. `fullView` says which view came back; in the
- * normal view every other amount is an absent key.
+ * normal view every other amount is an absent key: a department has its `amount`
+ * only where the caller has a share in it, and `isHead` (with the `teamShares` of
+ * its other Position Holders) where they head it (#1903).
  */
 async function getCommissionBreakdownForOpportunity(opportunityId) {
   const { data, error } = await supabase.rpc("commission_sor_breakdown", { p_opportunity_id: opportunityId });
@@ -312,7 +324,8 @@ async function getCommissionBreakdownForOpportunity(opportunityId) {
 /**
  * The Commission Dashboard's figures, added up by the database for the caller
  * (ADR 0065). Without the full view the ledger holds only the SORs they have a
- * share on, and no total of anyone else's money.
+ * share on, and no money but their own, their department's total and, for a head,
+ * that of each person in it.
  */
 async function getCommissionDashboardData({
   scope = "REALIZED",
@@ -498,7 +511,10 @@ async function getTaskSummary(employeeId = null, period = null) {
   return data;
 }
 
-/** One person's lines and total on a Released release: the caller's own unless they have the full view. */
+/**
+ * One person's lines and total on a Released release: the caller's own unless they have the full view.
+ * `departments` has their department's total there, and its `people` where they head it (#1903).
+ */
 async function getReleaseCard(releaseId, employeeId = null) {
   const { data, error } = await supabase.rpc("commission_release_card", {
     p_release_id: releaseId,
@@ -576,6 +592,7 @@ export const commissionService = {
   saveDepartmentAllocations,
   getPositions,
   savePositionAllocations,
+  setManagerPosition,
   saveSplitsForProjectType,
   isSalesDirector,
   getPositionHolders,
