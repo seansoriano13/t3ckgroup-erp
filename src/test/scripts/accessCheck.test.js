@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest"
-import { callOnce, compareRuns, RIGHTS, policyExpression, summarize, targetRefusal } from "../../../scripts/lib/accessCheck.mjs"
+import { callOnce, compareRuns, fingerprint, RIGHTS, policyExpression, summarize, targetRefusal } from "../../../scripts/lib/accessCheck.mjs"
 import { OLD_SWITCHES, rightsOfOldRow } from "../../../scripts/lib/accessGroups.mjs"
 import { takeRun } from "../../../scripts/lib/accessRun.mjs"
 
@@ -111,5 +111,25 @@ describe("where a run may point", () => {
 
   it("takeRun refuses before it connects", async () => {
     await expect(takeRun({ target: "local", url: prodUrl })).rejects.toThrow("127.0.0.1")
+  })
+})
+
+describe("fingerprint", () => {
+  const code = (...people) => fingerprint(run(people))
+
+  it("is the same for the same rights, in any order and with or without the rights nobody holds", () => {
+    const switches = code(person("1", "Ana", { hr: "full", sales: "none" }), person("2", "Ben", { sales: "full" }))
+    const engine = code(person("2", "Ben", { sales: "full", new_right: "none" }), person("1", "Ana", { sales: "none", hr: "full" }))
+    expect(engine).toBe(switches)
+  })
+
+  it("moves with a right, a level or a person", () => {
+    const codes = [
+      code(person("1", "Ana", { hr: "full" })),
+      code(person("1", "Ana", { hr: "view" })),
+      code(person("1", "Ana", {})),
+      code(person("1", "Ana", { hr: "full" }), person("2", "Ben", {})),
+    ]
+    expect(new Set(codes).size).toBe(4)
   })
 })
