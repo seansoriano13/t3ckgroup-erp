@@ -6,7 +6,7 @@ import { supabase } from "@/lib/supabase";
 const AREA = "id, name, floor, weekdays, sort_order, active, retired_at, map_room, created_at";
 
 /** `employee id -> { id, name }` for the people named in rows. */
-async function people(ids) {
+export async function people(ids) {
   const wanted = [...new Set(ids.filter(Boolean))];
   if (!wanted.length) return new Map();
   const { data, error } = await supabase.from("employees").select("id, name").in("id", wanted);
@@ -14,7 +14,7 @@ async function people(ids) {
   return new Map(data.map((e) => [e.id, e]));
 }
 
-async function call(name, args) {
+export async function call(name, args) {
   const { data, error } = await supabase.rpc(name, args);
   if (error) throw new Error(error.message);
   return data;

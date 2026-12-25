@@ -12,6 +12,7 @@ import AreaList from "@/components/facilities/AreaList";
 import DayNav from "@/components/facilities/DayNav";
 import FacilitiesLayout from "@/components/facilities/FacilitiesLayout";
 import { useAreaDay, useAreas, useTick, useToday } from "@/components/facilities/useFacilities";
+import { useOpenReports, useReportTick } from "@/components/facilities/useFacilityReports";
 import { useAuth } from "@/context/AuthContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import { useRecordParam } from "@/hooks/useRecordParam";
@@ -42,16 +43,21 @@ export default function FacilitiesPage() {
   const areas = useAreas();
   const day = useAreaDay(date);
   const tick = useTick(user);
+  const reports = useOpenReports();
+  const tickOrClose = useReportTick(tick, date);
 
   const rows = new Map((day.data ?? []).map((r) => [r.area_id, r]));
+  // A report is open now, so a past day does not show it.
+  const reportOf = (area) => (past ? null : (reports.data?.find((r) => r.area_id === area.id) ?? null));
   const entryOf = (area) => {
     const row = rows.get(area.id) ?? null;
-    return { area, row, status: facilityStatus(area, row, null, date) };
+    const report = reportOf(area);
+    return { area, row, report, status: facilityStatus(area, row, report, date) };
   };
   const entries = (areas.data ?? []).filter((a) => areaOnDay(a, date, rows.get(a.id))).map(entryOf);
   const found = (areas.data ?? []).find((a) => String(a.id) === recordId);
-  const loading = areas.isLoading || day.isLoading;
-  const failed = areas.isError || day.isError;
+  const loading = areas.isLoading || day.isLoading || reports.isLoading;
+  const failed = areas.isError || day.isError || reports.isError;
 
   // A link to an area that is gone says so and clears the address.
   useEffect(() => {
@@ -76,14 +82,14 @@ export default function FacilitiesPage() {
   const actions = (area) => ({
     past,
     canTick: isFacilities && !past && area.active,
-    onTick: (a, on) => tick({ area: a, date, on }),
+    onTick: (a, on) => tickOrClose(a, on, rows.get(a.id), reportOf(a)),
   });
 
   const details = found && !loading && !failed && <AreaDetails {...entryOf(found)} {...actions(found)} />;
   const list = loading ? (
     <PageLoading label="areas" />
   ) : failed ? (
-    <QueryError title="Facilities could not be loaded." onRetry={() => { areas.refetch(); day.refetch(); }} />
+    <QueryError title="Facilities could not be loaded." onRetry={() => { areas.refetch(); day.refetch(); reports.refetch(); }} />
   ) : entries.length === 0 ? (
     <EmptyState icon={SprayCan} title="No areas" description={past ? "No areas were listed that day." : "Areas added in Settings show up here."} />
   ) : (

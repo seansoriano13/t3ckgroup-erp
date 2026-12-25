@@ -328,6 +328,10 @@ _Avoid_: Janitor, Cleaner, Utility
 Where an Area stands on one Manila day: Clean, Not yet, Needs cleaning, Skipped or Not due today. A new day starts with nothing done. On a past day "Not yet" reads "Not cleaned".
 _Avoid_: Done, Dirty, Pending
 
+**Report** (of an Area):
+An employee's word that an Area needs cleaning, with an optional note and photos. An Area has one open Report at most; whoever reports while it is open joins it. It stays until Facilities staff mark it clean or everyone on it takes it back.
+_Avoid_: Ticket, Complaint, Request
+
 ### Commission
 
 Terms introduced by the Commission Pool feature (issue #10 and its tickets #11–#17). Commission Department/Position/Split are a standalone vocabulary scoped to this feature — deliberately not linked to an employee's Department or Role fields, which stay freeform text used throughout the rest of the app.

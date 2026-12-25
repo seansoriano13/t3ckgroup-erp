@@ -3,13 +3,15 @@ import { Button } from "@/components/ui/button";
 import { APPROVE_CLASS } from "@/components/ui/approveClass";
 import { formatManilaTime } from "@/lib/manilaDate";
 import { cn } from "@/lib/utils";
+import { ReportLines, ReportPhotos } from "./AreaReport";
 import AreaStatus from "./AreaStatus";
 
 /** One area: tap the row for its history; Facilities staff tick on the right, where the thumb is. */
-export default function AreaRow({ area, row, status, past, canTick, selected, onOpen, onTick }) {
-  const done = row?.status === "clean";
+export default function AreaRow({ area, row, report, status, past, canTick, selected, onOpen, onTick }) {
+  // An open report beats the day's tick.
+  const done = row?.status === "clean" && !report;
   return (
-    <li className={cn("flex min-h-14 items-center gap-2", selected && "bg-muted/60")}>
+    <li className={cn("flex min-h-14 flex-wrap items-center gap-x-2", selected && "bg-muted/60")}>
       <Button
         type="button"
         variant="ghost"
@@ -20,12 +22,13 @@ export default function AreaRow({ area, row, status, past, canTick, selected, on
         <span className="w-full text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{area.name}</span>
         <span className="flex w-full flex-wrap items-center gap-x-2 gap-y-1">
           <AreaStatus status={status} past={past} />
-          {row && (
+          {row && !report && (
             <span className="text-xs font-normal text-muted-foreground [overflow-wrap:anywhere]">
               {row.person?.name ?? "Someone"} · {formatManilaTime(row.done_at)}
             </span>
           )}
         </span>
+        {report && <ReportLines report={report} inRow />}
       </Button>
       {canTick && (
         <Button
@@ -41,6 +44,7 @@ export default function AreaRow({ area, row, status, past, canTick, selected, on
           <Check className="size-6" />
         </Button>
       )}
+      {report && <ReportPhotos photos={report.people.flatMap((p) => p.photos)} className="w-full px-3 pb-2" />}
     </li>
   );
 }
