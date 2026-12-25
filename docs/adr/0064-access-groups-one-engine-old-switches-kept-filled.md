@@ -67,8 +67,9 @@ person can open.
 
 Release 1.101.0 brings the engine and was cut before these two migrations.
 
-1. The release after it brings the app of #1853 and `20270130100000`. **Leave `20270130110000` out of
-   that release**: a copy of the app opened before it still reads the columns. The app needs
+1. The release after it brings the app of #1853 and `20270130100000`. **`20270130110000` stays
+   out of that release**: a copy of the app opened before it still reads the columns. It is held back by
+   `supabase/held-from-prod.list`. The app needs
    `full_access`, so run the migrations before the new app goes live, not after.
 2. `20270130110000` goes in a later release, once everyone has reloaded. After it, the app cannot be put
    back to a version from before #1853.

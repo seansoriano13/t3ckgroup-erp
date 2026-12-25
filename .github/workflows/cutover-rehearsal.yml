@@ -1,12 +1,13 @@
 name: Release rehearsal
 
 # Rehearses a release on a throwaway copy of production, on the runner: push the release branch as
-# `rehearsal/<name>`. Production is only read (pg_dump). The repo is public, so its logs are too:
+# `rehearsal/<name>`, or run it by hand on that branch. Production is only read (pg_dump). The repo is public, so its logs are too:
 # nothing here may print a row, a name or an address. Everything goes to files on the runner; only
 # counts, table names and SQLSTATEs are printed, and there are no artifacts.
 on:
   push:
     branches: ["rehearsal/**"]
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -41,6 +42,7 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/pending"
           git diff --name-only --diff-filter=A origin/main HEAD -- supabase/migrations | xargs -I{} mv {} "$RUNNER_TEMP/pending/"
+          node scripts/ci/hold-migrations.mjs "$RUNNER_TEMP/held" "$RUNNER_TEMP/pending" supabase/migrations
           ls "$RUNNER_TEMP/pending" | wc -l
       - name: Start the local Supabase stack
         run: supabase start > "$RUNNER_TEMP/start.log" 2>&1 || { echo "stack did not start"; exit 1; }
