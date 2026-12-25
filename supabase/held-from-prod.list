@@ -1,6 +1,3 @@
 # Migrations that must not run on production yet. The production migration step leaves these files
 # out, whatever branch it runs from, so staging can be merged into main with the files still in it.
 # One file name per line. To let one run, delete its line. See docs/migrations.md.
-
-# Drops the old access switches. An app window opened before 1.106.0 still reads them.
-20270130110000_1853_remove_switches.sql

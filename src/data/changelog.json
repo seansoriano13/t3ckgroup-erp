@@ -14,6 +14,16 @@
         "link": "/facilities"
     },
     {
+        "date": "2026-12-26",
+        "time": "05:42",
+        "title": "Grading a task on an SOR you can't open",
+        "version": "1.110.1",
+        "changes": [
+            "Heads: when you grade or return a task on an SOR you can't open, the ERP now says it is saved and takes it off your list. In 1.110.0 it was saved, but the screen showed an error.",
+            "When you grade several of these tasks at once, the people who logged them are told."
+        ]
+    },
+    {
         "date": "2026-12-25",
         "time": "14:51",
         "title": "Heads see every task that waits for their grade",
