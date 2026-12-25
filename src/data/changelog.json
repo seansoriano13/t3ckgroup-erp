@@ -1,5 +1,47 @@
 [
     {
+        "date": "2026-12-26",
+        "time": "05:42",
+        "title": "Grading a task on an SOR you can't open",
+        "version": "1.110.1",
+        "changes": [
+            "Heads: when you grade or return a task on an SOR you can't open, the ERP now says it is saved and takes it off your list. In 1.110.0 it was saved, but the screen showed an error.",
+            "When you grade several of these tasks at once, the people who logged them are told."
+        ]
+    },
+    {
+        "date": "2026-12-25",
+        "time": "14:51",
+        "title": "Heads see every task that waits for their grade",
+        "version": "1.110.0",
+        "changes": [
+            "Heads: Task Approvals, the Dashboard and the menu count now include tasks on SORs you can't open, when they wait for your grade. Before, only All approvals listed them, so the numbers disagreed and you graded them without reading them.",
+            "You can read such a task while it waits for your grade. The SOR itself stays closed to you."
+        ]
+    },
+    {
+        "date": "2026-12-25",
+        "time": "14:30",
+        "title": "Company holidays",
+        "version": "1.109.0",
+        "changes": [
+            "HR can keep the company's holidays in Settings > HR & Schedule > Holidays. The 2027 holidays from HR's memo are already there.",
+            "Leave filed over several days now skips the days the whole office is closed, and says which holiday it skipped.",
+            "Holidays show on the Calendar for everyone."
+        ]
+    },
+    {
+        "date": "2026-12-25",
+        "time": "13:45",
+        "title": "The ERP opens faster, and the SOR list stays quick",
+        "version": "1.108.0",
+        "changes": [
+            "The ERP now downloads less when it first opens, so it starts faster, most of all on a slow connection.",
+            "Windows such as Chat, Log Task and task details now load the first time you open one. You may see the thin loading bar at the top for a moment the first time.",
+            "When someone else changes an SOR, your SOR list now updates just that SOR instead of downloading every SOR again."
+        ]
+    },
+    {
         "date": "2026-12-25",
         "time": "13:22",
         "title": "Supplier Accreditation, your own commission page and Access Groups",

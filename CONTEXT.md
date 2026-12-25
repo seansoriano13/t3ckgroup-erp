@@ -224,6 +224,10 @@ _Avoid_: Employee code, Employee ID
 Any time an employee is away from work that HR keeps a record of: SIL, LWOP, an Offset, or undertime. Overtime is not Time Off; the HR area covers both under the name "Time Off & Overtime".
 _Avoid_: Leaves (as the name for all of them)
 
+**Company holiday**:
+A day on HR's holiday list (Settings > HR & Schedule > Holidays), taken from HR's yearly holiday memo. A Regular holiday is a paid day off; a Special non-working day closes the office, no work no pay; a Special working day is a normal work day that is still marked. A leave filed over several days skips the days the whole office is closed. A regional holiday names its place and is shown on the Calendar, but not skipped, because the app does not know who works where.
+_Avoid_: Day off (for a holiday), Non-working day (for a holiday)
+
 **Offset**:
 Time off an employee pays for with their Offset Credits. Not a leave: it spends overtime already worked, not a leave entitlement, though it is filed on the same paper form as a leave (TG-11).
 _Avoid_: Offset Leave, Leave credit, OT slip

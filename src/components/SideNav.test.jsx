@@ -1,5 +1,5 @@
 ﻿import { describe, it, expect, vi, beforeEach } from "vitest";
-import { screen, fireEvent, within } from "@testing-library/react";
+import { screen, fireEvent, within, act } from "@testing-library/react";
 import { MemoryRouter, useLocation } from "react-router";
 import SideNav from "./SideNav";
 import { renderWithProviders } from "../test/support";
@@ -8,7 +8,21 @@ import * as useNavBadgesModule from "../hooks/useNavBadges";
 
 // Mock child modals and drawers that aren't part of navigation DOM
 vi.mock("./NotificationDrawer", () => ({ default: () => null }));
-vi.mock("./ComprehensiveChatModal", () => ({ default: () => null }));
+const chatMock = vi.hoisted(() => ({ requests: [] }));
+vi.mock("./ComprehensiveChatModal", async () => {
+  const { useEffect } = await import("react");
+  return {
+    // Records the open requests it hears once its code is here, like the real window.
+    default: function ChatModalStub() {
+      useEffect(() => {
+        const onRequest = (event) => chatMock.requests.push(event.detail);
+        window.addEventListener("OPEN_CHAT_MODAL", onRequest);
+        return () => window.removeEventListener("OPEN_CHAT_MODAL", onRequest);
+      }, []);
+      return <div data-testid="chat-window" />;
+    },
+  };
+});
 vi.mock("./GlobalDetailManager", () => ({ default: () => null }));
 vi.mock("./BroadcastModal", () => ({ default: () => null }));
 vi.mock("./LogTaskModal", () => ({ default: ({ isOpen }) => (isOpen ? <div data-testid="log-task-window" /> : null) }));
@@ -238,7 +252,7 @@ describe("SideNav Component", () => {
     expect(logout).toHaveBeenCalledTimes(1);
   });
 
-  it("phone top bar: shows the section name and opens a quick action window", () => {
+  it("phone top bar: shows the section name and opens a quick action window", async () => {
     window.matchMedia = vi.fn().mockImplementation((query) => ({
       matches: query.includes("max-width"),
       media: query,
@@ -262,7 +276,8 @@ describe("SideNav Component", () => {
     fireEvent.click(screen.getByRole("button", { name: "Create new" }));
     fireEvent.click(screen.getAllByRole("button", { name: /Log Task/ }).at(-1));
 
-    expect(screen.getByTestId("log-task-window")).toBeInTheDocument();
+    // The window's code loads on first open; it then opens.
+    expect(await screen.findByTestId("log-task-window")).toBeInTheDocument();
   });
 
   // The bug report used to sit only inside the closed menu drawer on phones,
@@ -340,4 +355,44 @@ describe("SideNav Component", () => {
       </MemoryRouter>
     );
     expect(screen.getByTestId("mobile-top-bar")).toHaveTextContent("HR Management");
-  });});
+  });  // The windows' code is not in the first download: nothing mounts until asked for.
+  describe("windows loaded on demand", () => {
+    beforeEach(() => {
+      window.matchMedia = (query) => ({ matches: false, media: query, addEventListener() {}, removeEventListener() {} });
+    });
+
+    it("mounts no chat window until one is asked for", () => {
+      renderSideNav({ id: "u-chat", name: "Chat Tester" });
+      expect(screen.queryByTestId("chat-window")).not.toBeInTheDocument();
+    });
+
+    it("loads the chat window when the address names a chat", async () => {
+      vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user: { id: "u-chat", name: "Chat Tester" }, isAuthLoading: false });
+      renderWithProviders(
+        <MemoryRouter initialEntries={["/tasks?chat=task:42"]}>
+          <SideNav />
+        </MemoryRouter>
+      );
+      expect(await screen.findByTestId("chat-window")).toBeInTheDocument();
+    });
+
+    it("loads the chat window on an open request and passes that first request on", async () => {
+      chatMock.requests.length = 0;
+      renderSideNav({ id: "u-chat", name: "Chat Tester" });
+      const detail = { entityId: "t-1", entityType: "TASK", entityTitle: "Fix the gate" };
+      act(() => {
+        window.dispatchEvent(new CustomEvent("OPEN_CHAT_MODAL", { detail }));
+      });
+      expect(await screen.findByTestId("chat-window")).toBeInTheDocument();
+      await vi.waitFor(() => expect(chatMock.requests).toEqual([detail]));
+    });
+
+    it("shows the Role Switcher only to role simulators", async () => {
+      const { unmount } = renderSideNav({ id: "u-plain", name: "Plain" });
+      expect(screen.queryByTestId("role-switcher")).not.toBeInTheDocument();
+      unmount();
+      renderSideNav({ id: "u-sim", name: "Sim", isRoleSimulator: true });
+      expect(await screen.findByTestId("role-switcher")).toBeInTheDocument();
+    });
+  });
+});

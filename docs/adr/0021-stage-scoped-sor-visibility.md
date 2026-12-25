@@ -303,3 +303,16 @@ in it, each to their own level (ADR 0065). "Commission stays Deal Team only" no 
 Access itself does not change: Stages, chat, files, products, costs and Expected Value stay refused by the database.
 Opening the SOR to everyone and hiding the rest on screen was rejected for the reason given above. Leads and open
 bids stay out of the list, so a bid does not leak.
+
+### 2026-12-25 — a head reads an SOR task that waits for their grade
+
+Decided by the owner. The approval engine asks the author's department head to grade a task that names no head,
+also when the task is on an SOR that head has no part in. The head could grade it from All approvals but not read it,
+and Task Approvals and the Dashboard, which read the tasks themselves, left it out of their counts.
+
+**A head may read such a task while it waits for their grade** (`sor_task_ids_waiting_for_my_grade`, which asks the
+engine's own rule). Once it is graded or returned, it closes again.
+
+What does not change: the SOR stays closed to that head, with its Stages, files, products and figures. A head who is
+not asked for the grade sees nothing new. Taking these tasks off the head's list instead was rejected: only a Super
+Admin could then have graded them.

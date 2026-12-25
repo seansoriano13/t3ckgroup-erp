@@ -1,11 +1,16 @@
-import { CalendarCheck, Flag, ListChecks, CalendarClock, CalendarDays, CalendarOff, ClipboardList, Hourglass, PartyPopper, Timer, Users, Wrench } from 'lucide-react';
+import { CalendarCheck, Flag, CalendarClock, CalendarDays, CalendarOff, Hourglass, Landmark, Timer, Users } from 'lucide-react';
 import MeetingDetail, { MeetingDetailActions } from './MeetingDetail.jsx';
 import SorDateDetail from './SorDateDetail.jsx';
 import DueDateDetail from './DueDateDetail.jsx';
+import HolidayDetail from './HolidayDetail.jsx';
 import { DUE_KIND, dueLineText, isFinishedDue, taskStatusLabel } from './dueDate.js';
 import { formatEntryTime } from './entryFormat.js';
 import { shortName } from './entrySpan.js';
-import { ACTIVITY_COLORS } from '@/constants/activityColors';
+import { ACTIVITY_TYPES } from './activityTypes.js';
+
+// The Activity types live in their own file, so code that only needs their names and colours
+// (useActivitySettings, read by the side menu) does not pull in the whole Calendar.
+export { ACTIVITY_TYPES, applyActivityTypeStyles } from './activityTypes.js';
 
 /**
  * The Calendar's entry-kind registry (ADR 0037). One entry per `kind` the
@@ -37,6 +42,8 @@ export const LAYERS = [
   { key: 'sorDates', label: 'SOR dates', icon: CalendarCheck },
   // `calendarPageOnly`: a filtered view (HR's Time Off & Overtime tab, My Requests) has no trace of this layer.
   { key: 'dueDates', label: 'Due Dates', icon: Flag, calendarPageOnly: true },
+  // Company holidays from Settings > HR & Schedule. Shown in the Time Off views too: they explain a gap.
+  { key: 'holidays', label: 'Holidays', icon: Landmark },
 ];
 
 /** The layers a view offers: a filtered view (one with a preset) leaves out the Calendar page's own. */
@@ -45,10 +52,10 @@ export const layersFor = (presetLayers) => (presetLayers ? LAYERS.filter((layer)
 /** The name people read for a layer: the `meetings` layer holds Activities. */
 export const layerLabel = (layer) => (layer.key === 'meetings' ? 'Activities' : layer.label);
 
-export const DEFAULT_LAYERS = { meetings: true, timeOff: true, overtime: true, sorDates: true, dueDates: true };
+export const DEFAULT_LAYERS = { meetings: true, timeOff: true, overtime: true, sorDates: true, dueDates: true, holidays: true };
 
 /** The preset for the filtered views (HR's Time Off & Overtime tab, My Requests): no Meetings. */
-export const TIME_OFF_OVERTIME_LAYERS = { meetings: false, timeOff: true, overtime: true, sorDates: false, dueDates: false };
+export const TIME_OFF_OVERTIME_LAYERS = { meetings: false, timeOff: true, overtime: true, sorDates: false, dueDates: false, holidays: true };
 
 const shared = {
   lineText: (e) => `${shortName(e.employee?.name)} · ${kindOf(e.kind)?.label ?? ''}`,
@@ -146,34 +153,22 @@ export const ENTRY_KINDS = {
     when: taskStatusLabel,
     people: (e) => e.details?.members ?? [],
   },
+  // A company holiday (company_holidays): one all-day entry for everyone.
+  HOLIDAY: {
+    ...shared,
+    layer: 'holidays',
+    label: 'Holiday',
+    icon: Landmark,
+    chip: 'bg-red-2 text-red-11 border-red-6',
+    dot: 'bg-red-9',
+    bar: 'bg-red-5',
+    Detail: HolidayDetail,
+    lineText: (e) => e.title,
+    hover: (e) => `${e.title} · Holiday`,
+    when: () => 'All day',
+    people: () => null,
+  },
 };
-
-/**
- * The four Activity types, each in its own colour. All four ride on kind
- * MEETING; the type is `details.activity_type`. Meeting keeps the original teal.
- *   text     the text colour alone (for buttons that draw their own fill)
- *   soft     the soft fill for a small time button
- *   pending  the dashed-border colour for a pending one
- */
-export const ACTIVITY_TYPES = {
-  MEETING: { icon: Users, ...ACTIVITY_COLORS.teal, label: 'Meeting' },
-  ADMIN_TASK: { icon: ClipboardList, ...ACTIVITY_COLORS.indigo, label: 'Admin Task' },
-  OPERATIONS_TASK: { icon: Wrench, ...ACTIVITY_COLORS.orange, label: 'Operations Task' },
-  EVENT: { icon: PartyPopper, ...ACTIVITY_COLORS.plum, label: 'Event' },
-  GROUP_TASK: { icon: ListChecks, ...ACTIVITY_COLORS.blue, label: 'Group Task' },
-};
-
-/**
- * Lays the names and colours HR set in Settings > Activities (#1064) over the four types, in place, so every
- * chip, dot, bar, filter and key that reads ACTIVITY_TYPES follows. `types` is settings.types.
- */
-export function applyActivityTypeStyles(types) {
-  for (const key of Object.keys(ACTIVITY_TYPES)) {
-    const t = types?.[key];
-    if (!t) continue;
-    ACTIVITY_TYPES[key] = { ...ACTIVITY_TYPES[key], ...(ACTIVITY_COLORS[t.color] ?? ACTIVITY_COLORS.teal), label: t.name };
-  }
-}
 
 /** The Activity type of an entry; entries without one are Meetings. */
 export function activityTypeOf(entry) {
