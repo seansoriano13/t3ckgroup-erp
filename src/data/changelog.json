@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-25",
+        "time": "14:30",
+        "title": "Company holidays",
+        "version": "1.109.0",
+        "changes": [
+            "HR can keep the company's holidays in Settings > HR & Schedule > Holidays. The 2027 holidays from HR's memo are already there.",
+            "Leave filed over several days now skips the days the whole office is closed, and says which holiday it skipped.",
+            "Holidays show on the Calendar for everyone."
+        ]
+    },
+    {
+        "date": "2026-12-25",
         "time": "13:45",
         "title": "The ERP opens faster, and the SOR list stays quick",
         "version": "1.108.0",
