@@ -45,4 +45,11 @@ export function stubFacilitiesRpc({ actorId }) {
     p_ids.forEach((id, i) => updateRow("facility_areas", area(id), { sort_order: i + 1 }))
     return null
   })
+  stubRpc("facility_map_save", ({ p_floor, p_layout }) => {
+    const row = rows("facility_maps").find((m) => m.floor === p_floor)
+    if (row) row.layout = p_layout
+    else insertRow("facility_maps", { floor: p_floor, layout: p_layout, updated_by: actorId })
+    event("map_saved", { detail: { floor: p_floor } })
+    return null
+  })
 }

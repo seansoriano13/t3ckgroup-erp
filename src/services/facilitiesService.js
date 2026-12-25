@@ -52,6 +52,14 @@ export const facilitiesService = {
     return (data ?? []).map((r) => ({ ...r, actor: names.get(r.actor_id) ?? null }));
   },
 
+  /** The office map (#1816): `{ floor, layout }` for each floor that has one, lowest first. */
+  async listMaps() {
+    const { data, error } = await supabase.from("facility_maps").select("floor, layout").order("floor");
+    if (error) throw error;
+    return data ?? [];
+  },
+  saveMap: (floor, layout) => call("facility_map_save", { p_floor: floor, p_layout: layout }),
+
   tick: (areaId, date) => call("facilities_tick", { p_area: areaId, p_date: date }),
   untick: (areaId, date) => call("facilities_untick", { p_area: areaId, p_date: date }),
 

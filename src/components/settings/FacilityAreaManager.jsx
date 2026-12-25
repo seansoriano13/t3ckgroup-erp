@@ -18,11 +18,39 @@ const SCHEDULES = [
   { value: "chosen", label: "Chosen weekdays" },
 ];
 
+/** The rooms drawn on the area's floor; one another area holds is shown but not for picking. */
+function RoomSelect({ area, areas, maps, disabled, onChange }) {
+  const rooms = maps.find((m) => m.floor === area.floor)?.layout.rooms;
+  if (!rooms || !area.active) return null;
+  const holderOf = (key) => areas.find((a) => a.id !== area.id && a.active && a.floor === area.floor && a.map_room === key);
+  const options = [
+    { value: "", label: "Not on the map" },
+    ...rooms.map((room) => {
+      const holder = holderOf(room.key);
+      return { value: room.key, label: holder ? `${room.name} (${holder.name})` : room.name, disabled: !!holder };
+    }),
+  ];
+  return (
+    <SelectField
+      size="sm"
+      aria-label={`Room on the map of ${area.name}`}
+      className="w-56 max-w-full"
+      options={options}
+      value={rooms.some((r) => r.key === area.map_room) ? area.map_room : ""}
+      disabled={disabled}
+      onChange={(value) => onChange(value || null)}
+    />
+  );
+}
+
 /** Settings > Facilities (#1854): add, rename, reorder, retire and restore areas, and set each one's floor and schedule. */
 export default function FacilityAreaManager() {
   const queryClient = useQueryClient();
   const [newName, setNewName] = useState("");
   const { data: areas = [], isLoading } = useQuery({ queryKey: ["facilities", "areas"], queryFn: facilitiesService.listAreas });
+
+  // The drawn floors (#1816), for each area's "Room on the map".
+  const { data: maps = [] } = useQuery({ queryKey: ["facilities", "maps"], queryFn: facilitiesService.listMaps });
 
   const change = useMutation({
     mutationFn: (run) => run(),
@@ -66,7 +94,8 @@ export default function FacilityAreaManager() {
       input.value = area.floor ?? "";
       return;
     }
-    if (floor !== area.floor) save(area, { floor });
+    // A room belongs to a floor, so a new floor leaves it.
+    if (floor !== area.floor) save(area, { floor, map_room: null });
   };
 
   const setDay = (area, day, on) => {
@@ -146,6 +175,13 @@ export default function FacilityAreaManager() {
                       disabled={change.isPending}
                       // Chosen weekdays starts at Monday to Friday, to be adjusted.
                       onChange={(value) => save(area, { weekdays: value === "every" ? null : [1, 2, 3, 4, 5] })}
+                    />
+                    <RoomSelect
+                      area={area}
+                      areas={areas}
+                      maps={maps}
+                      disabled={change.isPending}
+                      onChange={(map_room) => save(area, { map_room })}
                     />
                   </div>
                   {area.weekdays && (

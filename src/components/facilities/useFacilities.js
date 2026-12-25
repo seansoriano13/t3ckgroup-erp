@@ -30,6 +30,10 @@ export function useAreaDay(date) {
   return useQuery({ queryKey: ["facilities", "day", date], queryFn: () => facilitiesService.listDay(date), ...FRESH });
 }
 
+export function useMaps() {
+  return useQuery({ queryKey: ["facilities", "maps"], queryFn: facilitiesService.listMaps, ...FRESH });
+}
+
 export function useAreaHistory(areaId) {
   return useQuery({ queryKey: ["facilities", "history", areaId], queryFn: () => facilitiesService.listHistory(areaId), ...FRESH });
 }
