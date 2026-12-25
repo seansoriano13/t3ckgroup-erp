@@ -23,6 +23,7 @@ import MealBreakConfig from "../../components/hr/MealBreakConfig";
 import VenueManager from "../../components/settings/VenueManager";
 import ActivitySettings from "../../components/settings/ActivitySettings";
 import DayShiftConfig from "../../components/settings/DayShiftConfig";
+import HolidaySettings from "../../components/settings/HolidaySettings";
 import LeadSourceManager from "../../components/settings/LeadSourceManager";
 import EmployeeGroupManager from "../../components/settings/EmployeeGroupManager";
 import BetaTagSettings from "../../components/settings/BetaTagSettings";
@@ -208,6 +209,7 @@ function HrPanel() {
       <LeaveCategoriesConfig />
       <MealBreakConfig />
       {isSuperAdmin && <DayShiftConfig />}
+      <HolidaySettings />
     </>
   );
 }
