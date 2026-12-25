@@ -29,8 +29,8 @@ back. Everybody ended up in a group.
       production step would also run the migration above.
 - [ ] Rehearse again if anything else was merged into `staging` since. It only reads production.
       `gh workflow run cutover-rehearsal.yml --ref staging`
-- [ ] Add the repository secret `PROD_SUPABASE_SERVICE_ROLE_KEY`. The yearly record's PDF job runs every
-      hour once the app is on `main`, and cannot work without it. Nothing else needs it, so it can come later.
+- [x] The repository secret `PROD_SUPABASE_SERVICE_ROLE_KEY`, for the yearly record's PDFs, is set: the nightly
+      recovery copy already uses it (seen 2026-12-25).
 - [ ] Send the department heads the note about commission Sales totals.
 - [ ] Nothing half-finished is on `staging`. #1914 (commission policy) is not part of this release; leave it
       open until after.
@@ -39,8 +39,8 @@ back. Everybody ended up in a group.
 
 1. **Write down the live build.** Vercel > Production > the current deployment (`7329df6`, 1.88.3). It is what
    you switch back to if the app misbehaves.
-2. **Back up production.** Push a branch named `backup/release-1.107.0`. Download the file from the run right
-   away: GitHub deletes it after 1 day.
+2. **Back up production.** Wait for it to end green; its log says `PASS: today's database copy is in storage`.
+   `gh workflow run daily-backup.yml --ref main`
 3. **Start the access comparison.** Wait until its log says `Run the production migration step now`, then leave
    it running. It only reads, and prints counts, never names.
    `gh workflow run access-compare.yml --ref staging -f target=prod`
