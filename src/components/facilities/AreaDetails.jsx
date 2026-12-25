@@ -49,7 +49,6 @@ export default function AreaDetails({ area, row, report, status, past, canTick, 
           </p>
         )}
       </div>
-      <AreaReport key={area.id} area={area} report={report} past={past} canTick={canTick} />
       {canTick && !report && (
         <div className="space-y-2">
           <Button
@@ -65,6 +64,7 @@ export default function AreaDetails({ area, row, report, status, past, canTick, 
           )}
         </div>
       )}
+      <AreaReport key={area.id} area={area} report={report} past={past} canTick={canTick} />
       <div className="space-y-1">
         <h3 className="text-sm font-semibold text-foreground">History</h3>
         <AreaHistory areaId={area.id} />
