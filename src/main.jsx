@@ -17,12 +17,16 @@ import { Button } from "./components/ui/button"
 import { TooltipProvider } from "./components/ui/Tooltip"
 import { initErrorTracking, reportRenderError } from "./lib/errorTracking"
 import { layerZ } from "./lib/layers"
+import { isOnlyBackgroundLoading } from "./lib/lazyWindow"
 
 initErrorTracking()
 
 // Auto-reload when dynamic chunk imports fail due to new deployments
 // At most once a minute, so a file that is really gone cannot loop forever.
 window.addEventListener("vite:preloadError", () => {
+  // A quiet background fetch of window code (lib/lazyWindow) failed: nobody
+  // clicked anything, so the page stays. The window loads again when opened.
+  if (isOnlyBackgroundLoading()) return
   try {
     const key = "preloadErrorReloadAt"
     const last = Number(window.sessionStorage.getItem(key) || 0)
