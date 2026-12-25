@@ -26,14 +26,22 @@ function split(results) {
   return { done, failed };
 }
 
-/** One notice per person for a batch: "3 task(s) ...: a, b, c…". Never stops the answer. */
-async function noticePerEmployee(taskIds, { senderId, type, title, message }) {
-  if (!taskIds.length) return;
+/**
+ * Who logged each task and what it says, read before the answer: a head can no longer read a task on an SOR they
+ * cannot open once it is answered (ADR 0021), so a read afterwards finds nobody to tell. Never stops the answer.
+ */
+const tasksToTellAbout = (ids) =>
   // A chunk of ids at a time: a bulk answer of a few hundred tasks in one address
   // passes its length limit, and the read failed with no notice sent at all.
-  const data = await fetchAllRowsIn(taskIds, (chunk) =>
+  fetchAllRowsIn(ids, (chunk) =>
     supabase.from("tasks").select("id, logged_by, task_description").in("id", chunk).order("id"),
   ).catch(() => []);
+
+/** One notice per person for the tasks of a batch that saved: "3 task(s) ...: a, b, c…". Never stops the answer. */
+async function noticePerEmployee(tasks, done, { senderId, type, title, message }) {
+  const saved = new Set(done);
+  const data = tasks.filter((t) => saved.has(t.id));
+  if (!data.length) return;
   const byEmployee = {};
   for (const t of data) (byEmployee[t.logged_by] ||= []).push(short(t));
   await Promise.allSettled(
@@ -75,6 +83,7 @@ export const taskApprovalEngine = {
   /** The head's grade for several tasks. */
   async gradeMany(ids, { grade, remarks, adminId, adminName }) {
     const items = ids.map((record) => ({ record, step: "grade", answer: "approved", reason: remarks || null, detail: { grade } }));
+    const tasks = await tasksToTellAbout(ids);
     const { done, failed } = split(await approvalService.answerMany("task", items));
     throwIfNoneSaved(done, failed);
     if (done.length) {
@@ -87,7 +96,7 @@ export const taskApprovalEngine = {
           excludeSuperAdmin: true,
         })
         .catch(console.error);
-      await noticePerEmployee(done, {
+      await noticePerEmployee(tasks, done, {
         senderId: adminId,
         type: "TASK_GRADED",
         title: "Tasks Approved",
@@ -100,9 +109,10 @@ export const taskApprovalEngine = {
   /** The head's return of several tasks, with one reason. */
   async returnMany(ids, { remarks, adminId }) {
     const items = ids.map((record) => ({ record, step: "grade", answer: "returned", reason: remarks, detail: {} }));
+    const tasks = await tasksToTellAbout(ids);
     const { done, failed } = split(await approvalService.answerMany("task", items));
     throwIfNoneSaved(done, failed);
-    await noticePerEmployee(done, {
+    await noticePerEmployee(tasks, done, {
       senderId: adminId,
       type: "TASK_REJECTED",
       title: "Tasks Rejected",

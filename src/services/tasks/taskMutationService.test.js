@@ -1,6 +1,7 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 import { taskMutationService } from "./taskMutationService"
 import { taskQueryService } from "./taskQueryService"
+import { approvalService } from "@/services/approvalService"
 import { supabase } from "@/lib/supabase"
 import { db } from "@/test/db/store"
 import { waitForNetworkIdle } from "@/test/network"
@@ -222,6 +223,66 @@ describe("taskMutationService", () => {
         taskMutationService.updateTask(task.id, { status: "COMPLETED", editedBy: employee.id }),
       ).rejects.toThrow(/status=COMPLETE requires evaluatedBy/)
     })
+  })
+
+  // ADR 0021: a head reads a task on an SOR they cannot open only while it waits for their grade.
+  describe("a task the head can no longer read once they answer", () => {
+    afterEach(() => vi.restoreAllMocks())
+
+    /** The engine answers, and the read rule then hides the tasks from the head. */
+    const hiddenAfter = (method) => {
+      const real = approvalService[method].bind(approvalService)
+      vi.spyOn(approvalService, method).mockImplementation(async (...args) => {
+        const saved = await real(...args)
+        db.internal.rowsOf("tasks").length = 0
+        return saved
+      })
+    }
+    const submitted = async () => {
+      const task = await createTask()
+      await taskMutationService.updateTask(task.id, { status: "AWAITING APPROVAL", editedBy: employee.id })
+      return task
+    }
+    const noticesTo = async (id, type) => {
+      await waitForNetworkIdle()
+      return db.rows("notifications").filter((n) => n.recipient_id === id && n.type === type)
+    }
+
+    it.each([
+      ["approves", { status: "COMPLETED", grade: 4 }],
+      ["returns", { status: "NOT APPROVED", grade: 0, remarks: "Needs the serial number" }],
+    ])("%s it without an error", async (_what, answer) => {
+      const task = await submitted()
+      hiddenAfter("answer")
+
+      await expect(
+        taskMutationService.updateTask(task.id, { id: task.id, ...answer, evaluatedBy: head.id, editedBy: head.id, hrVerified: false, hrRemarks: "" }),
+      ).resolves.toBeNull()
+    })
+
+    it("says so when an edit sent with the answer could not be saved", async () => {
+      const task = await submitted()
+      hiddenAfter("answer")
+
+      await expect(
+        taskMutationService.updateTask(task.id, { status: "COMPLETED", grade: 4, evaluatedBy: head.id, editedBy: head.id, taskDescription: "Another text" }),
+      ).rejects.toThrow(/Your answer is saved, but/)
+    })
+
+    it("still tells the employee after a bulk grade", async () => {
+      const task = await submitted()
+      hiddenAfter("answerMany")
+
+      await taskMutationService.bulkApproveTasks([task.id], head.id, 4)
+
+      expect(await noticesTo(employee.id, "TASK_GRADED")).toHaveLength(1)
+    })
+  })
+
+  it("says a task is gone, in plain words, when it cannot be read", async () => {
+    await expect(
+      taskMutationService.updateTask("00000000-0000-4000-8000-00000000dead", { priority: "HIGH", editedBy: employee.id }),
+    ).rejects.toThrow(/no longer exists/)
   })
 
   describe("head rejection", () => {
