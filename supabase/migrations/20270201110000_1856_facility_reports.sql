@@ -141,7 +141,7 @@ begin
     returning employee_id
   )
   insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
-  select t.employee_id, p_closer, 'FACILITY_REPORT_DONE', 'Cleaned', a.name || ' has been cleaned.', p_area::text
+  select t.employee_id, p_closer, 'FACILITY_REPORT_DONE', 'Cleaned', a.name || ': your report is done.', p_area::text
     from told t
     join public.employees e on e.id = t.employee_id and e.is_deleted is not true
     join public.facility_areas a on a.id = p_area;
