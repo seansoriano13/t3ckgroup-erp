@@ -112,11 +112,16 @@ describe("saving and sending papers", () => {
         const other = await invite()
         const bank = { bank_name: "Fixture Bank", account_name: "Harbor Trading" }
         await anon().rpc("accreditation_supplier_save", { p_token: token, p_details: { ...bank, account_number: "0012-3456-7890" } })
+        const withoutIdsAndTimes = (view) =>
+            JSON.stringify(view)
+                .replace(/[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}/gi, "<id>")
+                .replace(/\d{4}-\d{2}-\d{2}T[\d:.+Z-]+/g, "<time>")
         const check = async (status) => {
             const view = await openAsSupplier(token)
             expect(view, status).toMatchObject({ bank, account_number_masked: "•••• 7890" })
             expect(view.bank, status).toEqual(bank)
-            expect(JSON.stringify(view), status).not.toMatch(/0012|3456/)
+            // Ids and times are random digits: an id starting 33456 is not the account number.
+            expect(withoutIdsAndTimes(view), status).not.toMatch(/0012|3456/)
         }
         await check("draft")
         expect(await openAsSupplier(other.token)).toMatchObject({ bank: {}, account_number_masked: null })
