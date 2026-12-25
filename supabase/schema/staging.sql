@@ -721,6 +721,17 @@ create table if not exists public."company_forms" (
   "retired_by" uuid
 );
 
+create table if not exists public."company_holidays" (
+  "id" uuid not null default gen_random_uuid(),
+  "holiday_date" date not null,
+  "name" text not null,
+  "kind" text not null default 'REGULAR'::text,
+  "region" text,
+  "created_by" uuid default get_employee_id(),
+  "created_at" timestamp with time zone not null default now(),
+  "updated_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."costing_bid_decisions" (
   "id" uuid not null default gen_random_uuid(),
   "matrix_id" uuid not null,
@@ -2880,6 +2891,7 @@ alter table companies add constraint "companies_pkey" PRIMARY KEY (id);
 alter table company_form_events add constraint "company_form_events_pkey" PRIMARY KEY (id);
 alter table company_form_revisions add constraint "company_form_revisions_pkey" PRIMARY KEY (id);
 alter table company_forms add constraint "company_forms_pkey" PRIMARY KEY (id);
+alter table company_holidays add constraint "company_holidays_pkey" PRIMARY KEY (id);
 alter table costing_bid_decisions add constraint "costing_bid_decisions_pkey" PRIMARY KEY (id);
 alter table costing_column_bands add constraint "costing_column_bands_pkey" PRIMARY KEY (table_name, column_name);
 alter table costing_column_tiers add constraint "costing_column_tiers_pkey" PRIMARY KEY (table_name, column_name);
@@ -3185,6 +3197,9 @@ alter table commission_splits add constraint "commission_splits_share_role_chk" 
 alter table committee_task_references add constraint "committee_task_references_kind_check" CHECK ((kind = ANY (ARRAY['PURCHASE_REQUEST'::text, 'SOR'::text, 'IPAS'::text, 'CANVASS'::text])));
 alter table company_form_events add constraint "company_form_events_action_check" CHECK ((action = ANY (ARRAY['ADDED'::text, 'EDITED'::text, 'NEW_REVISION'::text, 'RETIRED'::text])));
 alter table company_forms add constraint "company_forms_name_check" CHECK ((btrim(name) <> ''::text));
+alter table company_holidays add constraint "company_holidays_kind_check" CHECK ((kind = ANY (ARRAY['REGULAR'::text, 'SPECIAL_NON_WORKING'::text, 'SPECIAL_WORKING'::text])));
+alter table company_holidays add constraint "company_holidays_name_check" CHECK ((btrim(name) <> ''::text));
+alter table company_holidays add constraint "company_holidays_region_check" CHECK (((region IS NULL) OR (btrim(region) <> ''::text)));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_cleared_chk" CHECK (((cleared_at IS NULL) = (cleared_reason IS NULL)));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_verdict_chk" CHECK ((verdict = ANY (ARRAY['go'::text, 'no_go'::text, 'revise'::text])));
@@ -3610,6 +3625,7 @@ alter table company_form_revisions add constraint "company_form_revisions_form_i
 alter table company_form_revisions add constraint "company_form_revisions_replaced_by_fkey" FOREIGN KEY (replaced_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table company_forms add constraint "company_forms_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table company_forms add constraint "company_forms_retired_by_fkey" FOREIGN KEY (retired_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table company_holidays add constraint "company_holidays_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table costing_bid_decisions add constraint "costing_bid_decisions_decided_by_fkey" FOREIGN KEY (decided_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_unlocked_by_fkey" FOREIGN KEY (unlocked_by) REFERENCES employees(id) ON DELETE SET NULL;
@@ -4043,6 +4059,7 @@ CREATE UNIQUE INDEX companies_sort_order_key ON public.companies USING btree (so
 CREATE INDEX company_form_events_form_idx ON public.company_form_events USING btree (form_id, created_at DESC);
 CREATE INDEX company_form_revisions_form_idx ON public.company_form_revisions USING btree (form_id, used_until DESC);
 CREATE INDEX company_forms_file_path_idx ON public.company_forms USING btree (file_path) WHERE (file_path IS NOT NULL);
+CREATE UNIQUE INDEX company_holidays_one_per_day_and_place ON public.company_holidays USING btree (holiday_date, COALESCE(region, ''::text));
 CREATE UNIQUE INDEX costing_bid_decisions_live_key ON public.costing_bid_decisions USING btree (matrix_id) WHERE (cleared_at IS NULL);
 CREATE INDEX costing_bid_decisions_matrix_idx ON public.costing_bid_decisions USING btree (matrix_id, decided_at);
 CREATE INDEX costing_components_line_idx ON public.costing_components USING btree (tender_line_id, "position");
@@ -4349,6 +4366,7 @@ alter table public."companies" enable row level security;
 alter table public."company_form_events" enable row level security;
 alter table public."company_form_revisions" enable row level security;
 alter table public."company_forms" enable row level security;
+alter table public."company_holidays" enable row level security;
 alter table public."costing_bid_decisions" enable row level security;
 alter table public."costing_column_bands" enable row level security;
 alter table public."costing_column_tiers" enable row level security;
@@ -4982,6 +5000,27 @@ create policy "company_forms_select" on public."company_forms"
   for select
   to authenticated
   using ((((retired_at IS NULL) AND (( SELECT get_employee_id() AS get_employee_id) IS NOT NULL)) OR ( SELECT company_form_is_keeper() AS company_form_is_keeper)));
+create policy "HR and Super Admin add company holidays" on public."company_holidays"
+  as permissive
+  for insert
+  to authenticated
+  with check (can_manage_activity_settings());
+create policy "HR and Super Admin change company holidays" on public."company_holidays"
+  as permissive
+  for update
+  to authenticated
+  using (can_manage_activity_settings())
+  with check (can_manage_activity_settings());
+create policy "HR and Super Admin remove company holidays" on public."company_holidays"
+  as permissive
+  for delete
+  to authenticated
+  using (can_manage_activity_settings());
+create policy "Signed-in people read company holidays" on public."company_holidays"
+  as permissive
+  for select
+  to authenticated
+  using (true);
 create policy "costing_bid_decisions_read" on public."costing_bid_decisions"
   as permissive
   for select
@@ -23244,6 +23283,27 @@ AS $function$
       and ct.due_date is not null
       and ct.status not in ('ON_HOLD', 'CANCELLED')
       and (ct.due_date at time zone 'Asia/Manila')::date between p_from and p_to
+
+    union all
+
+    -- ---- HOLIDAY: a company holiday from Settings > HR & Schedule (company_holidays) ----
+    -- One all-day row on its day, for every signed-in employee. A regional holiday says its place.
+    select
+      'HOLIDAY'::text,
+      h.id,
+      h.id,
+      (h.holiday_date::timestamp at time zone 'Asia/Manila'),
+      ((h.holiday_date + 1)::timestamp at time zone 'Asia/Manila') - interval '1 second',
+      true,
+      h.holiday_date,
+      null::jsonb,
+      'APPROVED'::text,
+      null::numeric,
+      null::text,
+      h.name || case when h.region is not null then ' (' || h.region || ')' else '' end,
+      jsonb_build_object('holiday_kind', h.kind, 'region', h.region, 'name', h.name)
+    from public.company_holidays h
+    where h.holiday_date between p_from and p_to
   ) q
   order by q.manila_date, q.starts_at, q.id;
 $function$
