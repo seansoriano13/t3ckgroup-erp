@@ -12,7 +12,8 @@ import { holidayService } from "@/services/holidayService";
 import { HOLIDAY_KINDS } from "@/utils/holidays";
 import SettingsCard from "./SettingsCard";
 
-export const HOLIDAYS_QUERY_KEY = ["companyHolidays"];
+// The same key ApplyLeaveModal reads the list under.
+const HOLIDAYS_QUERY_KEY = ["companyHolidays"];
 
 const KIND_OPTIONS = Object.entries(HOLIDAY_KINDS).map(([value, label]) => ({ value, label }));
 
