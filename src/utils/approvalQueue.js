@@ -14,6 +14,8 @@
 
 import { TASK_STATUS } from "../constants/status.js";
 import { countChecklist, parseChecklist } from "./checklist.js";
+import { getPermissionContext } from "./permissions";
+import { inHeadsTeam, isMarketingWork } from "./departmentReach";
 
 /**
  * How old a pending task has to be before the queue calls it backlog.
@@ -460,13 +462,13 @@ export function selectManagerPending(tasks = [], ctx = {}) {
 
             const taskSubDept = t.sub_department || t.subDepartment || t.creator?.sub_department || t.employees?.sub_department || "";
             const taskDept = t.creator?.department || t.employees?.department || "";
-            const isMyDept = userSubDept ? taskSubDept === userSubDept : taskDept === userDept;
+            const work = { department: taskDept, subDepartment: taskSubDept };
+            const isMyDept = inHeadsTeam({ department: userDept, subDepartment: userSubDept }, work);
 
             if (t.status === TASK_STATUS.INCOMPLETE) return wide || isMyDept;
             if (t.status === TASK_STATUS.AWAITING_APPROVAL) {
                 if (wide) return true;
-                const isMarketing = taskSubDept === "MARKETING" || taskDept === "MARKETING";
-                return !isMarketing && isMyDept;
+                return !isMarketingWork(work) && isMyDept;
             }
             return false;
         })
@@ -496,4 +498,26 @@ export function selectHrVerified(tasks = [], userId) {
     return tasks
         .filter((t) => t.loggedById !== userId && t.status === TASK_STATUS.COMPLETE && t.hrVerified)
         .sort((a, b) => new Date(b.hrVerifiedAt || b.createdAt) - new Date(a.hrVerifiedAt || a.createdAt));
+}
+
+/**
+ * Every task waiting on this person, from any month: the head's grade queue
+ * (the Approval Center's My team view) and HR's check, each task once. The
+ * sidebar badge, the Needs me today strip and the Dashboard's "Waiting on you"
+ * figure all count this, so the three always show the same number.
+ */
+export function selectTasksWaitingOn(tasks = [], user) {
+    const { isSuperAdmin, isHr, isHead } = getPermissionContext(user);
+    const ctx = {
+        userId: user?.id,
+        userDept: user?.department,
+        userSubDept: user?.subDepartment || user?.sub_department,
+        isHead,
+        isSuperAdmin,
+        reportedToMeOnly: true,
+    };
+    const byId = new Map();
+    if (isHead || isSuperAdmin) for (const t of selectManagerPending(tasks, ctx)) byId.set(t.id, t);
+    if (isHr || isSuperAdmin) for (const t of selectHrPending(tasks, user?.id)) byId.set(t.id, t);
+    return [...byId.values()];
 }

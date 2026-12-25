@@ -26,6 +26,7 @@
 // proven at Seam D — keep both in sync if either rule changes.
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
+import { inSuperAdminGroup } from "../_shared/superAdminGroup.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL") || "";
 const SUPABASE_ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY") || "";
@@ -124,7 +125,7 @@ Deno.serve(async (req) => {
 
   const { data: employee, error: employeeError } = await admin
     .from("employees")
-    .select("id, email, is_issued_password, is_super_admin, is_role_simulator")
+    .select("id, email, is_issued_password, is_role_simulator")
     .eq("id", employeeId)
     .single();
 
@@ -134,11 +135,20 @@ Deno.serve(async (req) => {
 
   // A password issued here is handed to the caller, who could then sign in as that person. Only a
   // Super Admin may do that for an account that holds Super Admin or role simulator access.
-  if (!isSuperAdmin && (employee.is_super_admin || employee.is_role_simulator)) {
-    return jsonResponse(
-      { success: false, message: "Only a Super Admin can issue a password for a Super Admin." },
-      403,
-    );
+  if (!isSuperAdmin) {
+    let guarded = true;
+    try {
+      guarded = employee.is_role_simulator || (await inSuperAdminGroup(admin, employeeId));
+    } catch (accessError) {
+      console.error("manage-employee-password:", accessError);
+      return jsonResponse({ success: false, message: "Could not check this person's access. Please try again." }, 500);
+    }
+    if (guarded) {
+      return jsonResponse(
+        { success: false, message: "Only a Super Admin can issue a password for a Super Admin." },
+        403,
+      );
+    }
   }
 
   const password = generatePassword();

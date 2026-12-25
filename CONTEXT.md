@@ -43,6 +43,10 @@ _Avoid_: Workflow, approval flow (a Flow is the SOR's path of Stages)
 The named people who may answer one step of an Approval type. A step answered by a person's own department head or by HR has no list.
 _Avoid_: Signer list, decider list (one module's word for its own)
 
+**Access Group**:
+A named set of rights that people are put in, such as Sales, Purchasing or Finance. A person can be in several, and their access is everything their groups give; what no group gives is refused. The only way to get access: a department or sub-department never gives any, and nobody holds a right outside a group. Not an Employee Group, which only names people for a Sales Flow, and not an Approver list, which says who answers an Approval.
+_Avoid_: Role, Permission set, Access flag
+
 **Approval Center**:
 A centralized cross-cutting hub where supervisors, department heads, and HR officers review and act on pending submission queues across domains.
 _Avoid_: Approvals Tab, Verification Page
@@ -253,10 +257,24 @@ _Avoid_: Announcement, Broadcast, Notice
 An employee's e-signature on a Memo, saying they have read and understood it. A small fix to a Memo keeps the acknowledgements; a new version asks everyone again. Anyone who can open a Memo can see who has signed it and who has not; the signatures themselves are for HR only.
 _Avoid_: Read receipt, Seen
 
+### Company Forms
+
+**Forms list**:
+The company's one list of its paper forms, on the Forms tab of the Files page: each form's name, code, revision, department and blank file. Everyone reads it and downloads the blank; HR and Super Admins keep it. A form the app prints takes its printed code and revision from here. A missing value reads "Not set".
+_Avoid_: Form library, Templates, Document control
+
+**Revision** (of a form):
+Which issue of a form is current, typed as the company writes it on the paper, with the blank file that goes with it. Putting up a new revision replaces both; the earlier one is kept with the dates it was in use, for HR and Super Admins to open. Correcting a typo in a form's details is not a new revision.
+_Avoid_: Version
+
+**Retired form**:
+A form taken off the Forms list because the company no longer uses it. Nothing is deleted: HR and Super Admins can still show it, read-only, with its earlier revisions, files and history. It cannot be put back, and a form the app prints cannot be retired.
+_Avoid_: Deleted form, Archived form
+
 ### Meetings & Calendar
 
 **Calendar**:
-The one company-wide calendar every dated record shows on: Activities, Time Off and overtime, and the SOR dates a Sales Flow marks "Show on Calendar" (seen only by those who can read the SOR); more kinds later. HR's view and an employee's own view are filtered views of it, never separate calendars.
+The one company-wide calendar every dated record shows on: Activities, Time Off and overtime, the SOR dates a Sales Flow marks "Show on Calendar" (seen only by those who can read the SOR), and the Due Dates of Group Tasks; more kinds later. Each thing drawn on it is a Calendar entry. A Group Task's Due Date shows by itself, without anyone filing it, to the task's members, creator and Evaluator; others who can open the task see it only on asking. It is not the Activity filed with "Add to Calendar", and a task can show both. HR's view and an employee's own view are filtered views of it, never separate calendars.
 _Avoid_: TG Calendar, Central Calendar, Leave Calendar
 
 **Activity**:
@@ -309,7 +327,7 @@ The Pool Rate applied to an Opportunity's Commissionable Revenue — everything 
 _Avoid_: Payout, Bonus Pool
 
 **Department Allocation**:
-A Commission Department's fixed percentage of the Commission Pool (starting values: Sales 50, Operations 25, Administration 15, Human Resources 5, Finance & Accounting 5). Edited in place by a Super Admin on the Commission Dashboard's Formula tab (Commission Rates and position splits too; a Sales Director edits Commission Splits); the set must always sum to 100. One SOR may override the company set for itself; the company set stays the default.
+A Commission Department's fixed percentage of the Commission Pool (starting values: Sales 50, Operations 25, Administration 15, Human Resources 5, Finance & Accounting 5). Edited in place by a Super Admin on the Commission page's Formula tab (Commission Rates and position splits too; a Sales Director edits Commission Splits); the set must always sum to 100. One SOR may override the company set for itself; the company set stays the default.
 _Avoid_: Department Share
 
 **Commission Department** / **Commission Position**:
@@ -317,7 +335,7 @@ Standalone tables holding the names and allocation percentages the Commission Po
 _Avoid_: Department, Position, Role (when meaning the employee-record fields)
 
 **Position Holder**:
-An employee named as holding a Commission Position. Set once per person and used on every SOR, unless one SOR names someone else for it. Several holders of one Position split its share evenly unless other percentages are typed.
+An employee named as holding a Commission Position. Set once per person, with the days it started and ended, and used on every SOR whose Contract Date falls in them, unless one SOR names someone else for it. Several holders of one Position split its share evenly unless other percentages are typed.
 _Avoid_: Assignee, Member
 
 **Commission Split**:
@@ -336,9 +354,17 @@ _Avoid_: Award Date (that is the Date of Award), Sign Date, Date of P.O.
 What one employee is attributed from one Opportunity — their role's (or position's) percentage of their Department's Allocation. Calculated live, never entered or stored.
 _Avoid_: Payout, Earnings
 
-**Commission Dashboard**:
-The centralized analytics interface and register aggregating live Commission Pool and Commissionable Revenue across SORs, providing date range filtering, stage scopes, sales rep attribution, department distribution, and role-based privacy masking.
-_Avoid_: Commission Page, Money Tab
+**Commission** (the page; once "Commission Dashboard"):
+The page with the Pool, Formula, Computation and Releases tabs. Its Pool tab is the centralized analytics interface and register aggregating live Commission Pool and Commissionable Revenue across SORs, providing date range filtering, stage scopes, sales rep attribution, department distribution, and role-based privacy masking.
+_Avoid_: Commission Dashboard, Commission Pool (that is an amount), Money Tab
+
+**Commission Computation**:
+One commission worked out by hand on the Computation tab for a contract that may not be in the app: its contract value, rates, and every department's and person's share. Saved with the rates and shares it used, so a later change on the Formula tab does not move it. Only the full view (ADR 0065) reads or makes one. Printed as the **Commission Computation Sheet**, formal or in colour, both on the TG form.
+_Avoid_: Calculator, Voucher, Statement
+
+**My commission**:
+One person's own commission page: their Releases, their Commission Shares per SOR and their task summary, with only that person's amounts. A full viewer may open anyone's. Not the Commission page, which adds up commission across SORs.
+_Avoid_: Commission Dashboard, Person Dashboard
 
 **Realized Commission Pool**:
 The accumulated Commission Pool derived strictly from deals that have a Contract Date (ADR 0006: Realized is a property of the deal, not of a stage), where each deal is priced using the Commission Rate effective on its Contract Date.
@@ -349,19 +375,46 @@ The estimated future Commission Pool derived from pipeline opportunities before 
 _Avoid_: Forecasted Bonus, Unearned Pool
 
 **Privacy Masking**:
-What a standard employee may see of commission: only their own peso amount per SOR and per Commission Release, never a contract value, a pool total, or anyone else's amount. Percentages may show, since the policy publishes them. Super Admin, Management, and Finance & Accounting see everything.
+What a standard employee may see of commission: their own peso amount per SOR and per Commission Release, and their Commission Department's total; never a contract value, a pool total, or a co-worker's amount. A head, meaning the holder of their Commission Department's manager position (the Sales Director for Sales), also sees each person in it. Percentages may show, since the policy publishes them. Super Admin, Management (the **Commission Management list**) and Finance & Accounting (Finance access, not a department name) see everything. The database leaves the other amounts out of the data (ADR 0065).
+
+**Commission Management list**:
+The approver list of who counts as Management for commission. A Super Admin edits it in Settings > Approvers. It gives no other right.
+
+**Commission Cycle**:
+Half of the commission year, like a school semester: 1 April to 30 September, released in November, and 1 October to 31 March, released in May. An SOR belongs to the cycle its Contract Date falls in, whenever the client pays.
+_Avoid_: Semester, Quarter, Coverage
+
+**Collection Cut-off**:
+The last day a client's payment counts for a Commission Release: 30 April for May, 31 October for November. An SOR collected later joins the next release; it is never dropped.
+_Avoid_: Deadline, Cutoff period
 
 **Commission Release**:
-One of the company's two yearly releases of commission: May (covering October to March) and November (covering April to September), plus a one-time 2026 catch-up. Holds one line per project whose Release Conditions are all met and whose Full Collection date falls in its coverage. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.
+One of the company's two yearly releases of commission, May and November, plus a one-time 2026 catch-up. Holds one line per project whose Release Conditions are all met, whose Commission Cycle has reached its release, and whose Full Collection date is on or before the Collection Cut-off. Only an employee who is Regular on the day the release is approved is paid; the company keeps anyone else's share. The **Commission Final Approvers**, 101 and 201, both approve the whole release. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.
 _Avoid_: Payout, Disbursement, Payroll
 
 **Release Conditions**:
-The five things a project needs before it can join a Commission Release: Full Collection and Finance Validation (ticked by Finance), Project Completion (Operations), HR Clearance (HR), and Management Approval, which is given by approving the project's line in a Commission Release rather than by a tick. Each keeps who and when.
+The five things a project needs before it can join a Commission Release: Full Collection and Finance Validation (ticked by Finance), Project Completion (Operations), HR Clearance (HR), and Management Approval, which is given by approving the project's line in a Commission Release rather than by a tick. Each keeps who and when. A Super Admin may tick any of them, and whoever may tick one may undo it with a reason, which stays on record. A project is **ready** when the four ticks are done and it has a Contract Date and a contract value above zero.
 _Avoid_: Gates, Requirements
 
 **Received Confirmation**:
 An employee's own confirmation that they got their amount from a Released Commission Release. Together with the reference number Finance types when releasing, it is what makes the record trustworthy; the app never sees the bank.
 _Avoid_: Proof of Payment, Receipt
+
+**KPI Score**:
+One person's result for a Commission Cycle, out of 100: half from the grades on their tasks and Group Tasks, half from marking their part of a Group Task done by its Due Date (an ordinary task has no due date). The policy's table turns it into the part of their commission they get. A release uses one score per person, from the latest finished cycle. 201 gives a head's score, and anyone's with too few grades, with a reason. The person may question it for 7 days after the cycle ends, and 201 may change it with a reason the person can read.
+_Avoid_: Rating, Performance grade, Grade (that is one task's)
+
+**Negligence Case**:
+A recorded fault on one SOR that takes a part off the commission of the person at fault, on that SOR only, at the rate of their Commission Department for its level (Minor, Moderate, Major, Critical). It names the whole department only when 101 and 201 find that no one person is to blame. A head or HR files it with proof, the person has 5 days to answer, and 201 decides; a Critical one also needs 101. One found after the commission was paid is taken from that person's next release, never asked back in cash.
+_Avoid_: Penalty (alone), Violation, Offense
+
+**Warranty Hold** (on paper, "Retention"):
+The part of a contract the client keeps back until the warranty ends. An SOR counts as fully collected without it. The same part of each person's commission waits, and joins the first release after the client returns the money.
+_Avoid_: Retention (alone: it is also a Stage), Commission retention
+
+**Sales Target Deduction**:
+The part taken off every Sales share in the May release when the company misses its yearly sales target, counted once a year on 31 March by Contract Date. Retail sales count toward neither the target nor commission.
+_Avoid_: Quota penalty, Sales quota
 
 **Commission Adjustment**:
 A percentage and a reason Management types onto a draft Commission Release line, for KPI eligibility, a sales quota deduction or a negligence penalty.
@@ -964,17 +1017,19 @@ planned online store. Not a supplier.
 _Avoid_: Reseller, Partner, Customer (alone)
 
 **Accreditation Status**:
-Where an Accreditation stands: Submitted, Under Review, Returned (the applicant
-must fix and send again), For Approval, Approved, Rejected, or Expired (a required
-document passed its expiry date).
+Where an Accreditation stands: Draft (invited, not yet submitted), Submitted, Under
+Review, Returned (the applicant must fix and send again), For Approval, Approved,
+Rejected, or Expired (a required document passed its expiry date). One whose invite
+was cancelled reads Cancelled.
 _Avoid_: In Progress, For Review, Pending
 
 **Accreditation Document**:
 One paper an applicant sends, in one of three groups: Legal & Business
 Registration, Tax & Financial Documents, or Company Profile, Capabilities &
 Compliance. Each is required or optional per applicant kind, may carry an expiry
-date, and comes from a list the business edits. Distinct from a Compliance
-Requirement, a government clearance an order needs.
+date, and comes from a list the business edits. A reviewer Approves each one, or Declines
+it with Remarks the applicant reads. Distinct from a Compliance Requirement, a
+government clearance an order needs.
 _Avoid_: Requirement (alone), Attachment
 
 **Certificate of Accreditation**:
@@ -1824,6 +1879,16 @@ The verbatim text a Dictation produces, appended to the task description as ordi
 _Avoid_: Transcription, Speech Result, Voice Text
 
 No audio is retained. A Dictation's audio exists only for the duration of the Dictation itself; there is no stored recording to play back, attach, review, or delete, and consequently no audio retention policy.
+
+### Yearly Record
+
+**Yearly record** (#1847, spec #1845):
+A copy of the records created in one year (Manila time), for filing away or handing
+over: one Excel file per module and a PDF of each approved or signed form
+(#1848), made by a Super Admin in Settings and kept in private storage. Making a year again replaces its files once the new set is
+complete. It removes nothing from the app and is not a backup: it cannot restore
+the app.
+_Avoid_: Backup, Archive, Export
 
 ### Bug Reports
 

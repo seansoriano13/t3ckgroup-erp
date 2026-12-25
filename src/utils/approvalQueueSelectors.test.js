@@ -8,6 +8,7 @@ import {
     selectHrVerified,
     selectManagerDecided,
     selectManagerPending,
+    selectTasksWaitingOn,
 } from "./approvalQueue.js"
 
 // The queue selectors the three Approval Center pages (and their tab counts)
@@ -132,5 +133,32 @@ describe("selectHrPending / selectHrVerified", () => {
 
     it("keeps HR's own tasks out of their queue", () => {
         expect(selectHrPending([graded({ loggedById: "hr-1" })], "hr-1")).toEqual([])
+    })
+})
+
+describe("selectTasksWaitingOn", () => {
+    const user = (over = {}) => ({ id: HEAD, department: "SALES", ...over })
+
+    it("a head gets their grade queue, from any month and any department that reports to them", () => {
+        const tasks = [
+            task({ reportedTo: HEAD, createdAt: "2026-05-01T09:00:00+08:00" }),
+            task({ reportedTo: HEAD, creator: { department: "OPERATIONS" } }),
+            task({ reportedTo: "someone-else" }),
+        ]
+        expect(selectTasksWaitingOn(tasks, user({ is_head: true })).map((t) => t.id)).toEqual(
+            selectManagerPending(tasks, { ...head, userDept: "SALES" }).map((t) => t.id),
+        )
+        expect(selectTasksWaitingOn(tasks, user({ is_head: true }))).toHaveLength(2)
+    })
+
+    it("HR gets graded tasks to verify; a head who is also HR gets both, each task once", () => {
+        const graded = task({ status: TASK_STATUS.COMPLETE, hrVerified: false, evaluatedById: "h2", reportedTo: HEAD })
+        const toGrade = task({ reportedTo: HEAD })
+        expect(selectTasksWaitingOn([graded, toGrade], user({ accessRights: { hr: "full" } })).map((t) => t.id)).toEqual([graded.id])
+        expect(selectTasksWaitingOn([graded, toGrade], user({ accessRights: { hr: "full" }, is_head: true }))).toHaveLength(2)
+    })
+
+    it("someone who is neither a head nor HR has no tasks waiting on them", () => {
+        expect(selectTasksWaitingOn([task({ reportedTo: HEAD })], user())).toEqual([])
     })
 })

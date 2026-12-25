@@ -26,7 +26,7 @@ describe("the IPAS of each line, in After buying", () => {
   };
 
   beforeEach(() => {
-    reviewer = makeEmployee({ name: "Purchasing Reviewer", has_purchasing_flow: true });
+    reviewer = makeEmployee({ name: "Purchasing Reviewer", accessRights: { purchasing: "full" } });
     authUser = { id: reviewer.id };
     deal = makeOpportunity({ registered_by: reviewer.id, deal_owner_id: reviewer.id });
     const matrix = db.seed("costing_matrices", { opportunity_id: deal.id });

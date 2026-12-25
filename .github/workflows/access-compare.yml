@@ -1,0 +1,77 @@
+name: Compare access
+
+# Proves nobody's access changed when migrations ran (#1853).
+#
+# Staging: push the branch about to be merged as `access-compare/<name>` and wait for "Merge now": the
+# job has then taken a run of everyone's access. It waits until staging has run the branch's migrations,
+# takes a second run and compares the two.
+#
+# Production: Run workflow on the release branch with target "prod". Wait for "Run the production
+# migration step now", then run that step. "once" takes one run and stops: a look at production without a
+# release, whose fingerprint shows later whether anybody's rights moved since.
+#
+# It only reads. The repo is public and so are its logs: counts, table names and error codes only, and no
+# artifacts.
+on:
+  push:
+    branches: ["access-compare/**"]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Which database to read"
+        required: true
+        type: choice
+        options: [staging, prod]
+      once:
+        description: "Take one run and stop, without waiting for migrations"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: access-compare-${{ inputs.target || 'staging' }}
+  cancel-in-progress: true
+
+jobs:
+  compare:
+    name: Before and after
+    runs-on: ubuntu-latest
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      # Production never gets these with this release, so the job must not wait for them.
+      - name: Hold back the migrations that wait for a later release
+        if: inputs.target == 'prod'
+        run: node scripts/ci/hold-migrations.mjs "$RUNNER_TEMP/held"
+
+      # Each job gets only the address of the database it reads.
+      - name: Compare on staging
+        if: inputs.target != 'prod'
+        env:
+          ACCESS_TARGET: staging
+          ACCESS_ONCE: ${{ inputs.once }}
+          STAGING_DB_URL: ${{ secrets.STAGING_DB_URL }}
+        run: node scripts/ci/access-compare.mjs
+
+      - name: Compare on production
+        if: inputs.target == 'prod'
+        env:
+          ACCESS_TARGET: prod
+          ACCESS_ONCE: ${{ inputs.once }}
+          PROD_DB_URL: ${{ secrets.PROD_DB_URL }}
+        run: node scripts/ci/access-compare.mjs

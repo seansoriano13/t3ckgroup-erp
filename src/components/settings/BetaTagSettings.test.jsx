@@ -37,7 +37,7 @@ describe("Settings > Beta tags", () => {
 });
 
 describe("applyBeta", () => {
-  const groups = () => getFilteredNavigationGroups({ id: "a", isSuperAdmin: true });
+  const groups = () => getFilteredNavigationGroups({ id: "a", accessRights: { super_admin: "full" } });
   const link = (list, key) => list.flatMap((g) => g.links).find((l) => l.key === key);
 
   it("keeps the code's tags when nothing is saved", () => {
@@ -45,6 +45,16 @@ describe("applyBeta", () => {
     expect(link(list, "finance.opex").beta).toBe(true);
     expect(link(list, "workspace.memos").beta).toBe(false);
     expect(list.find((g) => g.key === "purchasing").beta).toBe(true);
+  });
+
+  it("tags the tabs new in 1.107.0, with a hover that does not talk about purchasing", () => {
+    const list = applyBeta(groups(), {}, "links");
+    for (const key of ["sales.commissionDashboard", "purchasing.accreditations"]) {
+      expect(link(list, key).beta).toBe(true);
+      expect(link(list, key).betaHover).toBe("Still being built.");
+    }
+    // A Super Admin can still take the tag off.
+    expect(link(applyBeta(groups(), { "sales.commissionDashboard": false }, "links"), "sales.commissionDashboard").beta).toBe(false);
   });
 
   it("follows the saved tags, on entries and on a whole group", () => {

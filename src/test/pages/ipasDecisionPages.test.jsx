@@ -89,7 +89,7 @@ describe("IPAS rail: Your move and the filed state", () => {
 
   const signIn = (person, opts = {}) => {
     mockUser.current = person;
-    stubIpasRpcs({ actorId: person.id, purchasing: Boolean(person.has_purchasing_flow), ...opts });
+    stubIpasRpcs({ actorId: person.id, purchasing: person.accessRights?.purchasing === "full", ...opts });
   };
 
   /** A ready IPAS: files attached, Landed Cost final, Logistics signed. */
@@ -107,10 +107,10 @@ describe("IPAS rail: Your move and the filed state", () => {
   beforeEach(() => {
     counter = 60;
     stubWide(true);
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     approver = makeEmployee({ name: "Boss Lito" });
     other = makeEmployee({ name: "Co Approver" });
-    superAdmin = makeEmployee({ name: "Super Admin", is_super_admin: true });
+    superAdmin = makeEmployee({ name: "Super Admin", accessRights: { super_admin: "full" } });
     seedIpasOptions((table, row) => db.seed(table, row));
     onList("s1_approved", approver);
     onList("s3_approved", approver);

@@ -1,4 +1,4 @@
-import { CalendarClock, CalendarDays, ClipboardCheck, FileText, Gavel, ListChecks, PackageCheck, ShoppingCart, Truck, Users } from "lucide-react";
+import { BadgeCheck, CalendarClock, CalendarDays, ClipboardCheck, FileText, Gavel, HandCoins, ListChecks, PackageCheck, ShoppingCart, Truck, Users } from "lucide-react";
 import { itemToRecordKey, withRecord } from "../../../utils/recordLink";
 import { getPermissionContext, userIsRequestApprover } from "../../../utils/permissions";
 import { isStaleSince } from "../../../utils/approvalQueue.js";
@@ -8,6 +8,7 @@ import { ApprovedHoursAnswerDetail, OvertimeAnswerDetail, TimeOffRowSlot, Undert
 import { ActivitySlot } from "./ActivitySlot";
 import { TaskAnswerDetail, TaskSlot } from "./TaskSlot";
 import { GroupTaskSlot } from "./GroupTaskSlot";
+import { AccreditationSlot } from "./AccreditationSlot";
 
 /**
  * What the Approval Center knows about each engine Approval type (#1513): the page that used to be its
@@ -81,8 +82,8 @@ const leaveType = (key, label, singular = label) => ({
   icon: CalendarClock,
   personLabel: "Requested by",
   isApprover: (user) => {
-    const p = getPermissionContext(user);
-    return p.isHead || p.isHr || p.isSuperAdmin || p.canManageLeaves;
+    const ctx = getPermissionContext(user);
+    return ctx.isHead || ctx.isHr || ctx.isSuperAdmin || ctx.canManageLeaves;
   },
   oneClick: ["approved"],
   labels: { approved: "Approve", declined: "Decline" },
@@ -141,8 +142,8 @@ APPROVAL_TYPES.activity = {
   icon: CalendarDays,
   personLabel: "Requested by",
   isApprover: (user) => {
-    const p = getPermissionContext(user);
-    return p.isHr || p.isSuperAdmin;
+    const ctx = getPermissionContext(user);
+    return ctx.isHr || ctx.isSuperAdmin;
   },
   oneClick: ["approved"],
   labels: { approved: "Approve", declined: "Decline", returned: "Return" },
@@ -173,8 +174,8 @@ APPROVAL_TYPES.task = {
   icon: ListChecks,
   personLabel: "Logged by",
   isApprover: (user) => {
-    const p = getPermissionContext(user);
-    return p.isHead || p.isHr || p.isSuperAdmin;
+    const ctx = getPermissionContext(user);
+    return ctx.isHead || ctx.isHr || ctx.isSuperAdmin;
   },
   oneClick: [],
   labels: { returned: "Return" },
@@ -330,7 +331,7 @@ APPROVAL_TYPES.bid_decision = {
   singular: "Bid Decision",
   icon: Gavel,
   personLabel: "Deal Owner",
-  isApprover: (user) => !!(user?.isSuperAdmin || user?.is_super_admin || user?.isFinalAcquire || user?.is_final_acquire),
+  isApprover: (user) => getPermissionContext(user).canDecideBid,
   oneClick: [],
   answerElsewhere: ["decide"],
   labels: { approved: "Go", declined: "No-go", returned: "Revise" },
@@ -339,6 +340,53 @@ APPROVAL_TYPES.bid_decision = {
   why: () => "You are on the decider list, or a Super Admin. Open the Costing Matrix to decide Go, No-go or Revise, with a reason. A Go locks the sheet.",
   openPath: (id) => `/costing-matrix/${id}`,
   openRecord: (params) => new URLSearchParams(params),
+};
+
+/**
+ * A Commission Release line (#1616): one step, the Commission Management list or a Super Admin. No amounts here: the
+ * figures and the Approve button are on the release line, which the panel opens.
+ */
+APPROVAL_TYPES.commission_line = {
+  key: "commission_line",
+  queue: "commissionLines",
+  path: "/approvals/all",
+  label: "Commission release lines",
+  singular: "Commission release line",
+  icon: HandCoins,
+  personLabel: "Deal Owner",
+  isApprover: (user) => {
+    const ctx = getPermissionContext(user);
+    return ctx.isSuperAdmin || ctx.isCommissionManagement;
+  },
+  oneClick: [],
+  answerElsewhere: ["approve"],
+  labels: { approved: "Approve" },
+  why: () => "You are on the Commission Management list, or a Super Admin. Open the release line to check its figures and approve it.",
+  openPath: (id) => `/sors/commission?tab=releases&line=${id}`,
+  openRecord: (params) => new URLSearchParams(params),
+};
+
+/**
+ * Supplier Accreditation (#1550): one step, asked of the Accreditation approver list, once every required paper is OK.
+ * Approving issues the Certificate of Accreditation. No row answers in one click: the papers are looked at first.
+ */
+APPROVAL_TYPES.accreditation = {
+  key: "accreditation",
+  queue: "accreditations",
+  path: "/approvals/all",
+  label: "Supplier Accreditations",
+  singular: "Supplier Accreditation",
+  icon: BadgeCheck,
+  personLabel: "Supplier",
+  isApprover: (user) => !!(user?.is_accreditation_approver ?? user?.isAccreditationApprover),
+  oneClick: [],
+  labels: { approved: "Approve", declined: "Reject" },
+  reasonLabel: "Reason",
+  reasonPlaceholder: "Reason (needed to reject). The supplier will read it.",
+  why: () => "You are on the Accreditation approver list. Approving issues the certificate; a rejection ends the application, and the supplier reads your reason.",
+  openPath: (id) => `/purchasing/accreditations/${id}`,
+  openRecord: (params) => new URLSearchParams(params),
+  Slot: AccreditationSlot,
 };
 
 /**

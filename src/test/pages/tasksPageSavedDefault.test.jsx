@@ -36,7 +36,7 @@ describe("TasksPage — saved default filters", () => {
   beforeEach(() => {
     localStorage.clear()
     const me = makeEmployee({ name: "Ana Reyes", department: "IT" })
-    authUser = { id: me.id, department: "IT", is_head: false, is_hr: false, isSuperAdmin: false }
+    authUser = { id: me.id, department: "IT", is_head: false }
   })
 
   it("saves the current filters, then clears them from the saved chip", async () => {
@@ -76,7 +76,7 @@ describe("TasksPage — saved default filters", () => {
 
   it("reads a head's saved default back on the next visit without calling it changed", async () => {
     const head = makeHead({ name: "Head Ito", department: "IT" })
-    authUser = { id: head.id, department: "IT", is_head: true, is_hr: false, isSuperAdmin: false }
+    authUser = { id: head.id, department: "IT", is_head: true }
     const user = setupUser()
     const first = renderPage()
     await toggleSorsOnly(user)
@@ -91,7 +91,7 @@ describe("TasksPage — saved default filters", () => {
 
   it("restores the department HR saved, rather than calling it changed on the next visit", async () => {
     const hr = makeHrEmployee({ name: "Hera HR", department: "HR" })
-    authUser = { id: hr.id, department: "HR", is_head: false, is_hr: true, isSuperAdmin: false }
+    authUser = { id: hr.id, department: "HR", is_head: false, accessRights: { hr: "full" } }
     localStorage.setItem(`erp_saved_filters_tasks_${hr.id}`, JSON.stringify({ deptFilter: "IT" }))
     renderPage()
 
@@ -101,7 +101,7 @@ describe("TasksPage — saved default filters", () => {
 
   it("opens HR on the My Tasks scope, matching the sidebar label", async () => {
     const hr = makeHrEmployee({ name: "Hera HR", department: "HR" })
-    authUser = { id: hr.id, department: "HR", is_head: false, is_hr: true, isSuperAdmin: false }
+    authUser = { id: hr.id, department: "HR", is_head: false, accessRights: { hr: "full" } }
     renderPage()
 
     expect(await screen.findByText("Manage and filter your own personal tasks.")).toBeInTheDocument()

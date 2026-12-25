@@ -41,7 +41,7 @@ const isMarketing = (e) => e.group === COST_GROUP.MARKETING;
 const expenseGroupOf = (key) => (key === COST_GROUP.MARKETING ? isMarketing : (e) => !isMarketing(e));
 
 export default function OpexReportWindow({ s0, onClose }) {
-  const { report, saved, edits, reportQuery, readQuery, read, view, quick, settings, actions } = useOpexReport(s0);
+  const { canEdit, report, saved, edits, reportQuery, readQuery, read, view, quick, settings, actions } = useOpexReport(s0);
   const [openKeys, setOpenKeys] = useState(() => new Set(["summary"]));
   const [addingP0, setAddingP0] = useState(false);
   const [cost, setCost] = useState(undefined); // undefined: closed; null: new; a cost: editing
@@ -126,7 +126,7 @@ export default function OpexReportWindow({ s0, onClose }) {
       : readQuery.isError
         ? "Odoo could not be read."
         : "Reading Odoo…",
-    typed: typedCosts.length ? `${typedCosts.length} · ${formatPesos(sumPesos(typedCosts.map((c) => c.amount)))}` : "None. Add a cost Odoo does not have.",
+    typed: typedCosts.length ? `${typedCosts.length} · ${formatPesos(sumPesos(typedCosts.map((c) => c.amount)))}` : canEdit ? "None. Add a cost Odoo does not have." : "None.",
     gone: `${gone} hand ${gone === 1 ? "edit points" : "edits point"} at something Odoo no longer has. ${gone === 1 ? "It does" : "They do"} not count.`,
     summary: quick ? `Revenue ${formatPesos(quick.revenue)}, ${quick.revenuePercent == null ? "—" : `${Number(quick.revenuePercent).toFixed(2)}%`} of the contract price` : "",
   };
@@ -148,9 +148,11 @@ export default function OpexReportWindow({ s0, onClose }) {
               {hand && (
                 <span className="ml-auto inline-flex items-center gap-1">
                   <TypedMark title="Added by hand" />
-                  <Button type="button" size="xs" variant="ghost" aria-label={`Remove ${g.p0}`} onClick={() => setRemovingP0(hand)}>
-                    Remove
-                  </Button>
+                  {canEdit && (
+                    <Button type="button" size="xs" variant="ghost" aria-label={`Remove ${g.p0}`} onClick={() => setRemovingP0(hand)}>
+                      Remove
+                    </Button>
+                  )}
                 </span>
               )}
             </span>
@@ -163,7 +165,7 @@ export default function OpexReportWindow({ s0, onClose }) {
             sub: `Qty ${l.quantity} · ${l.sharePercent}% to this S0 · ${formatPesos(l.pesos)} on the P0`,
             quantity: formatPesos(l.countedPesos),
             badge: lineBadge(l),
-            children: l.canType ? (
+            children: l.canType && canEdit ? (
               <PriceForm key={`${l.lineId}-${l.typedPrice ?? ""}`} line={l} onSave={(n) => actions.setLinePrice(l.lineId, n)} onClear={() => actions.setLinePrice(l.lineId, null)} />
             ) : undefined,
           })),
@@ -194,11 +196,13 @@ export default function OpexReportWindow({ s0, onClose }) {
             actions: e.leftOut ? (
               <span className="flex shrink-0 items-center gap-1.5">
                 <StatusBadge label="Left out" theme="mauve" />
-                <Button type="button" size="xs" variant="outline" aria-label={`Put back ${e.description}`} onClick={() => actions.setLeftOut(e.analyticLineId, false)}>
-                  Put back
-                </Button>
+                {canEdit && (
+                  <Button type="button" size="xs" variant="outline" aria-label={`Put back ${e.description}`} onClick={() => actions.setLeftOut(e.analyticLineId, false)}>
+                    Put back
+                  </Button>
+                )}
               </span>
-            ) : (
+            ) : canEdit && (
               <Button type="button" size="xs" variant="ghost" className="shrink-0 text-muted-foreground" aria-label={`Leave out ${e.description}`} onClick={() => setLeaving(e)}>
                 Leave out
               </Button>
@@ -212,7 +216,7 @@ export default function OpexReportWindow({ s0, onClose }) {
   const typedBody = () => (
     <LinerList
       label="Typed costs"
-      empty="No Typed costs. Add one for a cost Odoo does not have, such as a fee paid in cash."
+      empty={canEdit ? "No Typed costs. Add one for a cost Odoo does not have, such as a fee paid in cash." : "No Typed costs."}
       rows={typedCosts.map((c) => ({
         key: c.id,
         main: (
@@ -224,7 +228,7 @@ export default function OpexReportWindow({ s0, onClose }) {
         label: c.description,
         sub: `${c.cost_date ? listDate(c.cost_date) : "No date"} · counts as ${COST_GROUPS.find((g) => g.key === c.group)?.label ?? c.group}${c.note ? ` · ${c.note}` : ""}`,
         quantity: formatPesos(c.amount),
-        actions: (
+        actions: canEdit && (
           <Button type="button" size="xs" variant="outline" className="shrink-0" aria-label={`Edit ${c.description}`} onClick={() => setCost(c)}>
             Edit
           </Button>
@@ -243,7 +247,7 @@ export default function OpexReportWindow({ s0, onClose }) {
           label: h.p0_number,
           sub: "Added by hand, but Odoo no longer has this P0. It does not count.",
           subWrap: true,
-          actions: (
+          actions: canEdit && (
             <Button type="button" size="xs" variant="outline" className="shrink-0" aria-label={`Remove ${h.p0_number}`} onClick={() => setRemovingP0(h)}>
               Remove
             </Button>
@@ -254,7 +258,7 @@ export default function OpexReportWindow({ s0, onClose }) {
           main: `Typed price ${formatPesos(p.unit_price)}`,
           label: `typed price for line ${p.odoo_line_id}`,
           sub: "Odoo no longer has this P0 line. It does not count.",
-          actions: (
+          actions: canEdit && (
             <Button type="button" size="xs" variant="outline" className="shrink-0" onClick={() => actions.setLinePrice(Number(p.odoo_line_id), null)}>
               Remove
             </Button>
@@ -265,7 +269,7 @@ export default function OpexReportWindow({ s0, onClose }) {
           main: "Left-out expense",
           label: `left-out expense ${l.analytic_line_id}`,
           sub: "Odoo no longer has this expense. It does not count.",
-          actions: (
+          actions: canEdit && (
             <Button type="button" size="xs" variant="outline" className="shrink-0" onClick={() => actions.setLeftOut(Number(l.analytic_line_id), false)}>
               Remove
             </Button>
@@ -276,7 +280,7 @@ export default function OpexReportWindow({ s0, onClose }) {
   );
 
   const bodyOf = (key) => {
-    if (key === "summary") return <OpexSummary quick={quick} report={report} read={read} settings={settings} onField={actions.setField} />;
+    if (key === "summary") return <OpexSummary quick={quick} report={report} read={read} settings={settings} onField={actions.setField} canEdit={canEdit} />;
     if (key === "typed") return typedBody();
     if (!view) return reading;
     if (key === "p0") return p0Body();
@@ -285,6 +289,7 @@ export default function OpexReportWindow({ s0, onClose }) {
   };
 
   const footerOf = (key) => {
+    if (!canEdit) return null;
     if (key === "p0")
       return (
         <div className="mt-3 flex">
@@ -321,13 +326,15 @@ export default function OpexReportWindow({ s0, onClose }) {
               <RefreshCw size={14} className={readQuery.isFetching ? "animate-spin" : ""} />
               Read again
             </Button>
-            <RecordMoreMenu
-              items={[
-                { key: "p0", label: "Add P0", icon: Plus, onSelect: () => setAddingP0(true) },
-                { key: "cost", label: "Add Typed cost", icon: FilePlus2, onSelect: () => setCost(null) },
-                { key: "delete", label: "Delete report", icon: Trash2, destructive: true, onSelect: () => setDeletingReport(true) },
-              ]}
-            />
+            {canEdit && (
+              <RecordMoreMenu
+                items={[
+                  { key: "p0", label: "Add P0", icon: Plus, onSelect: () => setAddingP0(true) },
+                  { key: "cost", label: "Add Typed cost", icon: FilePlus2, onSelect: () => setCost(null) },
+                  { key: "delete", label: "Delete report", icon: Trash2, destructive: true, onSelect: () => setDeletingReport(true) },
+                ]}
+              />
+            )}
           </span>
         }
       >

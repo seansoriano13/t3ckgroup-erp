@@ -487,6 +487,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
             onOpenRow={handlers.onOpenRow}
             onOpenOrder={handlers.onOpenOrder}
             onOpenSor={handlers.onOpenSor}
+            canOpenSor={handlers.canOpenSor}
           />
         )}
       </SlideOver>

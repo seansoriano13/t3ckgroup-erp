@@ -91,9 +91,8 @@ vi.mock("react-hot-toast", () => ({
   default: { success: vi.fn(), error: vi.fn() },
 }));
 
-// AuthContext spreads the record from employeeService, which is camelCased —
-// there is no `is_super_admin` on the auth user, only `isSuperAdmin`.
-const authUser = { id: OWNER_ID, isSuperAdmin: false };
+// No `accessRights`: an ordinary employee, in no Access Group.
+const authUser = { id: OWNER_ID };
 vi.mock("../../context/AuthContext", () => ({
   useAuth: () => ({ user: authUser }),
 }));

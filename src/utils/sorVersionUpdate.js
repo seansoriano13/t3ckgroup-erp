@@ -6,6 +6,8 @@
 
 import { isRetiredActionKind, snapshotRows } from "../constants/salesFlow";
 import { ACTION_KIND_META, actionTitle } from "../components/flow-canvas/flowStageKinds";
+import { getPermissionContext } from "./permissions";
+import { inHeadsDepartment } from "./departmentReach";
 
 export const UPDATE_MODE = { ALL: "all", ONLY: "only", ALL_BUT: "allBut" };
 
@@ -35,9 +37,9 @@ const DEAL_TEAM_COLUMNS = [
  */
 export function canUpdateSorVersion({ actor, sor, sorDepartment = null, batchSize = 1 }) {
   if (!actor?.id || !sor) return false;
-  if (actor.is_super_admin || actor.isSuperAdmin) return true;
+  if (getPermissionContext(actor).isSuperAdmin) return true;
   const isHead = actor.is_head || actor.isHead;
-  if (isHead && sorDepartment && sorDepartment === actor.department) return true;
+  if (isHead && sorDepartment && inHeadsDepartment(actor.department, sorDepartment)) return true;
   return batchSize === 1 && DEAL_TEAM_COLUMNS.some((column) => sor[column] === actor.id);
 }
 

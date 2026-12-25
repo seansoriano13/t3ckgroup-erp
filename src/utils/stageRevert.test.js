@@ -11,7 +11,7 @@ describe("canRevertStage", () => {
     it("is offered to whoever made the latest move, the Deal Owner and a Super Admin", () => {
         expect(canRevertStage({ visits: moved, opportunity, user: { id: "mover" } })).toBe(true)
         expect(canRevertStage({ visits: moved, opportunity, user: { id: "owner" } })).toBe(true)
-        expect(canRevertStage({ visits: moved, opportunity, user: { id: "x", is_super_admin: true } })).toBe(true)
+        expect(canRevertStage({ visits: moved, opportunity, user: { id: "x", accessRights: { super_admin: "full" } } })).toBe(true)
     })
 
     it("is hidden from anyone else", () => {

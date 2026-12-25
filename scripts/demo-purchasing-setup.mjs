@@ -32,6 +32,7 @@ import { fileURLToPath } from "url"
 import { dirname, join } from "path"
 import { loadDotEnvLocal, stagingPassword } from "./lib/seedShared.mjs"
 import { prepareDemoActions, DEMO_LISTS } from "./lib/demoActions.mjs"
+import { setStartingGroups } from "./lib/accessGroups.mjs"
 
 const repoRoot = join(dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -43,16 +44,16 @@ const PROD_SALE_TYPE = "Project"
 // "demo" after the name so nobody mistakes a demo signature for the real person's.
 // `was`: earlier keys of the same login, renamed in place so their SORs and sign-offs follow.
 export const DEMO = {
-  "dani": { was: ["sales"], name: "Dani demo", department: "SALES", sub_department: "GOV", role: "SALES EXECUTIVE", has_sales_flow: true, has_retail_access: true },
-  "cjay": { was: ["purchaser"], name: "Cjay demo", department: "OPERATIONS", sub_department: "PURCHASING", role: "PURCHASER", has_purchasing_flow: true, has_task_flow: true },
-  "jelai": { was: ["finance"], name: "Jelai demo", department: "ADMIN", sub_department: "FINANCE", role: "ACCOUNTING STAFF", has_task_flow: true, has_finance_flow: true },
-  "jen": { was: ["admin"], name: "Jen demo", department: "ADMIN", sub_department: "ADMIN", role: "ADMIN MANAGER", is_head: true, has_task_flow: true },
-  "grace": { was: ["ops"], name: "Grace demo", department: "OPERATIONS", role: "OPERATIONS MANAGER", is_head: true, has_task_flow: true },
-  "201": { was: ["gm"], name: "201 demo", department: "ADMIN", sub_department: "ADMIN", role: "GENERAL MANAGER", is_head: true, has_task_flow: true },
+  "dani": { was: ["sales"], name: "Dani demo", department: "SALES", sub_department: "GOV", role: "SALES EXECUTIVE", rights: ["sales", "retail"] },
+  "cjay": { was: ["purchaser"], name: "Cjay demo", department: "OPERATIONS", sub_department: "PURCHASING", role: "PURCHASER", rights: ["purchasing", "task_flow"] },
+  "jelai": { was: ["finance"], name: "Jelai demo", department: "ADMIN", sub_department: "FINANCE", role: "ACCOUNTING STAFF", rights: ["task_flow", "finance"] },
+  "jen": { was: ["admin"], name: "Jen demo", department: "ADMIN", sub_department: "ADMIN", role: "ADMIN MANAGER", is_head: true, rights: ["task_flow"] },
+  "grace": { was: ["ops"], name: "Grace demo", department: "OPERATIONS", role: "OPERATIONS MANAGER", is_head: true, rights: ["task_flow"] },
+  "201": { was: ["gm"], name: "201 demo", department: "ADMIN", sub_department: "ADMIN", role: "GENERAL MANAGER", is_head: true, rights: ["task_flow"] },
   // 101 is both the Sales Director and the Super Admin, so one login does both.
-  "101": { was: ["boss", "saleshead"], name: "101 demo", department: "SALES", role: "SALES DIRECTOR", is_head: true, has_sales_flow: true, has_retail_access: true, is_super_admin: true, can_edit_sales_flows: true },
-  "aldrin": { was: ["warehouse"], name: "Aldrin demo", department: "OPERATIONS", sub_department: "WAREHOUSE", role: "WAREHOUSE STAFF", has_task_flow: true },
-  "sherwin": { was: ["technical"], name: "Sherwin demo", department: "OPERATIONS", sub_department: "TECHNICAL", role: "TECHNICIAN", has_task_flow: true },
+  "101": { was: ["boss", "saleshead"], name: "101 demo", department: "SALES", role: "SALES DIRECTOR", is_head: true, rights: ["sales", "retail", "super_admin", "flow_editor"] },
+  "aldrin": { was: ["warehouse"], name: "Aldrin demo", department: "OPERATIONS", sub_department: "WAREHOUSE", role: "WAREHOUSE STAFF", rights: ["task_flow"] },
+  "sherwin": { was: ["technical"], name: "Sherwin demo", department: "OPERATIONS", sub_department: "TECHNICAL", role: "TECHNICIAN", rights: ["task_flow"] },
 }
 
 /** Moves a login to a new email, keeping its id (auth user, identity and employee row). */
@@ -63,8 +64,6 @@ async function renameLogin(c, id, email) {
 }
 
 export const DEMO_PRESET = { label: "Government", factor: 1.3 }
-
-const FLAGS = ["is_head", "is_hr", "is_super_admin", "can_manage_leaves", "can_edit_sales_flows", "has_sales_flow", "has_task_flow", "has_purchasing_flow", "has_finance_flow", "has_retail_access"]
 
 async function connect(url) {
   const client = new pg.Client({ connectionString: url, ssl: url.includes("127.0.0.1") ? false : { rejectUnauthorized: false } })
@@ -108,15 +107,15 @@ async function seedCast(c, password) {
         [id, email],
       )
     }
-    const flags = FLAGS.map((f) => spec[f] ?? false)
     await c.query(
-      `insert into public.employees (id, email, name, department, sub_department, role, employment_status, is_deleted, is_issued_password, ${FLAGS.join(", ")})
-       values ($1, $2, $3, $4, $5, $6, 'Regular', false, false, ${FLAGS.map((_, i) => `$${i + 7}`).join(", ")})
+      `insert into public.employees (id, email, name, department, sub_department, role, employment_status, is_deleted, is_issued_password, is_head)
+       values ($1, $2, $3, $4, $5, $6, 'Regular', false, false, $7)
        on conflict (id) do update set email = excluded.email, name = excluded.name, department = excluded.department,
          sub_department = excluded.sub_department, role = excluded.role, is_deleted = false,
-         ${FLAGS.map((f) => `${f} = excluded.${f}`).join(", ")}`,
-      [id, email, spec.name, spec.department, spec.sub_department ?? null, spec.role, ...flags],
+         is_head = excluded.is_head`,
+      [id, email, spec.name, spec.department, spec.sub_department ?? null, spec.role, spec.is_head ?? false],
     )
+    await setStartingGroups(c, id, spec.rights)
     console.log(`  ok  ${email}`)
   }
   // A demo login no longer in the cast (folded into another) is switched off, not deleted:
@@ -127,7 +126,8 @@ async function seedCast(c, password) {
     [`%@${DEMO_DOMAIN}`, keep],
   )
   for (const row of stale) {
-    await c.query(`update public.employees set is_deleted = true, ${FLAGS.map((f) => `${f} = false`).join(", ")} where id = $1`, [row.id])
+    await c.query(`update public.employees set is_deleted = true, is_head = false where id = $1`, [row.id])
+    await setStartingGroups(c, row.id, [])
     await c.query("update auth.users set encrypted_password = crypt(gen_random_uuid()::text, gen_salt('bf')), updated_at = now() where id = $1", [row.id])
     console.log(`  off ${row.email} (no longer in the cast)`)
   }

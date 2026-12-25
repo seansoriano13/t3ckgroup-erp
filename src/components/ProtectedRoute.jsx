@@ -1,8 +1,10 @@
 ﻿import { Navigate, Link } from "react-router";
 import { Lock } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import ConnectionProblem from "./ConnectionProblem";
 import EmptyState from "@/components/ui/EmptyState";
 import { buttonVariants } from "@/components/ui/button";
+import { getPermissionContext } from "../utils/permissions";
 
 // A signed-in person who lacks access is told so, instead of being bounced to
 // the Dashboard with no message. The access rules themselves are unchanged.
@@ -33,7 +35,7 @@ export default function ProtectedRoute({
   excludeSuperAdmin = false,
   allowLeaveManagers = false,
 }) {
-  const { user, isAuthLoading } = useAuth();
+  const { user, isAuthLoading, connectionProblem } = useAuth();
 
   if (isAuthLoading) {
     return (
@@ -43,15 +45,15 @@ export default function ProtectedRoute({
     );
   }
 
+  if (!user && connectionProblem) return <ConnectionProblem />;
+
   //   If not logged in
   if (!user) {
     return <Navigate to="/login" replace />;
   }
 
-  const isSA = user.isSuperAdmin || user.is_super_admin;
-  const isHrUser = user.isHr || user.is_hr;
-  const isHeadUser = user.isHead || user.is_head;
-  const isLeaveManager = user.canManageLeaves || user.can_manage_leaves;
+  const ctx = getPermissionContext(user);
+  const { isSuperAdmin: isSA, isHr: isHrUser, isHead: isHeadUser, canManageLeaves: isLeaveManager } = ctx;
 
   // Super Admin barrier
   if (requireSuperAdmin && !isSA) {
@@ -78,8 +80,7 @@ export default function ProtectedRoute({
   // Purchasing (issue #39). Deliberately not satisfied by Head or HR: the
   // Module is granted per employee, and being somebody's manager is not the
   // same as doing the sourcing.
-  const hasPurchasing = user.has_purchasing_flow || user.hasPurchasingFlow;
-  if (requirePurchasing && !hasPurchasing && !isSA) {
+  if (requirePurchasing && !ctx.canViewPurchasing && !isSA) {
     return <NoAccess needs="the Purchasing module" grantedBy="HR or a Super Admin" />;
   }
 

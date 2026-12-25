@@ -8,10 +8,12 @@
  */
 import { assertStackReachable, closeSql, ensureRealtimeShim } from "./stack.js"
 import { seedCast, seedReferenceData, teardownCast } from "./cast.js"
+import { installSwitchFixtures } from "./switchFixtures.js"
 
 export async function setup() {
     await assertStackReachable()
     await ensureRealtimeShim()
+    await installSwitchFixtures()
     await teardownCast()
     await seedReferenceData()
     await seedCast()

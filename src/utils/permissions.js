@@ -13,23 +13,47 @@ export function transmittalListsOf(ctx) {
 export const userIsRequestApprover = (user) => !!(user?.is_request_approver ?? user?.isRequestApprover);
 
 /**
+ * Whether `user` holds `right` at `level` ("view" is also met by Full access).
+ *
+ * `user.accessRights` is the access engine's answer (ADR 0064): `my_access()`
+ * for the signed-in person, `full_access` on anybody else's row, so View only
+ * is known for the signed-in person alone. Without it nothing is held.
+ */
+function holds(user, right, level = "full") {
+  const held = user?.accessRights?.[right];
+  return held === "full" || (level === "view" && held === "view");
+}
+
+/**
  * The one place that answers what the current person may do.
  *
- * The service layer camelCases every capability flag (`isSuperAdmin`), a
- * cached or hand-built profile may still carry the raw DB spelling
- * (`is_super_admin`). Every call site used to test both; this reconciles
- * them once so nothing downstream has to know two spellings exist.
+ * The plain answers (hasPurchasingFlow, isHr, ...) mean Full access; the
+ * canView* ones are also true for View only.
+ *
+ * Access comes from `user.accessRights` alone. The other facts about a person
+ * (`isHead`, the sign-off lists) may be spelled as the service layer or as the
+ * database spells them (`is_head`); this reconciles the two once.
  */
 export function getPermissionContext(user) {
-  const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
+  const isSuperAdmin = holds(user, "super_admin");
   const isHead = !!(user?.is_head || user?.isHead);
-  const isHr = !!(user?.is_hr || user?.isHr);
-  const canManageLeaves = !!(user?.can_manage_leaves || user?.canManageLeaves);
-  const hasSalesFlow = !!(user?.has_sales_flow ?? user?.hasSalesFlow);
-  const hasTaskFlow = !!(user?.has_task_flow ?? user?.hasTaskFlow);
-  const hasPurchasingFlow = !!(user?.has_purchasing_flow ?? user?.hasPurchasingFlow);
-  const hasFinanceFlow = !!(user?.has_finance_flow ?? user?.hasFinanceFlow);
-  const hasLogisticsFlow = !!(user?.has_logistics_flow ?? user?.hasLogisticsFlow);
+  const isHr = holds(user, "hr");
+  const canManageLeaves = holds(user, "leave_management");
+  const hasSalesFlow = holds(user, "sales");
+  const hasTaskFlow = holds(user, "task_flow");
+  const hasPurchasingFlow = holds(user, "purchasing");
+  const hasFinanceFlow = holds(user, "finance");
+  const hasLogisticsFlow = holds(user, "logistics");
+  const canViewSales = holds(user, "sales", "view");
+  const canViewPurchasing = holds(user, "purchasing", "view");
+  const canViewFinance = holds(user, "finance", "view");
+  // Release Conditions (#1614): the Commission Management list and Operations Position Holders; derived by employeeService.
+  const isCommissionManagement = !!(user?.is_commission_management ?? user?.isCommissionManagement);
+  const isOperationsHolder = !!(user?.is_operations_holder ?? user?.isOperationsHolder);
+  // Has the Commission Dashboard's Releases tab; the database decides what it lists.
+  const canSeeCommissionReleases = isSuperAdmin || isHr || hasFinanceFlow || isCommissionManagement || isOperationsHolder;
+  // Sees everyone's commission (the full view, ADR 0065): the Computation tab.
+  const canComputeCommission = isSuperAdmin || hasFinanceFlow || isCommissionManagement;
   // On a sign-off list (ipas_signer_lists); derived by employeeService.
   const isIpasSigner = !!(user?.is_ipas_signer ?? user?.isIpasSigner);
   // On the Payers list (#1223): the For payment count; no other right.
@@ -64,9 +88,9 @@ export function getPermissionContext(user) {
   // Named on, or started, a standalone S0 Evaluation (#966); derived by employeeService. Reaches the S0 Evaluation page for those.
   const isStandaloneReader = !!(user?.is_standalone_reader ?? user?.isStandaloneReader);
   const canOpenCostingPage = isBidDecider || isStandaloneReader;
-  const hasRetailAccess = !!(user?.has_retail_access ?? user?.hasRetailAccess);
-  const hasBugReportAccess = !!(user?.has_bug_report_access ?? user?.hasBugReportAccess);
-  const canEditSalesFlows = !!(user?.can_edit_sales_flows || user?.canEditSalesFlows);
+  const hasRetailAccess = holds(user, "retail");
+  const hasBugReportAccess = holds(user, "bug_reports");
+  const canEditSalesFlows = holds(user, "flow_editor");
   const isRoleSimulator = !!(user?.is_role_simulator || user?.isRoleSimulator);
   const subDepartment = user?.subDepartment || user?.sub_department || null;
   const canManage = isHead || isSuperAdmin;
@@ -84,6 +108,13 @@ export function getPermissionContext(user) {
     hasPurchasingFlow,
     hasFinanceFlow,
     hasLogisticsFlow,
+    isCommissionManagement,
+    isOperationsHolder,
+    canSeeCommissionReleases,
+    canComputeCommission,
+    canViewSales,
+    canViewPurchasing,
+    canViewFinance,
     isIpasSigner,
     isIpasPayer,
     isIpasApprover,
@@ -133,21 +164,45 @@ export function isNavEntryVisible(ctx, entry) {
  * `ipas_can_read`): Purchasing, Finance or Logistics access, a Super Admin, or
  * anyone on a sign-off list (`isIpasSigner` is the list members with no other
  * access, `isIpasApprover` any list member). The SOR's IPAS summary opens the
- * full IPAS only for these; everyone else it only informs. A screen's
- * convenience: the database refuses a non-reader whatever this says.
+ * full IPAS only for these; everyone else it only informs. View only on
+ * Purchasing or Finance reads too (#1849). A screen's convenience: the
+ * database refuses a non-reader whatever this says.
  */
 export function canReadIpas(ctx) {
+  return canActOnIpas(ctx) || !!(ctx?.canViewPurchasing || ctx?.canViewFinance);
+}
+
+/**
+ * Whether the person may also write on an IPAS or a Transmittal they read, as
+ * in its chat (the database's `ipas_can_post`): the same reasons as reading,
+ * with Purchasing and Finance at Full.
+ */
+export function canActOnIpas(ctx) {
   return !!(ctx?.isSuperAdmin || ctx?.hasPurchasingFlow || ctx?.hasFinanceFlow || ctx?.hasLogisticsFlow || ctx?.isIpasSigner || ctx?.isIpasApprover);
+}
+
+/** Reads IPAS and Transmittals through View only and nothing else (#1849): they follow the work, they do none of it. */
+export function isViewOnlyIpas(ctx) {
+  return canReadIpas(ctx) && !canActOnIpas(ctx);
 }
 
 /**
  * Whether the person `ctx` describes gets the SORS register's own views (List,
- * Board, Overview, Deleted) and Register SOR: Super Admins, HR, Sales access
- * and Purchasing access. Everyone else still opens SORS, but sees only My
- * work, the SORs they were called into. A screen's convenience: `sor_read`
- * decides which rows anyone actually gets.
+ * Board, Overview, Deleted): Super Admins, HR, Sales (View only is enough) and
+ * Purchasing access. Everyone else still opens SORS, but sees only My work, the
+ * SORs they were called into. A screen's convenience: `sor_read` decides which
+ * rows anyone actually gets.
  */
 export function canReadSorRegister(ctx) {
+  return !!(ctx?.isSuperAdmin || ctx?.isHr || ctx?.canViewSales || ctx?.hasPurchasingFlow);
+}
+
+/**
+ * Whether the SORS page offers Register SOR: Full access to Sales or
+ * Purchasing, HR or a Super Admin. Mirrors `public.can_register_sor()`, which
+ * is what actually enforces it (#1850).
+ */
+export function canRegisterSor(ctx) {
   return !!(ctx?.isSuperAdmin || ctx?.isHr || ctx?.hasSalesFlow || ctx?.hasPurchasingFlow);
 }
 

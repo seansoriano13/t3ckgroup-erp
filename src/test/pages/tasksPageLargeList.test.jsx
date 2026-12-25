@@ -37,7 +37,7 @@ describe("TasksPage — more tasks than one page", () => {
 
   it("finds a task older than the newest 100 when searching", async () => {
     const me = makeEmployee({ name: "Ana Reyes", department: "IT" })
-    authUser = { id: me.id, department: "IT", is_head: false, is_hr: false, isSuperAdmin: false }
+    authUser = { id: me.id, department: "IT", is_head: false }
     makeTask({
       logged_by: me.id,
       category_id: category.category_id,
@@ -62,7 +62,7 @@ describe("TasksPage — more tasks than one page", () => {
 
   it("shows a head every task of their department, not only those among the company's newest 100", async () => {
     const head = makeHead({ name: "Head Ito", department: "IT" })
-    authUser = { id: head.id, department: "IT", is_head: true, is_hr: false, isSuperAdmin: false }
+    authUser = { id: head.id, department: "IT", is_head: true }
     const ana = makeEmployee({ name: "Ana Reyes", department: "IT" })
     const sales = makeEmployee({ name: "Sam Sales", department: "SALES" })
     for (const n of [1, 2, 3]) {
@@ -91,7 +91,7 @@ describe("TasksPage — more tasks than one page", () => {
 
   it("loads the older tasks after the newest 100", async () => {
     const me = makeEmployee({ name: "Ana Reyes", department: "IT" })
-    authUser = { id: me.id, department: "IT", is_head: false, is_hr: false, isSuperAdmin: false }
+    authUser = { id: me.id, department: "IT", is_head: false }
     for (let i = 0; i < 150; i++) {
       makeTask({
         logged_by: me.id,

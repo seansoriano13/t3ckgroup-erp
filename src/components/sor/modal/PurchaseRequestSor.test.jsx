@@ -25,7 +25,7 @@ const pr = (over) => ({ id: "x", name: "Item", odoo_product_id: null, quantity: 
 
 function open(deal) {
   const owner = makeEmployee()
-  authUser = { id: owner.id, isSuperAdmin: true }
+  authUser = { id: owner.id, accessRights: { super_admin: "full" } }
   stubEdgeFunction("odoo-sor-lookup", { success: true, found: true, order: { id: 1, name: "S1", state: "sale" }, customer: {}, items: [] })
   // The PMS tab shows to anyone with a Costing Matrix read tier on the SOR.
   stubCostingMatrixRpcs({ tier: "cost", bands: ["purchasing"] })

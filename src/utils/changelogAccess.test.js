@@ -9,8 +9,8 @@ const list = [
   { version: "1.24.0", title: "Canvass", modules: ["purchasing.canvasses"], changes: ["d"] },
   { version: "1.9.0", title: "Everyone, old", changes: ["e"] },
 ];
-const salesExec = { id: "s1", role: "EMPLOYEE", department: "Sales", has_sales_flow: true };
-const purchaser = { id: "p1", role: "EMPLOYEE", department: "Purchasing", has_purchasing_flow: true };
+const salesExec = { id: "s1", role: "EMPLOYEE", department: "Sales", accessRights: { sales: "full" } };
+const purchaser = { id: "p1", role: "EMPLOYEE", department: "Purchasing", accessRights: { purchasing: "full" } };
 const titles = (entries) => entries.map((e) => e.title);
 
 describe("compareVersions", () => {

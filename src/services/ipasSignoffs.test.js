@@ -44,17 +44,17 @@ describe("ipasService: sections 1 and 3 sign-offs", () => {
   let buyer, approver, otherApprover, bystander, superAdmin, options
 
   beforeEach(() => {
-    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
     approver = makeEmployee({ name: "Approver Uno" })
     otherApprover = makeEmployee({ name: "Co Approver" })
     bystander = makeEmployee({ name: "Bystander" })
-    superAdmin = makeEmployee({ name: "Super Admin", is_super_admin: true })
+    superAdmin = makeEmployee({ name: "Super Admin", accessRights: { super_admin: "full" } })
     options = seedIpasOptions((table, row) => db.seed(table, row))
     stubIpasRpcs({ actorId: buyer.id })
   })
 
   /** Calls the service as someone else (the stub's identity is the signed-in actor). */
-  const as = (person, opts = {}) => stubIpasRpcs({ actorId: person.id, purchasing: Boolean(person.has_purchasing_flow), ...opts })
+  const as = (person, opts = {}) => stubIpasRpcs({ actorId: person.id, purchasing: person.accessRights?.purchasing === "full", ...opts })
 
   const addToList = (listKey, ...people) => {
     for (const person of people) db.seed("ipas_signer_lists", { list_key: listKey, employee_id: person.id })
@@ -697,7 +697,7 @@ describe("ipasService: sections 1 and 3 sign-offs", () => {
 
       const lists = await ipasService.getSignerLists()
 
-      expect(Object.keys(lists).sort()).toEqual([...IPAS_SIGNER_LISTS, "payers", "request_approvers", "transmittal_check_by", "transmittal_logistics", "transmittal_technical", "transmittal_warehouse"].sort())
+      expect(Object.keys(lists).sort()).toEqual([...IPAS_SIGNER_LISTS, "accreditation_approvers", "commission_management", "payers", "request_approvers", "transmittal_check_by", "transmittal_logistics", "transmittal_technical", "transmittal_warehouse"].sort())
       expect(lists.s7_noted).toEqual([])
       expect(lists.s1_approved.map((m) => [m.employeeId, m.name, m.callSign])).toEqual([
         [approver.id, "Approver Uno", "101"],

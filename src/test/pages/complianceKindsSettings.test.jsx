@@ -30,7 +30,7 @@ const rowLabels = () => screen.getAllByTestId("ipas-option-row").map((row) => ro
 
 describe("Settings > Purchasing > Compliance kinds, with Purchasing access", () => {
   beforeEach(() => {
-    const buyer = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    const buyer = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     mockUser.current = buyer;
     stubIpasRpcs({ actorId: buyer.id });
     seedKinds();
@@ -138,7 +138,7 @@ describe("Settings > Purchasing > Compliance kinds, read-only", () => {
   });
 
   it("shows a Finance person the list with no add form and no controls, and no other Purchasing tab", async () => {
-    const finance = makeEmployee({ name: "Finance Fiona", has_finance_flow: true });
+    const finance = makeEmployee({ name: "Finance Fiona", accessRights: { finance: "full" } });
     mockUser.current = finance;
     stubIpasRpcs({ actorId: finance.id, purchasing: false, money: true });
     renderWithProviders(
@@ -162,7 +162,7 @@ describe("Settings > Purchasing > Compliance kinds, read-only", () => {
 
   it("shows a retired kind as deactivated in the read-only list", async () => {
     db.seed("ipas_options", { list: "compliance_kind", label: "Old Permit", sort: 60, active: false });
-    const logistics = makeEmployee({ name: "Logi", has_logistics_flow: true });
+    const logistics = makeEmployee({ name: "Logi", accessRights: { logistics: "full" } });
     mockUser.current = logistics;
     stubIpasRpcs({ actorId: logistics.id, purchasing: false, logistics: true });
     renderWithProviders(

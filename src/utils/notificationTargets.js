@@ -115,6 +115,9 @@ const ipasTarget = ({ notif, navigate }) => navigate(`/purchasing/ipas/${encodeU
 const ipasChatTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/ipas/${encodeURIComponent(notif.reference_id)}?view=chat`);
 
+const accreditationTarget = ({ notif, navigate }) =>
+  navigate(`/purchasing/accreditations/${encodeURIComponent(notif.reference_id)}`);
+
 const transmittalTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/transmittals/${encodeURIComponent(notif.reference_id)}`);
 /** #1566: a Transmittal chat message or mention opens the slip with the chat box focused. */
@@ -146,6 +149,17 @@ const meetingApprovalTarget = ({ notif, navigate }) =>
 /** Everyone else sees the meeting on the Calendar, whose address names the open entry. */
 const calendarMeetingTarget = ({ notif, navigate }) =>
   navigate(`/calendar?entry=meeting:${encodeURIComponent(notif.reference_id)}`);
+
+/** #1616: a release line waiting for approval opens in the Approval Center; an answer, on its release. */
+const commissionLineApprovalTarget = ({ notif, navigate }) =>
+  navigate(`/approvals/all?record=${encodeURIComponent(`commission_line~${notif.reference_id}`)}`);
+const commissionLineTarget = ({ notif, navigate }) =>
+  navigate(`/sors/commission?tab=releases&line=${encodeURIComponent(notif.reference_id)}`);
+/** #1617: the person's own card on a Released release, and (to Finance and HR) the release itself. */
+const commissionCardTarget = ({ notif, navigate }) =>
+  navigate(`/sors/commission/mine?release=${encodeURIComponent(notif.reference_id)}`);
+const commissionReleaseTarget = ({ notif, navigate }) =>
+  navigate(`/sors/commission?tab=releases&release=${encodeURIComponent(notif.reference_id)}`);
 
 export const NOTIFICATION_TARGETS = {
   // ---- tasks ----
@@ -182,6 +196,13 @@ export const NOTIFICATION_TARGETS = {
   GROUP_MEMBER_DONE: { module: "tasks", icon: "CheckCircle2", target: groupTaskTarget },
 
   // ---- sors ----
+  // #1616: Commission Release lines in the approval engine.
+  COMMISSION_LINE_APPROVAL_NEEDED: { module: "sors", icon: "Briefcase", target: commissionLineApprovalTarget },
+  COMMISSION_LINE_APPROVAL_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionLineTarget },
+  // #1617: releasing and Received Confirmations.
+  COMMISSION_RELEASED: { module: "sors", icon: "Briefcase", target: commissionCardTarget },
+  COMMISSION_NOT_RECEIVED: { module: "sors", icon: "Briefcase", target: commissionReleaseTarget },
+  COMMISSION_DISPUTE_ANSWERED: { module: "sors", icon: "Briefcase", target: commissionCardTarget },
   OPPORTUNITY_STAGE_REVERTED: { module: "sors", icon: "TrendingUp", target: sorTarget },
   OPPORTUNITY_ACTION_DECISION_DUE: { module: "sors", icon: "Briefcase", target: sorTarget },
   OPPORTUNITY_COSTING_INCHARGE_NEEDED: { module: "sors", icon: "Briefcase", target: sorTarget },
@@ -208,6 +229,11 @@ export const NOTIFICATION_TARGETS = {
   COSTING_SUPPLIER_LACKS_CERT: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
 
   // ---- purchasing ----
+  // #1549: a supplier submitted, or re-sent, its accreditation papers.
+  ACCREDITATION_SUBMITTED: { module: "purchasing", icon: "FileText", target: accreditationTarget },
+  // #1550: the approvers are asked in the record; the reviewers hear the answer.
+  ACCREDITATION_APPROVAL_NEEDED: { module: "purchasing", icon: "FileText", target: accreditationTarget },
+  ACCREDITATION_APPROVAL_ANSWERED: { module: "purchasing", icon: "CheckCircle2", target: accreditationTarget },
   PURCHASE_REQUEST_OPENED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   PURCHASE_REQUEST_MESSAGE: {
     module: "purchasing",

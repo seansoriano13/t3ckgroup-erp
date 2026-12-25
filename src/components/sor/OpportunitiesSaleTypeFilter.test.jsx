@@ -55,7 +55,7 @@ vi.mock("../../services/leadSourceService", () => ({
 }));
 
 vi.mock("../../context/AuthContext", () => ({
-  useAuth: () => ({ user: { id: "user-1", name: "Alice", isSuperAdmin: true } }),
+  useAuth: () => ({ user: { id: "user-1", name: "Alice", accessRights: { super_admin: "full" } } }),
 }));
 
 // The register's filters live in one "Filters" popover, each its own dropdown.

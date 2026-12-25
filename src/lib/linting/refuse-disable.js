@@ -8,7 +8,7 @@
  */
 
 /** The guard rules. Their findings, and refusals of their disables, fail the gate. */
-export const GUARDED_RULES = ['local/no-raw-html', 'local/require-page-shell', 'local/no-raw-z-index']
+export const GUARDED_RULES = ['local/no-raw-html', 'local/require-page-shell', 'local/no-raw-z-index', 'local/no-access-switches']
 
 /** True for a lint message the Primitive / PageShell gate reports. */
 export const isGuardFinding = (m) =>

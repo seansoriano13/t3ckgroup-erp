@@ -30,7 +30,7 @@ describe("Expected and Actual cost on the S0 Evaluation", () => {
 
   beforeEach(() => {
     stubCanvassMoneyRpc({ money: true });
-    purchaser = makeEmployee({ name: "Marco Dizon", has_purchasing_flow: true });
+    purchaser = makeEmployee({ name: "Marco Dizon", accessRights: { purchasing: "full" } });
     authUser = { id: purchaser.id };
     deal = makeOpportunity({ registered_by: purchaser.id, deal_owner_id: purchaser.id, sales_reference: "S07983" });
     const matrix = db.seed("costing_matrices", { opportunity_id: deal.id });

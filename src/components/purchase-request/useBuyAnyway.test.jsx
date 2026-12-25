@@ -72,7 +72,7 @@ const pickAndAttach = async (user) => {
 
 beforeEach(() => {
   salesperson = makeEmployee({ name: "Ana Reyes", department: "SALES" })
-  buyer = makeEmployee({ name: "Ben Cruz", department: "OPERATIONS", has_purchasing_flow: true })
+  buyer = makeEmployee({ name: "Ben Cruz", department: "OPERATIONS", accessRights: { purchasing: "full" } })
 })
 
 describe("Attach P0 on an unapproved request", () => {

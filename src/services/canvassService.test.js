@@ -25,7 +25,7 @@ describe("canvassService", () => {
 
   beforeEach(() => {
     stubCanvassMoneyRpc({ money: true })
-    purchaser = makeEmployee({ name: "Marco Dizon", has_purchasing_flow: true })
+    purchaser = makeEmployee({ name: "Marco Dizon", accessRights: { purchasing: "full" } })
     const deal = makeOpportunity({ registered_by: purchaser.id, sales_reference: "S07983" })
     request = db.seed("purchase_requests", { opportunity_id: deal.id, created_by: purchaser.id, title: "S07983 supplies" })
     otherRequest = db.seed("purchase_requests", { created_by: purchaser.id, title: "Other" })
@@ -390,7 +390,7 @@ describe("canvassService.get on a large Canvass", () => {
   beforeEach(() => stubCanvassMoneyRpc({ money: true }))
 
   it("opens a Canvass with hundreds of quotes and keeps every price", async () => {
-    const purchaser = makeEmployee({ name: "Marco Dizon", has_purchasing_flow: true })
+    const purchaser = makeEmployee({ name: "Marco Dizon", accessRights: { purchasing: "full" } })
     const request = db.seed("purchase_requests", { created_by: purchaser.id, title: "Big supplies" })
     const lines = Array.from({ length: 120 }, (_, i) =>
       db.seed("purchase_request_items", { request_id: request.id, name: `Item ${i}`, quantity: 1, source: "new", requested_by: purchaser.id }),
@@ -413,7 +413,7 @@ describe("canvassService.get on a large Canvass", () => {
   })
 
   it("names the Canvass of every line of hundreds of items and Components", async () => {
-    const purchaser = makeEmployee({ name: "Marco Dizon", has_purchasing_flow: true })
+    const purchaser = makeEmployee({ name: "Marco Dizon", accessRights: { purchasing: "full" } })
     const request = db.seed("purchase_requests", { created_by: purchaser.id, title: "Big supplies" })
     const deal = makeOpportunity({ registered_by: purchaser.id })
     const matrix = db.seed("costing_matrices", { opportunity_id: deal.id })

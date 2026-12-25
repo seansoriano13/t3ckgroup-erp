@@ -28,7 +28,7 @@ describe("OpportunitiesPage with nothing the caller may see", () => {
     // visit's My work, is what these tests are about.
     localStorage.clear();
     localStorage.setItem("opportunitiesView", "list");
-    const employee = { ...makeEmployee({ name: "Narrowed Salesperson" }), has_sales_flow: true };
+    const employee = { ...makeEmployee({ name: "Narrowed Salesperson" }), accessRights: { sales: "full" } };
     mockUser.current = employee;
   });
 

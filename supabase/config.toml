@@ -142,6 +142,24 @@ verify_jwt = false
 [functions.bug-report-file-cleanup]
 verify_jwt = false
 
+# Signed storage links for a supplier with no login (#1548): the invite token is
+# the credential, checked by the database function it calls, so no JWT check.
+[functions.accreditation-files]
+verify_jwt = false
+
+# Deletes old accreditation files (#1556). Cron-driven, authenticates itself.
+[functions.accreditation-file-cleanup]
+verify_jwt = false
+
+# Sends the queued supplier emails (#1551). Cron-driven, authenticates itself.
+[functions.send-accreditation-email]
+verify_jwt = false
+
+# Makes and hands out the yearly record (#1847). It calls itself with the service-role key for each next
+# file and checks every other caller in the database, so the gateway check is off.
+[functions.yearly-record]
+verify_jwt = false
+
 [functions.odoo-costing-costs]
 [functions.odoo-document-admin]
 [functions.odoo-opex-report]

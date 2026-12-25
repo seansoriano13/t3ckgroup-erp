@@ -17,7 +17,7 @@ let salesperson, buyer, request
 
 beforeEach(() => {
   salesperson = makeEmployee({ name: "Ana Reyes", department: "SALES" })
-  buyer = makeEmployee({ name: "Ben Cruz", department: "OPERATIONS", has_purchasing_flow: true })
+  buyer = makeEmployee({ name: "Ben Cruz", department: "OPERATIONS", accessRights: { purchasing: "full" } })
   const opportunity = makeOpportunity({ registered_by: salesperson.id, deal_owner_id: salesperson.id })
   request = db.seed("purchase_requests", { opportunity_id: opportunity.id, created_by: salesperson.id })
   db.seed("purchase_request_members", { request_id: request.id, employee_id: salesperson.id, side: "sales" })
@@ -127,8 +127,8 @@ describe("opened from a mention", () => {
 
 describe("a reader who isn't a member", () => {
   it("reads but can't post", async () => {
-    const other = makeEmployee({ name: "Cy Lim", department: "OPERATIONS", has_purchasing_flow: true })
-    authUser = { id: other.id, name: "Cy Lim", has_purchasing_flow: true }
+    const other = makeEmployee({ name: "Cy Lim", department: "OPERATIONS", accessRights: { purchasing: "full" } })
+    authUser = { id: other.id, name: "Cy Lim", accessRights: { purchasing: "full" } }
     renderWithProviders(<RequestChat request={request} />)
 
     expect(await screen.findByText("Purchase Request opened.")).toBeInTheDocument()

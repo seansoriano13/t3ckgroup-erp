@@ -24,6 +24,7 @@ import {
   LayoutDashboard,
   Calculator,
   ClipboardCheck,
+  BadgeCheck,
   Banknote,
   Inbox,
   Megaphone,
@@ -31,6 +32,9 @@ import {
 } from "lucide-react";
 import { canManageGroupTasks, getPermissionContext, isNavEntryVisible } from "@/utils/permissions";
 import { fileableActivityTypes, newActivityLabel } from "@/utils/activityFiling";
+
+/** The Beta tag's hover on a screen that has nothing to do with purchasing (the same words as BetaTag's). */
+const BETA_HOVER_PLAIN = "Still being built.";
 
 export const NAV_MODULES = {
   workspace: {
@@ -169,10 +173,13 @@ export const NAV_MODULES = {
       },
       {
         key: "sales.commissionDashboard",
-        label: "Commission Dashboard",
+        beta: true,
+        betaHover: BETA_HOVER_PLAIN,
+        label: "Commission",
         link: "/sors/commission",
         icon: Percent,
-        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr || ctx.hasSalesFlow,
+        // Everyone has a commission page (#1618); the screen sends a normal employee to theirs.
+        isPermitted: () => true,
         exactMatch: true,
       },
       // Issues #170-#174 put the Retail Queue and Retail totals in the
@@ -180,9 +187,7 @@ export const NAV_MODULES = {
       // was the crowded thing, and retail is a sideline that nobody scans the
       // register for. Last in the group for the same reason.
       //
-      // Gated by the Retail access right (`has_retail_access`, System Access
-      // Rights in the employee form), which is on by default for SALES
-      // employees. The same right backs the screen, the queue table's RLS
+      // Gated by the Retail right (Access Groups). The same right backs the screen, the queue table's RLS
       // policy and the approve RPC, so the sidebar and the data agree.
       {
         key: "sales.retail",
@@ -220,7 +225,7 @@ export const NAV_MODULES = {
         label: "Purchasing Dashboard",
         link: "/purchasing/dashboard",
         icon: LayoutDashboard,
-        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasPurchasingFlow || ctx.hasFinanceFlow,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.canViewPurchasing || ctx.canViewFinance,
         exactMatch: true,
       },
       // Canvasses (#566, ADR 0034): every Canvass, project ones included. For
@@ -230,7 +235,7 @@ export const NAV_MODULES = {
         label: "Canvasses",
         link: "/purchasing/canvasses",
         icon: Scale,
-        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasPurchasingFlow,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.canViewPurchasing,
         exactMatch: true,
       },
       // The IPAS (#241): one per purchase order that needs one. Read by
@@ -247,7 +252,18 @@ export const NAV_MODULES = {
         badgeLink: "/purchasing/ipas?view=payment_forecast",
         icon: ReceiptText,
         isPermitted: (ctx) =>
-          ctx.isSuperAdmin || ctx.hasPurchasingFlow || ctx.hasFinanceFlow || ctx.hasLogisticsFlow || ctx.isIpasSigner,
+          ctx.isSuperAdmin || ctx.canViewPurchasing || ctx.canViewFinance || ctx.hasLogisticsFlow || ctx.isIpasSigner,
+      },
+      // Supplier Accreditation (#1548): the invited suppliers and their papers. Purchasing,
+      // Finance and Super Admins; the database returns nothing to anyone else.
+      {
+        key: "purchasing.accreditations",
+        beta: true,
+        betaHover: BETA_HOVER_PLAIN,
+        label: "Accreditations",
+        link: "/purchasing/accreditations",
+        icon: BadgeCheck,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasPurchasingFlow || ctx.hasFinanceFlow,
       },
       // Transmittals (#252): the TG03 slips. Read by the IPAS readers and the
       // four Transmittal staff lists; the database refuses everyone else.
@@ -258,8 +274,8 @@ export const NAV_MODULES = {
         icon: ReceiptText,
         isPermitted: (ctx) =>
           ctx.isSuperAdmin ||
-          ctx.hasPurchasingFlow ||
-          ctx.hasFinanceFlow ||
+          ctx.canViewPurchasing ||
+          ctx.canViewFinance ||
           ctx.hasLogisticsFlow ||
           ctx.isIpasSigner ||
           ctx.isIpasApprover ||
@@ -268,7 +284,7 @@ export const NAV_MODULES = {
     ],
   },
   // Finance (#1244, spec #1241): the OPEX Reports, one per S0, read from Odoo. Finance
-  // access and Super Admins only; the database and the edge function refuse everyone else.
+  // access (View only included) and Super Admins only; the database and the edge function refuse everyone else.
   finance: {
     key: "finance",
     label: "Finance",
@@ -280,7 +296,7 @@ export const NAV_MODULES = {
         label: "OPEX",
         link: "/finance/opex",
         icon: Banknote,
-        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasFinanceFlow,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.canViewFinance,
       },
     ],
   },
@@ -432,8 +448,8 @@ export const NAV_MODULES = {
 
       // Issue #36/#83 — a long-lived feature, not a one-time build. One
       // editing surface since #186 removed the Sandbox mode. Editing and
-      // publishing are for Super Admins and Flow editors
-      // (`can_edit_sales_flows`, #884); nobody else sees the entry.
+      // publishing are for Super Admins and Flow editors (#884); nobody
+      // else sees the entry.
       {
         key: "admin.flowCanvas",
         label: "Flow Canvas",
@@ -442,8 +458,7 @@ export const NAV_MODULES = {
         isPermitted: (ctx) => ctx.isSuperAdmin || ctx.canEditSalesFlows,
       },
       // Bug Reports sent from the floating button on every page. Gated by the
-      // Bug Reports access right (`has_bug_report_access`, on by default for
-      // the IT Team), the same right behind the table's RLS policy.
+      // Bug Reports right, the same one behind the table's RLS policy.
       {
         key: "admin.bugReports",
         label: "Bug Reports",
@@ -587,10 +602,10 @@ export function isBeta(entry, saved) {
 
 /**
  * Puts the saved Beta tags on menu groups (`listKey` "links") or quick actions ("items").
- * An entry the code does not mark gets the plain hover, not the purchasing one.
+ * An entry gets its own `betaHover`; one the code does not mark gets the plain hover, not the purchasing one.
  */
 export function applyBeta(groups, saved, listKey) {
-  const tag = (entry) => ({ ...entry, beta: isBeta(entry, saved), betaHover: entry.beta ? undefined : "Still being built." });
+  const tag = (entry) => ({ ...entry, beta: isBeta(entry, saved), betaHover: entry.betaHover ?? (entry.beta ? undefined : BETA_HOVER_PLAIN) });
   return groups.map((group) => ({ ...tag(group), [listKey]: group[listKey].map(tag) }));
 }
 

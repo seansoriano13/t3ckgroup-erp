@@ -38,7 +38,7 @@ describe("the Canvasses page", () => {
   let tools;
 
   beforeEach(() => {
-    const marco = makeEmployee({ name: "Marco Dizon", has_purchasing_flow: true });
+    const marco = makeEmployee({ name: "Marco Dizon", accessRights: { purchasing: "full" } });
     mockUser.current = marco;
     stubCanvassListRpcs();
 

@@ -4,7 +4,7 @@ import { Navigate, useNavigate } from "react-router";
 import PageLoading from "../../../components/ui/PageLoading";
 import { useAuth } from "../../../context/AuthContext";
 import { useRecordParam } from "../../../hooks/useRecordParam";
-import { getPermissionContext } from "../../../utils/permissions";
+import { canReadSorRegister, getPermissionContext } from "../../../utils/permissions";
 import { linkFor } from "../../../utils/purchasingDashboard";
 import Tracker from "./_components/Tracker";
 import { useTrackerFilters } from "./_components/useTrackerFilters";
@@ -18,7 +18,7 @@ import { useTrackerFilters } from "./_components/useTrackerFilters";
  * list); every other record opens the place that owns it. The old
  * `/purchasing/order-monitoring` redirects here, and a leftover `?tab=` is ignored.
  */
-function PurchasingDashboard() {
+function PurchasingDashboard({ canOpenSor }) {
   const navigate = useNavigate();
   const filters = useTrackerFilters();
   const { recordId, open } = useRecordParam("request");
@@ -43,7 +43,7 @@ function PurchasingDashboard() {
 
   return (
     <>
-      <Tracker filters={filters} handlers={{ onOpenRow: openRow, onOpenOrder: openOrder, onOpenSor: openSor }} suspended={Boolean(recordId)} />
+      <Tracker filters={filters} handlers={{ onOpenRow: openRow, onOpenOrder: openOrder, onOpenSor: openSor, canOpenSor }} suspended={Boolean(recordId)} />
     </>
   );
 }
@@ -53,8 +53,10 @@ export default function PurchasingDashboardPage() {
   const { user, isAuthLoading } = useAuth();
   if (isAuthLoading) return <PageLoading label="Purchasing Dashboard" />;
   const ctx = getPermissionContext(user);
-  if (!user || !(ctx.isSuperAdmin || ctx.hasPurchasingFlow || ctx.hasFinanceFlow)) {
+  if (!user || !(ctx.isSuperAdmin || ctx.canViewPurchasing || ctx.canViewFinance)) {
     return <Navigate to="/" replace />;
   }
-  return <PurchasingDashboard />;
+  // View only on Purchasing or Finance follows the buying here; the SOR itself needs its own access (#1849).
+  const canOpenSor = ctx.isSuperAdmin || ctx.hasPurchasingFlow || ctx.hasFinanceFlow || canReadSorRegister(ctx);
+  return <PurchasingDashboard canOpenSor={canOpenSor} />;
 }

@@ -1,5 +1,7 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
+import { getPermissionContext } from "../utils/permissions";
+import { ACCESS_COLUMN, isHeadOrSuperAdminRow, isSuperAdminRow } from "../utils/personAccess";
 
 export function useLogTaskData(isOpen, user) {
   const [categories, setCategories] = useState([]);
@@ -7,9 +9,7 @@ export function useLogTaskData(isOpen, user) {
   const [availableHeads, setAvailableHeads] = useState([]);
   const [isLoadingData, setIsLoadingData] = useState(true);
 
-  const isHr = user?.is_hr === true || user?.isHr === true;
-  const isHead = user?.is_head === true || user?.isHead === true;
-  const isSuperAdmin = user?.is_super_admin === true || user?.isSuperAdmin === true;
+  const { isHr, isSuperAdmin, isHead } = getPermissionContext(user);
 
   useEffect(() => {
     if (!user || !isOpen) return;
@@ -27,36 +27,34 @@ export function useLogTaskData(isOpen, user) {
         const userSubDept = user.sub_department || user.subDepartment;
         let empQuery = supabase
           .from("employees")
-          .select("id, name, department, sub_department, is_super_admin")
+          .select(`id, name, department, sub_department, ${ACCESS_COLUMN}`)
           .neq("is_deleted", true);
 
-        if (isSuperAdmin) {
-          empQuery = empQuery.or(
-            `is_super_admin.eq.false,is_super_admin.is.null,id.eq.${user.id}`,
-          );
-        } else if (!isHr && isHead) {
+        if (!isSuperAdmin && !isHr && isHead) {
           if (userSubDept)
             empQuery = empQuery.eq("sub_department", userSubDept);
           else empQuery = empQuery.eq("department", user.department);
-        } else if (!isHr && !isHead) {
+        } else if (!isSuperAdmin && !isHr) {
           empQuery = empQuery.eq("id", user.id);
         }
 
         const { data: empData, error: empError } = await empQuery.order("name");
         if (empError) console.error("Employee Fetch Error:", empError);
-        else if (empData) setEmployees(empData);
+        else if (empData) {
+          // A Super Admin logs for everyone but the other Super Admins.
+          setEmployees(isSuperAdmin ? empData.filter((e) => e.id === user.id || !isSuperAdminRow(e)) : empData);
+        }
 
         const { data: headsData } = await supabase
           .from("employees")
           .select(
-            "id, name, department, sub_department, is_head, is_super_admin",
+            `id, name, department, sub_department, is_head, ${ACCESS_COLUMN}`,
           )
-          .or("is_head.eq.true,is_super_admin.eq.true")
           .neq("is_deleted", true)
           .order("name");
 
         if (headsData) {
-          setAvailableHeads(headsData);
+          setAvailableHeads(headsData.filter(isHeadOrSuperAdminRow));
         }
       } catch (err) {
         console.error("Unexpected error fetching dropdowns:", err);

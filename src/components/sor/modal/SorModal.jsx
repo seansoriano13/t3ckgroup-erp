@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SorAccessNotice from "./SorAccessNotice"
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -42,14 +42,7 @@ import SorChatColumn from "./SorChatColumn";
 import { costingKeys } from "../../costing/costingKeys";
 import { pullOdooLines, saveOdooLines, toRow } from "./odooLines";
 import SummaryLayout from "./summary/SummaryLayout";
-
-// REMOVE-BEFORE-PROD (ADR 0028): the layout prototype is build-gated. The env
-// check sits in the same expression as the import() so Vite folds it to
-// `null` and drops the whole ./prototype folder from a production bundle.
-const PrototypeShell =
-  import.meta.env.VITE_APP_ENV === "staging" || import.meta.env.VITE_APP_ENV === "local"
-    ? lazy(() => import("./prototype/PrototypeShell"))
-    : null;
+import { getPermissionContext } from "../../../utils/permissions";
 
 function estimatedValueSizeClass(displayText) {
   const len = (displayText || "").length;
@@ -951,7 +944,7 @@ export default function SorModal({
     updateMutation,
     deleteMutation,
     archiveMutation,
-    canArchive: Boolean(user?.is_super_admin || user?.isSuperAdmin),
+    canArchive: getPermissionContext(user).isSuperAdmin,
     onClose,
     isFlowDeal,
     flowCanvas: dealFlow,
@@ -1094,15 +1087,9 @@ export default function SorModal({
         layer="record"
         className="flex flex-col shadow-[0_12px_40px_-12px_rgba(0,0,0,0.22)]"
       >
-        {PrototypeShell ? (
-          <Suspense fallback={null}>
-            <PrototypeShell p={layoutProps} />
-          </Suspense>
-        ) : (
-          <div className="flex min-h-0 flex-1 flex-col">
-            <SummaryLayout p={layoutProps} />
-          </div>
-        )}
+        <div className="flex min-h-0 flex-1 flex-col">
+          <SummaryLayout p={layoutProps} />
+        </div>
         {returnPrompt.dialog}
       </RecordModalContent>
     </Dialog>

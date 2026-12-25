@@ -67,7 +67,7 @@ describe("transmittalService", () => {
   let notify
 
   beforeEach(() => {
-    buyer = makeEmployee({ name: "Buyer", has_purchasing_flow: true })
+    buyer = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } })
     notify = vi.spyOn(notificationService, "createNotification").mockResolvedValue(undefined)
     stubTransmittalRpcs({ actorId: buyer.id, purchasing: true, superAdmin: true })
   })
@@ -153,6 +153,32 @@ describe("transmittalService", () => {
     expect(await leftNow()).toBe(3)
   })
 
+  it("counts what arrived on a short delivery, and lets Technical's GC clear a Warehouse NA", async () => {
+    const warehouse = makeEmployee({ name: "Warehouse Staff" })
+    signerOn("transmittal_warehouse", warehouse.id)
+    const ipas = seedIpas()
+    stubTransmittalRpcs({ actorId: warehouse.id })
+    const line = (quantity) => ({ kind: "po_line", ipasId: ipas.id, odooPoLineId: 11400, quantity })
+    const leftNow = async () => (await transmittalService.pickablePoLines("P0255"))[0].left
+
+    const first = await transmittalService.create({ header: HEADER, lines: [line(6)] })
+    const firstLine = db.internal.rowsOf("transmittal_lines").find((l) => l.transmittal_id === first.id)
+    expect(await leftNow()).toBe(0)
+
+    // Only 1 of the 6 arrived: 5 are still to deliver, and a slip for them fits.
+    firstLine.quantity_received = 1
+    expect(await leftNow()).toBe(5)
+    const rest = await transmittalService.create({ header: HEADER, lines: [line(5)] })
+    expect(rest.warnings).toEqual([])
+    expect(await leftNow()).toBe(0)
+
+    // A Warehouse NA counts as not delivered until Technical passes the line GC.
+    firstLine.wh_rating = "na"
+    expect(await leftNow()).toBe(1)
+    firstLine.tech_rating = "gc"
+    expect(await leftNow()).toBe(0)
+  })
+
   it("refuses a slip with neither Warehouse nor TCA Technical ticked, before it reaches the database", async () => {
     await expect(
       transmittalService.create({
@@ -206,7 +232,7 @@ describe("transmittalService", () => {
 
     await expect(transmittalService.cancel(id, "   ")).rejects.toBeInstanceOf(TransmittalError)
 
-    const purchaser = makeEmployee({ name: "Other Purchaser", has_purchasing_flow: true })
+    const purchaser = makeEmployee({ name: "Other Purchaser", accessRights: { purchasing: "full" } })
     stubTransmittalRpcs({ actorId: purchaser.id, purchasing: true })
     await transmittalService.cancel(id, "Raised by mistake")
 

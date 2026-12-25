@@ -129,9 +129,9 @@ describe("Finance menu", () => {
     const entry = NAV_MODULES.finance.links.find((l) => l.key === "finance.opex");
     const visible = (user) => entry.isPermitted(getPermissionContext(user));
     expect(visible(makeEmployee({ name: "Plain" }))).toBe(false);
-    expect(visible(makeEmployee({ name: "Buyer", has_purchasing_flow: true }))).toBe(false);
-    expect(visible(makeEmployee({ name: "Finance", has_finance_flow: true }))).toBe(true);
-    expect(visible(makeEmployee({ name: "Boss", is_super_admin: true }))).toBe(true);
+    expect(visible(makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } }))).toBe(false);
+    expect(visible(makeEmployee({ name: "Finance", accessRights: { finance: "full" } }))).toBe(true);
+    expect(visible(makeEmployee({ name: "Boss", accessRights: { super_admin: "full" } }))).toBe(true);
   });
 });
 
@@ -151,7 +151,7 @@ describe("OPEX list", () => {
   });
 
   it("lists each report from its snapshot without calling Odoo, with its state and the totals", async () => {
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
     service.list.mockResolvedValue([LIST_ROW]);
     renderAt("/finance/opex");
     expect(await screen.findByText("Made-up Project")).toBeInTheDocument();
@@ -164,7 +164,7 @@ describe("OPEX list", () => {
 
   it("narrows by the state pills and the search", async () => {
     const user = setupUser();
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
     service.list.mockResolvedValue([
       LIST_ROW,
       { id: "r2", s0_number: "S00002", snapshot: { project_name: "Thin Bridge", contract_price: 1000, revenue: 50, revenue_percent: 5, read_at: "2026-11-26T08:00:00.000Z" } },
@@ -183,7 +183,7 @@ describe("OPEX list", () => {
 
   it("starts a report from an S0 number and opens it in its window", async () => {
     const user = setupUser();
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
     service.create.mockResolvedValue({ report: { id: "r1", s0_number: "S00001" }, existed: false });
     renderAt("/finance/opex");
     await user.click(await screen.findByRole("button", { name: /New OPEX Report/ }));
@@ -196,7 +196,7 @@ describe("OPEX list", () => {
 
   it("opens the existing report when the S0 already has one, and says so", async () => {
     const user = setupUser();
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
     service.create.mockResolvedValue({ report: { id: "r1", s0_number: "S00001" }, existed: true });
     renderAt("/finance/opex");
     await user.click(await screen.findByRole("button", { name: /New OPEX Report/ }));
@@ -209,7 +209,7 @@ describe("OPEX list", () => {
 
 describe("OPEX Report window", () => {
   beforeEach(() => {
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
   });
 
   it("reads Odoo on open, saves the snapshot and shows lines, expenses and summary", async () => {
@@ -304,7 +304,7 @@ describe("OPEX Report window", () => {
 
 describe("OPEX Report hand edits (#1245)", () => {
   beforeEach(() => {
-    mockUser.current = makeEmployee({ name: "Finance", has_finance_flow: true });
+    mockUser.current = makeEmployee({ name: "Finance", accessRights: { finance: "full" } });
   });
 
   it("adds a P0 by hand: stores it and reads Odoo with it", async () => {
@@ -481,5 +481,45 @@ describe("OPEX Report hand edits (#1245)", () => {
     await vi.waitFor(() => expect(service.saveSnapshot).toHaveBeenCalled());
     expect(lastSnapshot().product_cost).toBe(1200);
     expect(lastSnapshot().operation_admin).toBe(300);
+  });
+});
+
+describe("View only on OPEX (#1849)", () => {
+  beforeEach(() => {
+    mockUser.current = { ...makeEmployee({ name: "Wil" }), accessRights: { finance: "view" } };
+    service.list.mockResolvedValue([LIST_ROW]);
+  });
+
+  const writes = ["create", "saveSnapshot", "setReportField", "addP0", "removeP0", "saveTypedCost", "deleteTypedCost", "setLinePrice", "setLeftOut"];
+
+  it("shows the menu entry and the list, with no way to start a report", async () => {
+    expect(NAV_MODULES.finance.links[0].isPermitted(getPermissionContext(mockUser.current))).toBe(true);
+    renderAt("/finance/opex");
+    expect(await screen.findByText("Made-up Project")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /New OPEX Report/ })).not.toBeInTheDocument();
+  });
+
+  it("opens a report and offers nothing that changes it", async () => {
+    const user = setupUser();
+    service.getReport.mockResolvedValue(
+      stored({
+        report: { contract_price: 100000 },
+        edits: {
+          handP0s: [{ id: "h1", p0_number: "P09999" }],
+          typedCosts: [{ id: "t1", description: "Cash fee", cost_group: "operation_admin", amount: 50, cost_date: null, note: null }],
+          leftOut: [{ id: "o1", analytic_line_id: 2, note: "Not this project" }],
+        },
+      }),
+    );
+    service.readFromOdoo.mockResolvedValue({ ...READ, lines: [...READ.lines, line({ lineId: 5, p0: "P00005", pesos: 0, countedPesos: 0, marks: ["zero price"], canType: true })] });
+    renderAt("/finance/opex/S00001");
+    await openReport(user);
+
+    expect(screen.getByText("Cash fee")).toBeInTheDocument();
+    expect(screen.getByTestId("opex-expense-left-out")).toHaveTextContent("Left out");
+    expect(screen.queryAllByRole("button", { name: /^(Add|Edit|Remove|Leave out|Put back|Save price|More)/ })).toEqual([]);
+    expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: /Read again/ })).toBeInTheDocument();
+    for (const write of writes) expect(service[write]).not.toHaveBeenCalled();
   });
 });

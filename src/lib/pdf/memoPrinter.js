@@ -17,6 +17,7 @@ import { blobToDataUrl, openPrintWindow, printIntoWindow } from './htmlPrinter';
 import { buildMemoDocument } from './memoDocument';
 import { loadMemoPages } from './memoFilePages';
 import { buildMemoViewModel } from './memoViewModel';
+import { loadPrintedForms } from './printedForms';
 
 /** Opens the window the Memo will print into. Call it synchronously in the click. Null when a popup blocker refused. */
 export function openMemoPrintWindow() {
@@ -46,7 +47,7 @@ async function hydrateSignatures(people) {
 export async function printMemo(id, { printWindow, printedBy = null, now = new Date() } = {}) {
   try {
     // Read again, so the pages and the signatures are of the same Version even if the window was open for a while.
-    const [memos, rows] = await Promise.all([memoService.list(), memoService.signingList(id)]);
+    const [memos, rows, forms] = await Promise.all([memoService.list(), memoService.signingList(id), loadPrintedForms()]);
     const memo = memos.find((m) => m.id === id);
     if (!memo?.version) throw new Error("That Memo isn't there, or you don't have access to it.");
     const vm = buildMemoViewModel(memo, rows, { printedAt: now.toISOString(), printedBy });
@@ -54,7 +55,7 @@ export async function printMemo(id, { printWindow, printedBy = null, now = new D
       loadMemoPages(memo.version, { download: (path) => memoService.documentBlob(path), toDataUrl: blobToDataUrl }),
       hydrateSignatures(vm.signed),
     ]);
-    await printIntoWindow(printWindow, buildMemoDocument(vm, pages));
+    await printIntoWindow(printWindow, buildMemoDocument(vm, pages, { forms }));
   } catch (error) {
     try {
       printWindow?.close();

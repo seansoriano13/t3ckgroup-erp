@@ -83,8 +83,8 @@ describe("IPAS pages", () => {
 
   beforeEach(() => {
     counter = 48;
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
-    finance = makeEmployee({ name: "Fe", has_finance_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
+    finance = makeEmployee({ name: "Fe", accessRights: { finance: "full" } });
     salesperson = makeEmployee({ name: "Sales Person" });
     mockUser.current = purchaser;
     stubIpasRpcs({ actorId: purchaser.id });
@@ -1062,4 +1062,24 @@ describe("IPAS pages", () => {
       expect(screen.queryByRole("button", { name: /^Reset / })).not.toBeInTheDocument();
     });
   });
+});
+
+describe("View only on an IPAS (#1849)", () => {
+  it("opens the record with nothing to change it by, and asks Odoo for no new copy", async () => {
+    const purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
+    const watcher = makeEmployee({ name: "Wil" });
+    const row = ipas({ po_number: "P02552", purpose: "supplies", created_by: purchaser.id });
+    mockUser.current = { ...watcher, accessRights: { purchasing: "view" } };
+    stubIpasRpcs({ actorId: watcher.id });
+    const asked = vi.fn(() => ({}));
+    stubEdgeFunction("odoo-po-ipas", asked);
+
+    renderDetail(row.id);
+
+    expect((await screen.findAllByText(row.number)).length).toBeGreaterThan(0);
+    await screen.findByText("No messages yet");
+    expect(screen.queryByPlaceholderText(/Message about this IPAS/)).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("button", { name: /^(Edit|Add|Record|Upload|Attach|Approve|Return|Sign|Refresh)\b/ })).toEqual([]);
+    expect(asked).not.toHaveBeenCalled();
+  }, 20000);
 });

@@ -100,7 +100,7 @@ describe("useNavBadges", () => {
       });
 
     it("does not read the counts again a minute later", async () => {
-      renderHookWithQuery(() => useNavBadges({ id: "hr1", isHr: true }), { client: focusClient() });
+      renderHookWithQuery(() => useNavBadges({ id: "hr1", accessRights: { hr: "full" } }), { client: focusClient() });
       await vi.waitFor(() => expect(opportunityService.countMyOpenSors).toHaveBeenCalledTimes(1));
       await settled();
       vi.spyOn(Date, "now").mockReturnValue(Date.now() + 60 * 1000);
@@ -112,7 +112,7 @@ describe("useNavBadges", () => {
     });
 
     it("reads them again once they are five minutes old", async () => {
-      renderHookWithQuery(() => useNavBadges({ id: "hr1", isHr: true }), { client: focusClient() });
+      renderHookWithQuery(() => useNavBadges({ id: "hr1", accessRights: { hr: "full" } }), { client: focusClient() });
       await vi.waitFor(() => expect(opportunityService.countMyOpenSors).toHaveBeenCalledTimes(1));
       await settled();
 

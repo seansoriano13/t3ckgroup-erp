@@ -57,7 +57,7 @@ describe("Activity Log Usage tab", () => {
   });
 
   it("shows the Usage tab to a Super Admin, with headline numbers, charts and the tables behind them", async () => {
-    auth.user = { id: "p1", name: "Alice", isSuperAdmin: true, is_super_admin: true, is_hr: true };
+    auth.user = { id: "p1", name: "Alice", accessRights: { super_admin: "full", hr: "full" } };
     renderWithProviders(<SuperAdminActivityLogPage />);
     fireEvent.click(await screen.findByRole("tab", { name: "Usage" }));
     await waitFor(() => expect(screen.getByText("Overview")).toBeInTheDocument());
@@ -86,7 +86,7 @@ describe("Activity Log Usage tab", () => {
   });
 
   const openUsage = async () => {
-    auth.user = { id: "p1", name: "Alice", isSuperAdmin: true, is_super_admin: true, is_hr: true };
+    auth.user = { id: "p1", name: "Alice", accessRights: { super_admin: "full", hr: "full" } };
     renderWithProviders(<SuperAdminActivityLogPage />);
     fireEvent.click(await screen.findByRole("tab", { name: "Usage" }));
     await screen.findByText("Overview");
@@ -174,7 +174,7 @@ describe("Activity Log Usage tab", () => {
   });
 
   it("does not show the Usage tab to anyone else", async () => {
-    auth.user = { id: "h1", name: "Hana", isSuperAdmin: false, is_super_admin: false, is_hr: true };
+    auth.user = { id: "h1", name: "Hana", accessRights: { hr: "full" } };
     renderWithProviders(<SuperAdminActivityLogPage />);
     await screen.findByRole("tab", { name: "HR Logs" });
     expect(screen.queryByRole("tab", { name: "Usage" })).not.toBeInTheDocument();

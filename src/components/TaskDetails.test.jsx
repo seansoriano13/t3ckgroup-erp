@@ -92,7 +92,7 @@ vi.mock("./TaskFooter.jsx", () => ({
 }))
 
 const head = { id: "head-1", name: "Head Ito", is_head: true }
-const hr = { id: "hr-1", name: "HR Rios", is_hr: true }
+const hr = { id: "hr-1", name: "HR Rios", accessRights: { hr: "full" } }
 
 const task = (overrides = {}) => ({
   id: "task-1",

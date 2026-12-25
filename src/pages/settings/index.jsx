@@ -26,9 +26,11 @@ import DayShiftConfig from "../../components/settings/DayShiftConfig";
 import LeadSourceManager from "../../components/settings/LeadSourceManager";
 import EmployeeGroupManager from "../../components/settings/EmployeeGroupManager";
 import BetaTagSettings from "../../components/settings/BetaTagSettings";
-import BetaTag from "@/components/ui/BetaTag";
+import YearlyRecordSettings from "../../components/settings/YearlyRecordSettings";
+import BetaTag, { BETA_HOVER_PLAIN } from "@/components/ui/BetaTag";
 import PurchasingSettings from "../../components/settings/PurchasingSettings";
 import ApproversSettings from "../../components/settings/approvers/ApproversSettings";
+import AccessSettings from "../../components/settings/access/AccessSettings";
 import CostingMatrixSettings from "../../components/costing/settings/CostingMatrixSettings";
 import SystemUpdateBanner from "../../components/SystemUpdateBanner";
 import SystemUpdateManager from "../../components/SystemUpdateManager";
@@ -274,19 +276,21 @@ const TAB_GROUPS = ["Personal", "People and schedule", "Sales and purchasing", "
 /** From a laptop up the sections sit in a grouped list beside the page instead of one long tab strip. */
 const LAPTOP_UP_QUERY = "(min-width: 1024px)";
 
-/** Each tab and the one panel it mounts. General comes first and is the fallback. */
+/** Each tab and the one panel it mounts. General comes first and is the fallback. `beta` puts the Beta tag on it. */
 const TAB_DEFS = [
   { value: "general", group: "Personal", label: "General", isPermitted: () => true, Panel: GeneralPanel },
-  { value: "hr", group: "People and schedule", label: "HR & Schedule", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: HrPanel },
-  { value: "venues", group: "People and schedule", label: "Venues", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: VenueManager },
-  { value: "activities", group: "People and schedule", label: "Activities", isPermitted: (c) => c.isSuperAdmin || c.isHr, Panel: ActivitySettings },
-  { value: "sales", group: "Sales and purchasing", label: "Sales Configuration", isPermitted: (c) => c.isSuperAdmin, Panel: SalesPanel },
-  { value: "purchasing", group: "Sales and purchasing", label: "Purchasing", isPermitted: (c) => canReadIpas(c), Panel: PurchasingPanel },
-  { value: "costing", group: "Sales and purchasing", label: "S0 Evaluation", isPermitted: (c) => c.isSuperAdmin || c.hasFinanceFlow || c.hasPurchasingFlow || c.managesCostingMarkup, Panel: CostingMatrixPanel },
-  { value: "approvers", group: "People and schedule", label: "Approvers", isPermitted: (c) => c.isSuperAdmin, Panel: ApproversSettings },
-  { value: "groups", group: "People and schedule", label: "Employee Groups", isPermitted: (c) => c.isSuperAdmin, Panel: EmployeeGroupManager },
-  { value: "beta", group: "System", label: "Beta tags", isPermitted: (c) => c.isSuperAdmin, Panel: BetaTagSettings },
-  { value: "announcements", group: "System", label: "System Announcements", isPermitted: (c) => c.isSuperAdmin, Panel: AnnouncementsPanel },
+  { value: "hr", group: "People and schedule", label: "HR & Schedule", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: HrPanel },
+  { value: "venues", group: "People and schedule", label: "Venues", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: VenueManager },
+  { value: "activities", group: "People and schedule", label: "Activities", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: ActivitySettings },
+  { value: "sales", group: "Sales and purchasing", label: "Sales Configuration", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: SalesPanel },
+  { value: "purchasing", group: "Sales and purchasing", label: "Purchasing", isPermitted: (ctx) => canReadIpas(ctx), Panel: PurchasingPanel },
+  { value: "costing", group: "Sales and purchasing", label: "S0 Evaluation", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasFinanceFlow || ctx.hasPurchasingFlow || ctx.managesCostingMarkup, Panel: CostingMatrixPanel },
+  { value: "approvers", group: "People and schedule", label: "Approvers", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: ApproversSettings },
+  { value: "access", group: "People and schedule", label: "Access", beta: true, isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: AccessSettings },
+  { value: "groups", group: "People and schedule", label: "Employee Groups", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: EmployeeGroupManager },
+  { value: "beta", group: "System", label: "Beta tags", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: BetaTagSettings },
+  { value: "yearly-record", group: "System", label: "Yearly record", beta: true, isPermitted: (ctx) => ctx.isSuperAdmin, Panel: YearlyRecordSettings },
+  { value: "announcements", group: "System", label: "System Announcements", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: AnnouncementsPanel },
 ];
 
 /** The grouped list of Settings sections beside the page, from a laptop up. */
@@ -300,7 +304,7 @@ function SettingsNav({ tabs, activeTab, onChange }) {
           <div key={group}>
             <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">{group}</p>
             <ul className="space-y-0.5">
-              {items.map(({ value, label }) => {
+              {items.map(({ value, label, beta }) => {
                 const active = value === activeTab;
                 return (
                   <li key={value}>
@@ -312,6 +316,7 @@ function SettingsNav({ tabs, activeTab, onChange }) {
                       className={`h-8 w-full justify-start rounded-lg px-3 text-sm ${active ? "bg-muted font-semibold text-foreground hover:bg-muted" : "font-normal text-muted-foreground hover:text-foreground"}`}
                     >
                       {label}
+                      {beta && <BetaTag hover={BETA_HOVER_PLAIN} className="ml-auto" />}
                     </Button>
                   </li>
                 );
@@ -370,7 +375,7 @@ export default function SettingsPage() {
           <TabGroup
             variant="underline"
             size="md"
-            tabs={visibleTabs.map(({ value, label }) => ({ value, label }))}
+            tabs={visibleTabs.map(({ value, label, beta }) => ({ value, label, beta }))}
             activeTab={activeTab}
             onChange={chooseTab}
           />

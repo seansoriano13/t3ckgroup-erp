@@ -38,7 +38,7 @@ All must be true, or the window moves to the next evening:
 - [x] #337 sign-offs, #334 `hyper-action` decided.
 - [x] **Flows published:** Ops published the Government / Outright snapshots to ship on staging (Government v5, Outright v2, 2026-09-29). Step 6 ships whatever is newer than prod.
 - [x] **Vercel prod env:** `VITE_APP_ENV` unset. `VITE_MAINTENANCE=off` and `VITE_MAINTENANCE_ALLOW` (operator emails) exist in Production. **Agent check:** `vercel env pull` on the prod project shows exactly that.
-- [x] **Prototype bundle check:** `node scripts/check-no-prototypes.mjs` passes on the freeze commit (CI's "No prototypes in the prod bundle" runs it). Sunset: delete `src/components/sor/modal/prototype/` by 2026-12-31 or bump the date on purpose ([ADR 0028](adr/0028-layout-prototypes-live-on-main-build-gated.md)).
+- [x] **Prototype bundle check:** `node scripts/check-no-prototypes.mjs` passes on the freeze commit (CI's "No prototypes in the prod bundle" runs it). The prototype was deleted on 2026-12-23 and the check retired with it ([ADR 0028](adr/0028-layout-prototypes-live-on-main-build-gated.md)).
 - [x] **Release-notes entry:** the top entry of `src/data/changelog.json` is the curated prod entry (no `env`), per [release-notes-template.md](release-notes-template.md).
 - [ ] **You:** staff notice sent (see [Staff notice](#staff-notice)).
 
@@ -292,9 +292,9 @@ Restoring the dump would **erase everything staff wrote since the unlock**.
 
 ## Rehearsal
 
-`Cutover rehearsal` workflow (#336): push any `rehearsal/**` branch cut from the freeze commit. `scripts/rehearse-cutover.sh` runs steps 3–7 plus the RLS checks on a CI runner against a fresh read-only dump of prod. Its step labels match this runbook. A `baseline-gap` job runs alongside.
+`Release rehearsal` workflow: push any `rehearsal/**` branch cut from the release commit. `scripts/rehearse-release.sh` copies prod (read-only) to a CI runner, applies the pending migrations, compares everyone's access before and after, and compares the functions and access rules with staging. The repo is public and so are its logs: the script prints counts, table names and error codes only, never a row, a name or an address.
 
-The RLS checks prove three things:
+It replaced `scripts/rehearse-cutover.sh` (#336) in #1853, which ran steps 3–7 of this one-time cutover and printed a staff email. Its RLS checks proved three things:
 - a Super Admin sees every SOR;
 - Legacy Pipeline is open to Everyone;
 - Deal Team privacy on a throwaway Government SOR created on the clone: its owner sees it, and an employee outside its Deal Team doesn't.

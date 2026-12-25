@@ -17,7 +17,7 @@ vi.mock("../../../context/AuthContext", () => ({ useAuth: () => ({ user: authUse
 
 function renderModal(opportunity, extraProps = {}) {
   const owner = makeEmployee()
-  authUser = { id: owner.id, isSuperAdmin: true }
+  authUser = { id: owner.id, accessRights: { super_admin: "full" } }
   renderWithProviders(
     <OpportunityDetailsModal isOpen onClose={() => {}} opportunity={opportunity} {...extraProps} />,
   )
@@ -132,7 +132,7 @@ describe("SorModal — delete (SA6)", () => {
   it("refreshes the Deleted list too, so the SOR shows there straight away", async () => {
     const deal = makeOpportunity({ status: "QUALIFIED", sales_reference: "S01235" })
     const owner = makeEmployee()
-    authUser = { id: owner.id, isSuperAdmin: true }
+    authUser = { id: owner.id, accessRights: { super_admin: "full" } }
     vi.spyOn(opportunityService, "deleteOpportunity").mockResolvedValue({ id: deal.id })
     vi.spyOn(opportunityService, "canEdit").mockResolvedValue(true)
     const { client } = renderWithProviders(<OpportunityDetailsModal isOpen onClose={() => {}} opportunity={deal} />)

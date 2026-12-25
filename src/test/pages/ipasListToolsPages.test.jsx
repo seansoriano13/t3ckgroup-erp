@@ -59,7 +59,7 @@ describe("IPAS list: views, columns, totals and export (#599)", () => {
     counter = 48;
     vi.mocked(downloadXlsx).mockClear();
     localStorage.clear();
-    purchaser = makeEmployee({ name: "Buyer", call_sign: "1001", has_purchasing_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", call_sign: "1001", accessRights: { purchasing: "full" } });
     mockUser.current = purchaser;
     stubIpasRpcs({ actorId: purchaser.id });
   });

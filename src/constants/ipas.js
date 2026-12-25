@@ -657,6 +657,13 @@ export const IPAS_PAYERS_LIST_LABEL = "Payers";
 export const REQUEST_APPROVERS_LIST = "request_approvers";
 export const REQUEST_APPROVERS_LIST_LABEL = "Purchase Request · Approver";
 
+/**
+ * The Commission Management list (#1612, spec #1605): who, besides a Super Admin and Finance access,
+ * sees every commission figure. Also in ipas_signer_lists, and also not an IPAS sign-off list.
+ */
+export const COMMISSION_MANAGEMENT_LIST = "commission_management";
+export const COMMISSION_MANAGEMENT_LIST_LABEL = "Commission Management";
+
 /** The list that gives each section 7 sign-off. */
 export const IPAS_SECTION_7_LIST = {
   [IPAS_SIGNOFF_ROLE.RECEIVED]: IPAS_SIGNER_LIST.S7_RECEIVED,

@@ -54,7 +54,7 @@ describe("SorModal — the Decider card", () => {
     stubActionRunRpcs()
     seedPipeline()
     owner = makeEmployee({ name: "Ben Cruz" })
-    authUser = { id: owner.id, isSuperAdmin: true }
+    authUser = { id: owner.id, accessRights: { super_admin: "full" } }
     const saleType = makeSaleType({ name: "Flow" })
     const flow = makeSalesFlow({ sale_type_id: saleType.id })
     const lead = makeFlowStage({ flow_id: flow.id, name: "Lead", sort_order: 0 })

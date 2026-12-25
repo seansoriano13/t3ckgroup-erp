@@ -26,7 +26,7 @@ function renderList() {
 // #1235: a list that has not arrived yet must never read as an empty list.
 describe("IPAS list while the list has not arrived (#1235)", () => {
   beforeEach(() => {
-    const purchaser = makeEmployee({ name: "Buyer", call_sign: "1001", has_purchasing_flow: true });
+    const purchaser = makeEmployee({ name: "Buyer", call_sign: "1001", accessRights: { purchasing: "full" } });
     mockUser.current = purchaser;
     stubIpasRpcs({ actorId: purchaser.id });
   });

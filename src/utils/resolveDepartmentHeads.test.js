@@ -3,7 +3,6 @@ import {
   resolveDepartmentHeads,
   resolveOrgWideHeads,
   ORG_WIDE_SUB_DEPARTMENT,
-  ORG_WIDE_DEPARTMENT,
 } from "./resolveDepartmentHeads";
 
 describe("resolveDepartmentHeads", () => {
@@ -53,18 +52,14 @@ describe("resolveDepartmentHeads", () => {
 
   it("does not let an org-wide head win via the sub-department branch", () => {
     const employee = { department: "Engineering", sub_department: "Backend" };
-    const orgWideHead = {
-      id: "org",
-      department: "SUPER ADMIN",
-      sub_department: ORG_WIDE_SUB_DEPARTMENT,
-    };
+    const orgWideHead = { id: "org", department: "EXECUTIVE", sub_department: ORG_WIDE_SUB_DEPARTMENT };
     expect(resolveDepartmentHeads(employee, [orgWideHead])).toEqual([]);
   });
 
-  it("does not let an org-wide department head match on department", () => {
-    const employee = { department: "Engineering", sub_department: null };
-    const orgWideHead = { id: "org", department: ORG_WIDE_DEPARTMENT, sub_department: null };
-    expect(resolveDepartmentHeads(employee, [orgWideHead])).toEqual([]);
+  it("matches an Executive head for Executive employees only", () => {
+    const head = { id: "x", department: "EXECUTIVE", sub_department: null, accessRights: { super_admin: "full" } };
+    expect(resolveDepartmentHeads({ department: "Engineering" }, [head])).toEqual([]);
+    expect(resolveDepartmentHeads({ department: "EXECUTIVE" }, [head])).toEqual([head]);
   });
 
   it("returns no matches for an employee with no department", () => {
@@ -75,8 +70,8 @@ describe("resolveDepartmentHeads", () => {
 });
 
 describe("resolveOrgWideHeads", () => {
-  it("returns heads flagged is_super_admin", () => {
-    const heads = [{ id: "h1", is_super_admin: true }, { id: "h2" }];
+  it("returns Super Admins", () => {
+    const heads = [{ id: "h1", accessRights: { super_admin: "full" } }, { id: "h2" }];
     expect(resolveOrgWideHeads(heads).map((h) => h.id)).toEqual(["h1"]);
   });
 
@@ -85,9 +80,8 @@ describe("resolveOrgWideHeads", () => {
     expect(resolveOrgWideHeads(heads).map((h) => h.id)).toEqual(["h1"]);
   });
 
-  it("returns heads with the org-wide department sentinel", () => {
-    const heads = [{ id: "h1", department: ORG_WIDE_DEPARTMENT }];
-    expect(resolveOrgWideHeads(heads).map((h) => h.id)).toEqual(["h1"]);
+  it.each(["SUPER ADMIN", "EXECUTIVE"])("does not take the %s department to cover the company", (department) => {
+    expect(resolveOrgWideHeads([{ id: "h1", department }])).toEqual([]);
   });
 
   it("returns an empty array for no heads", () => {

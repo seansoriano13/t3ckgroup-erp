@@ -61,7 +61,7 @@ export default function PurchaseRequestModal({ requestId, focusChat = false, tab
   const navigate = useNavigate();
   const phone = useIsPhone();
   const { user } = useAuth();
-  const { hasPurchasingFlow, isSuperAdmin } = getPermissionContext(user);
+  const { hasPurchasingFlow, canViewPurchasing, isSuperAdmin } = getPermissionContext(user);
   const [deleting, setDeleting] = useState(false);
   const deleteRequest = useDeleteRequest(requestId);
   // The requester may delete their own; Purchasing and Super Admin any. The database decides in the end.
@@ -71,15 +71,18 @@ export default function PurchaseRequestModal({ requestId, focusChat = false, tab
     enabled: !!requestId && !!user?.id,
   });
   const canDelete = !!request && (hasPurchasingFlow || isSuperAdmin || openedByMe);
+  // View only on Purchasing follows the request and buys nothing (#1849); on their own request they are its requester.
+  const canStartPo = hasPurchasingFlow || isSuperAdmin || !canViewPurchasing || openedByMe;
   // On a phone the two header actions go into a More menu so the breadcrumb has room.
-  const moreItems = [
-    {
+  const moreItems = [];
+  if (canStartPo) {
+    moreItems.push({
       key: "po",
       label: "Create a PO in Odoo",
       icon: ArrowUpRight,
       onSelect: () => window.open(ODOO_NEW_PO_URL, "_blank", "noopener,noreferrer"),
-    },
-  ];
+    });
+  }
   if (request && requestKind(request) === REQUEST_KIND.PROJECT) {
     moreItems.push({
       key: "sor",
@@ -108,7 +111,7 @@ export default function PurchaseRequestModal({ requestId, focusChat = false, tab
           <RecordMoreMenu items={moreItems} />
         ) : (
           <>
-            <NewOdooPoLink asButton />
+            {canStartPo && <NewOdooPoLink asButton />}
             <OpenSorButton request={request} onBeforeOpen={() => onClose({ leaving: true })} />
             {canDelete && <RecordMoreMenu items={moreItems.filter((item) => item.key === "delete")} />}
           </>

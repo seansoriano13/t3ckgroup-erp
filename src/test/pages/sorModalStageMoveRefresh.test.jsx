@@ -66,7 +66,7 @@ function RegisterLikeHarness({ dealId }) {
 describe("SOR modal refresh after a ribbon move (#406)", () => {
   it("shows the new stage's gate for an SOR the register list doesn't carry, without reload", async () => {
     const owner = makeEmployee()
-    authUser = { id: owner.id, isSuperAdmin: true }
+    authUser = { id: owner.id, accessRights: { super_admin: "full" } }
 
     // Scratch, so getOpportunities() (which the harness's "opportunities"
     // query calls, same as the register) excludes it — same shape as the

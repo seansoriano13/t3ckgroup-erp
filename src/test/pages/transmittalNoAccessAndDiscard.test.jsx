@@ -31,7 +31,7 @@ vi.mock("@/services/companyService", () => ({
  * throws away what was entered.
  */
 
-const BUYER = { id: "u-buy", name: "Bea Buyer", has_purchasing_flow: true, employee_type: "staff" };
+const BUYER = { id: "u-buy", name: "Bea Buyer", accessRights: { purchasing: "full" }, employee_type: "staff" };
 
 describe("Esc asks before it throws away a raise form (B4)", () => {
   beforeEach(() => {

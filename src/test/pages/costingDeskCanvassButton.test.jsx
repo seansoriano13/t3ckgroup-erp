@@ -26,8 +26,8 @@ describe("the Canvass button on an S0 Evaluation line", () => {
     const matrix = db.seed("costing_matrices", { opportunity_id: deal.id });
     const line = db.seed("costing_tender_lines", { matrix_id: matrix.id, position: 1, tender_specification: "Rescue vehicle", unit: "unit", quantity: 1 });
     vehicle = db.seed("costing_components", { tender_line_id: line.id, position: 1, name: "4x4 pick-up", brand: "Ford", quantity: 1, unit: "unit" });
-    buyer = makeEmployee({ name: "Bea Buyer", has_purchasing_flow: true });
-    authUser = { id: buyer.id, isSuperAdmin: true };
+    buyer = makeEmployee({ name: "Bea Buyer", accessRights: { purchasing: "full" } });
+    authUser = { id: buyer.id, accessRights: { super_admin: "full" } };
   });
 
   // One project request per SOR; another request carrying the line is a Direct request (#798).

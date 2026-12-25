@@ -8,7 +8,7 @@ vi.mock("../services/taskService", () => ({ taskService: { getApprovalCandidates
 vi.mock("../services/approvalService", () => ({ approvalService: { waitingForMe: vi.fn() } }));
 vi.mock("../lib/supabase", () => ({ supabase: { from: vi.fn() } }));
 
-const boss = { id: "sa", isSuperAdmin: true, isRequestApprover: true };
+const boss = { id: "sa", accessRights: { super_admin: "full" }, isRequestApprover: true };
 const row = (type_key, record_id, asked) => ({ type_key, record_id, asked });
 
 // Once the types went Live every page lost its chip and All counted the whole company (391 for a Super Admin).

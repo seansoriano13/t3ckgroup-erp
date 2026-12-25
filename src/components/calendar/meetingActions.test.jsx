@@ -8,7 +8,7 @@ import { meetingRequestService } from '@/services/meetingRequestService';
 let mockUser = { id: 'ana' };
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: mockUser }) }));
 vi.mock('@/utils/permissions', () => ({
-  getPermissionContext: (u) => ({ isHr: Boolean(u?.is_hr), isSuperAdmin: false }),
+  getPermissionContext: (u) => ({ isHr: u?.accessRights?.hr === 'full', isSuperAdmin: false }),
 }));
 vi.mock('./MeetingRequestDialog', () => ({ default: () => null }));
 vi.mock('@/services/meetingRequestService', async (importOriginal) => ({
@@ -68,7 +68,7 @@ describe('MeetingActions', () => {
   });
 
   it('shows only Cancel to HR on someone else’s request, and nothing to them in My Meeting Requests', () => {
-    mockUser = { id: 'hr', is_hr: true };
+    mockUser = { id: 'hr', accessRights: { hr: 'full' } };
     const { unmount } = renderActions({ ...request, status: 'APPROVED' });
     expect(screen.queryByRole('button', { name: 'Edit' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Cancel' })).toBeInTheDocument();

@@ -53,7 +53,7 @@ function stubSigningList() {
   stubRpc("memo_signing_list", ({ p_memo_id }) => {
     const m = db.rows("memos").find((x) => x.id === p_memo_id);
     const v = db.rows("memo_versions").find((x) => x.memo_id === m.id && x.version === m.current_version);
-    const poster = !!(mockUser.current.is_hr || mockUser.current.is_super_admin || mockUser.current.isHr || mockUser.current.isSuperAdmin);
+    const poster = ["hr", "super_admin"].some((right) => mockUser.current.accessRights?.[right] === "full");
     return db
       .rows("memo_acknowledgements")
       .filter((a) => a.version_id === v.id)

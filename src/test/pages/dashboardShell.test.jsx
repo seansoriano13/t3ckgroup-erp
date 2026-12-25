@@ -56,11 +56,20 @@ describe("Dashboard on PageShell", () => {
     expect(container.ownerDocument.querySelector(".fixed")).toBeNull();
     noGradient(container);
   });
+
+  it("tells HR its figures are the whole company's, not their own tasks", async () => {
+    mockUser.current = makeEmployee({ name: "Dana Reyes", accessRights: { hr: "full" } });
+    renderDashboard();
+
+    const header = headerOf(await screen.findByRole("heading", { name: /Accomplishment\s*Report/ }));
+    expect(within(header).getByText("How the whole company's tasks stand")).toBeInTheDocument();
+    expect(screen.queryByText("Your own tasks and deals")).toBeNull();
+  });
 });
 
 describe("Retail on PageShell", () => {
   it("puts the time range in the header and shows no gradient cards", async () => {
-    mockUser.current = makeEmployee({ name: "Sean", is_super_admin: true });
+    mockUser.current = makeEmployee({ name: "Sean", accessRights: { super_admin: "full" } });
     const { container } = renderWithProviders(
       <MemoryRouter initialEntries={["/retail"]}>
         <RetailPage />

@@ -197,7 +197,7 @@ async function main() {
 
       at = "choosing who signs in"
       const [email] = await psql(TARGET_DB_URL, `select u.email from public.employees e join auth.users u on lower(u.email) = lower(e.email)
-        where e.is_super_admin order by u.last_sign_in_at desc nulls last limit 1`)
+        where public._employee_has_access(e.id, 'super_admin') order by u.last_sign_in_at desc nulls last limit 1`)
       check(email, "No Super Admin with a sign-in account in the copy.")
       const password = randomBytes(18).toString("base64url")
       await psql(TARGET_DB_URL, `update auth.users set encrypted_password = extensions.crypt(${literal(password)}, extensions.gen_salt('bf')),

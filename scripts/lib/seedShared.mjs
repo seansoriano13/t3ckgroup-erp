@@ -25,6 +25,11 @@ export const SEED_TABLES = [
   "hr_leave_categories",
   "hr_day_shift_config",
   "employees",
+  // The access engine (#1831): who is in which Access Group. After employees.
+  "access_rights",
+  "access_groups",
+  "access_group_rights",
+  "access_group_members",
   "employee_groups",
   "employee_group_members",
   "employee_group_teams",
@@ -63,6 +68,12 @@ export const SEED_TABLES = [
   "sales_opportunity_logs",
   "sales_opportunity_items",
   "sales_opportunity_members",
+  // Commission set-up per SOR and company (#1613) and the Release Conditions ticked (#1614):
+  // percentages, who and when, no amounts. After sales_opportunities, employees and commission_positions.
+  "commission_position_holders",
+  "commission_sor_departments",
+  "commission_change_log",
+  "commission_release_conditions",
   // Read-only grants from a note Mention (ADR 0021 amendment). After
   // sales_opportunities and employees, which it points at.
   "sor_mention_viewers",
@@ -200,6 +211,57 @@ export const SEED_TABLES = [
 
 /** Tables the migrations build that the seed deliberately leaves out, each with why. */
 export const SEED_EXCLUDED_TABLES = {
+  commission_releases:
+    "Commission Releases (#1615, #1617): what was paid to real people, with Finance's reference number and proof file. Confidential; a local stack makes its own.",
+  commission_release_lines:
+    "Release lines (#1615): their fixed copies hold contract values and each person's commission amounts, which are confidential.",
+  commission_release_adjustments:
+    "Commission Adjustments (#1615): penalties and deductions against named people. Confidential, and they follow commission_release_lines, which the seed leaves out.",
+  commission_release_events:
+    "The history of commission_releases, which the seed leaves out. It carries adjustment percentages, reasons and reference numbers.",
+  commission_release_confirmations:
+    "Received Confirmations and disputes (#1617): real people's notes about their own money. They follow commission_releases, which the seed leaves out.",
+  commission_computations:
+    "Commission Computations (#1605): clients, contract values and the names of the people paid. Confidential; a local stack makes its own.",
+  commission_computation_events:
+    "The history of commission_computations, which the seed leaves out. It repeats their amounts and names.",
+  access_log:
+    "Access engine (#1831): the history of real changes by real people. A local stack makes its own.",
+  access_last_synced:
+    "Access engine (#1853): the engine's own note of what it last acted on. It writes it again by itself.",
+  access_stamps:
+    "Access engine (#1836): only a signal that someone's access just changed. Nothing to copy.",
+  accreditations:
+    "Supplier Accreditation (#1547): applications belong to real suppliers, and their papers sit in private storage the seed does not copy. A local stack makes its own.",
+  accreditation_invites:
+    "Supplier Accreditation (#1547): invites carry real suppliers' names and emails. A local stack makes its own.",
+  accreditation_invite_tokens:
+    "Supplier Accreditation (#1547): the private links themselves. A copy would open a real supplier's application.",
+  accreditation_bank_details:
+    "Supplier Accreditation (#1547): real bank accounts. Never copied.",
+  accreditation_papers:
+    "Supplier Accreditation (#1547): belongs to accreditations, which the seed leaves out.",
+  accreditation_paper_files:
+    "Supplier Accreditation (#1547): belongs to accreditations. The files sit in private storage the seed does not copy.",
+  accreditation_events:
+    "Supplier Accreditation (#1547): the history of accreditations, which the seed leaves out.",
+  accreditation_emails:
+    "Supplier Accreditation (#1547): emails queued to real suppliers. A copy could be sent again.",
+  accreditation_upload_tickets:
+    "Supplier Accreditation (#1547): short-lived upload links. Nothing to copy.",
+  accreditation_rate_limits:
+    "Supplier Accreditation (#1547): visitors' addresses, kept only to slow down misuse. Nothing to copy.",
+  accreditation_certificate_counters:
+    "Supplier Accreditation (#1547): the certificate numbers follow the accreditations, which the seed leaves out.",
+  accreditation_document_types:
+    "Supplier Accreditation (#1547): the starting papers are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
+  accreditation_group_access:
+    "Supplier Accreditation (#1547): the starting access is inserted by the migration itself, so a seed would only replace it with whatever the remote held.",
+  yearly_record_runs:
+    "Yearly records made on the source database (#1847). Their files are in that database's private storage, which a local stack does not have.",
+  yearly_record_files: "The files of yearly_record_runs, excluded with it.",
+  yearly_record_events: "History of yearly_record_runs, excluded with it.",
+  yearly_record_pdf_forms: "The PDF counts of yearly_record_runs (#1848), excluded with it.",
   sor_stage_notices:
     "Stage notices (#1401): a record of notices already sent to real people. A local stack makes its own.",
   approval_types:
@@ -218,6 +280,12 @@ export const SEED_EXCLUDED_TABLES = {
     "The default meal-break windows (#759) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   calendar_venues:
     "The two Venues (#619) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
+  company_forms:
+    "The forms the app prints (#1841) are inserted by the migration itself, and the blank files sit in private storage the seed does not copy.",
+  company_form_revisions:
+    "The earlier revisions of a company form (#1841). Belongs to company_forms, which the seed leaves out.",
+  company_form_events:
+    "The history of a company form (#1841). Belongs to company_forms, which the seed leaves out.",
   memos:
     "Memos (#1580) are posted by HR to real people and carry a private PDF. A local stack posts its own.",
   memo_versions:

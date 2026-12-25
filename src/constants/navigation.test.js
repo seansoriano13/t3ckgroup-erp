@@ -26,7 +26,7 @@ describe("navigation registry", () => {
   describe("getFilteredNavigationGroups", () => {
     // #946: the sidebar reads the group's Beta flag from what this returns.
     it("keeps the Purchasing group's Beta tag and leaves other groups without one", () => {
-      const groups = getFilteredNavigationGroups({ id: "u", isSuperAdmin: true });
+      const groups = getFilteredNavigationGroups({ id: "u", accessRights: { super_admin: "full" } });
       expect(groups.find((g) => g.key === "purchasing")?.beta).toBe(true);
       expect(groups.find((g) => g.key === "sales")?.beta).toBeFalsy();
     });
@@ -35,11 +35,7 @@ describe("navigation registry", () => {
       const standardUser = {
         id: "user-1",
         name: "Standard User",
-        isSuperAdmin: false,
         isHead: false,
-        isHr: false,
-        has_sales_flow: false,
-        has_task_flow: false,
       };
 
       const groups = getFilteredNavigationGroups(standardUser);
@@ -53,6 +49,7 @@ describe("navigation registry", () => {
       //   are exactly the ones who may hold no sales flow. Gating it on
       //   `hasSalesFlow` would hide the only screen that lists the deals they
       //   already have enforced access to. The page shows an empty state.
+      // - Commission Dashboard (#1618) — everyone has a commission page.
       // - Purchase Requests (#179) — anyone asks Purchasing to buy something
       //   and follows their own requests; the database limits what they read.
       expect(groups).toHaveLength(3);
@@ -68,7 +65,7 @@ describe("navigation registry", () => {
         "Release Notes",
       ]);
       expect(groups[1].key).toBe("sales");
-      expect(groups[1].links.map((l) => l.label)).toEqual(["SORS"]);
+      expect(groups[1].links.map((l) => l.label)).toEqual(["SORS", "Commission"]);
       expect(groups[2].key).toBe("purchasing");
       expect(groups[2].links.map((l) => l.label)).toEqual(["Purchase Requests"]);
       expect(groups.find((g) => g.key === "administration")).toBeUndefined();
@@ -80,7 +77,7 @@ describe("navigation registry", () => {
           .flatMap((g) => g.links)
           .some((l) => l.label === "Technical");
 
-      expect(technical({ id: "sa", isSuperAdmin: true })).toBe(true);
+      expect(technical({ id: "sa", accessRights: { super_admin: "full" } })).toBe(true);
       expect(technical({ id: "incharge", is_technical_incharge: true })).toBe(true);
       // The Evaluation list approves from the Technical page, so it is their door to the sheet.
       expect(technical({ id: "signer", is_on_evaluation_list: true })).toBe(true);
@@ -89,8 +86,8 @@ describe("navigation registry", () => {
       expect(technical({ id: "team", is_evaluation_team: true })).toBe(false);
 
       // Not Purchasing, the Deal Team (sales flow), the Closed Book's list, a Head, or a standard employee.
-      expect(technical({ id: "pu", has_purchasing_flow: true })).toBe(false);
-      expect(technical({ id: "sa-flow", has_sales_flow: true })).toBe(false);
+      expect(technical({ id: "pu", accessRights: { purchasing: "full" } })).toBe(false);
+      expect(technical({ id: "sa-flow", accessRights: { sales: "full" } })).toBe(false);
       expect(technical({ id: "fa", is_final_acquire: true })).toBe(false);
       expect(technical({ id: "hd", isHead: true })).toBe(false);
       expect(technical({ id: "emp" })).toBe(false);
@@ -102,21 +99,21 @@ describe("navigation registry", () => {
           .flatMap((g) => g.links)
           .some((l) => l.label === "S0 Evaluation");
 
-      expect(costingMatrix({ id: "sa", isSuperAdmin: true })).toBe(true);
+      expect(costingMatrix({ id: "sa", accessRights: { super_admin: "full" } })).toBe(true);
       expect(costingMatrix({ id: "fa", is_final_acquire: true })).toBe(true);
 
       // Not Purchasing, Finance, the Deal Team (sales flow), a Head, HR, or a standard employee.
-      expect(costingMatrix({ id: "pu", has_purchasing_flow: true })).toBe(false);
-      expect(costingMatrix({ id: "fi", has_finance_flow: true })).toBe(false);
-      expect(costingMatrix({ id: "sa-flow", has_sales_flow: true })).toBe(false);
-      expect(costingMatrix({ id: "hd", isHead: true, isHr: true })).toBe(false);
+      expect(costingMatrix({ id: "pu", accessRights: { purchasing: "full" } })).toBe(false);
+      expect(costingMatrix({ id: "fi", accessRights: { finance: "full" } })).toBe(false);
+      expect(costingMatrix({ id: "sa-flow", accessRights: { sales: "full" } })).toBe(false);
+      expect(costingMatrix({ id: "hd", isHead: true, accessRights: { hr: "full" } })).toBe(false);
       expect(costingMatrix({ id: "st" })).toBe(false);
     });
 
     it("includes My Tasks in Workspace when user has task flow", () => {
       const taskUser = {
         id: "user-2",
-        has_task_flow: true,
+        accessRights: { task_flow: "full" },
       };
 
       const groups = getFilteredNavigationGroups(taskUser);
@@ -136,7 +133,7 @@ describe("navigation registry", () => {
       const headUser = {
         id: "head-1",
         isHead: true,
-        has_task_flow: true,
+        accessRights: { task_flow: "full" },
         subDepartment: "Engineering",
       };
 
@@ -163,7 +160,7 @@ describe("navigation registry", () => {
     it("returns Workspace, Approvals (Task Approvals), and Human Resources for HR users", () => {
       const hrUser = {
         id: "hr-1",
-        isHr: true,
+        accessRights: { hr: "full" },
       };
 
       const groups = getFilteredNavigationGroups(hrUser);
@@ -196,7 +193,7 @@ describe("navigation registry", () => {
     it("opens Time Off & Overtime for a leave-management capability holder without full HR access", () => {
       const leaveManager = {
         id: "lm-1",
-        canManageLeaves: true,
+        accessRights: { leave_management: "full" },
       };
 
       const groups = getFilteredNavigationGroups(leaveManager);
@@ -218,8 +215,7 @@ describe("navigation registry", () => {
     it("returns Sales with SOR Register when user has sales flow", () => {
       const salesUser = {
         id: "sales-1",
-        has_sales_flow: true,
-        has_retail_access: true,
+        accessRights: { sales: "full", retail: "full" },
       };
 
       const groups = getFilteredNavigationGroups(salesUser);
@@ -227,7 +223,7 @@ describe("navigation registry", () => {
       expect(salesGroup).toBeDefined();
       expect(salesGroup.links.map((l) => l.label)).toEqual([
         "SORS",
-        "Commission Dashboard",
+        "Commission",
         // Retail moved out of the register's tab strip onto its own screen,
         // gated by the Retail access right (on by default for SALES).
         "Retail",
@@ -235,13 +231,13 @@ describe("navigation registry", () => {
     });
 
     it("keeps Retail out of the sidebar for an employee without the Retail access right", () => {
-      const taskUser = { id: "task-1", has_task_flow: true };
+      const taskUser = { id: "task-1", accessRights: { task_flow: "full" } };
 
       const groups = getFilteredNavigationGroups(taskUser);
-      // The Sales group survives for this user, but only for SORS (its My
-      // work view) — Retail must still be absent from it.
+      // The Sales group survives for this user with only what everyone has —
+      // Retail must still be absent from it.
       const salesGroup = groups.find((g) => g.key === "sales");
-      expect(salesGroup.links.map((l) => l.label)).toEqual(["SORS"]);
+      expect(salesGroup.links.map((l) => l.label)).toEqual(["SORS", "Commission"]);
 
       // Asserted against the entry itself as well: checking only the group's
       // contents would not catch Retail's own gate being loosened.
@@ -251,13 +247,13 @@ describe("navigation registry", () => {
       expect(retail.isPermitted(buildUserPermissionContext(taskUser))).toBe(false);
       // Sales flow alone no longer opens Retail — the access right does.
       expect(
-        retail.isPermitted(buildUserPermissionContext({ id: "s", has_sales_flow: true })),
+        retail.isPermitted(buildUserPermissionContext({ id: "s", accessRights: { sales: "full" } })),
       ).toBe(false);
       expect(
-        retail.isPermitted(buildUserPermissionContext({ id: "s", has_retail_access: true })),
+        retail.isPermitted(buildUserPermissionContext({ id: "s", accessRights: { retail: "full" } })),
       ).toBe(true);
       expect(
-        retail.isPermitted(buildUserPermissionContext({ id: "a", isSuperAdmin: true })),
+        retail.isPermitted(buildUserPermissionContext({ id: "a", accessRights: { super_admin: "full" } })),
       ).toBe(true);
     });
 
@@ -267,24 +263,24 @@ describe("navigation registry", () => {
       expect(entry.link).toBe("/bug-reports");
       const permitted = (user) => entry.isPermitted(buildUserPermissionContext(user));
       expect(permitted({ id: "e" })).toBe(false);
-      expect(permitted({ id: "h", is_hr: true, is_head: true })).toBe(false);
-      expect(permitted({ id: "it", has_bug_report_access: true })).toBe(true);
-      expect(permitted({ id: "a", isSuperAdmin: true })).toBe(true);
+      expect(permitted({ id: "h", accessRights: { hr: "full" }, is_head: true })).toBe(false);
+      expect(permitted({ id: "it", accessRights: { bug_reports: "full" } })).toBe(true);
+      expect(permitted({ id: "a", accessRights: { super_admin: "full" } })).toBe(true);
     });
 
     it("shows Flow Canvas only to a Super Admin or a Flow editor (#884)", () => {
       const entry = NAV_MODULES.administration.links.find((l) => l.key === "admin.flowCanvas");
       expect(entry).toBeDefined();
       const permitted = (user) => entry.isPermitted(buildUserPermissionContext(user));
-      expect(permitted({ id: "e", has_sales_flow: true, is_hr: true })).toBe(false);
+      expect(permitted({ id: "e", accessRights: { sales: "full", hr: "full" } })).toBe(false);
       expect(permitted({ id: "h", is_head: true })).toBe(false);
-      expect(permitted({ id: "f", can_edit_sales_flows: true })).toBe(true);
-      expect(permitted({ id: "a", isSuperAdmin: true })).toBe(true);
+      expect(permitted({ id: "f", accessRights: { flow_editor: "full" } })).toBe(true);
+      expect(permitted({ id: "a", accessRights: { super_admin: "full" } })).toBe(true);
     });
     it("returns all 8 modules for Super Admin", () => {
       const superAdminUser = {
         id: "admin-1",
-        isSuperAdmin: true,
+        accessRights: { super_admin: "full" },
       };
 
       const groups = getFilteredNavigationGroups(superAdminUser);
@@ -324,7 +320,7 @@ describe("navigation registry", () => {
     it("returns Purchasing for a user with purchasing flow", () => {
       const purchaser = {
         id: "buyer-1",
-        has_purchasing_flow: true,
+        accessRights: { purchasing: "full" },
       };
 
       const groups = getFilteredNavigationGroups(purchaser);
@@ -335,6 +331,7 @@ describe("navigation registry", () => {
         "Purchasing Dashboard",
         "Canvasses",
         "IPAS",
+        "Accreditations",
         "Transmittals",
       ]);
     });
@@ -346,9 +343,9 @@ describe("navigation registry", () => {
     // Purchasing access, Finance access and Super Admins only, so a sign-off
     // list reaches IPAS without it.
     it.each([
-      ["Finance access", { has_finance_flow: true }, ["Purchase Requests", "Purchasing Dashboard", "IPAS", "Transmittals"]],
+      ["Finance access", { accessRights: { finance: "full" } }, ["Purchase Requests", "Purchasing Dashboard", "IPAS", "Accreditations", "Transmittals"]],
       ["a sign-off list", { isIpasSigner: true }, ["Purchase Requests", "IPAS", "Transmittals"]],
-      ["a Super Admin", { isSuperAdmin: true }, ["Purchase Requests", "Purchasing Dashboard", "Canvasses", "IPAS", "Transmittals"]],
+      ["a Super Admin", { accessRights: { super_admin: "full" } }, ["Purchase Requests", "Purchasing Dashboard", "Canvasses", "IPAS", "Accreditations", "Transmittals"]],
     ])("offers IPAS to someone with %s", (_, flags, labels) => {
       const groups = getFilteredNavigationGroups({ id: "reader", ...flags });
       const purchasing = groups.find((g) => g.key === "purchasing");
@@ -383,9 +380,9 @@ describe("navigation registry", () => {
       expect(links({ isIpasApprover: true })).toEqual(["IPAS Sign-offs"]);
       expect(links({ isRequestApprover: true })).toEqual(["Purchase Requests"]);
       expect(links({ isIpasApprover: true })).not.toContain("Purchase Requests");
-      expect(links({ isIpasApprover: true, isHr: true })).toEqual(["Task Approvals", "Time Off & Overtime", "Activities", "IPAS Sign-offs"]);
+      expect(links({ isIpasApprover: true, accessRights: { hr: "full" } })).toEqual(["Task Approvals", "Time Off & Overtime", "Activities", "IPAS Sign-offs"]);
       expect(links({ isIpasApprover: true, isHead: true })).toContain("IPAS Sign-offs");
-      expect(links({ isSuperAdmin: true })).not.toContain("IPAS Sign-offs");
+      expect(links({ accessRights: { super_admin: "full" } })).not.toContain("IPAS Sign-offs");
       expect(links({ isIpasSigner: true })).not.toContain("IPAS Sign-offs");
       expect(links({})).toEqual([]);
     });
@@ -393,10 +390,8 @@ describe("navigation registry", () => {
     it("keeps IPAS off the navigation of an employee who can't read one", () => {
       const groups = getFilteredNavigationGroups({
         id: "plain",
-        has_task_flow: true,
+        accessRights: { task_flow: "full", hr: "full", sales: "full" },
         is_head: true,
-        is_hr: true,
-        has_sales_flow: true,
       });
       const purchasing = groups.find((g) => g.key === "purchasing");
       expect(purchasing.links.map((l) => l.label)).toEqual(["Purchase Requests"]);
@@ -410,7 +405,7 @@ describe("navigation registry", () => {
         id: "buyer-2",
         department: "OPERATIONS",
         sub_department: "PURCHASING",
-        has_task_flow: true,
+        accessRights: { task_flow: "full" },
       };
 
       const groups = getFilteredNavigationGroups(buyerWithoutAccess);
@@ -420,18 +415,29 @@ describe("navigation registry", () => {
     it("shows Purchase Requests to sales and task flow too", () => {
       const salesUser = {
         id: "sales-2",
-        has_sales_flow: true,
-        has_task_flow: true,
+        accessRights: { sales: "full", task_flow: "full" },
       };
 
       const groups = getFilteredNavigationGroups(salesUser);
       expect(groups.map((g) => g.key)).toContain("purchasing");
     });
 
+    // #1618: everyone has a commission page, reached from the Commission Dashboard entry.
+    it.each([
+      [{ accessRights: { finance: "full" } }, true],
+      [{ isCommissionManagement: true }, true],
+      [{ isOperationsHolder: true }, true],
+      [{ accessRights: { hr: "full" } }, true],
+      [{}, true],
+    ])("shows the Commission Dashboard to %j: %s", (flags, shown) => {
+      const links = getFilteredNavigationGroups({ id: "u", ...flags }).flatMap((g) => g.links.map((l) => l.label));
+      expect(links.includes("Commission")).toBe(shown);
+    });
+
     // Issue #133/#134 — the hidden_nav_keys override.
     describe("hidden_nav_keys override", () => {
       it("hides an entry the flags permit when its key is in the override", () => {
-        const salesUser = { id: "sales-3", has_sales_flow: true, has_retail_access: true };
+        const salesUser = { id: "sales-3", accessRights: { sales: "full", retail: "full" } };
         const withOverride = { ...salesUser, hidden_nav_keys: ["sales.commissionDashboard"] };
 
         const groups = getFilteredNavigationGroups(withOverride);
@@ -443,13 +449,13 @@ describe("navigation registry", () => {
       });
 
       it("leaves an entry visible when the override does not name it", () => {
-        const salesUser = { id: "sales-4", has_sales_flow: true, has_retail_access: true, hidden_nav_keys: ["purchasing.queue"] };
+        const salesUser = { id: "sales-4", accessRights: { sales: "full", retail: "full" }, hidden_nav_keys: ["purchasing.queue"] };
 
         const groups = getFilteredNavigationGroups(salesUser);
         const salesGroup = groups.find((g) => g.key === "sales");
         expect(salesGroup.links.map((l) => l.label)).toEqual([
           "SORS",
-          "Commission Dashboard",
+          "Commission",
           "Retail",
         ]);
       });
@@ -457,7 +463,7 @@ describe("navigation registry", () => {
       it("is subtractive only: naming a flag-denied entry in the override changes nothing", () => {
         // A sales employee without the Retail access right: naming the
         // flag-gated "Retail" entry in the override doesn't reveal it.
-        const salesUser = { id: "std-2", has_sales_flow: true, has_retail_access: false, hidden_nav_keys: ["sales.retail"] };
+        const salesUser = { id: "std-2", accessRights: { sales: "full" }, hidden_nav_keys: ["sales.retail"] };
 
         const groups = getFilteredNavigationGroups(salesUser);
         const salesGroup = groups.find((g) => g.key === "sales");
@@ -465,28 +471,28 @@ describe("navigation registry", () => {
       });
 
       it("ignores an unknown key without error", () => {
-        const salesUser = { id: "sales-5", has_sales_flow: true, has_retail_access: true, hidden_nav_keys: ["not.a.real.key"] };
+        const salesUser = { id: "sales-5", accessRights: { sales: "full", retail: "full" }, hidden_nav_keys: ["not.a.real.key"] };
 
         expect(() => getFilteredNavigationGroups(salesUser)).not.toThrow();
         const groups = getFilteredNavigationGroups(salesUser);
         const salesGroup = groups.find((g) => g.key === "sales");
         expect(salesGroup.links.map((l) => l.label)).toEqual([
           "SORS",
-          "Commission Dashboard",
+          "Commission",
           "Retail",
         ]);
       });
 
       it.each([
-        { isSuperAdmin: true },
+        { accessRights: { super_admin: "full" } },
         { isHead: true, subDepartment: "Engineering" },
         { isHead: true },
-        { isHr: true },
-        { canManageLeaves: true },
-        { has_sales_flow: true },
-        { has_task_flow: true },
-        { has_purchasing_flow: true },
-        { isHr: true, has_sales_flow: true, has_task_flow: true },
+        { accessRights: { hr: "full" } },
+        { accessRights: { leave_management: "full" } },
+        { accessRights: { sales: "full" } },
+        { accessRights: { task_flow: "full" } },
+        { accessRights: { purchasing: "full" } },
+        { accessRights: { hr: "full", sales: "full", task_flow: "full" } },
         {},
       ])(
         "no override resolves to exactly the un-overridden result across the flag matrix: %j",
@@ -502,7 +508,7 @@ describe("navigation registry", () => {
       );
 
       it("also hides a quick action named in the override", () => {
-        const salesUser = { id: "sales-7", has_sales_flow: true, hidden_nav_keys: ["quick.sor"] };
+        const salesUser = { id: "sales-7", accessRights: { sales: "full" }, hidden_nav_keys: ["quick.sor"] };
         const actions = getFilteredQuickActions(salesUser);
         expect(actions.find((a) => a.category === "Sales")).toBeUndefined();
       });
@@ -513,8 +519,6 @@ describe("navigation registry", () => {
     it("returns categorized quick actions filtered by user role", () => {
       const standardUser = {
         id: "u1",
-        has_task_flow: false,
-        has_sales_flow: false,
       };
 
       const actions = getFilteredQuickActions(standardUser);
@@ -548,7 +552,7 @@ describe("navigation registry", () => {
     it("returns Personal, Operations, and Sales categories for Super Admin", () => {
       const superAdmin = {
         id: "admin-1",
-        isSuperAdmin: true,
+        accessRights: { super_admin: "full" },
       };
 
       const actions = getFilteredQuickActions(superAdmin);
@@ -575,6 +579,18 @@ describe("navigation registry", () => {
       "hasRetailAccess",
       "hasBugReportAccess",
     ];
+
+    /** Each flag but Head, which is a fact on the employee, and the right it is answered from. */
+    const RIGHT_OF = {
+      isSuperAdmin: "super_admin",
+      isHr: "hr",
+      canManageLeaves: "leave_management",
+      hasSalesFlow: "sales",
+      hasTaskFlow: "task_flow",
+      hasPurchasingFlow: "purchasing",
+      hasRetailAccess: "retail",
+      hasBugReportAccess: "bug_reports",
+    };
 
     function* flagCombinations() {
       const total = 2 ** FLAGS.length;
@@ -624,7 +640,9 @@ describe("navigation registry", () => {
       const rows = [];
 
       for (const user of userMatrix()) {
-        const ctx = buildUserPermissionContext(user);
+        const { isHead, department, subDepartment } = user;
+        const accessRights = Object.fromEntries(Object.entries(RIGHT_OF).filter(([flag]) => user[flag]).map(([, right]) => [right, "full"]));
+        const ctx = buildUserPermissionContext({ isHead, department, subDepartment, accessRights });
         // A flag-gated link (All, #1513) is decided by the badge hook at run time, not by the rule here.
         const permittedLinks = links
           .filter((link) => !link.requiresBadge && link.isPermitted(ctx))

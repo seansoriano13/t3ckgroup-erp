@@ -14,7 +14,7 @@ vi.mock('../../../services/salesFlowService', () => ({
   },
 }));
 
-const access = { user: { id: 'u1' }, canViewAllFinancials: true, canViewSalesAmounts: true, salesPercent: 10 };
+const access = { user: { id: 'u1' }, canViewAllFinancials: true, salesPercent: 10 };
 const baseDeal = { id: 'd1', sorCode: 'S1', contractValue: 1000, participants: {}, rates: {}, salesRoleShares: [] };
 
 function show(deal) {
@@ -38,5 +38,12 @@ describe('DealCommissionModal stage', () => {
   it('shows the status for a SOR with no Sale Type', () => {
     show({ ...baseDeal, status: 'PROPOSAL SUBMITTED', saleTypeId: null, flowStageId: null });
     expect(screen.getByText(/PROPOSAL SUBMITTED/i)).toBeTruthy();
+  });
+});
+
+describe('DealCommissionModal SOR number', () => {
+  it('shows the SOR number for a deal with no old S0 number', () => {
+    show({ ...baseDeal, sorCode: 'SOR-40', opportunityNo: null, status: 'PO_RECEIVED' });
+    expect(screen.getByText(/SOR-40/)).toBeTruthy();
   });
 });

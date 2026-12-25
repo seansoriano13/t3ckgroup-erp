@@ -64,10 +64,12 @@ describe("Settings on PageShell", () => {
     const { container } = renderSettings("/settings");
     expect(await screen.findByRole("heading", { level: 2, hidden: true, name: "App preferences" })).toBeInTheDocument();
 
+    // By position: a Beta tag makes a tab's text and its accessible name differ. The page's own tabs come first.
+    const tabAt = (i) => screen.getAllByRole("tab", { hidden: true })[i];
     const tabs = screen.getAllByRole("tab", { hidden: true }).map((t) => t.textContent);
-    for (const name of tabs) {
-      await user.click(screen.getByRole("tab", { name, hidden: true }));
-      await waitFor(() => expect(screen.getByRole("tab", { name, hidden: true })).toHaveAttribute("aria-selected", "true"));
+    for (const [i, name] of tabs.entries()) {
+      await user.click(tabAt(i));
+      await waitFor(() => expect(tabAt(i), `tab ${name}`).toHaveAttribute("aria-selected", "true"));
       // Let the tab's panel settle before reading its headings.
       await screen.findAllByRole("heading", { level: 2, hidden: true });
       expect(shoutingHeadings(container), `tab ${name}`).toEqual([]);
@@ -120,7 +122,7 @@ describe("Profile on PageShell", () => {
     expect(screen.queryByText(mockUser.current.id)).toBeNull();
     view.unmount();
 
-    mockUser.current = { ...mockUser.current, isSuperAdmin: true };
+    mockUser.current = { ...mockUser.current, accessRights: { super_admin: "full" } };
     renderProfile();
     expect(await screen.findByText("System ID")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Copy ID" })).toBeInTheDocument();

@@ -33,7 +33,7 @@ describe("ipasService: bank details and the changed-account flag", () => {
   let buyer
 
   beforeEach(() => {
-    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
     stubIpasRpcs({ actorId: buyer.id })
   })
 

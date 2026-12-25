@@ -44,7 +44,7 @@ function DeskRoute() {
 
 function openModal(deal, extraProps = {}) {
   const owner = makeEmployee();
-  authUser = { id: owner.id, isSuperAdmin: true };
+  authUser = { id: owner.id, accessRights: { super_admin: "full" } };
   stubEdgeFunction("odoo-sor-lookup", { success: true, found: true, order: { id: 1, name: "S1", state: "sale" }, customer: {}, items: [] });
   stubRpc("ipas_summaries_for_sor", [ipasSummary]);
   stubRpc("ipas_standing_for_sor", []);
@@ -204,7 +204,7 @@ describe("the SOR window over the S0 Evaluation sheet (#886)", () => {
   it("stacks above the record window it is opened from, and comes after it in the page", async () => {
     const deal = makeOpportunity({ status: "QUALIFIED", sales_reference: "S06070" });
     const owner = makeEmployee();
-    authUser = { id: owner.id, isSuperAdmin: true };
+    authUser = { id: owner.id, accessRights: { super_admin: "full" } };
     stubRpc("ipas_summaries_for_sor", []);
     stubRpc("ipas_standing_for_sor", []);
     stubRpc("handoffs_for_sor", { transmittals: [] });

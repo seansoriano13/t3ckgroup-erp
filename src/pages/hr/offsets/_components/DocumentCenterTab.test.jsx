@@ -2,6 +2,7 @@ import userEvent from "@testing-library/user-event"
 import { render, screen, waitFor } from "@testing-library/react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import DocumentCenterTab from "./DocumentCenterTab"
+import { companyFormsService } from "@/services/companyFormsService"
 import { makeEmployee } from "@/test/factories"
 
 const mockEmployee = makeEmployee({ name: "Testing Employee" })
@@ -121,5 +122,24 @@ describe("DocumentCenterTab", () => {
     }
     const print = screen.getByRole("button", { name: /print/i })
     expect(print.className).not.toMatch(/\bh-11\b|\bw-full\b/)
+  })
+
+  it("shows the Forms list's code on the preview, and reads it again for the print (#1843)", async () => {
+    const offsetForm = (code) => [{ print_key: "leave", code, revision: null }]
+    const list = vi.spyOn(companyFormsService, "list").mockResolvedValue(offsetForm("QF-1"))
+    // Opened in the click, before the list is read: a window opened after an await gets blocked.
+    const printWindow = { document: { open: vi.fn(), write: vi.fn(), close: vi.fn(), images: [] }, print: vi.fn(), close: vi.fn() }
+    const open = vi.spyOn(window, "open").mockReturnValue(printWindow)
+    localStorage.setItem("documentCenterTray:v1", JSON.stringify([sampleRecord]))
+    render(<DocumentCenterTab approvedRecords={[sampleRecord]} allLoadedRecords={[sampleRecord]} hrId="hr_1" onPrinted={vi.fn()} />)
+
+    const preview = screen.getByTitle("Document preview")
+    await waitFor(() => expect(preview.getAttribute("srcdoc")).toContain(">QF-1<"))
+
+    list.mockResolvedValue(offsetForm("QF-2"))
+    await userEvent.click(screen.getByRole("button", { name: /print/i }))
+
+    expect(open).toHaveBeenCalledTimes(1)
+    await waitFor(() => expect(printWindow.document.write.mock.lastCall[0]).toContain(">QF-2<"))
   })
 })

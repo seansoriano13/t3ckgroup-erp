@@ -1,11 +1,17 @@
 import { useEffect, useRef, createContext, useState, useContext } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { employeeService } from "../services/employeeService.js";
 import { storageService } from "../services/storageService.js";
 import toast from "react-hot-toast";
+import { useRowRealtime } from "../hooks/useTableRealtime.js";
 import { supabase } from "../lib/supabase.js";
 import { isRecoveryActive } from "../lib/recoveryFlag.js";
 import { isResetPasswordPath } from "../lib/recoveryLink.js";
-import { INACTIVE_NOTICE_KEY, NOT_ACTIVE_MESSAGE } from "../utils/inactiveAccount.js";
+import {
+  CONNECTION_PROBLEM_MESSAGE,
+  INACTIVE_NOTICE_KEY,
+  NOT_ACTIVE_MESSAGE,
+} from "../utils/inactiveAccount.js";
 import { setErrorTrackingUser } from "../lib/errorTracking.js";
 import { disablePushNotifications } from "../utils/pushNotifications.js";
 
@@ -26,6 +32,13 @@ const PUSH_OFF_WAIT_MS = 3000;
 export const PROFILE_REFRESH_MS = 10 * 60 * 1000;
 /** After a failed read, wait this long before trying again, so a struggling database is not asked on every tab return. */
 export const PROFILE_RETRY_MS = 60 * 1000;
+/**
+ * When a read fails and this browser has no saved profile to fall back on,
+ * the app tries again by itself after these waits (the last one repeats), so
+ * a person who just signed in is not stuck while the database recovers.
+ */
+export const PROFILE_FIRST_RETRY_MS = 5_000;
+const PROFILE_AUTO_RETRY_MS = [PROFILE_FIRST_RETRY_MS, 15_000, 30_000, 60_000];
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -36,6 +49,21 @@ export const AuthProvider = ({ children }) => {
   const lastReadRef = useRef({ email: null, at: 0, ok: false });
   // A read in flight, so two events arriving together share one read.
   const inflightRef = useRef(null);
+  // True while there is a session but its profile could not be read (the
+  // database is slow or unreachable) and no saved copy covers the gap. The app
+  // then shows a "can't reach the server" screen instead of the sign-in page.
+  const [connectionProblem, setConnectionProblem] = useState(false);
+  const retryTimerRef = useRef(null);
+  const failedReadsRef = useRef(0);
+  const mountedRef = useRef(true);
+  const sessionUserRef = useRef(null);
+  const userRef = useRef(null);
+  userRef.current = user;
+
+  const clearRetry = () => {
+    if (retryTimerRef.current) clearTimeout(retryTimerRef.current);
+    retryTimerRef.current = null;
+  };
 
   const resolveProfileMediaUrl = async (path) => {
     if (!path) return null;
@@ -53,13 +81,14 @@ export const AuthProvider = ({ children }) => {
     setErrorTrackingUser(user);
   }, [user?.id, user?.role, user?.department, user?.subDepartment]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const resolveEmployee = (sessionUser, isMounted) => {
+  const resolveEmployee = (sessionUser, isMounted, { force = false } = {}) => {
     if (!isMounted) return undefined;
+    sessionUserRef.current = sessionUser;
     const email = sessionUser.email;
     if (inflightRef.current?.email === email) return inflightRef.current.promise;
     const last = lastReadRef.current;
     const freshFor = last.ok ? PROFILE_REFRESH_MS : PROFILE_RETRY_MS;
-    if (last.email === email && Date.now() - last.at < freshFor) return undefined;
+    if (!force && last.email === email && Date.now() - last.at < freshFor) return undefined;
 
     const promise = readEmployee(sessionUser, isMounted).finally(() => {
       if (inflightRef.current?.promise === promise) inflightRef.current = null;
@@ -68,11 +97,34 @@ export const AuthProvider = ({ children }) => {
     return promise;
   };
 
+  const scheduleRetry = (sessionUser) => {
+    clearRetry();
+    const waits = PROFILE_AUTO_RETRY_MS;
+    const wait = waits[Math.min(failedReadsRef.current, waits.length - 1)];
+    failedReadsRef.current += 1;
+    retryTimerRef.current = setTimeout(() => {
+      retryTimerRef.current = null;
+      if (!mountedRef.current || sessionUserRef.current?.email !== sessionUser.email) return;
+      resolveEmployee(sessionUser, true, { force: true });
+    }, wait);
+  };
+
+  /** "Try again" on the connection screen: read the profile now. */
+  const retryProfile = () => {
+    const sessionUser = sessionUserRef.current;
+    if (!sessionUser) return undefined;
+    clearRetry();
+    return resolveEmployee(sessionUser, true, { force: true });
+  };
+
   const readEmployee = async (sessionUser, isMounted) => {
     try {
       const employee = await employeeService.getEmployeeByEmail(sessionUser.email);
       lastReadRef.current = { email: sessionUser.email, at: Date.now(), ok: true };
-      if (!isMounted) return;
+      failedReadsRef.current = 0;
+      clearRetry();
+      if (!isMounted || !mountedRef.current) return;
+      setConnectionProblem(false);
 
       if (employee) {
         const metadata = sessionUser.user_metadata || null;
@@ -94,18 +146,33 @@ export const AuthProvider = ({ children }) => {
         setUser(mergedUser);
         localStorage.setItem(PROFILE_CACHE_KEY, JSON.stringify(mergedUser));
       } else {
+        // The database answered: there is no live employee with this email.
+        // This is the only case that signs a person out as "not active".
         console.warn("Auth: No employee record found for", sessionUser.email);
         await logout({ silent: true });
       }
     } catch (err) {
+      // The read failed (slow or unreachable database). That says nothing
+      // about whether the person is active, so they are never signed out here.
       console.error("Auth: resolveEmployee failed:", err);
       lastReadRef.current = { email: sessionUser.email, at: Date.now(), ok: false };
-      const cached = localStorage.getItem(PROFILE_CACHE_KEY);
-      if (cached) {
-        const parsed = JSON.parse(cached);
-        if (parsed.email === sessionUser.email) {
-          setUser(parsed);
-        }
+      if (!mountedRef.current) return;
+      let cachedProfile = null;
+      try {
+        const parsed = JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY) || "null");
+        // A copy saved by a version before #1853 says nothing about access: no menu would show.
+        if (parsed?.email === sessionUser.email && parsed.accessRights) cachedProfile = parsed;
+      } catch {
+        /* storage blocked or a bad saved copy; treat as none */
+      }
+      // Already showing this person (a later refresh failed): carry on as is.
+      if (userRef.current?.email === sessionUser.email) return;
+      if (cachedProfile) {
+        setUser(cachedProfile);
+      } else {
+        // No profile to show yet: say so, and try again by itself.
+        setConnectionProblem(true);
+        scheduleRetry(sessionUser);
       }
     } finally {
       if (isMounted) {
@@ -117,11 +184,15 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     let isMounted = true;
+    mountedRef.current = true;
 
     const timeout = setTimeout(() => {
       if (!settledRef.current && isMounted) {
         settledRef.current = true;
         console.warn("Auth: Safety gate triggered - session resolution took too long. This usually indicates a Supabase connection issue or heavy network load.");
+        // A profile read still running means there is a session and the
+        // database is slow: show the connection screen, not the sign-in page.
+        if (inflightRef.current) setConnectionProblem(true);
         setIsAuthLoading(false);
       }
     }, 15_000);
@@ -156,7 +227,11 @@ export const AuthProvider = ({ children }) => {
       } else {
         // The next sign-in, even by the same person, reads the profile afresh.
         lastReadRef.current = { email: null, at: 0, ok: false };
+        sessionUserRef.current = null;
+        failedReadsRef.current = 0;
+        clearRetry();
         if (isMounted) {
+          setConnectionProblem(false);
           setUser(null);
           localStorage.removeItem(PROFILE_CACHE_KEY);
           setIsAuthLoading(false);
@@ -181,6 +256,8 @@ export const AuthProvider = ({ children }) => {
 
     return () => {
       isMounted = false;
+      mountedRef.current = false;
+      clearRetry();
       subscription.unsubscribe();
       clearTimeout(timeout);
       document.removeEventListener("visibilitychange", handleVisibilityChange);
@@ -190,6 +267,20 @@ export const AuthProvider = ({ children }) => {
 
 
 
+
+  // Access given or taken while signed in (#1836): read the profile again. A read already
+  // running may have started before the change, so wait for it first. Signing out drops
+  // the subscription with the user.
+  const queryClient = useContext(QueryClientContext);
+  useRowRealtime("access_stamps", user?.id && `employee_id=eq.${user.id}`, async () => {
+    await inflightRef.current?.promise;
+    const sessionUser = sessionUserRef.current;
+    if (!sessionUser) return;
+    await resolveEmployee(sessionUser, mountedRef.current, { force: true });
+    // What was loaded under the old access: drop what no screen shows, read again what one does.
+    queryClient?.removeQueries({ type: "inactive" });
+    queryClient?.invalidateQueries();
+  });
 
   const handleLogin = async (googleEmail) => {
     // handleLogin no longer manually updates state. 
@@ -204,14 +295,18 @@ export const AuthProvider = ({ children }) => {
       }
       return true;
     } catch (error) {
+      // The check itself failed (slow or unreachable database): not a "not active" answer.
       console.error("Manual look-up failed:", error);
-      toast.error("Connection error. Try again.");
+      toast.error(CONNECTION_PROBLEM_MESSAGE);
       return false;
     }
   };
 
   // `silent` is for an inactive account: no toast, the login page shows the one "not active" message.
   const logout = async ({ silent = false } = {}) => {
+    clearRetry();
+    sessionUserRef.current = null;
+    setConnectionProblem(false);
     try {
       localStorage.removeItem(PROFILE_CACHE_KEY);
       if (silent) sessionStorage.setItem(INACTIVE_NOTICE_KEY, "1");
@@ -250,7 +345,15 @@ export const AuthProvider = ({ children }) => {
 
   return (
     <AuthContext.Provider
-      value={{ user, isAuthLoading, handleLogin, logout, updateUserPreferences }}
+      value={{
+        user,
+        isAuthLoading,
+        connectionProblem,
+        retryProfile,
+        handleLogin,
+        logout,
+        updateUserPreferences,
+      }}
     >
       {children}
     </AuthContext.Provider>
@@ -265,7 +368,15 @@ const noop = async () => {};
  * of the viewer's own. Only Sample Data uses it; it cannot sign anyone in.
  */
 export function SampleAuthProvider({ user, children }) {
-  const [value] = useState(() => ({ user, isAuthLoading: false, handleLogin: noop, logout: noop, updateUserPreferences: noop }));
+  const [value] = useState(() => ({
+    user,
+    isAuthLoading: false,
+    connectionProblem: false,
+    retryProfile: noop,
+    handleLogin: noop,
+    logout: noop,
+    updateUserPreferences: noop,
+  }));
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 

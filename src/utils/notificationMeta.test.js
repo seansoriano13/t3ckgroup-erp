@@ -30,7 +30,7 @@ describe("notificationMeta", () => {
     });
     it("adds a module tab only for the flow that can bring notifications of it", () => {
       expect(values({ hasTaskFlow: true })).toEqual(["ALL", "UNREAD", "TASKS", "HR"]);
-      expect(values({ hasSalesFlow: true })).toEqual(["ALL", "UNREAD", "SORS", "PURCHASING", "HR"]);
+      expect(values({ canViewSales: true })).toEqual(["ALL", "UNREAD", "SORS", "PURCHASING", "HR"]);
       expect(values({ hasPurchasingFlow: true })).toEqual(["ALL", "UNREAD", "PURCHASING", "HR"]);
     });
     it("shows HR and Super Admin every tab", () => {

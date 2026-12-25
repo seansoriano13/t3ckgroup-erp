@@ -16,8 +16,14 @@ describe("ProtectedRoute", () => {
     vi.clearAllMocks()
   })
 
-  function renderGuarded(user, props = {}) {
-    vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user, isAuthLoading: false })
+  function renderGuarded(user, props = {}, auth = {}) {
+    vi.spyOn(AuthContext, "useAuth").mockReturnValue({
+      user,
+      isAuthLoading: false,
+      retryProfile: vi.fn(),
+      logout: vi.fn(),
+      ...auth,
+    })
 
     return render(
       <MemoryRouter initialEntries={["/guarded"]}>
@@ -44,14 +50,30 @@ describe("ProtectedRoute", () => {
     expect(screen.getByRole("link", { name: /dashboard/i })).toHaveAttribute("href", "/")
   }
 
+  // Signed in, but a slow database kept the profile from loading: they are
+  // told so and kept signed in, not sent to the sign-in page.
+  it("shows the connection problem, not the sign-in page, when the profile could not be read", () => {
+    renderGuarded(null, {}, { connectionProblem: true })
+
+    expect(screen.getByText("We can't reach the server right now")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Try again" })).toBeInTheDocument()
+    expect(screen.queryByText("Login Page")).not.toBeInTheDocument()
+  })
+
+  it("still sends a signed-out visitor to sign in", () => {
+    renderGuarded(null)
+
+    expect(screen.getByText("Login Page")).toBeInTheDocument()
+  })
+
   it("admits a leave-management capability holder when the route opts in", () => {
-    renderGuarded({ id: "lm-1", canManageLeaves: true }, { allowLeaveManagers: true })
+    renderGuarded({ id: "lm-1", accessRights: { leave_management: "full" } }, { allowLeaveManagers: true })
 
     expect(screen.getByText("Guarded Content")).toBeInTheDocument()
   })
 
   it("still blocks a capability holder from a route that has not opted in", () => {
-    renderGuarded({ id: "lm-1", canManageLeaves: true })
+    renderGuarded({ id: "lm-1", accessRights: { leave_management: "full" } })
 
     expectNoAccess()
   })
@@ -76,13 +98,13 @@ describe("ProtectedRoute", () => {
   })
 
   it("still admits a full HR user with allowLeaveManagers set", () => {
-    renderGuarded({ id: "hr-1", isHr: true }, { allowLeaveManagers: true })
+    renderGuarded({ id: "hr-1", accessRights: { hr: "full" } }, { allowLeaveManagers: true })
 
     expect(screen.getByText("Guarded Content")).toBeInTheDocument()
   })
 
   it("still admits Super Admin regardless of the capability flag", () => {
-    renderGuarded({ id: "sa-1", isSuperAdmin: true }, { allowLeaveManagers: true })
+    renderGuarded({ id: "sa-1", accessRights: { super_admin: "full" } }, { allowLeaveManagers: true })
 
     expect(screen.getByText("Guarded Content")).toBeInTheDocument()
   })

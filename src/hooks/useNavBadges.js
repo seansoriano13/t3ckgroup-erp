@@ -5,7 +5,7 @@ import { ipasService } from "../services/ipasService";
 import { ipasListKey } from "../components/ipas/ipasKeys";
 import { IPAS_VIEW, countIpasView } from "../utils/ipasListViews";
 import { canReadIpas, getPermissionContext, userIsRequestApprover } from "../utils/permissions";
-import { selectHrPending, selectManagerPending } from "../utils/approvalQueue.js";
+import { selectTasksWaitingOn } from "../utils/approvalQueue.js";
 import { taskService } from "../services/taskService";
 import { IPAS_APPROVAL_TYPE_OF_SECTION } from "../constants/ipas";
 import { isAskedOfMe, useApprovalWaiting } from "../components/approval/useApprovalEngine";
@@ -26,10 +26,7 @@ export const NAV_BADGE_STALE_MS = 5 * 60 * 1000;
  * Custom hook that fetches live pending badge counts for navigation links.
  */
 export function useNavBadges(user) {
-  const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
-  const isHead = !!(user?.is_head || user?.isHead);
-  const isHr = !!(user?.is_hr || user?.isHr);
-  const userSubDept = user?.subDepartment || user?.sub_department;
+  const { isSuperAdmin, isHr, isHead } = getPermissionContext(user);
   const canSeeTaskApprovals = isSuperAdmin || isHead;
   const canSeeHr = isSuperAdmin || isHr;
 
@@ -40,13 +37,10 @@ export function useNavBadges(user) {
     queryFn: () => taskService.getApprovalCandidates(),
     enabled: !!user?.id && (canSeeTaskApprovals || canSeeHr),
   });
-  const taskApprovals = useMemo(() => {
-    const ctx = { userId: user?.id, userDept: user?.department, userSubDept, isHead, isSuperAdmin, reportedToMeOnly: true };
-    const ids = new Set();
-    if (canSeeTaskApprovals) for (const t of selectManagerPending(allTasks, ctx)) ids.add(t.id);
-    if (canSeeHr) for (const t of selectHrPending(allTasks, user?.id)) ids.add(t.id);
-    return ids.size;
-  }, [allTasks, user?.id, user?.department, userSubDept, isHead, isSuperAdmin, canSeeTaskApprovals, canSeeHr]);
+  const taskApprovals = useMemo(
+    () => selectTasksWaitingOn(allTasks, user).length,
+    [allTasks, user],
+  );
 
   // My SORs — deals this person was called into and still has an open
   // window on. Every employee can hold one, so this is not gated on a role.
