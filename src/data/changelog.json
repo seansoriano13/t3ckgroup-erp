@@ -1,12 +1,23 @@
 [
     {
         "date": "2026-12-25",
-        "time": "14:27",
+        "time": "14:51",
         "title": "Heads see every task that waits for their grade",
         "version": "1.110.0",
         "changes": [
             "Heads: Task Approvals, the Dashboard and the menu count now include tasks on SORs you can't open, when they wait for your grade. Before, only All approvals listed them, so the numbers disagreed and you graded them without reading them.",
             "You can read such a task while it waits for your grade. The SOR itself stays closed to you."
+        ]
+    },
+    {
+        "date": "2026-12-25",
+        "time": "14:30",
+        "title": "Company holidays",
+        "version": "1.109.0",
+        "changes": [
+            "HR can keep the company's holidays in Settings > HR & Schedule > Holidays. The 2027 holidays from HR's memo are already there.",
+            "Leave filed over several days now skips the days the whole office is closed, and says which holiday it skipped.",
+            "Holidays show on the Calendar for everyone."
         ]
     },
     {

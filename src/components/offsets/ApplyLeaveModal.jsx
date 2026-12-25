@@ -22,6 +22,8 @@ import { applyLunchDeduction, previewLeaveHours, computeAvailableHours, deriveUn
 import { enumerateDateRange } from '../../utils/dateUtils';
 import { dayShiftService } from '../../services/dayShiftService';
 import { DEFAULT_DAY_SHIFT_CONFIG, getShiftForDate, isWorkingDay } from '../../services/dayShift';
+import { holidayService } from '../../services/holidayService';
+import { companyDaysOff, EMPTY_DAYS_OFF } from '../../utils/holidays';
 import HeadSelectField from './HeadSelectField';
 import { Input } from "@/components/ui/input";
 
@@ -82,12 +84,18 @@ function defaultDayHours(date, dayShiftConfig) {
 
 /**
  * The dates a range actually files: working days only (a weekend inside the
- * range used to make the whole submission fail), minus any day the employee
- * removed. A removed day is stored as `null` in `dayHours`.
+ * range used to make the whole submission fail), minus the company holidays
+ * the whole office is closed on (Settings > HR & Schedule), minus any day the
+ * employee removed. A removed day is stored as `null` in `dayHours`.
  */
-function rangeFiledDays(startDate, endDate, dayShiftConfig, dayHours) {
+function rangeFiledDays(startDate, endDate, dayShiftConfig, dayHours, daysOff = EMPTY_DAYS_OFF) {
   return enumerateDateRange(startDate, endDate)
-    .filter((date) => isWorkingDay(date, dayShiftConfig) && dayHours[date] !== null);
+    .filter((date) => isFilingDay(date, dayShiftConfig, daysOff) && dayHours[date] !== null);
+}
+
+/** A working day that is not a company holiday. */
+function isFilingDay(date, dayShiftConfig, daysOff) {
+  return isWorkingDay(date, dayShiftConfig) && !daysOff.has(date);
 }
 
 function rangeDayHours(date, dayShiftConfig, dayHours) {
@@ -104,11 +112,12 @@ const formatRangeDay = (date) =>
  * removable, so a half-day or a holiday inside the range stays expressible;
  * the actual grouping into one `leave_group_id` happens server-side.
  */
-function RangeDayEditor({ startDate, endDate, onStartDateChange, onEndDateChange, dayHours, onDayHoursChange, dayShiftConfig, errors = {} }) {
+function RangeDayEditor({ startDate, endDate, onStartDateChange, onEndDateChange, dayHours, onDayHoursChange, dayShiftConfig, daysOff = EMPTY_DAYS_OFF, errors = {} }) {
   const allDays = enumerateDateRange(startDate, endDate);
-  const days = rangeFiledDays(startDate, endDate, dayShiftConfig, dayHours);
+  const days = rangeFiledDays(startDate, endDate, dayShiftConfig, dayHours, daysOff);
   const nonWorkingDays = allDays.filter((date) => !isWorkingDay(date, dayShiftConfig));
-  const removedDays = allDays.filter((date) => isWorkingDay(date, dayShiftConfig) && dayHours[date] === null);
+  const holidayDays = allDays.filter((date) => isWorkingDay(date, dayShiftConfig) && daysOff.has(date));
+  const removedDays = allDays.filter((date) => isFilingDay(date, dayShiftConfig, daysOff) && dayHours[date] === null);
 
   return (
     <div className="space-y-3">
@@ -196,6 +205,11 @@ function RangeDayEditor({ startDate, endDate, onStartDateChange, onEndDateChange
           {nonWorkingDays.length > 0 && (
             <p className="text-xs text-muted-foreground">
               Skipped (not a working day): {nonWorkingDays.map(formatRangeDay).join(', ')}
+            </p>
+          )}
+          {holidayDays.length > 0 && (
+            <p className="text-xs text-muted-foreground">
+              Skipped (holiday): {holidayDays.map((date) => `${formatRangeDay(date)} ${daysOff.get(date)}`).join(', ')}
             </p>
           )}
           <p className="pt-0.5 text-xs text-muted-foreground">
@@ -309,6 +323,14 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
     staleTime: 5 * 60 * 1000,
   });
 
+  // The company holidays the whole office is closed on: a leave range skips them.
+  const { data: holidays } = useQuery({
+    queryKey: ['companyHolidays'],
+    queryFn: () => holidayService.getHolidays(),
+    staleTime: 5 * 60 * 1000,
+  });
+  const daysOff = useMemo(() => companyDaysOff(holidays), [holidays]);
+
   const { data: employees = [] } = useQuery({
     queryKey: ['hrEmployeesList'],
     enabled: showEmployeeSelector,
@@ -386,7 +408,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
   // The hours the open Offset / Leave form would spend, as soon as they are
   // known (the same net-of-lunch figure the server checks).
   const rangeNetHours = (start, end, dayHours) =>
-    rangeFiledDays(start, end, dayShiftConfig, dayHours).reduce(
+    rangeFiledDays(start, end, dayShiftConfig, dayHours, daysOff).reduce(
       (sum, d) => sum + applyLunchDeduction(rangeDayHours(d, dayShiftConfig, dayHours)),
       0,
     );
@@ -421,7 +443,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
     const rangeNeeds = (start, end, dayHours) => {
       need('rangeStart', start, 'Enter the first day.');
       need('rangeEnd', end, 'Enter the last day.');
-      if (start && end && rangeFiledDays(start, end, dayShiftConfig, dayHours).length === 0) {
+      if (start && end && rangeFiledDays(start, end, dayShiftConfig, dayHours, daysOff).length === 0) {
         found.rangeEnd = 'No working days in this range.';
       }
     };
@@ -545,7 +567,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
     if (blocked()) return;
 
     if (offsetApplyMode === 'range') {
-      const days = rangeFiledDays(offsetRangeStart, offsetRangeEnd, dayShiftConfig, offsetDayHours);
+      const days = rangeFiledDays(offsetRangeStart, offsetRangeEnd, dayShiftConfig, offsetDayHours, daysOff);
 
       setOffsetSubmitting(true);
       try {
@@ -626,7 +648,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
     const applyLeave = withRecording(filedOne);
 
     if (silApplyMode === 'range') {
-      const days = rangeFiledDays(silRangeStart, silRangeEnd, dayShiftConfig, silDayHours);
+      const days = rangeFiledDays(silRangeStart, silRangeEnd, dayShiftConfig, silDayHours, daysOff);
 
       setSilSubmitting(true);
       try {
@@ -892,6 +914,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
               dayHours={offsetDayHours}
               onDayHoursChange={(date, hours) => setOffsetDayHours((prev) => ({ ...prev, [date]: hours }))}
               dayShiftConfig={dayShiftConfig}
+              daysOff={daysOff}
               errors={errors}
             />
           ) : (
@@ -960,6 +983,7 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
               dayHours={silDayHours}
               onDayHoursChange={(date, hours) => setSilDayHours((prev) => ({ ...prev, [date]: hours }))}
               dayShiftConfig={dayShiftConfig}
+              daysOff={daysOff}
               errors={errors}
             />
           ) : (

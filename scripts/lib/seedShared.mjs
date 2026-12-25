@@ -25,6 +25,8 @@ export const SEED_TABLES = [
   "hr_leave_categories",
   "hr_day_shift_config",
   "employees",
+  // HR's holiday list. After employees (created_by).
+  "company_holidays",
   // The access engine (#1831): who is in which Access Group. After employees.
   "access_rights",
   "access_groups",
