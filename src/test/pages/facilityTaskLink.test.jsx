@@ -22,7 +22,7 @@ const DESCRIPTION = "Cleaned: Room A.\nNot done: Room B."
 
 function seedDayTask(overrides = {}) {
   const me = makeEmployee({ name: "Ana Reyes" })
-  authUser = { id: me.id, name: me.name, isSuperAdmin: true }
+  authUser = { id: me.id, name: me.name, accessRights: { super_admin: "full" } }
   return makeTask({ logged_by: me.id, task_description: DESCRIPTION, facility_date: "2026-03-02", ...overrides })
 }
 
@@ -49,8 +49,11 @@ describe("a task made from Facilities ticks", () => {
     expect(await screen.findByDisplayValue(/Cleaned: Room A\./)).toHaveAttribute("readonly")
     expect(screen.queryByText(/app writes/i)).not.toBeInTheDocument()
 
-    await user.click(screen.getByRole("button", { name: /save/i }))
+    // Save wakes up once something has changed.
+    await user.type(screen.getByPlaceholderText(/Brand Awareness/), "Lobby")
+    await user.click(screen.getByRole("button", { name: /^save/i }))
     expect(onUpdateTask).toHaveBeenCalledTimes(1)
+    expect(onUpdateTask.mock.calls[0][0]).toMatchObject({ projectTitle: "Lobby" })
     expect(onUpdateTask.mock.calls[0][0]).not.toHaveProperty("taskDescription")
   })
 

@@ -15,7 +15,7 @@ describe("facility history", () => {
   });
 
   it("still says something for a kind added later", () => {
-    expect(facilityEventText({ kind: "report_closed" })).toBe("report closed");
+    expect(facilityEventText({ kind: "lights_checked" })).toBe("lights checked");
   });
 
   it("names floors", () => {
