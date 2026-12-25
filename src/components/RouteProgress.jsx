@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useIsFetching } from "@tanstack/react-query";
 import { useLocation, useNavigation } from "react-router";
 import { cn } from "@/lib/utils";
+import { useWindowLoadsPending } from "@/lib/lazyWindow";
 
 // A page that opens faster than this shows no bar at all.
 const SHOW_AFTER_MS = 200;
@@ -16,17 +17,19 @@ const isFirstRead = (query) => query.state.data === undefined;
 
 /**
  * The thin bar along the top of the window while a page is on the way: from the click, through
- * the page's own code download, until the data it opened with has arrived.
+ * the page's own code download, until the data it opened with has arrived. It also shows while a
+ * window's code downloads on its first open (src/lib/lazyWindow.js).
  */
 export default function RouteProgress() {
   const location = useLocation();
   const isNavigating = useNavigation().state !== "idle";
   const reads = useIsFetching({ predicate: isFirstRead });
+  const windowLoads = useWindowLoadsPending();
   const [settledKey, setSettledKey] = useState(null);
   const [isShown, setIsShown] = useState(false);
 
-  const isBusy = isNavigating || reads > 0;
-  const isLoading = isNavigating || settledKey !== location.key;
+  const isBusy = isNavigating || reads > 0 || windowLoads > 0;
+  const isLoading = isNavigating || windowLoads > 0 || settledKey !== location.key;
 
   useEffect(() => {
     if (isBusy) return undefined;
