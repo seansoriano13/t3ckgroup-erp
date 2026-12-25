@@ -67,7 +67,7 @@ describe("SettingsPage", () => {
     renderAt("/settings?tab=hr");
 
     await screen.findByRole("tab", { name: "HR & Schedule", hidden: true });
-    expect(tabNames()).toEqual(["General", "HR & Schedule", "Venues", "Activities", "Access"]);
+    expect(tabNames()).toEqual(["General", "HR & Schedule", "Venues", "Activities", "AccessBeta"]);
     expect(screen.queryByText(/working week/i)).not.toBeInTheDocument();
     expect(await screen.findByText("Leave categories")).toBeInTheDocument();
   });
@@ -104,10 +104,10 @@ describe("SettingsPage", () => {
       "Purchasing",
       "S0 Evaluation",
       "Approvers",
-      "Access",
+      "AccessBeta",
       "Employee Groups",
       "Beta tags",
-      "Yearly record",
+      "Yearly recordBeta",
       "System Announcements",
     ]);
 
