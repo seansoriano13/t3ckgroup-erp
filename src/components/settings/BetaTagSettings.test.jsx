@@ -47,6 +47,16 @@ describe("applyBeta", () => {
     expect(list.find((g) => g.key === "purchasing").beta).toBe(true);
   });
 
+  it("tags the tabs new in 1.107.0, with a hover that does not talk about purchasing", () => {
+    const list = applyBeta(groups(), {}, "links");
+    for (const key of ["sales.commissionDashboard", "purchasing.accreditations"]) {
+      expect(link(list, key).beta).toBe(true);
+      expect(link(list, key).betaHover).toBe("Still being built.");
+    }
+    // A Super Admin can still take the tag off.
+    expect(link(applyBeta(groups(), { "sales.commissionDashboard": false }, "links"), "sales.commissionDashboard").beta).toBe(false);
+  });
+
   it("follows the saved tags, on entries and on a whole group", () => {
     const list = applyBeta(groups(), { "finance.opex": false, "workspace.memos": true, purchasing: false }, "links");
     expect(link(list, "finance.opex").beta).toBe(false);

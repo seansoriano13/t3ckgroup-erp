@@ -33,6 +33,9 @@ import {
 import { canManageGroupTasks, getPermissionContext, isNavEntryVisible } from "@/utils/permissions";
 import { fileableActivityTypes, newActivityLabel } from "@/utils/activityFiling";
 
+/** The Beta tag's hover on a screen that has nothing to do with purchasing (the same words as BetaTag's). */
+const BETA_HOVER_PLAIN = "Still being built.";
+
 export const NAV_MODULES = {
   workspace: {
     key: "workspace",
@@ -170,6 +173,8 @@ export const NAV_MODULES = {
       },
       {
         key: "sales.commissionDashboard",
+        beta: true,
+        betaHover: BETA_HOVER_PLAIN,
         label: "Commission",
         link: "/sors/commission",
         icon: Percent,
@@ -253,6 +258,8 @@ export const NAV_MODULES = {
       // Finance and Super Admins; the database returns nothing to anyone else.
       {
         key: "purchasing.accreditations",
+        beta: true,
+        betaHover: BETA_HOVER_PLAIN,
         label: "Accreditations",
         link: "/purchasing/accreditations",
         icon: BadgeCheck,
@@ -595,10 +602,10 @@ export function isBeta(entry, saved) {
 
 /**
  * Puts the saved Beta tags on menu groups (`listKey` "links") or quick actions ("items").
- * An entry the code does not mark gets the plain hover, not the purchasing one.
+ * An entry gets its own `betaHover`; one the code does not mark gets the plain hover, not the purchasing one.
  */
 export function applyBeta(groups, saved, listKey) {
-  const tag = (entry) => ({ ...entry, beta: isBeta(entry, saved), betaHover: entry.beta ? undefined : "Still being built." });
+  const tag = (entry) => ({ ...entry, beta: isBeta(entry, saved), betaHover: entry.betaHover ?? (entry.beta ? undefined : BETA_HOVER_PLAIN) });
   return groups.map((group) => ({ ...tag(group), [listKey]: group[listKey].map(tag) }));
 }
 
