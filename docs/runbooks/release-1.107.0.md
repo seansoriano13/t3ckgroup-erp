@@ -1,6 +1,6 @@
-# Release 1.106.0: staging to production
+# Release 1.107.0: staging to production
 
-What ships: everything on `staging` since 1.88.3, versions 1.89.0 to 1.106.0. It replaces the older draft
+What ships: everything on `staging` since 1.88.3, versions 1.89.0 to 1.107.0. It replaces the older draft
 release #1896, which stops at 1.101.0 and puts the app before the database. Close that one.
 
 **Order: database, then edge functions, then the app.** The new app asks the database for everyone's Access
@@ -29,8 +29,8 @@ back. Everybody ended up in a group.
       production step would also run the migration above.
 - [ ] Rehearse again if anything else was merged into `staging` since. It only reads production.
       `gh workflow run cutover-rehearsal.yml --ref staging`
-- [ ] Add the repository secret `PROD_SUPABASE_SERVICE_ROLE_KEY`. The yearly record's PDF job runs every
-      hour once the app is on `main`, and cannot work without it.
+- [x] The repository secret `PROD_SUPABASE_SERVICE_ROLE_KEY`, for the yearly record's PDFs, is set: the nightly
+      recovery copy already uses it (seen 2026-12-25).
 - [ ] Send the department heads the note about commission Sales totals.
 - [ ] Nothing half-finished is on `staging`. #1914 (commission policy) is not part of this release; leave it
       open until after.
@@ -39,8 +39,8 @@ back. Everybody ended up in a group.
 
 1. **Write down the live build.** Vercel > Production > the current deployment (`7329df6`, 1.88.3). It is what
    you switch back to if the app misbehaves.
-2. **Back up production.** Push a branch named `backup/release-1.106.0`. Download the file from the run right
-   away: GitHub deletes it after 1 day.
+2. **Back up production.** Wait for it to end green; its log says `PASS: today's database copy is in storage`.
+   `gh workflow run daily-backup.yml --ref main`
 3. **Start the access comparison.** Wait until its log says `Run the production migration step now`, then leave
    it running. It only reads, and prints counts, never names.
    `gh workflow run access-compare.yml --ref staging -f target=prod`
@@ -57,7 +57,7 @@ back. Everybody ended up in a group.
    `gh workflow run deploy-edge-functions.yml --ref staging -f environment=prod -f confirm=deploy`
 7. **Merge `staging` into `main`** with a merge commit. Vercel puts it live at once. This is the release.
 8. **Look at it as yourself, then as someone else:**
-   - [ ] You sign in, and What's New shows 1.106.0.
+   - [ ] You sign in, and What's New shows 1.107.0.
    - [ ] Settings > Access: your groups, and those of two people whose access you know.
    - [ ] Commission > Pool shows the same totals as before the release.
    - [ ] One SOR, one IPAS and one Purchase Request open.
@@ -73,6 +73,8 @@ None of these are filled in by the release. Until they are, the screen says so o
 - [ ] Settings > Approvers: who approves Supplier Accreditation, and who is on Commission Management.
 - [ ] Commission > Formula: who holds each Position. Until then those shares stay with the company.
 - [ ] Employee Directory: move the Super Admins to the Executive department.
+- [ ] Settings > Beta tags: take the tag off Commission and Accreditations once they have settled. The tags on the
+      tabs inside a page (Computation, Releases, Forms, Access, Yearly record) are in the code (`beta: true`).
 - [ ] Files > Forms: HR adds the blank copies, codes and revisions.
 - [ ] Supplier emails: follow `docs/accreditation-email-setup.md`. Until then Purchasing copies the supplier's
       link and sends it by hand.

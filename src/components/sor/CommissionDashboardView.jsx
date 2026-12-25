@@ -49,8 +49,8 @@ function Dashboard() {
   const { canComputeCommission, canSeeCommissionReleases } = getPermissionContext(access.user);
   const tabs = [
     ...TABS,
-    ...(canComputeCommission ? [{ value: "computation", label: "Computation" }] : []),
-    ...(canSeeCommissionReleases ? [{ value: "releases", label: "Releases" }] : []),
+    ...(canComputeCommission ? [{ value: "computation", label: "Computation", beta: true }] : []),
+    ...(canSeeCommissionReleases ? [{ value: "releases", label: "Releases", beta: true }] : []),
   ];
   const asked = params.get("tab");
   const tab = params.get("record") || !tabs.some((t) => t.value === asked) ? "pool" : asked;
