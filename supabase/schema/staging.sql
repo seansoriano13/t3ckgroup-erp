@@ -6613,6 +6613,11 @@ create policy "Allow public read of tasks" on public."tasks"
   for select
   to authenticated
   using (((opportunity_id IS NULL) OR ( SELECT is_super_admin() AS is_super_admin) OR (logged_by = ( SELECT get_employee_id() AS get_employee_id)) OR (reported_to = ( SELECT get_employee_id() AS get_employee_id)) OR ( SELECT is_hr() AS is_hr) OR ((stage_visit_id IS NOT NULL) AND (stage_visit_id IN ( SELECT sor_visible_visit_ids(tasks.opportunity_id) AS sor_visible_visit_ids))) OR ((stage_visit_id IS NULL) AND (sor_access_level(opportunity_id) = ANY (ARRAY['full'::text, 'participant'::text])))));
+create policy "Heads read SOR tasks waiting for their grade" on public."tasks"
+  as permissive
+  for select
+  to authenticated
+  using ((id IN ( SELECT sor_task_ids_waiting_for_my_grade() AS sor_task_ids_waiting_for_my_grade)));
 create policy "Users and Managers can insert tasks" on public."tasks"
   as permissive
   for insert
@@ -49558,6 +49563,22 @@ begin
 
   return v_new;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_task_ids_waiting_for_my_grade()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with me as materialized (select public.get_employee_id() as id)
+  select t.id
+    from me
+    join public.tasks t
+      on t.opportunity_id is not null
+     and t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
+   where coalesce((select public.is_head()), false)
+     and me.id in (select p from public._approval_task_grade_people(t.id) p);
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_visible_visit_ids(p_opportunity_id uuid)

@@ -1,5 +1,15 @@
 [
     {
+        "date": "2026-12-25",
+        "time": "13:20",
+        "title": "Heads see every task that waits for their grade",
+        "version": "1.108.0",
+        "changes": [
+            "Heads: Task Approvals, the Dashboard and the menu count now include tasks on SORs you can't open, when they wait for your grade. Before, only All approvals listed them, so the numbers disagreed and you graded them without reading them.",
+            "You can read such a task while it waits for your grade. The SOR itself stays closed to you."
+        ]
+    },
+    {
         "date": "2026-12-23",
         "time": "19:30",
         "title": "Access Groups are now the only place access comes from",
