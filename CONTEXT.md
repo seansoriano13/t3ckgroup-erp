@@ -332,6 +332,14 @@ _Avoid_: Done, Dirty, Pending
 An employee's word that an Area needs cleaning, with an optional note and photos. An Area has one open Report at most; whoever reports while it is open joins it. It stays until Facilities staff mark it clean or everyone on it takes it back.
 _Avoid_: Ticket, Complaint, Request
 
+**Skip** (of an Area):
+Facilities staff setting an Area aside for one day, such as a room in use, with a reason if they give one. It counts as handled, so the day's list can finish, and the Area can still be marked clean that day.
+_Avoid_: Cancel, Ignore
+
+**Extra job**:
+Work of Facilities staff that is not an Area, such as an errand, logged by name on the day it is done. Only its own person changes it, until that day's cleaning task is graded.
+_Avoid_: Errand, Side task
+
 ### Commission
 
 Terms introduced by the Commission Pool feature (issue #10 and its tickets #11–#17). Commission Department/Position/Split are a standalone vocabulary scoped to this feature — deliberately not linked to an employee's Department or Role fields, which stay freeform text used throughout the rest of the app.

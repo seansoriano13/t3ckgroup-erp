@@ -18,6 +18,10 @@ export function facilityEventText(event) {
       return detail.from === "skipped" ? "marked it clean after it was skipped" : "marked it clean";
     case "unticked":
       return "undid the clean mark";
+    case "skipped":
+      return detail.reason ? `skipped it: ${detail.reason}` : "skipped it";
+    case "unskipped":
+      return "undid the skip";
     case "reported":
       return "reported that it needs cleaning";
     case "report_joined":

@@ -6,8 +6,9 @@ import { useAuth } from "@/context/AuthContext";
 import { formatManilaDateTime, manilaToday } from "@/lib/manilaDate";
 import { cn } from "@/lib/utils";
 import { facilityReportsService, photoFiles } from "@/services/facilityReportsService";
-import PhotoPicker, { usePhotos } from "./PhotoPicker";
+import PhotoPicker from "./PhotoPicker";
 import { useReportAction } from "./useFacilityReports";
+import { usePhotos } from "./usePhotos";
 
 /** The photos of a report or a history line, as small pictures that open. */
 export function ReportPhotos({ photos, className }) {

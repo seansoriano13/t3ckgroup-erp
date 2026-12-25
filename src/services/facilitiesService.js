@@ -62,6 +62,8 @@ export const facilitiesService = {
 
   tick: (areaId, date) => call("facilities_tick", { p_area: areaId, p_date: date }),
   untick: (areaId, date) => call("facilities_untick", { p_area: areaId, p_date: date }),
+  skip: (areaId, date, reason = null) => call("facilities_skip", { p_area: areaId, p_date: date, p_reason: reason }),
+  unskip: (areaId, date) => call("facilities_unskip", { p_area: areaId, p_date: date }),
 
   /** No `id` adds an area. `weekdays` null is every day. */
   saveArea: ({ id = null, name, floor = null, weekdays = null, map_room = null }) =>

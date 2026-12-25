@@ -28,6 +28,9 @@ export default function AreaRow({ area, row, report, status, past, canTick, sele
             </span>
           )}
         </span>
+        {row?.skip_reason && !report && (
+          <span className="w-full text-xs font-normal text-foreground [overflow-wrap:anywhere]">{row.skip_reason}</span>
+        )}
         {report && <ReportLines report={report} inRow />}
       </Button>
       {canTick && (

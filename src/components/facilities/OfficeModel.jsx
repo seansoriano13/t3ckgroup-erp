@@ -104,7 +104,7 @@ export default function OfficeModel({ maps, view, rooms, past, selectedId, onPic
         onPick: (areaId) => latest.current.onPick(areaId),
         onFrame: () => latest.current.place(),
       });
-    } catch (err) {
+    } catch {
       onUnavailable();
       return undefined;
     }

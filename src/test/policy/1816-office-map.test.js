@@ -88,7 +88,7 @@ describe("saving the office map", () => {
         "a list": [],
         "another version": layout({ version: 2 }),
         "an unknown key": layout({ notes: "x" }),
-        "a missing part": (() => { const { walls, ...rest } = layout(); return rest })(),
+        "a missing part": (() => { const { walls: _WALLS, ...rest } = layout(); return rest })(),
         "a size of one number": layout({ size: [20] }),
         "a ground that is not rectangles": layout({ ground: [[0, 0, 20]] }),
         "a wall with no thickness": layout({ walls: [[0, 0, 20, 0]] }),

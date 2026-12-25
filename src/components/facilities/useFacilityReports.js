@@ -27,7 +27,7 @@ export function useReportAction(mutationFn, { done, onDone } = {}) {
  * The tick button where a report may be open: ticking closes it. An area already
  * ticked has nothing left to tick, so its report is closed instead.
  */
-export function useReportTick(tick, date) {
+export function useReportTick(mark, date) {
   const queryClient = useQueryClient();
   const { mutate: close } = useReportAction((report) => facilityReportsService.close(report.id, date));
   return (area, on, row, report) => {
@@ -35,6 +35,6 @@ export function useReportTick(tick, date) {
       queryClient.setQueryData(OPEN, (reports = []) => reports.filter((r) => r.id !== report.id));
       if (row?.status === "clean") return close(report);
     }
-    tick({ area, date, on });
+    mark({ area, date, act: on ? "tick" : "untick" });
   };
 }

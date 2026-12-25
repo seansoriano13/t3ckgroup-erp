@@ -206,7 +206,7 @@ describe("the day's task", () => {
         await tick("logistics", roomB)
         expect(await taskOf("logistics")).toMatchObject({ id, status: "INCOMPLETE", task_description: "Cleaned: Test Room B.\nNot done: Test Room A, Test Room C." })
         expect((await lines(id)).map((l) => l.content.split(".")[0])).toEqual([
-            "Task submitted by Logistics Staff", "Task removed: every tick was undone", "Task brought back by a new tick",
+            "Task submitted by Logistics Staff", "Task removed: all of its work was undone", "Task brought back by new work",
         ])
         expect(await notices(id)).toEqual([])
     })

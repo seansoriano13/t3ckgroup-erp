@@ -10,9 +10,10 @@ import ModalShell from "@/components/ui/ModalShell";
 import AreaDetails from "@/components/facilities/AreaDetails";
 import AreaList from "@/components/facilities/AreaList";
 import DayNav from "@/components/facilities/DayNav";
+import ExtraJobs from "@/components/facilities/ExtraJobs";
 import FacilitiesLayout from "@/components/facilities/FacilitiesLayout";
 import OfficeMap from "@/components/facilities/OfficeMap";
-import { useAreaDay, useAreas, useMaps, useTick, useToday } from "@/components/facilities/useFacilities";
+import { useAreaDay, useAreas, useMaps, useMark, useToday } from "@/components/facilities/useFacilities";
 import { useOpenReports, useReportTick } from "@/components/facilities/useFacilityReports";
 import { useAuth } from "@/context/AuthContext";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -45,9 +46,9 @@ export default function FacilitiesPage() {
 
   const areas = useAreas();
   const day = useAreaDay(date);
-  const tick = useTick(user);
+  const mark = useMark(user);
   const reports = useOpenReports();
-  const tickOrClose = useReportTick(tick, date);
+  const tickOrClose = useReportTick(mark, date);
   const phone = useIsPhone();
   const maps = useMaps();
   const [canDraw, setCanDraw] = useState(supportsWebGL);
@@ -89,10 +90,12 @@ export default function FacilitiesPage() {
     past,
     canTick: isFacilities && !past && area.active,
     onTick: (a, on) => tickOrClose(a, on, rows.get(a.id), reportOf(a)),
+    onSkip: (a, reason) => mark({ area: a, date, act: "skip", reason }),
+    onUnskip: (a) => mark({ area: a, date, act: "unskip" }),
   });
 
   const details = found && !loading && !failed && <AreaDetails {...entryOf(found)} {...actions(found)} />;
-  const list = loading ? (
+  const areaList = loading ? (
     <PageLoading label="areas" />
   ) : failed ? (
     <QueryError title="Facilities could not be loaded." onRetry={() => { areas.refetch(); day.refetch(); reports.refetch(); }} />
@@ -100,6 +103,12 @@ export default function FacilitiesPage() {
     <EmptyState icon={SprayCan} title="No areas" description={past ? "No areas were listed that day." : "Areas added in Settings show up here."} />
   ) : (
     <AreaList entries={entries} rowProps={(area) => ({ ...actions(area), selected: area === found, onOpen: open })} />
+  );
+  const list = (
+    <div className="space-y-6">
+      {areaList}
+      {!loading && !failed && <ExtraJobs key={date} date={date} past={past} staff={isFacilities} />}
+    </div>
   );
   // No 3D, or no floor drawn: there is simply no map and the list takes its place.
   const map = canDraw && !loading && !failed && maps.data?.length > 0 && (

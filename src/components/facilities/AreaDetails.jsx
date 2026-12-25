@@ -5,6 +5,7 @@ import { formatManilaDateTime, formatManilaTime } from "@/lib/manilaDate";
 import { facilityEventText } from "@/utils/facilityHistory";
 import { floorLabel, weekdaysText } from "@/utils/facilityStatus";
 import AreaReport, { ReportPhotos } from "./AreaReport";
+import AreaSkip from "./AreaSkip";
 import AreaStatus from "./AreaStatus";
 import { useAreaHistory } from "./useFacilities";
 
@@ -30,7 +31,7 @@ function AreaHistory({ areaId }) {
 }
 
 /** One area: where it stands on the day, the action, and its history. The same in the panel and in the window. */
-export default function AreaDetails({ area, row, report, status, past, canTick, onTick }) {
+export default function AreaDetails({ area, row, report, status, past, canTick, onTick, onSkip, onUnskip }) {
   const done = row?.status === "clean";
   return (
     <div data-testid="area-details" className="space-y-4">
@@ -50,14 +51,19 @@ export default function AreaDetails({ area, row, report, status, past, canTick, 
       </div>
       <AreaReport key={area.id} area={area} report={report} past={past} canTick={canTick} />
       {canTick && !report && (
-        <Button
-          type="button"
-          variant={done ? "outline" : "primary"}
-          onClick={() => onTick(area, !done)}
-          className="h-12 w-full text-sm font-semibold"
-        >
-          {done ? "Undo clean" : "Mark clean"}
-        </Button>
+        <div className="space-y-2">
+          <Button
+            type="button"
+            variant={done ? "outline" : "primary"}
+            onClick={() => onTick(area, !done)}
+            className="h-12 w-full text-sm font-semibold"
+          >
+            {done ? "Undo clean" : "Mark clean"}
+          </Button>
+          {(status === "not_yet" || status === "skipped") && (
+            <AreaSkip key={area.id} area={area} skipped={status === "skipped"} onSkip={onSkip} onUnskip={onUnskip} />
+          )}
+        </div>
       )}
       <div className="space-y-1">
         <h3 className="text-sm font-semibold text-foreground">History</h3>

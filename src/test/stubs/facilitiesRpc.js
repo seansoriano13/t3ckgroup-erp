@@ -28,6 +28,26 @@ export function stubFacilitiesRpc({ actorId }) {
     if (dropDay(p_area, p_date)) event("unticked", { area_id: p_area, work_date: p_date })
     return null
   })
+  stubRpc("facilities_skip", ({ p_area, p_date, p_reason }) => {
+    insertRow("facility_area_days", { area_id: p_area, work_date: p_date, status: "skipped", done_by: actorId, done_at: new Date().toISOString(), skip_reason: p_reason })
+    event("skipped", { area_id: p_area, work_date: p_date, detail: { from: "not_yet", to: "skipped", reason: p_reason } })
+    return null
+  })
+  stubRpc("facilities_unskip", ({ p_area, p_date }) => {
+    if (dropDay(p_area, p_date)) event("unskipped", { area_id: p_area, work_date: p_date })
+    return null
+  })
+  const job = (id) => rows("facility_jobs").find((j) => j.id === id)
+  stubRpc("facility_job_add", ({ p_date, p_name }) =>
+    insertRow("facility_jobs", { work_date: p_date, employee_id: actorId, name: p_name, created_at: new Date().toISOString(), removed_at: null }).id)
+  stubRpc("facility_job_rename", ({ p_job, p_name }) => {
+    updateRow("facility_jobs", job(p_job), { name: p_name })
+    return null
+  })
+  stubRpc("facility_job_remove", ({ p_job }) => {
+    updateRow("facility_jobs", job(p_job), { removed_at: new Date().toISOString() })
+    return null
+  })
   stubRpc("facility_area_save", ({ p_id, p_name, p_floor, p_weekdays, p_map_room }) => {
     const fields = { name: p_name, floor: p_floor, weekdays: p_weekdays, map_room: p_map_room }
     if (p_id) {

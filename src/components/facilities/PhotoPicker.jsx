@@ -2,20 +2,7 @@ import { Camera, ImagePlus } from "lucide-react";
 import toast from "react-hot-toast";
 import { AttachmentPreviews, UploadProgress } from "@/components/ui/Attachments";
 import { FileInput } from "@/components/ui/FileInput";
-import { useFileAttachments } from "@/hooks/useFileAttachments";
-import { facilityReportsService } from "@/services/facilityReportsService";
-
-const MAX_PHOTOS = 5;
-// Before the phone's photo is shrunk; the bucket holds 10 MB.
-const MAX_PICKED_BYTES = 30 * 1024 * 1024;
-
-export function usePhotos(employeeId) {
-  return useFileAttachments({
-    max: MAX_PHOTOS,
-    maxBytes: MAX_PICKED_BYTES,
-    uploadFile: facilityReportsService.uploader(employeeId),
-  });
-}
+import { MAX_PHOTOS } from "./usePhotos";
 
 /** Up to five photos, from the camera or the gallery. `photos` is usePhotos(). */
 export default function PhotoPicker({ label, photos, disabled }) {

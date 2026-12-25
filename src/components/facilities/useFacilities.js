@@ -40,8 +40,19 @@ export function useAreaHistory(areaId) {
 
 const TICKS = ["facilities", "tick"];
 
-/** `tick({ area, date, on })`: shows at once, then reads the real answer. A refusal puts the area back. */
-export function useTick(user) {
+const SEND = {
+  tick: ({ area, date }) => facilitiesService.tick(area.id, date),
+  untick: ({ area, date }) => facilitiesService.untick(area.id, date),
+  skip: ({ area, date, reason }) => facilitiesService.skip(area.id, date, reason),
+  unskip: ({ area, date }) => facilitiesService.unskip(area.id, date),
+};
+const BECOMES = { tick: "clean", skip: "skipped" };
+
+/**
+ * `mark({ area, date, act, reason })`, `act` being tick, untick, skip or unskip: shows at once, then
+ * reads the real answer. A refusal puts the area back.
+ */
+export function useMark(user) {
   const queryClient = useQueryClient();
   const keyOf = (date) => ["facilities", "day", date];
   const put = (date, areaId, row) =>
@@ -51,14 +62,15 @@ export function useTick(user) {
     mutationKey: TICKS,
     // Sent in the order pressed, so a quick tick and undo cannot cross.
     scope: { id: "facilities-tick" },
-    mutationFn: ({ area, date, on }) => (on ? facilitiesService.tick : facilitiesService.untick)(area.id, date),
-    onMutate: async ({ area, date, on }) => {
+    mutationFn: (vars) => SEND[vars.act](vars),
+    onMutate: async ({ area, date, act, reason }) => {
       await queryClient.cancelQueries({ queryKey: keyOf(date) });
       const previous = queryClient.getQueryData(keyOf(date))?.find((r) => r.area_id === area.id) ?? null;
-      put(date, area.id, on && {
+      put(date, area.id, BECOMES[act] && {
         area_id: area.id,
         work_date: date,
-        status: "clean",
+        status: BECOMES[act],
+        skip_reason: act === "skip" ? reason : null,
         done_by: user?.id,
         done_at: new Date().toISOString(),
         person: { id: user?.id, name: user?.name },
