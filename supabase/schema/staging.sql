@@ -1073,6 +1073,37 @@ create table if not exists public."employees" (
   "call_sign" text
 );
 
+create table if not exists public."facility_area_days" (
+  "area_id" uuid not null,
+  "work_date" date not null,
+  "status" text not null,
+  "done_by" uuid,
+  "done_at" timestamp with time zone not null default now(),
+  "skip_reason" text
+);
+
+create table if not exists public."facility_areas" (
+  "id" uuid not null default gen_random_uuid(),
+  "name" text not null,
+  "floor" smallint,
+  "weekdays" int2[],
+  "sort_order" integer not null default 0,
+  "active" boolean not null default true,
+  "retired_at" timestamp with time zone,
+  "map_room" text,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."facility_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "area_id" uuid,
+  "work_date" date,
+  "kind" text not null,
+  "actor_id" uuid,
+  "detail" jsonb not null default '{}'::jsonb,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
 create table if not exists public."faq_data" (
   "id" integer not null default 1,
   "categories" jsonb not null default '[]'::jsonb,
@@ -2920,6 +2951,9 @@ alter table employee_group_members add constraint "employee_group_members_pkey" 
 alter table employee_group_teams add constraint "employee_group_teams_pkey" PRIMARY KEY (id);
 alter table employee_groups add constraint "employee_groups_pkey" PRIMARY KEY (id);
 alter table employees add constraint "employees_pkey" PRIMARY KEY (id);
+alter table facility_area_days add constraint "facility_area_days_pkey" PRIMARY KEY (area_id, work_date);
+alter table facility_areas add constraint "facility_areas_pkey" PRIMARY KEY (id);
+alter table facility_events add constraint "facility_events_pkey" PRIMARY KEY (id);
 alter table faq_data add constraint "faq_data_pkey" PRIMARY KEY (id);
 alter table flow_access_settings add constraint "flow_access_settings_pkey" PRIMARY KEY (flow_id);
 alter table flow_edges add constraint "flow_edges_pkey" PRIMARY KEY (id);
@@ -3271,6 +3305,9 @@ alter table currency_rate_currencies add constraint "currency_rate_currencies_di
 alter table currency_rates add constraint "currency_rates_php_per_unit_check" CHECK ((php_per_unit > (0)::numeric));
 alter table employees add constraint "employees_call_sign_chk" CHECK (((call_sign IS NULL) OR ((length(btrim(call_sign)) > 0) AND (call_sign = btrim(call_sign)))));
 alter table employees add constraint "employees_dashboard_quote_length" CHECK (((dashboard_quote IS NULL) OR (char_length(dashboard_quote) <= 100)));
+alter table facility_area_days add constraint "facility_area_days_status_check" CHECK ((status = ANY (ARRAY['clean'::text, 'skipped'::text])));
+alter table facility_areas add constraint "facility_areas_floor_check" CHECK (((floor >= 1) AND (floor <= 50)));
+alter table facility_areas add constraint "facility_areas_weekdays_check" CHECK (((weekdays IS NULL) OR ((cardinality(weekdays) > 0) AND (weekdays <@ '{1,2,3,4,5,6,7}'::smallint[]))));
 alter table faq_data add constraint "faq_data_id_check" CHECK ((id = 1));
 alter table flow_edges add constraint "flow_edges_no_self_loop" CHECK ((from_stage_id <> to_stage_id));
 alter table flow_form_fields add constraint "flow_form_fields_custom_shape_chk" CHECK (((source <> 'custom'::text) OR ((label IS NOT NULL) AND (btrim(label) <> ''::text) AND (field_type IS NOT NULL))));
@@ -3671,6 +3708,7 @@ alter table employee_group_teams add constraint "employee_group_teams_group_id_f
 alter table employee_groups add constraint "employee_groups_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table employees add constraint "employees_company_id_fkey" FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL;
 alter table employees add constraint "employees_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
+alter table facility_area_days add constraint "facility_area_days_area_id_fkey" FOREIGN KEY (area_id) REFERENCES facility_areas(id) ON DELETE CASCADE;
 alter table flow_access_settings add constraint "flow_access_settings_flow_id_fkey" FOREIGN KEY (flow_id) REFERENCES sales_flows(id) ON DELETE CASCADE;
 alter table flow_edges add constraint "flow_edges_flow_id_fkey" FOREIGN KEY (flow_id) REFERENCES sales_flows(id) ON DELETE CASCADE;
 alter table flow_edges add constraint "flow_edges_from_in_flow" FOREIGN KEY (flow_id, from_stage_id) REFERENCES flow_stages(flow_id, id) ON DELETE CASCADE;
@@ -4085,6 +4123,9 @@ CREATE UNIQUE INDEX employee_groups_active_name_key ON public.employee_groups US
 CREATE UNIQUE INDEX employees_call_sign_key ON public.employees USING btree (call_sign) WHERE (call_sign IS NOT NULL);
 CREATE INDEX employees_company_id_idx ON public.employees USING btree (company_id);
 CREATE INDEX employees_email_idx ON public.employees USING btree (email);
+CREATE INDEX facility_area_days_date_idx ON public.facility_area_days USING btree (work_date);
+CREATE UNIQUE INDEX facility_areas_name_floor_key ON public.facility_areas USING btree (lower(name), COALESCE((floor)::integer, 0)) WHERE active;
+CREATE INDEX facility_events_area_idx ON public.facility_events USING btree (area_id, created_at DESC);
 CREATE INDEX flow_edges_from_idx ON public.flow_edges USING btree (flow_id, from_stage_id);
 CREATE INDEX flow_form_fields_flow_id_idx ON public.flow_form_fields USING btree (flow_id);
 CREATE INDEX flow_stage_actions_stage_idx ON public.flow_stage_actions USING btree (stage_id, sort_order);
@@ -4395,6 +4436,9 @@ alter table public."employee_group_members" enable row level security;
 alter table public."employee_group_teams" enable row level security;
 alter table public."employee_groups" enable row level security;
 alter table public."employees" enable row level security;
+alter table public."facility_area_days" enable row level security;
+alter table public."facility_areas" enable row level security;
+alter table public."facility_events" enable row level security;
 alter table public."faq_data" enable row level security;
 alter table public."flow_access_settings" enable row level security;
 alter table public."flow_edges" enable row level security;
@@ -5346,6 +5390,27 @@ create policy "Employees can update their own profile" on public."employees"
   to authenticated
   using ((auth.email() = email))
   with check ((auth.email() = email));
+create policy "facility_area_days_read" on public."facility_area_days"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
+create policy "facility_areas_read" on public."facility_areas"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
+create policy "facility_events_read" on public."facility_events"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
 create policy "faq_data_select" on public."faq_data"
   as permissive
   for select
@@ -14842,6 +14907,44 @@ begin
   return (select exists (select 1 from public._access_held h
                     where h.employee_id = p_employee_id and h.level = 'full'
                       and h.right_key = 'purchasing'));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_assert_may_set_up()
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design beyond this one: EXECUTE is revoked from anon and authenticated.
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if v_actor is null
+     or not (public._employee_has_access(v_actor, 'hr') or public._employee_has_access(v_actor, 'super_admin')) then
+    raise exception 'Only HR and Super Admins set up Facilities areas.' using errcode = '42501';
+  end if;
+  return v_actor;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_assert_may_tick(p_date date)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design beyond this one: EXECUTE is revoked from anon and authenticated.
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if v_actor is null or not public._employee_has_access(v_actor, 'facilities') then
+    raise exception 'Only Facilities staff can do this.' using errcode = '42501';
+  end if;
+  if p_date is distinct from public.facilities_today() then
+    raise exception 'The day has changed. Refresh the page.' using errcode = '22023';
+  end if;
+  return v_actor;
 end;
 $function$
 ;
@@ -31888,6 +31991,209 @@ begin
     raise exception 'A signature must be saved in the employee''s own folder.' using errcode = '42501';
   end if;
   return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facilities_tick(p_area uuid, p_date date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_tick(p_date); -- the caller check
+  v_active boolean;
+  v_before text;
+begin
+  -- Two ticks of one area wait here.
+  select active into v_active from public.facility_areas where id = p_area for no key update;
+  if not found then
+    raise exception 'That area does not exist.' using errcode = 'P0002';
+  end if;
+  if not v_active then
+    raise exception 'That area has been retired.' using errcode = '22023';
+  end if;
+
+  select status into v_before from public.facility_area_days where area_id = p_area and work_date = p_date;
+  -- Already clean: the first person keeps it.
+  if v_before = 'clean' then
+    return;
+  end if;
+
+  insert into public.facility_area_days (area_id, work_date, status, done_by, done_at, skip_reason)
+  values (p_area, p_date, 'clean', v_actor, clock_timestamp(), null)
+  on conflict (area_id, work_date) do update
+    set status = excluded.status, done_by = excluded.done_by, done_at = excluded.done_at, skip_reason = null;
+
+  insert into public.facility_events (area_id, work_date, kind, actor_id, detail)
+  values (p_area, p_date, 'ticked', v_actor,
+          jsonb_build_object('from', coalesce(v_before, 'not_yet'), 'to', 'clean'));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facilities_today()
+ RETURNS date
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select (now() at time zone 'Asia/Manila')::date;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facilities_untick(p_area uuid, p_date date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_tick(p_date); -- the caller check
+  v_row public.facility_area_days;
+begin
+  perform 1 from public.facility_areas where id = p_area for no key update;
+
+  delete from public.facility_area_days
+   where area_id = p_area and work_date = p_date and status = 'clean'
+  returning * into v_row;
+  if v_row.area_id is null then
+    return;
+  end if;
+
+  insert into public.facility_events (area_id, work_date, kind, actor_id, detail)
+  values (p_area, p_date, 'unticked', v_actor,
+          jsonb_build_object('from', 'clean', 'to', 'not_yet', 'done_by', v_row.done_by, 'done_at', v_row.done_at));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facility_area_save(p_id uuid, p_name text, p_floor integer, p_weekdays integer[], p_map_room text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_set_up(); -- the caller check
+  v_name text := btrim(coalesce(p_name, ''));
+  v_room text := nullif(btrim(coalesce(p_map_room, '')), '');
+  v_days smallint[];
+  v_old public.facility_areas;
+  v_id uuid := p_id;
+  v_detail jsonb := '{}';
+begin
+  if v_name = '' then
+    raise exception 'Give the area a name.' using errcode = '22023';
+  end if;
+  if p_floor is not null and p_floor not between 1 and 50 then
+    raise exception 'The floor is a number from 1 to 50.' using errcode = '22023';
+  end if;
+  if p_weekdays is not null then
+    select array_agg(distinct d order by d) into v_days from unnest(p_weekdays) d;
+    if v_days is null then
+      raise exception 'Choose at least one weekday.' using errcode = '22023';
+    end if;
+    if exists (select 1 from unnest(v_days) d where d is null or d not between 1 and 7) then
+      raise exception 'A weekday is a number from 1 (Monday) to 7 (Sunday).' using errcode = '22023';
+    end if;
+  end if;
+
+  begin
+    if p_id is null then
+      insert into public.facility_areas (name, floor, weekdays, map_room, sort_order)
+      select v_name, p_floor, v_days, v_room, coalesce(max(a.sort_order), 0) + 1 from public.facility_areas a
+      returning id into v_id;
+      insert into public.facility_events (area_id, kind, actor_id, detail)
+      values (v_id, 'area_added', v_actor,
+              jsonb_build_object('name', v_name, 'floor', p_floor, 'weekdays', v_days));
+    else
+      select * into v_old from public.facility_areas where id = p_id for no key update;
+      if not found then
+        raise exception 'That area does not exist.' using errcode = 'P0002';
+      end if;
+      if v_old.name is distinct from v_name then
+        v_detail := v_detail || jsonb_build_object('name', jsonb_build_object('from', v_old.name, 'to', v_name));
+      end if;
+      if v_old.floor is distinct from p_floor then
+        v_detail := v_detail || jsonb_build_object('floor', jsonb_build_object('from', v_old.floor, 'to', p_floor));
+      end if;
+      if v_old.weekdays is distinct from v_days then
+        v_detail := v_detail || jsonb_build_object('weekdays', jsonb_build_object('from', v_old.weekdays, 'to', v_days));
+      end if;
+      if v_old.map_room is distinct from v_room then
+        v_detail := v_detail || jsonb_build_object('map_room', jsonb_build_object('from', v_old.map_room, 'to', v_room));
+      end if;
+      if v_detail <> '{}' then
+        update public.facility_areas
+           set name = v_name, floor = p_floor, weekdays = v_days, map_room = v_room
+         where id = p_id;
+        insert into public.facility_events (area_id, kind, actor_id, detail)
+        values (p_id, 'area_changed', v_actor, v_detail);
+      end if;
+    end if;
+  exception when unique_violation then
+    raise exception 'There is already an area with that name on that floor.' using errcode = '23505';
+  end;
+  return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facility_area_set_active(p_id uuid, p_active boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_set_up(); -- the caller check
+  v_active boolean;
+begin
+  select active into v_active from public.facility_areas where id = p_id for no key update;
+  if not found then
+    raise exception 'That area does not exist.' using errcode = 'P0002';
+  end if;
+  if p_active is null or v_active = p_active then
+    return;
+  end if;
+
+  begin
+    update public.facility_areas
+       set active = p_active, retired_at = case when p_active then null else clock_timestamp() end
+     where id = p_id;
+  exception when unique_violation then
+    raise exception 'There is already an area with that name on that floor.' using errcode = '23505';
+  end;
+
+  insert into public.facility_events (area_id, kind, actor_id, detail)
+  values (p_id, case when p_active then 'area_restored' else 'area_retired' end, v_actor,
+          jsonb_build_object('from', case when v_active then 'on' else 'off' end,
+                             'to', case when p_active then 'on' else 'off' end));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facility_areas_reorder(p_ids uuid[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_set_up(); -- the caller check
+  v_before jsonb;
+  v_after jsonb;
+  v_changed int;
+begin
+  select jsonb_agg(name order by sort_order, name) into v_before from public.facility_areas;
+
+  update public.facility_areas a set sort_order = w.ord
+    from unnest(p_ids) with ordinality as w(id, ord)
+   where a.id = w.id and a.sort_order is distinct from w.ord;
+  get diagnostics v_changed = row_count;
+  if v_changed = 0 then
+    return;
+  end if;
+
+  select jsonb_agg(name order by sort_order, name) into v_after from public.facility_areas;
+  insert into public.facility_events (kind, actor_id, detail)
+  values ('areas_reordered', v_actor, jsonb_build_object('from', v_before, 'to', v_after));
 end;
 $function$
 ;
