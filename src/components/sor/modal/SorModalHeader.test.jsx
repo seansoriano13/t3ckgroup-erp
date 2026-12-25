@@ -49,7 +49,7 @@ describe("SorModalHeader — Clear to move accounts for Stage Fields (#407)", ()
     stubEdgeFunction("odoo-sor-lookup", { success: true, found: false, items: [] })
     seedPipeline()
     owner = makeEmployee({ name: "Ben Cruz" })
-    authUser = { id: owner.id, isSuperAdmin: true }
+    authUser = { id: owner.id, accessRights: { super_admin: "full" } }
     saleType = makeSaleType({ name: "Flow" })
     const flow = makeSalesFlow({ sale_type_id: saleType.id })
     stage1 = makeFlowStage({ flow_id: flow.id, name: "Lead", sort_order: 0 })
@@ -134,7 +134,7 @@ describe("Ticket #838 — SOR header updates right after stage fields are saved"
     stubEdgeFunction("odoo-sor-lookup", { success: true, found: false, items: [] })
     seedPipeline()
     owner = makeEmployee({ name: "Ben Cruz" })
-    authUser = { id: owner.id, isSuperAdmin: true }
+    authUser = { id: owner.id, accessRights: { super_admin: "full" } }
     saleType = makeSaleType({ name: "Flow" })
     flow = makeSalesFlow({ sale_type_id: saleType.id })
     stage1 = makeFlowStage({ flow_id: flow.id, name: "Lead", sort_order: 0 })

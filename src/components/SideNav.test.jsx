@@ -54,11 +54,7 @@ describe("SideNav Component", () => {
     const user = {
       id: "u1",
       name: "Alice",
-      isSuperAdmin: false,
       isHead: false,
-      isHr: false,
-      has_task_flow: false,
-      has_sales_flow: false,
     };
 
     renderSideNav(user);
@@ -79,7 +75,7 @@ describe("SideNav Component", () => {
       id: "head-1",
       name: "Bob Head",
       isHead: true,
-      has_task_flow: true,
+      accessRights: { task_flow: "full" },
     };
 
     renderSideNav(user);
@@ -96,7 +92,7 @@ describe("SideNav Component", () => {
     const user = {
       id: "sales-1",
       name: "Charlie Sales",
-      has_sales_flow: true,
+      accessRights: { sales: "full" },
     };
 
     renderSideNav(user);
@@ -109,7 +105,7 @@ describe("SideNav Component", () => {
     const user = {
       id: "admin-1",
       name: "Super Admin",
-      isSuperAdmin: true,
+      accessRights: { super_admin: "full" },
     };
 
     renderSideNav(user);
@@ -128,8 +124,7 @@ describe("SideNav Component", () => {
     const user = {
       id: "u1",
       name: "Alice",
-      has_task_flow: true,
-      has_sales_flow: true,
+      accessRights: { task_flow: "full", sales: "full" },
     };
 
     renderSideNav(user);
@@ -143,7 +138,7 @@ describe("SideNav Component", () => {
       id: "head-1",
       name: "Bob Head",
       isHead: true,
-      has_task_flow: true,
+      accessRights: { task_flow: "full" },
     };
 
     vi.spyOn(useNavBadgesModule, "useNavBadges").mockReturnValue({
@@ -160,7 +155,7 @@ describe("SideNav Component", () => {
 
   it("opens the IPAS list on the Payment Forecast when the IPAS count is clicked", () => {
     vi.spyOn(AuthContext, "useAuth").mockReturnValue({
-      user: { id: "gm", name: "GM", isSuperAdmin: true },
+      user: { id: "gm", name: "GM", accessRights: { super_admin: "full" } },
       isAuthLoading: false,
     });
     vi.spyOn(useNavBadgesModule, "useNavBadges").mockReturnValue({ ipasForPayment: 3 });
@@ -185,7 +180,7 @@ describe("SideNav Component", () => {
     const user = {
       id: "persisted-user-1",
       name: "Persistence Test",
-      isSuperAdmin: true,
+      accessRights: { super_admin: "full" },
     };
 
     const getItemSpy = vi.spyOn(window.localStorage, "getItem");
@@ -209,7 +204,7 @@ describe("SideNav Component", () => {
   // Issue #206 â€” the sidebar collapses to an icon rail app-wide, remembered
   // per person beside the group accordion state above.
   it("persists the collapse toggle in localStorage, per user", () => {
-    const user = { id: "collapse-user-1", name: "Collapse Test", isSuperAdmin: true };
+    const user = { id: "collapse-user-1", name: "Collapse Test", accessRights: { super_admin: "full" } };
 
     const setItemSpy = vi.spyOn(window.localStorage, "setItem");
 
@@ -224,13 +219,13 @@ describe("SideNav Component", () => {
 
   it("starts as the icon rail below 1280px wide when nothing is saved", () => {
     window.innerWidth = 1100;
-    renderSideNav({ id: "rail-user", name: "Rail Test", isSuperAdmin: true });
+    renderSideNav({ id: "rail-user", name: "Rail Test", accessRights: { super_admin: "full" } });
 
     expect(screen.getByTitle("Expand sidebar")).toBeInTheDocument();
   });
 
   it("restores a collapsed sidebar from localStorage on load", () => {
-    const user = { id: "collapse-user-2", name: "Collapse Test 2", isSuperAdmin: true };
+    const user = { id: "collapse-user-2", name: "Collapse Test 2", accessRights: { super_admin: "full" } };
     localStorage.setItem("erp_sidebar_collapsed_collapse-user-2", "1");
 
     renderSideNav(user);
@@ -265,7 +260,7 @@ describe("SideNav Component", () => {
       removeEventListener: vi.fn(),
     }));
     vi.spyOn(AuthContext, "useAuth").mockReturnValue({
-      user: { id: "u-bar", name: "Bar Tester", has_task_flow: true },
+      user: { id: "u-bar", name: "Bar Tester", accessRights: { task_flow: "full" } },
       isAuthLoading: false,
     });
     renderWithProviders(
@@ -301,7 +296,7 @@ describe("SideNav Component", () => {
   // screen" check is a browser one.
   it("side menu: the Report a bug footer is pinned to the bottom, not scrolled away", () => {
     stubMatchMedia();
-    renderSideNav({ id: "u-admin", name: "Admin", isSuperAdmin: true });
+    renderSideNav({ id: "u-admin", name: "Admin", accessRights: { super_admin: "full" } });
 
     const footer = screen.getByTestId("sidenav-footer");
     expect(footer).toHaveClass("sticky", "bottom-0");
@@ -324,7 +319,7 @@ describe("SideNav Component", () => {
       JSON.stringify({ human_resources: false, approvals: false })
     );
     vi.spyOn(AuthContext, "useAuth").mockReturnValue({
-      user: { id: "grp-user", name: "Group Tester", isSuperAdmin: true },
+      user: { id: "grp-user", name: "Group Tester", accessRights: { super_admin: "full" } },
       isAuthLoading: false,
     });
     renderWithProviders(
@@ -351,7 +346,7 @@ describe("SideNav Component", () => {
   it("phone top bar: shows the page title on HR Management", () => {
     stubMatchMedia();
     vi.spyOn(AuthContext, "useAuth").mockReturnValue({
-      user: { id: "u-hr", name: "HR", isSuperAdmin: true },
+      user: { id: "u-hr", name: "HR", accessRights: { super_admin: "full" } },
       isAuthLoading: false,
     });
     renderWithProviders(

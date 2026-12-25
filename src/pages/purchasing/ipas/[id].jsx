@@ -24,6 +24,7 @@ import IpasJourney from "../../../components/ipas/record/IpasJourney";
 import IpasChat from "../../../components/ipas/IpasChat";
 import { journeyFor } from "../../../components/ipas/record/journey";
 import RecordHeader from "../../../components/record/RecordHeader";
+import { useIpasAccreditationPill } from "../../../components/ipas/record/useIpasAccreditationPill";
 import PropertyPills from "../../../components/record/PropertyPills";
 import RecordWithRail from "../../../components/record/RecordWithRail";
 import { ipasBadge, ipasLine, ipasPills } from "../../../components/ipas/record/recordFacts";
@@ -53,7 +54,7 @@ import { suggestStatus } from "../../../utils/ipasStatusSuggestion";
 import { openPrintWindow, printIpas } from "../../../lib/pdf/ipasPrinter";
 import { undoableSuccessToast } from "../../../components/ui/CustomToast";
 import { useAuth } from "../../../context/AuthContext";
-import { getPermissionContext } from "../../../utils/permissions";
+import { getPermissionContext, isViewOnlyIpas } from "../../../utils/permissions";
 import { ipasErrorMessage, odooRefreshMoved } from "../../../utils/ipas";
 import { askLine, askPurposeLocks, askWhat } from "../../../utils/ipasPaymentAsk";
 import { isBlankCharge } from "../../../utils/ipasDocuments";
@@ -171,7 +172,10 @@ function IpasPage({ onClose }) {
   const chatFocus = searchParams.get("view") === "chat";
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { hasPurchasingFlow, hasFinanceFlow, hasLogisticsFlow, isSuperAdmin } = getPermissionContext(user);
+  const permissions = getPermissionContext(user);
+  const { hasPurchasingFlow, hasFinanceFlow, hasLogisticsFlow, isSuperAdmin } = permissions;
+  // View only reads the stored copy: refreshing it writes, and the database refuses them (#1849).
+  const viewOnly = isViewOnlyIpas(permissions);
   const by = user ? { id: user.id, name: user.name, avatarPath: user.avatarPath ?? user.avatar_path ?? null } : null;
 
   // UI first: apply `edit` to the cached IPAS at once and return what undoes it. The
@@ -244,6 +248,7 @@ function IpasPage({ onClose }) {
     queryFn: () => ipasService.get(id, { refresh: false }),
     enabled: isRecordId(id),
   });
+  const accreditationPill = useIpasAccreditationPill(ipas);
 
   // Edit-form guard (#581): the newest event the form loaded, checked on Save all; and the
   // notice when somebody else changes this IPAS while the form is open.
@@ -260,7 +265,7 @@ function IpasPage({ onClose }) {
   const refresh = useQuery({
     queryKey: ipasRefreshKey(id),
     queryFn: () => ipasService.refresh(id),
-    enabled: isRecordId(id),
+    enabled: isRecordId(id) && !viewOnly,
     staleTime: 0,
     gcTime: 0,
     retry: false,
@@ -1216,7 +1221,7 @@ function IpasPage({ onClose }) {
                       }
                     : {}),
                   after: ipas.status ? <IpasStatusGuideButton open={statusGuide} onOpenChange={setStatusGuide} /> : null,
-                }, `${location.pathname}${location.search}`)}
+                }, `${location.pathname}${location.search}`).concat(accreditationPill ?? [])}
               />
               {/* The Payment status (ADR 0055), beside the IPAS Status and separate from it. */}
               {digest.figures.paymentStatus && digest.figures.paymentStatus !== "not_due_yet" && (

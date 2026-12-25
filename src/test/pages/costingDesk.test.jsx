@@ -23,7 +23,7 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: authUser }) })
 
 function openDesk(deal) {
   const owner = makeEmployee();
-  authUser = { id: owner.id, isSuperAdmin: true };
+  authUser = { id: owner.id, accessRights: { super_admin: "full" } };
   return renderCostingDesk(deal);
 }
 
@@ -560,7 +560,7 @@ describe("the Costing Desk", () => {
 
     it("names the matrix's Sales and Purchasing incharge, held to the viewer's band", async () => {
       const sales = makeEmployee({ name: "Sandy Sales" });
-      const buyer = makeEmployee({ name: "Bea Buyer", has_purchasing_flow: true });
+      const buyer = makeEmployee({ name: "Bea Buyer", accessRights: { purchasing: "full" } });
       deal = makeOpportunity({ status: "QUALIFIED", sales_reference: "S06071", deal_owner_id: sales.id });
       matrix = db.seed("costing_matrices", { opportunity_id: deal.id, sales_incharge_id: sales.id, purchasing_incharge_id: buyer.id });
       stubCostingMatrixRpcs({ tier: "cost", bands: ["purchasing"] });
@@ -577,7 +577,7 @@ describe("the Costing Desk", () => {
 
     it("Purchasing sees the full header and resolves Sales incharge with narrow header data (#836)", async () => {
       const sales = makeEmployee({ name: "Dani demo" });
-      const buyer = makeEmployee({ name: "Cjay Buyer", has_purchasing_flow: true });
+      const buyer = makeEmployee({ name: "Cjay Buyer", accessRights: { purchasing: "full" } });
       deal = makeOpportunity({
         status: "QUALIFIED",
         sor_code: "SOR-256",
@@ -620,7 +620,7 @@ describe("the Costing Desk", () => {
       // 1.1 is being bought twice (one ordered, one still requested); 1.2 is not being bought.
       function seedRequestedItems() {
         const { vehicle } = seedComponents();
-        const buyer = makeEmployee({ name: "Bea Buyer", has_purchasing_flow: true });
+        const buyer = makeEmployee({ name: "Bea Buyer", accessRights: { purchasing: "full" } });
         const request = db.seed("purchase_requests", { opportunity_id: deal.id, created_by: buyer.id, buyer_id: buyer.id });
         const item = (status) =>
           db.seed("purchase_request_items", {

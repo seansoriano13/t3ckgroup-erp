@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { render, screen, waitFor } from "@testing-library/react"
 import { setupUser } from "@/test/support"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -8,6 +9,8 @@ import { markRecoveryActive } from "@/lib/recoveryFlag"
 import { makeEmployee, makeHrEmployee } from "@/test/factories"
 import { disablePushNotifications } from "@/utils/pushNotifications"
 import { http, HttpResponse } from "msw"
+import { giveAccess } from "@/test/db/access"
+import { db } from "@/test/db/store"
 import { server } from "@/test/msw/server"
 
 vi.mock("@/utils/pushNotifications", () => ({ disablePushNotifications: vi.fn(async () => {}) }))
@@ -28,7 +31,7 @@ function Probe() {
       <span data-testid="connection-problem">{String(connectionProblem)}</span>
       <button onClick={() => retryProfile()}>Try again</button>
       <span data-testid="name">{user?.name ?? "anonymous"}</span>
-      <span data-testid="is-hr">{String(user?.isHr ?? false)}</span>
+      <span data-testid="is-hr">{String(user?.accessRights?.hr === "full")}</span>
       <span data-testid="picture">{user?.picture ?? ""}</span>
       <button onClick={() => logout()}>Log out</button>
       <button onClick={() => updateUserPreferences({ dashboardQuote: "New quote" })}>
@@ -55,7 +58,10 @@ const sessionFor = (email, metadata = {}) => ({
   user: { id: "auth-1", email, user_metadata: metadata },
 })
 
-const renderAuth = () => render(<AuthProvider><Probe /></AuthProvider>)
+const renderAuth = (client) => {
+  const tree = <AuthProvider><Probe /></AuthProvider>
+  return render(client ? <QueryClientProvider client={client}>{tree}</QueryClientProvider> : tree)
+}
 
 /**
  * jsdom's Location methods cannot be spied on, so the whole object is swapped
@@ -207,7 +213,7 @@ describe("AuthContext", () => {
     it("keeps the cached profile rather than logging the user out", async () => {
       localStorage.setItem(
         "t3ck_user_profile",
-        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)", isHr: false }),
+        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)", accessRights: {} }),
       )
       vi.spyOn(supabase.auth, "signOut")
       const lookup = vi
@@ -221,6 +227,23 @@ describe("AuthContext", () => {
         expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes (cached)"),
       )
       expect(lookup).toHaveBeenCalled()
+    })
+
+    it("ignores a cached profile that says nothing about access, saved by a version before #1853", async () => {
+      localStorage.setItem(
+        "t3ck_user_profile",
+        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)", isHr: true }),
+      )
+      vi.spyOn(
+        await import("@/services/employeeService").then((m) => m.employeeService),
+        "getEmployeeByEmail",
+      ).mockRejectedValue(new Error("Network down"))
+      stubAuthState(sessionFor("ana@t3ckgroup.test"))
+
+      renderAuth()
+
+      await waitFor(() => expect(screen.getByTestId("connection-problem")).toHaveTextContent("true"))
+      expect(screen.getByTestId("name")).toHaveTextContent("anonymous")
     })
 
     it("ignores a cached profile belonging to a different account", async () => {
@@ -269,7 +292,7 @@ describe("AuthContext", () => {
       makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
       localStorage.setItem(
         "t3ck_user_profile",
-        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)" }),
+        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)", accessRights: { sales: "full" } }),
       )
       const signOut = vi.spyOn(supabase.auth, "signOut")
       stubAuthState(sessionFor("ana@t3ckgroup.test"))
@@ -281,6 +304,20 @@ describe("AuthContext", () => {
       expect(navigate).not.toHaveBeenCalled()
       expect(sessionStorage.getItem("t3ck_inactive_notice")).toBeNull()
       expect(screen.getByTestId("connection-problem")).toHaveTextContent("false")
+    })
+
+    it("does not use a profile saved before Access Groups, which says nothing about access", async () => {
+      makeEmployee({ name: "Ana Reyes", email: "ana@t3ckgroup.test" })
+      localStorage.setItem(
+        "t3ck_user_profile",
+        JSON.stringify({ email: "ana@t3ckgroup.test", name: "Ana Reyes (cached)" }),
+      )
+      stubAuthState(sessionFor("ana@t3ckgroup.test"))
+
+      renderAuth()
+
+      await waitFor(() => expect(screen.getByTestId("connection-problem")).toHaveTextContent("true"))
+      expect(screen.getByTestId("name")).toHaveTextContent("anonymous")
     })
 
     it("with no saved profile, keeps the session and shows the connection problem instead", async () => {
@@ -392,12 +429,12 @@ describe("AuthContext", () => {
       document.dispatchEvent(new Event("visibilitychange"))
     }
 
-    async function signedIn(email = "ana@t3ckgroup.test") {
+    async function signedIn(email = "ana@t3ckgroup.test", client) {
       makeEmployee({ name: "Ana Reyes", email })
       const lookup = await lookupSpy()
       const session = sessionFor(email)
       const auth = stubAuthState(session)
-      renderAuth()
+      renderAuth(client)
       await waitFor(() => expect(screen.getByTestId("name")).toHaveTextContent("Ana Reyes"))
       return { lookup, session, auth }
     }
@@ -405,6 +442,47 @@ describe("AuthContext", () => {
     afterEach(() => {
       delete document.visibilityState
       vi.useRealTimers()
+    })
+
+    it("reads it again at once when the person's access changes, and stops listening on sign-out (#1836)", async () => {
+      let announce
+      const channel = { on: vi.fn((type, filter, callback) => { announce = callback; return channel }), subscribe: vi.fn(() => channel) }
+      vi.spyOn(supabase, "channel").mockReturnValue(channel)
+      const remove = vi.spyOn(supabase, "removeChannel").mockResolvedValue("ok")
+      stubLocation()
+
+      const { lookup } = await signedIn()
+      const [person] = db.rows("employees").filter((e) => e.email === "ana@t3ckgroup.test")
+      expect(channel.on).toHaveBeenCalledWith(
+        "postgres_changes",
+        expect.objectContaining({ table: "access_stamps", filter: `employee_id=eq.${person.id}` }),
+        expect.any(Function),
+      )
+      expect(screen.getByTestId("is-hr")).toHaveTextContent("false")
+
+      giveAccess(person.id, { hr: "full" })
+      await announce()
+
+      await waitFor(() => expect(screen.getByTestId("is-hr")).toHaveTextContent("true"))
+      expect(lookup).toHaveBeenCalledTimes(2)
+
+      await setupUser().click(screen.getByRole("button", { name: "Log out" }))
+      await waitFor(() => expect(remove).toHaveBeenCalledWith(channel))
+    })
+
+    it("drops what was loaded under the old access when it changes (#1849)", async () => {
+      let announce
+      const channel = { on: vi.fn((type, filter, callback) => { announce = callback; return channel }), subscribe: vi.fn(() => channel) }
+      vi.spyOn(supabase, "channel").mockReturnValue(channel)
+      vi.spyOn(supabase, "removeChannel").mockResolvedValue("ok")
+      const client = new QueryClient()
+      client.setQueryData(["ipas", "bank-details"], { account_number: "1849" })
+      await signedIn("ana@t3ckgroup.test", client)
+      expect(client.getQueryData(["ipas", "bank-details"])).toBeDefined()
+
+      await announce()
+
+      await waitFor(() => expect(client.getQueryData(["ipas", "bank-details"])).toBeUndefined())
     })
 
     it("does not read it again when the tab comes back within ten minutes", async () => {

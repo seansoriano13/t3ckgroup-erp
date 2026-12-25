@@ -38,7 +38,7 @@ vi.mock("@/services/employeeService", () => ({
 // Creator of the task, but not a head, HR or super admin.
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({
-    user: { id: "user-9", name: "Ana Reyes", is_head: false, is_hr: false, isSuperAdmin: false },
+    user: { id: "user-9", name: "Ana Reyes", is_head: false },
   }),
 }))
 

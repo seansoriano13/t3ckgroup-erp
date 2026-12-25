@@ -14,6 +14,7 @@ import { REQUEST_KIND, requestKind, requestStageLabel, requestTypeLabel } from "
 import { useRequestTypes } from "@/hooks/useRequestTypes";
 import { purchaseRequestKeys } from "./queryKeys";
 import { refusal, useRefreshRequest, useTakeRequest } from "./requestHooks";
+import { isPurchaserRow } from "../../utils/personAccess";
 
 const NO_BUYER = "__none__";
 const NO_BUYER_LABEL = "No Buyer";
@@ -69,7 +70,7 @@ export default function RequestPills({ request }) {
   const buyerName = request?.buyer_name;
   const buyerOptions = useMemo(() => {
     const purchasers = employees
-      .filter((e) => e.has_purchasing_flow || e.id === buyerId)
+      .filter((e) => isPurchaserRow(e) || e.id === buyerId)
       .sort((a, b) => (a.name || "").localeCompare(b.name || ""))
       .map((e) => ({ value: e.id, label: e.name }));
     if (buyerId && !purchasers.some((o) => o.value === buyerId)) {

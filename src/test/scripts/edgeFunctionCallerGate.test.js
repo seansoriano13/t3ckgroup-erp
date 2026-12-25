@@ -20,7 +20,11 @@ const CHECKS = [
 ];
 
 // Adding a name here needs a written reason beside it.
-const ALLOWED_WITHOUT_CHECK = [];
+const ALLOWED_WITHOUT_CHECK = [
+  // #1548: the caller is a supplier with no login. The invite token is the credential, checked and rate
+  // limited by accreditation_supplier_file_ticket(), which alone says which storage path is signed.
+  "accreditation-files",
+];
 
 const EMPLOYEE_GATED = [
   "cloudinary-upload-sign",

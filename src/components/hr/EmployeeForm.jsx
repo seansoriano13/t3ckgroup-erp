@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from "react"
-import { Shield, Users, Briefcase, ListCheck, ShoppingCart, ShoppingBag, Bug, Landmark, Truck, ChevronDown, Clock, EyeOff, X, Workflow } from "lucide-react"
+import { Shield, ChevronDown, EyeOff, X } from "lucide-react"
 import { Switch } from "@/components/ui/switch"
 import { Input } from "@/components/ui/input"
 import { Button } from "@/components/ui/button"
@@ -7,7 +7,10 @@ import DeptSubDeptSelector from "./DeptSubDeptSelector"
 import Dropdown from "../ui/Dropdown"
 import { getAllOverridableEntries } from "@/constants/navigation"
 import { getPermissionContext } from "@/utils/permissions"
+import { assignableDepartments, currentDepartment } from "@/utils/compareDepartment"
 import { FieldBox } from "@/components/ui/FieldBox";
+import AccessGroupPicker from "@/components/access/AccessGroupPicker"
+import { heldRights } from "@/components/access/accessGroups"
 
 export default function EmployeeForm({
   initialData,
@@ -16,8 +19,9 @@ export default function EmployeeForm({
   rawCategories = [],
   rawEmployees = [],
   rawCompanies = [],
-  canGrantLeaveManagement = false,
-  canGrantFlowEditor = false,
+  accessGroups = [],
+  initialGroupIds = [],
+  groupRefusals = {},
 }) {
   const [formData, setFormData] = useState({
     name: "",
@@ -26,18 +30,7 @@ export default function EmployeeForm({
     subDepartment: "",
     role: "",
     isHead: false,
-    isHr: false,
-    isSuperAdmin: false,
-    canManageLeaves: false,
-    canEditSalesFlows: false,
-    has_sales_flow: false,
-    has_task_flow: true,
-    has_purchasing_flow: false,
-    has_finance_flow: false,
-    has_logistics_flow: false,
     call_sign: "",
-    has_retail_access: false,
-    has_bug_report_access: false,
     employment_status: "",
     sil_hours_balance: 0,
     offset_hours_balance: 0,
@@ -46,6 +39,22 @@ export default function EmployeeForm({
   })
 
   const [hasAutoGranted, setHasAutoGranted] = useState(false)
+
+  // Access Groups switched on or off in this form, over what they start from:
+  // the groups they are in, or Task Flow alone for a new employee.
+  const [groupToggles, setGroupToggles] = useState({})
+  const isNew = !initialData?.id
+  // A default is a starting group found by key. One that was removed, no longer
+  // gives its own right, or is locked for the viewer is simply not picked.
+  const isDefault = (group, key) =>
+    group.key === key && group.rights.some((r) => r.key === key) && !groupRefusals[group.id]
+  const startsIn = (group) => (isNew ? isDefault(group, "task_flow") : initialGroupIds.includes(group.id))
+  const pickedGroups = accessGroups.filter((g) => groupToggles[g.id] ?? startsIn(g))
+  const toggleGroup = (id, on) => setGroupToggles((prev) => ({ ...prev, [id]: on }))
+  const giveByDefault = (key) => {
+    const group = accessGroups.find((g) => isDefault(g, key))
+    if (group) toggleGroup(group.id, true)
+  }
 
   useEffect(() => {
     // The form is reseeded whenever the record it edits changes; without
@@ -58,18 +67,7 @@ export default function EmployeeForm({
       subDepartment: "",
       role: "",
       isHead: false,
-      isHr: false,
-      isSuperAdmin: false,
-      canManageLeaves: false,
-      canEditSalesFlows: false,
-      has_sales_flow: false,
-      has_task_flow: true,
-      has_purchasing_flow: false,
-      has_finance_flow: false,
-      has_logistics_flow: false,
       call_sign: "",
-      has_retail_access: false,
-      has_bug_report_access: false,
       hiddenNavKeys: [],
       employment_status: "",
       sil_hours_balance: 0,
@@ -78,6 +76,7 @@ export default function EmployeeForm({
       ...initialData,
     })
     setHasAutoGranted(false)
+    setGroupToggles({})
   }, [initialData])
 
   const uniqueDepts = useMemo(() => {
@@ -87,7 +86,7 @@ export default function EmployeeForm({
     if (!fromCategories.includes("SALES")) {
       fromCategories.push("SALES")
     }
-    return fromCategories
+    return assignableDepartments(fromCategories)
   }, [rawCategories])
 
   const uniqueSubDepts = useMemo(() => {
@@ -122,13 +121,12 @@ export default function EmployeeForm({
     return [...new Set([...subDepts, ...fromEmps])].sort()
   }, [rawCategories, rawEmployees, formData.department])
 
-  // What the toggles above currently permit, live — the override list only
-  // ever shows entries the flags already grant, since hiding one that the
-  // flags deny already would be a no-op and confusing to present as a choice.
-  const permittedEntries = useMemo(() => {
-    const ctx = getPermissionContext(formData)
-    return getAllOverridableEntries().filter((entry) => entry.isPermitted(ctx))
-  }, [formData])
+  // What the groups picked above would permit, live — the override list only
+  // ever shows entries they already grant, since hiding one they deny would
+  // be a no-op and confusing to present as a choice.
+  const accessRights = Object.fromEntries(heldRights(pickedGroups).map((r) => [r.key, r.level]))
+  const ctx = getPermissionContext({ ...formData, accessRights })
+  const permittedEntries = getAllOverridableEntries().filter((entry) => entry.isPermitted(ctx))
 
   const toggleHiddenKey = (key) =>
     setFormData((prev) => {
@@ -143,7 +141,16 @@ export default function EmployeeForm({
 
   const handleSubmit = (e) => {
     e.preventDefault()
-    onSubmit(formData)
+    // A newly set "Super Admin" is saved as Executive (#1851); one nobody touched stays until HR moves it.
+    const moved = formData.department !== initialData?.department
+    const groupIds = pickedGroups.map((g) => g.id)
+    onSubmit({
+      ...formData,
+      ...(moved ? { department: currentDepartment(formData.department) } : {}),
+      groupIds,
+      addGroupIds: groupIds.filter((id) => !initialGroupIds.includes(id)),
+      removeGroupIds: initialGroupIds.filter((id) => !groupIds.includes(id)),
+    })
   }
 
   return (
@@ -203,29 +210,19 @@ export default function EmployeeForm({
       <DeptSubDeptSelector
         department={formData.department}
         subDepartment={formData.subDepartment}
-        onDepartmentChange={(val) =>
-          setFormData((prev) => ({
-            ...prev,
-            department: val,
-            // Retail is open to Sales by default: moving someone into SALES
-            // switches it on. It stays a plain switch — turn it off below.
-            ...(val === "SALES" && prev.department !== "SALES"
-              ? { has_retail_access: true }
-              : {}),
-          }))
-        }
-        onSubDepartmentChange={(val) =>
-          setFormData((prev) => ({
-            ...prev,
-            subDepartment: val,
-            // Bug Reports is open to the IT Team by default, the same way
-            // Retail follows SALES above. Still a plain switch below.
-            ...(String(val ?? "").trim().toUpperCase() === "IT" &&
-            String(prev.subDepartment ?? "").trim().toUpperCase() !== "IT"
-              ? { has_bug_report_access: true }
-              : {}),
-          }))
-        }
+        onDepartmentChange={(val) => {
+          // Retail is open to Sales by default: moving someone into SALES
+          // picks the group. It stays a plain switch — turn it off below.
+          if (val === "SALES" && formData.department !== "SALES") giveByDefault("retail")
+          setFormData((prev) => ({ ...prev, department: val }))
+        }}
+        onSubDepartmentChange={(val) => {
+          // Bug Reports is open to the IT Team by default, the same way
+          // Retail follows SALES above.
+          const isIt = (v) => String(v ?? "").trim().toUpperCase() === "IT"
+          if (isIt(val) && !isIt(formData.subDepartment)) giveByDefault("bug_reports")
+          setFormData((prev) => ({ ...prev, subDepartment: val }))
+        }}
         uniqueDepts={uniqueDepts}
         uniqueSubDepts={uniqueSubDepts}
       />
@@ -379,8 +376,8 @@ export default function EmployeeForm({
 
       <div className="space-y-3 pt-4 mt-2 border-t border-border/50">
         <FieldBox label={<><Shield size={12} /> System Access Rights</>} />
+        {/* Heading a department is a fact about the person, not an Access Group. */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-          {/* Dept Head */}
           <AccessSwitch
             label="Department Head"
             description="Grant approval rights for this dept"
@@ -392,157 +389,13 @@ export default function EmployeeForm({
             activeColor="bg-amber-3 text-amber-10"
             hoverColor="group-hover:bg-amber-2"
           />
-
-          {/* HR Admin */}
-          <AccessSwitch
-            label="HR Admin"
-            description="Access to employee & category management"
-            icon={Users}
-            checked={formData.isHr}
-            onChange={(val) => setFormData((prev) => ({ ...prev, isHr: val }))}
-            activeColor="bg-blue-3 text-blue-10"
-            hoverColor="group-hover:bg-blue-2"
-          />
-
-          {/* Super Admin */}
-          <AccessSwitch
-            label="Super Admin"
-            description="Full global system control"
-            icon={Shield}
-            checked={formData.isSuperAdmin}
-            onChange={(val) =>
-              setFormData((prev) => ({ ...prev, isSuperAdmin: val }))
-            }
-            activeColor="bg-violet-3 text-violet-10"
-            hoverColor="group-hover:bg-violet-2"
-            iconStrokeWidth={2.5}
-          />
-
-          {/* Leave Management — Super Admin only; the database refuses this
-              change from anyone else regardless, but hiding it here keeps an
-              HR-only editor from seeing a switch they cannot actually use. */}
-          {canGrantLeaveManagement && (
-            <AccessSwitch
-              label="Leave Management"
-              description="Approve & reject leave, offset and overtime applications"
-              icon={Clock}
-              checked={formData.canManageLeaves}
-              onChange={(val) =>
-                setFormData((prev) => ({ ...prev, canManageLeaves: val }))
-              }
-              activeColor="bg-orange-3 text-orange-10"
-              hoverColor="group-hover:bg-orange-2"
-            />
-          )}
-
-          {/* Flow editor (#884) — Super Admin only; the database refuses this
-              change from anyone else regardless, and hiding it here keeps
-              other editors from seeing a switch they cannot use. */}
-          {canGrantFlowEditor && (
-            <AccessSwitch
-              label="Flow editor"
-              description="Edit and publish the Flow Canvas"
-              icon={Workflow}
-              checked={formData.canEditSalesFlows}
-              onChange={(val) =>
-                setFormData((prev) => ({ ...prev, canEditSalesFlows: val }))
-              }
-              activeColor="bg-violet-3 text-violet-10"
-              hoverColor="group-hover:bg-violet-2"
-            />
-          )}
-
-          {/* SOR access */}
-          <AccessSwitch
-            label="Sales Opportunities"
-            description="Access to the SOR Register"
-            icon={Briefcase}
-            checked={formData.has_sales_flow}
-            onChange={(val) =>
-              setFormData((prev) => ({ ...prev, has_sales_flow: val }))
-            }
-            activeColor="bg-green-3 text-green-10"
-            hoverColor="group-hover:bg-green-2"
-          />
-
-          {/* Retail — on by default for SALES */}
-          <AccessSwitch
-            label="Retail"
-            description="See the Retail report: marketplace orders and their income."
-            icon={ShoppingBag}
-            checked={formData.has_retail_access}
-            onChange={(val) =>
-              setFormData((prev) => ({ ...prev, has_retail_access: val }))
-            }
-            activeColor="bg-green-3 text-green-10"
-            hoverColor="group-hover:bg-green-2"
-          />
-
-          {/* Bug Reports — on by default for the IT Team */}
-          <AccessSwitch
-            label="Bug Reports"
-            description="Read every Bug Report and tick it Resolved"
-            icon={Bug}
-            checked={formData.has_bug_report_access}
-            onChange={(val) =>
-              setFormData((prev) => ({ ...prev, has_bug_report_access: val }))
-            }
-            activeColor="bg-red-3 text-red-10"
-            hoverColor="group-hover:bg-red-2"
-          />
-
-          {/* Purchasing — issue #39 */}
-          <AccessSwitch
-            label="Purchasing"
-            description="Take and buy Purchase Requests"
-            icon={ShoppingCart}
-            checked={formData.has_purchasing_flow}
-            onChange={(val) =>
-              setFormData((prev) => ({ ...prev, has_purchasing_flow: val }))
-            }
-            activeColor="bg-amber-3 text-amber-10"
-            hoverColor="group-hover:bg-amber-2"
-          />
-
-          {/* Finance — IPAS (#242): bank details, payments, charges, filing */}
-          <AccessSwitch
-            label="Finance"
-            description="Read every IPAS, record payments and charges, see bank details"
-            icon={Landmark}
-            checked={formData.has_finance_flow}
-            onChange={(val) =>
-              setFormData((prev) => ({ ...prev, has_finance_flow: val }))
-            }
-            activeColor="bg-blue-3 text-blue-10"
-            hoverColor="group-hover:bg-blue-2"
-          />
-
-          {/* Logistics — IPAS (#1152): read every IPAS, set its status and Direct delivery. Not bank details, not the Logistics sign-off list. */}
-          <AccessSwitch
-            label="Logistics"
-            description="Read every IPAS, set its status and Direct delivery (no bank details)"
-            icon={Truck}
-            checked={formData.has_logistics_flow}
-            onChange={(val) =>
-              setFormData((prev) => ({ ...prev, has_logistics_flow: val }))
-            }
-            activeColor="bg-green-3 text-green-10"
-            hoverColor="group-hover:bg-green-2"
-          />
-
-          {/* Task Flow */}
-          <AccessSwitch
-            label="Task Flow"
-            description="Enable task logging and monitoring"
-            icon={ListCheck}
-            checked={formData.has_task_flow}
-            onChange={(val) =>
-              setFormData((prev) => ({ ...prev, has_task_flow: val }))
-            }
-            activeColor="bg-fuchsia-100 text-fuchsia-600"
-            hoverColor="group-hover:bg-fuchsia-50"
-          />
         </div>
+        <AccessGroupPicker
+          groups={accessGroups}
+          selected={new Set(pickedGroups.map((g) => g.id))}
+          refusals={groupRefusals}
+          onToggle={toggleGroup}
+        />
       </div>
 
       {/* Hidden-from-navigation override (#133-135). Presentation only: this
@@ -565,8 +418,8 @@ export default function EmployeeForm({
         </div>
         <p className="text-[11px] text-muted-foreground leading-relaxed">
           This controls what is shown in this employee's sidebar, not what
-          they are permitted to do. It can only hide entries their access
-          rights above already grant — it can never reveal anything those
+          they are permitted to do. It can only hide entries their Access
+          Groups above already grant — it can never reveal anything those
           rights deny.
         </p>
         {permittedEntries.length === 0 ? (
@@ -614,7 +467,6 @@ function AccessSwitch({
   onChange,
   activeColor,
   hoverColor,
-  iconStrokeWidth = 2,
 }) {
   return (
     <div
@@ -626,7 +478,7 @@ function AccessSwitch({
         <div
           className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center transition-colors ${checked ? activeColor : `bg-muted text-muted-foreground ${hoverColor}`}`}
         >
-          <Icon size={18} strokeWidth={iconStrokeWidth} />
+          <Icon size={18} />
         </div>
         <div className="min-w-0">
           <p className="text-sm font-bold text-foreground">{label}</p>

@@ -9,6 +9,7 @@ import toast from "react-hot-toast";
 import Select from "react-select";
 import { defaultSelectStyles } from "../styles/selectStyles";
 import { getPermissionContext } from "../utils/permissions";
+import { EXECUTIVE_DEPARTMENT } from "../utils/compareDepartment";
 import { Button } from "./ui/button";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { layerZ } from "@/lib/layers";
@@ -83,8 +84,8 @@ export default function RoleSwitcher() {
     department: "OPERATIONS",
     sub_department: "ALL",
     is_head: false,
-    is_hr: false,
-    is_super_admin: false,
+    hr: false,
+    superAdmin: false,
   });
 
   useEffect(() => {
@@ -139,8 +140,8 @@ export default function RoleSwitcher() {
         department: user.department || "OPERATIONS",
         sub_department: user.sub_department || "ALL",
         is_head: isHead,
-        is_hr: isHr,
-        is_super_admin: isSuperAdmin,
+        hr: isHr,
+        superAdmin: isSuperAdmin,
       });
     }
   }, [isOpen, user, isHead, isHr, isSuperAdmin]);
@@ -182,8 +183,6 @@ export default function RoleSwitcher() {
         sub_department:
           config.sub_department === "ALL" ? null : config.sub_department,
         is_head: config.is_head,
-        is_hr: config.is_hr,
-        is_super_admin: config.is_super_admin,
       };
 
       const { error } = await supabase
@@ -192,6 +191,13 @@ export default function RoleSwitcher() {
         .eq("email", user.email);
 
       if (error) throw error;
+
+      // HR and Super Admin are Access Groups: the simulator joins and leaves them (ADR 0064).
+      const { error: accessError } = await supabase.rpc("access_simulate", {
+        p_hr: config.hr,
+        p_super_admin: config.superAdmin,
+      });
+      if (accessError) throw accessError;
 
       toast.success("Simulation applied", {
         style: { background: "#111827", color: "#fff", fontSize: "13px" },
@@ -206,11 +212,11 @@ export default function RoleSwitcher() {
 
   const handleReset = () => {
     const adminConfig = {
-      department: "SUPER ADMIN",
+      department: EXECUTIVE_DEPARTMENT,
       sub_department: "ALL",
       is_head: true,
-      is_hr: true,
-      is_super_admin: true,
+      hr: true,
+      superAdmin: true,
     };
     setFormState(adminConfig);
     handleApply(adminConfig);
@@ -319,17 +325,17 @@ export default function RoleSwitcher() {
                 {[
                   {
                     id: "is_head",
-                    label: "is_head",
+                    label: "Head",
                     desc: "Grants approval authority",
                   },
                   {
-                    id: "is_hr",
-                    label: "is_hr",
+                    id: "hr",
+                    label: "HR",
                     desc: "Access to HR management tools",
                   },
                   {
-                    id: "is_super_admin",
-                    label: "is_super_admin",
+                    id: "superAdmin",
+                    label: "Super Admin",
                     desc: "Full root-level system access",
                   },
                 ].map((flag) => (

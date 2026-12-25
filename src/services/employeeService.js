@@ -1,7 +1,12 @@
 import { supabase } from "../lib/supabase";
 import { systemAuditLogService } from "./systemAuditLogService";
-import { IPAS_PAYERS_LIST, IPAS_SIGNER_LISTS, REQUEST_APPROVERS_LIST } from "../constants/ipas";
+import { COMMISSION_MANAGEMENT_LIST, IPAS_PAYERS_LIST, IPAS_SIGNER_LISTS, REQUEST_APPROVERS_LIST } from "../constants/ipas";
+import { ACCREDITATION_APPROVERS_LIST } from "../constants/accreditation";
 import { TRANSMITTAL_STAFF_LIST, TRANSMITTAL_STAFF_LISTS } from "../constants/transmittals";
+import { ACCESS_COLUMN, readsIpasByAccess } from "../utils/personAccess";
+
+/** A person as the app holds them: the row, what they hold in full, and their company. */
+const EMPLOYEE_SELECT = `*, ${ACCESS_COLUMN}, company:companies(id, name)`;
 
 async function prepareEmailForSave(email, currentEmployeeId = null) {
   if (!email) return null;
@@ -46,6 +51,21 @@ async function prepareEmailForSave(email, currentEmployeeId = null) {
 }
 
 /**
+ * The form's changes of Access Groups on an existing employee (#1836): only the ones it added and
+ * removed, so a change somebody else made meanwhile stays. The database refuses who may not.
+ */
+async function saveGroupChanges(employeeId, { addGroupIds = [], removeGroupIds = [] }) {
+  if (addGroupIds.length === 0 && removeGroupIds.length === 0) return;
+
+  const { error } = await supabase.rpc("access_change_person_groups", {
+    p_employee: employeeId,
+    p_add: addGroupIds,
+    p_remove: removeGroupIds,
+  });
+  if (error) throw error;
+}
+
+/**
  * Where the employee stands on the IPAS sign-off lists (#242, #247):
  *   isIpasSigner    on any list and no other access reads the IPAS for them
  *                   (Purchasing access, Finance access or Super Admin already
@@ -67,6 +87,8 @@ async function ipasListMembership(employee) {
     isTransmittalCheckBy: false,
     isTransmittalTechnical: false,
     isRequestApprover: false,
+    isCommissionManagement: false,
+    isAccreditationApprover: false,
   };
   try {
     const { data, error } = await supabase.from("ipas_signer_lists").select("list_key").eq("employee_id", employee.id);
@@ -74,11 +96,13 @@ async function ipasListMembership(employee) {
     // The Transmittal staff lists (#252) read Transmittals, not the IPAS: a
     // member of only those is not an IPAS signer.
     const keys = (data || []).map((row) => row.list_key);
-    // The Payers list (#1223) reads nothing and signs nothing: it is not an IPAS sign-off list.
-    const ipasKeys = keys.filter((key) => !TRANSMITTAL_STAFF_LISTS.includes(key) && key !== IPAS_PAYERS_LIST && key !== REQUEST_APPROVERS_LIST);
-    const readsAnyway = employee.has_purchasing_flow || employee.has_finance_flow || employee.has_logistics_flow || employee.is_super_admin;
+    // The Payers list (#1223) reads nothing and signs nothing: it is not an IPAS sign-off list. Nor are
+    // the Request approver list, the Commission Management list (#1612) or the Accreditation approvers (#1550),
+    // who read the application they approve, never the IPAS.
+    const otherLists = [...TRANSMITTAL_STAFF_LISTS, IPAS_PAYERS_LIST, REQUEST_APPROVERS_LIST, COMMISSION_MANAGEMENT_LIST, ACCREDITATION_APPROVERS_LIST];
+    const ipasKeys = keys.filter((key) => !otherLists.includes(key));
     return {
-      isIpasSigner: !readsAnyway && ipasKeys.length > 0,
+      isIpasSigner: !readsIpasByAccess(employee) && ipasKeys.length > 0,
       isIpasPayer: keys.includes(IPAS_PAYERS_LIST),
       isIpasApprover: ipasKeys.some((key) => IPAS_SIGNER_LISTS.includes(key)),
       isTransmittalStaff: keys.some((key) => TRANSMITTAL_STAFF_LISTS.includes(key)),
@@ -89,6 +113,10 @@ async function ipasListMembership(employee) {
       isTransmittalTechnical: keys.includes(TRANSMITTAL_STAFF_LIST.TECHNICAL),
       // On the Request approver list (#1495): the Approval Center's Purchase Requests tab.
       isRequestApprover: keys.includes(REQUEST_APPROVERS_LIST),
+      // On the Commission Management list (#1612): the Commission Releases tab.
+      isCommissionManagement: keys.includes(COMMISSION_MANAGEMENT_LIST),
+      // On the Accreditation approver list (#1550): asked in the Approval Center.
+      isAccreditationApprover: keys.includes(ACCREDITATION_APPROVERS_LIST),
     };
   } catch {
     return none;
@@ -108,6 +136,22 @@ async function onFinalAcquireList(employee) {
       .eq("employee_id", employee.id)
       .eq("list_key", "final_acquire");
     return !error && (data || []).length > 0;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Does the employee hold an Operations Commission Position, company-wide or on some SOR (#1614)? They tick Project
+ * Completion, from the Commission Dashboard. A failure reads as "no": a convenience for the navigation, never the gate.
+ */
+async function holdsOperationsPosition(employee) {
+  try {
+    const { data, error } = await supabase
+      .from("commission_position_holders")
+      .select("position:commission_positions(department:commission_departments(key))")
+      .eq("employee_id", employee.id);
+    return !error && (data || []).some((row) => row.position?.department?.key === "operations");
   } catch {
     return false;
   }
@@ -221,11 +265,25 @@ export class EmployeeLookupError extends Error {
   }
 }
 
+/**
+ * The signed-in person's rights and levels, or null when they could not be
+ * read: the caller then goes by what their own row says they hold in full, so
+ * a failed call takes away View only at most (ADR 0064).
+ */
+async function myAccessRights() {
+  try {
+    const { data, error } = await supabase.rpc("my_access");
+    return error ? null : (data ?? null);
+  } catch {
+    return null;
+  }
+}
+
 export const employeeService = {
   async getEmployeeByEmail(email) {
     const { data, error } = await supabase
       .from("employees")
-      .select("*, company:companies(id, name)")
+      .select(EMPLOYEE_SELECT)
       .eq("email", email)
       .neq("is_deleted", true)
       .single();
@@ -239,6 +297,7 @@ export const employeeService = {
       throw new EmployeeLookupError(error);
     }
 
+    const accessRights = (await myAccessRights()) ?? data.accessRights;
     const ipasLists = await ipasListMembership(data);
     const isFinalAcquire = await onFinalAcquireList(data);
     const isCostingOpen = await costingOpenAnywhere();
@@ -246,6 +305,7 @@ export const employeeService = {
     const isTechnicalIncharge = await onTechnicalInchargeSomewhere(data);
     const isOnEvaluationList = await onEvaluationList(data);
     const isComplianceOfficer = await complianceOfficerSomewhere(data);
+    const isOperationsHolder = await holdsOperationsPosition(data);
     return {
       id: data.id,
       email: data.email,
@@ -253,9 +313,8 @@ export const employeeService = {
       department: data.department,
       subDepartment: data.sub_department,
       role: data.role,
+      accessRights,
       isHead: data.is_head,
-      isHr: data.is_hr,
-      isSuperAdmin: data.is_super_admin,
       isRoleSimulator: data.is_role_simulator,
       // On an IPAS sign-off list: reads every IPAS, so the nav shows the list.
       isIpasSigner: ipasLists.isIpasSigner,
@@ -270,6 +329,10 @@ export const employeeService = {
       isTransmittalCheckBy: ipasLists.isTransmittalCheckBy,
       isTransmittalTechnical: ipasLists.isTransmittalTechnical,
       isRequestApprover: ipasLists.isRequestApprover,
+      // The Commission Releases tab (#1614).
+      isCommissionManagement: ipasLists.isCommissionManagement,
+      isOperationsHolder,
+      isAccreditationApprover: ipasLists.isAccreditationApprover,
       // On the Costing Matrix's Final Acquire list: decides Bid Decisions (#320).
       isFinalAcquire,
       // Sees the money side of at least one Costing Matrix: Bid Decisions and the Costing Matrix page.
@@ -286,22 +349,11 @@ export const employeeService = {
       lastSeenChangelogVersion: data.last_seen_changelog_version ?? null,
       isIssuedPassword: !!data.is_issued_password,
       hiddenNavKeys: data.hidden_nav_keys || [],
-      canManageLeaves: data.can_manage_leaves,
-      canEditSalesFlows: !!data.can_edit_sales_flows,
       signaturePath: data.signature_path || null,
       avatarPath: data.avatar_path || null,
       dashboardBannerPath: data.dashboard_banner_path || null,
       dashboardQuote: data.dashboard_quote || null,
-      has_sales_flow: data.has_sales_flow,
-      has_task_flow: data.has_task_flow,
-      // Coerced: a frontend running ahead of 0054 gets undefined from `select("*")`,
-      // and the flag grants nothing until a Super Admin turns it on anyway.
-      has_purchasing_flow: !!data.has_purchasing_flow,
-      has_finance_flow: !!data.has_finance_flow,
-      has_logistics_flow: !!data.has_logistics_flow,
       call_sign: data.call_sign ?? null,
-      has_retail_access: !!data.has_retail_access,
-      has_bug_report_access: !!data.has_bug_report_access,
       offset_hours_balance: data.offset_hours_balance || 0,
       employment_status: data.employment_status || null,
       sil_hours_balance: data.sil_hours_balance || 0,
@@ -313,7 +365,7 @@ export const employeeService = {
   async getAllEmployees() {
     const { data, error } = await supabase
       .from("employees")
-      .select("*, company:companies(id, name)")
+      .select(EMPLOYEE_SELECT)
       .neq("is_deleted", true);
     if (error) throw error;
 
@@ -324,26 +376,17 @@ export const employeeService = {
       department: employee.department,
       subDepartment: employee.sub_department,
       role: employee.role,
+      // What they hold in full (utils/personAccess.js). View only is not in it.
+      accessRights: employee.accessRights,
       isHead: employee.is_head,
-      isHr: employee.is_hr,
-      isSuperAdmin: employee.is_super_admin,
       isRoleSimulator: employee.is_role_simulator,
       isIssuedPassword: !!employee.is_issued_password,
       hiddenNavKeys: employee.hidden_nav_keys || [],
-      canManageLeaves: employee.can_manage_leaves,
-      canEditSalesFlows: !!employee.can_edit_sales_flows,
       signaturePath: employee.signature_path || null,
       avatarPath: employee.avatar_path || null,
       dashboardBannerPath: employee.dashboard_banner_path || null,
       dashboardQuote: employee.dashboard_quote || null,
-      has_sales_flow: employee.has_sales_flow,
-      has_task_flow: employee.has_task_flow,
-      has_purchasing_flow: !!employee.has_purchasing_flow,
-      has_finance_flow: !!employee.has_finance_flow,
-      has_logistics_flow: !!employee.has_logistics_flow,
       call_sign: employee.call_sign ?? null,
-      has_retail_access: !!employee.has_retail_access,
-      has_bug_report_access: !!employee.has_bug_report_access,
       offset_hours_balance: employee.offset_hours_balance || 0,
       employment_status: employee.employment_status || null,
       sil_hours_balance: employee.sil_hours_balance || 0,
@@ -444,47 +487,29 @@ export const employeeService = {
 
   async createEmployee(employeeData) {
     const cleanEmail = await prepareEmailForSave(employeeData.email);
-    const { data, error } = await supabase
-      .from("employees")
-      .insert([
-        {
-          email: cleanEmail,
-          name: employeeData.name,
-          department: employeeData.department,
-          sub_department: employeeData.subDepartment,
-          role: employeeData.role,
-          is_head: employeeData.isHead,
-          is_hr: employeeData.isHr,
-          is_super_admin: employeeData.isSuperAdmin,
-          can_manage_leaves: employeeData.canManageLeaves,
-          // Only a Super Admin may set this; the database refuses anyone else.
-          can_edit_sales_flows: !!employeeData.canEditSalesFlows,
-          has_sales_flow: employeeData.has_sales_flow,
-          has_task_flow: employeeData.has_task_flow,
-          has_purchasing_flow: employeeData.has_purchasing_flow,
-          has_finance_flow: employeeData.has_finance_flow ?? false,
-          has_logistics_flow: employeeData.has_logistics_flow ?? false,
-          call_sign: cleanCallSign(employeeData.call_sign),
-          // Open for Sales by default; an explicit choice from the form wins.
-          has_retail_access:
-            employeeData.has_retail_access ??
-            String(employeeData.department ?? "").trim().toUpperCase() === "SALES",
-          // Open for the IT Team by default; an explicit choice from the form wins.
-          has_bug_report_access:
-            employeeData.has_bug_report_access ??
-            String(employeeData.subDepartment ?? "").trim().toUpperCase() === "IT",
-          hidden_nav_keys: employeeData.hiddenNavKeys || [],
-          employment_status: employeeData.employment_status || null,
-          sil_hours_balance: employeeData.sil_hours_balance || 0,
-          offset_hours_balance: employeeData.offset_hours_balance || 0,
-          company_id: employeeData.companyId || null,
-          updated_at: new Date().toISOString(),
-          updated_by: employeeData?.updatedBy || null,
-        },
-      ])
-      .select()
-      .single();
+    // The employee and their Access Groups together, or neither (#1836).
+    const { data: id, error: createError } = await supabase.rpc("access_create_employee", {
+      p_employee: {
+        email: cleanEmail,
+        name: employeeData.name,
+        department: employeeData.department,
+        sub_department: employeeData.subDepartment,
+        role: employeeData.role,
+        is_head: !!employeeData.isHead,
+        call_sign: cleanCallSign(employeeData.call_sign),
+        hidden_nav_keys: employeeData.hiddenNavKeys || [],
+        employment_status: employeeData.employment_status || null,
+        sil_hours_balance: employeeData.sil_hours_balance || 0,
+        offset_hours_balance: employeeData.offset_hours_balance || 0,
+        company_id: employeeData.companyId || null,
+        updated_at: new Date().toISOString(),
+        updated_by: employeeData?.updatedBy || null,
+      },
+      p_groups: employeeData.groupIds ?? [],
+    });
+    if (createError) throw createError;
 
+    const { data, error } = await supabase.from("employees").select("*").eq("id", id).single();
     if (error) throw error;
     systemAuditLogService.addSystemEvent(
       "EMPLOYEE",
@@ -506,6 +531,9 @@ export const employeeService = {
       .single();
     if (beforeErr) throw beforeErr;
 
+    // First, so a refused change of access saves nothing at all.
+    await saveGroupChanges(id, employeeData);
+
     const { data, error } = await supabase
       .from("employees")
       .update({
@@ -515,22 +543,9 @@ export const employeeService = {
         sub_department: employeeData.subDepartment,
         role: employeeData.role,
         is_head: employeeData.isHead,
-        is_hr: employeeData.isHr,
-        is_super_admin: employeeData.isSuperAdmin,
-        can_manage_leaves: employeeData.canManageLeaves,
-        // Only touched when the caller says so. The database refuses a change
-        // from anyone but a Super Admin.
-        can_edit_sales_flows: employeeData.canEditSalesFlows !== undefined ? !!employeeData.canEditSalesFlows : undefined,
-        has_sales_flow: employeeData.has_sales_flow,
-        has_task_flow: employeeData.has_task_flow,
-        has_purchasing_flow: employeeData.has_purchasing_flow,
-        has_finance_flow: employeeData.has_finance_flow,
-        has_logistics_flow: employeeData.has_logistics_flow,
         // Only touched when the caller says so: HR and Super Admins set it
         // (the database keeps it as it was for anyone else).
         call_sign: employeeData.call_sign !== undefined ? cleanCallSign(employeeData.call_sign) : undefined,
-        has_retail_access: employeeData.has_retail_access,
-        has_bug_report_access: employeeData.has_bug_report_access,
         hidden_nav_keys: employeeData.hiddenNavKeys !== undefined ? employeeData.hiddenNavKeys : undefined,
         employment_status: employeeData.employment_status || null,
         sil_hours_balance: employeeData.sil_hours_balance !== undefined ? employeeData.sil_hours_balance : undefined,

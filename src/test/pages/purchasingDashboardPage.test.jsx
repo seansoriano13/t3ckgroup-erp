@@ -122,7 +122,7 @@ const QUEUE_ROW = {
 describe("Purchasing Dashboard page", () => {
   beforeEach(() => {
     seq = 0;
-    mockUser.current = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    mockUser.current = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     stubRpc("purchasing_dashboard_rows", () => [PR_ROW]);
     stubRpc("ipas_sor_headers", () => []);
     stubRpc("sor_delivery_deadlines", () => []);
@@ -220,6 +220,32 @@ describe("Purchasing Dashboard page", () => {
     const panel = await screen.findByRole("dialog");
     await setupUser().click(await within(panel).findByRole("button", { name: "Open SOR" }));
     expect(screen.getByTestId("where")).toHaveTextContent("/sors");
+  });
+
+  it("offers View only on Purchasing no way to a SOR they cannot open (#1849)", async () => {
+    mockUser.current = { ...makeEmployee({ name: "Follower" }), accessRights: { purchasing: "view" } };
+    stubRpc("purchasing_dashboard_rows", () => [
+      PR_ROW,
+      row({ grp: "still_canvassing", target_kind: "costing_matrix", target_id: "sor-1", item_count: 0, request_id: null }),
+    ]);
+    renderPage("/purchasing/dashboard?sor=sor-1");
+
+    const panel = await screen.findByRole("dialog");
+    expect(await within(panel).findByRole("button", { name: /Ambulance kit/ })).toBeInTheDocument();
+    expect(within(panel).getByText("S0 Evaluation")).toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: /S0 Evaluation/ })).not.toBeInTheDocument();
+    expect(within(panel).queryByRole("button", { name: "Open SOR" })).not.toBeInTheDocument();
+  });
+
+  it("offers the Odoo PO link in a request to a purchaser, not to View only (#1849)", async () => {
+    const { unmount } = renderPage("/purchasing/dashboard?request=pr-1");
+    expect(await screen.findByRole("link", { name: /Create a PO in Odoo/ })).toBeInTheDocument();
+    unmount();
+
+    mockUser.current = { ...makeEmployee({ name: "Follower" }), accessRights: { purchasing: "view" } };
+    renderPage("/purchasing/dashboard?request=pr-1");
+    expect(await screen.findByText("Request body pr-1")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: /Create a PO in Odoo/ })).not.toBeInTheDocument();
   });
 
   it("names the slip and the action on a Transmittal order's next move, and opens that slip (#588)", async () => {
@@ -459,7 +485,7 @@ describe("Purchasing Dashboard page", () => {
     const entry = NAV_MODULES.purchasing.links.find((link) => link.key === "purchasing.dashboard");
     const visible = (user) => entry.isPermitted(getPermissionContext(user));
     expect(visible(makeEmployee({ name: "Plain" }))).toBe(false);
-    expect(visible(makeEmployee({ name: "Buyer", has_purchasing_flow: true }))).toBe(true);
-    expect(visible(makeEmployee({ name: "Finance", has_finance_flow: true }))).toBe(true);
+    expect(visible(makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } }))).toBe(true);
+    expect(visible(makeEmployee({ name: "Finance", accessRights: { finance: "full" } }))).toBe(true);
   });
 });

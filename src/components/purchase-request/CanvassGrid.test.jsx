@@ -32,7 +32,7 @@ function show({ side = "purchasing", user = purchaser, money = true, focusItemId
   stubCanvassMoneyRpc({ money, projection })
   stubPurchaseRequestItemRpcs({ actorId: user.id, side })
   return renderWithProviders(
-    <SampleAuthProvider user={{ id: user.id, name: user.name, is_super_admin: Boolean(user.is_super_admin) }}>
+    <SampleAuthProvider user={{ id: user.id, name: user.name, accessRights: user.accessRights }}>
       <CanvassGrid request={request} focusItemId={focusItemId} />
     </SampleAuthProvider>,
   )
@@ -60,7 +60,7 @@ const cell = (item, supplier) => screen.getByTestId(`cell-${item.id}-${supplier.
 const priceBox = (supplier, item) => screen.getByRole("textbox", { name: `Unit price, ${supplier}, ${item}` })
 
 beforeEach(() => {
-  purchaser = makeEmployee({ name: "Marco Dizon", has_purchasing_flow: true })
+  purchaser = makeEmployee({ name: "Marco Dizon", accessRights: { purchasing: "full" } })
   const deal = makeOpportunity({ registered_by: purchaser.id })
   request = db.seed("purchase_requests", { opportunity_id: deal.id, created_by: purchaser.id, title: "S07983 supplies" })
   db.seed("purchase_request_members", { request_id: request.id, employee_id: purchaser.id, side: "purchasing" })
@@ -427,7 +427,7 @@ describe("a locked line", () => {
 
   it("offers Unlock to a Super Admin only, with a required reason", async () => {
     await threeSuppliers()
-    const admin = makeEmployee({ name: "Root", is_super_admin: true })
+    const admin = makeEmployee({ name: "Root", accessRights: { super_admin: "full" } })
     db.seed("purchase_request_members", { request_id: request.id, employee_id: admin.id, side: "purchasing" })
     const user = setupUser()
     show({ user: admin })

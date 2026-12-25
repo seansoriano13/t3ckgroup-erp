@@ -337,11 +337,21 @@ describe("reading an SOR's items through an embedded select", () => {
 describe("registering an SOR", () => {
     afterAll(dropLiveSaleType)
 
-    it.each(EVERYONE)("%s can register an SOR in their own name", async (key) => {
+    // #1850: registering needs Full access to Sales or Purchasing, or HR or Super Admin.
+    const MAY_REGISTER = ["dealOwner", "support", "closingSales", "head", "hr", "superAdmin"]
+
+    it.each(MAY_REGISTER)("%s can register an SOR in their own name", async (key) => {
         const client = await clientFor(key)
         const result = await tryInsert(client, "sales_opportunities", sorPayload(ids[key], undefined, await liveSaleTypeFields()))
         expect(result.ok, `${key} was refused: ${result.message}`).toBe(true)
         await serviceClient().from("sales_opportunities").delete().eq("id", result.id)
+    })
+
+    it.each(EVERYONE.filter((key) => !MAY_REGISTER.includes(key)))("%s cannot register an SOR, even in their own name", async (key) => {
+        const client = await clientFor(key)
+        const result = await tryInsert(client, "sales_opportunities", sorPayload(ids[key], undefined, await liveSaleTypeFields()))
+        expect(result.ok, `${key} was allowed to register`).toBe(false)
+        expect(result.code).toBe(RLS_VIOLATION)
     })
 
     it.each(EVERYONE)("%s cannot register an SOR in somebody else's name", async (key) => {

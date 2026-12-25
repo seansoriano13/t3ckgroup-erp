@@ -4,6 +4,7 @@ const APP = "T3CKGROUP ERP";
 
 // Longest prefix wins. Keep in step with src/pages.
 const TITLES = [
+  ["/accreditation", "Supplier Accreditation"],
   ["/approvals/bid-decisions", "Bid Decisions"],
   ["/approvals/ipas", "IPAS Sign-offs"],
   ["/approvals/leaves", "Time Off & Overtime"],
@@ -29,6 +30,7 @@ const TITLES = [
   ["/login", "Sign in"],
   ["/offsets", "My Requests"],
   ["/profile", "Profile"],
+  ["/purchasing/accreditations", "Accreditations"],
   ["/purchasing/ipas", "IPAS"],
   ["/purchasing/packing-lists", "Packing Lists"],
   ["/purchasing/transmittals", "Transmittals"],
@@ -37,7 +39,8 @@ const TITLES = [
   ["/reset-password", "Reset Password"],
   ["/retail", "Retail"],
   ["/settings", "Settings"],
-  ["/sors/commission", "Commission Dashboard"],
+  ["/sors/commission/mine", "My commission"],
+  ["/sors/commission", "Commission"],
   ["/sors", "SORs"],
   ["/super-admin/activity-log", "Activity Log"],
   ["/super-admin/commission", "Commission"],

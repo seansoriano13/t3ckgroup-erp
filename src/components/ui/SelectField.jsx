@@ -4,6 +4,13 @@ import { LabeledCard } from "./labeledCard";
 import { useDropdownNestedPopoverRef } from "./dropdownNesting";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrigger, SelectValue } from "./select";
 
+// With a `label`, the card is the field: the trigger sits flat inside it at a text field's height,
+// and its ::after covers the whole card, so a click anywhere on the card opens the list.
+const CARD =
+  "relative cursor-pointer hover:border-mauve-7 has-[[data-popup-open]]:border-mauve-7 has-[[data-popup-open]]:ring-1";
+const CARD_TRIGGER =
+  "w-full rounded-none border-0 bg-transparent p-0 text-sm font-medium shadow-none after:absolute after:inset-0 after:rounded-xl focus-visible:ring-0 aria-invalid:ring-0 data-[popup-open]:bg-transparent data-[popup-open]:ring-0 data-[size=default]:h-auto data-[size=sm]:h-auto dark:bg-transparent";
+
 /**
  * Simple Select: `options` / `value` / `onChange`. Wraps the base-ui building
  * blocks in select.jsx. `options` are `{ value, label, disabled? }`;
@@ -13,6 +20,9 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectLabel, SelectTrig
  * `required` makes it a real form control (#870): a blank one stops the form
  * from submitting, turns red and says "Choose an option." until something is
  * picked. `requiredMessage` changes that text.
+ *
+ * `label` draws it as a labelled card that matches a labelled Input: same
+ * height, the whole card opens it, and the list is as wide as the card.
  *
  * An option may carry `group` (a heading). Options in a row with the same
  * `group` are listed under that one heading.
@@ -38,6 +48,7 @@ export function SelectField({
   // The browser checks Base UI's hidden input on submit and fires `invalid`
   // on it when this is blank. That is the only signal, so listen for it.
   const inputRef = useRef(null);
+  const cardRef = useRef(null);
   const [blankOnSubmit, setBlankOnSubmit] = useState(false);
   useEffect(() => {
     const input = inputRef.current;
@@ -71,7 +82,7 @@ export function SelectField({
     >
       <SelectTrigger
         size={size}
-        className={label ? cn("h-auto border-0 bg-transparent p-0 shadow-none focus-visible:ring-0 aria-invalid:ring-0 dark:bg-transparent", className) : className}
+        className={label ? cn(CARD_TRIGGER, className) : className}
         aria-labelledby={label ? labelId : undefined}
         aria-required={required || undefined}
         aria-invalid={shownError ? true : undefined}
@@ -79,7 +90,7 @@ export function SelectField({
       >
         <SelectValue placeholder={placeholder}>{selected?.label}</SelectValue>
       </SelectTrigger>
-      <SelectContent ref={popupRef} className={contentClassName} alignItemWithTrigger={false}>
+      <SelectContent ref={popupRef} anchor={label ? cardRef : undefined} className={contentClassName} alignItemWithTrigger={false}>
         {groupRuns(options).map((run, i) =>
           run.group ? (
             <SelectGroup key={`group-${i}`}>
@@ -105,7 +116,7 @@ export function SelectField({
     );
   }
   return (
-    <LabeledCard label={label} labelId={labelId} error={shownError} disabled={disabled} className={containerClassName}>
+    <LabeledCard label={label} labelId={labelId} error={shownError} disabled={disabled} cardRef={cardRef} className={cn(CARD, containerClassName)}>
       {select}
     </LabeledCard>
   );

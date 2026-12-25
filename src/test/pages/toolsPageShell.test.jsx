@@ -13,7 +13,7 @@ import { renderWithProviders } from "@/test/support"
 
 vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({
-    user: { id: "u1", name: "Admin", is_super_admin: true, isSuperAdmin: true },
+    user: { id: "u1", name: "Admin", accessRights: { super_admin: "full" } },
     isSuperAdmin: true,
   }),
 }))

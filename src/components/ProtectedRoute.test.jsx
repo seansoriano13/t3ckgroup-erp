@@ -67,13 +67,13 @@ describe("ProtectedRoute", () => {
   })
 
   it("admits a leave-management capability holder when the route opts in", () => {
-    renderGuarded({ id: "lm-1", canManageLeaves: true }, { allowLeaveManagers: true })
+    renderGuarded({ id: "lm-1", accessRights: { leave_management: "full" } }, { allowLeaveManagers: true })
 
     expect(screen.getByText("Guarded Content")).toBeInTheDocument()
   })
 
   it("still blocks a capability holder from a route that has not opted in", () => {
-    renderGuarded({ id: "lm-1", canManageLeaves: true })
+    renderGuarded({ id: "lm-1", accessRights: { leave_management: "full" } })
 
     expectNoAccess()
   })
@@ -98,13 +98,13 @@ describe("ProtectedRoute", () => {
   })
 
   it("still admits a full HR user with allowLeaveManagers set", () => {
-    renderGuarded({ id: "hr-1", isHr: true }, { allowLeaveManagers: true })
+    renderGuarded({ id: "hr-1", accessRights: { hr: "full" } }, { allowLeaveManagers: true })
 
     expect(screen.getByText("Guarded Content")).toBeInTheDocument()
   })
 
   it("still admits Super Admin regardless of the capability flag", () => {
-    renderGuarded({ id: "sa-1", isSuperAdmin: true }, { allowLeaveManagers: true })
+    renderGuarded({ id: "sa-1", accessRights: { super_admin: "full" } }, { allowLeaveManagers: true })
 
     expect(screen.getByText("Guarded Content")).toBeInTheDocument()
   })

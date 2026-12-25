@@ -42,6 +42,7 @@ import SorChatColumn from "./SorChatColumn";
 import { costingKeys } from "../../costing/costingKeys";
 import { pullOdooLines, saveOdooLines, toRow } from "./odooLines";
 import SummaryLayout from "./summary/SummaryLayout";
+import { getPermissionContext } from "../../../utils/permissions";
 
 function estimatedValueSizeClass(displayText) {
   const len = (displayText || "").length;
@@ -406,6 +407,8 @@ export default function SorModal({
     // M3: the Commission Dashboard sums every SOR's value and Contract Date; a save can change either.
     queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
     queryClient.invalidateQueries({ queryKey: ["opportunityAutomations", id] });
+    // A move can start a decision for this person: without this the Create / Skip card stayed hidden (SOR-648).
+    queryClient.invalidateQueries({ queryKey: ["pendingActionDecisions", id] });
     queryClient.invalidateQueries({ queryKey: ["stageChecklist", id] });
     queryClient.invalidateQueries({ queryKey: ["quickViewChecklist", id] });
     // The banner's Stage Field values (#791): refresh with every save.
@@ -941,7 +944,7 @@ export default function SorModal({
     updateMutation,
     deleteMutation,
     archiveMutation,
-    canArchive: Boolean(user?.is_super_admin || user?.isSuperAdmin),
+    canArchive: getPermissionContext(user).isSuperAdmin,
     onClose,
     isFlowDeal,
     flowCanvas: dealFlow,

@@ -1,10 +1,16 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { render, screen, fireEvent, waitFor, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, Route, Routes } from "react-router";
 import CommissionDashboardView from "./CommissionDashboardView";
 import { commissionService } from "../../services/commissionService";
 import * as AuthContext from "../../context/AuthContext";
+
+vi.mock("../../services/commissionComputationService", () => ({
+  commissionComputationService: {
+    getDepartments: vi.fn(async () => [{ key: "operations", name: "Operations", percent: 25, positions: [{ id: "p-ops", name: "Warehouse Personnel", percent: 60 }] }]),
+  },
+}));
 
 const mockNavigate = vi.fn();
 vi.mock("react-router", async (importOriginal) => ({
@@ -24,23 +30,29 @@ vi.mock("../../services/commissionService", () => ({
     createRate: vi.fn(),
     saveDepartmentAllocations: vi.fn(),
     savePositionAllocations: vi.fn(),
+    getReleaseReadiness: vi.fn(),
+    getSorReleaseConditions: vi.fn(),
+    getReleases: vi.fn(),
   },
 }));
 
-function renderView({ path = "/sors/commission", state } = {}) {
+function renderView({ path = "/sors/commission?tab=pool", state } = {}) {
   const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
   return render(
     <QueryClientProvider client={queryClient}>
       <MemoryRouter initialEntries={[{ pathname: path.split("?")[0], search: path.includes("?") ? `?${path.split("?")[1]}` : "", state }]}>
-        <CommissionDashboardView />
+        <Routes>
+          <Route path="/sors/commission" element={<CommissionDashboardView />} />
+          <Route path="/sors/commission/mine" element={<p>Own commission page</p>} />
+        </Routes>
       </MemoryRouter>
     </QueryClientProvider>,
   );
 }
 
 const asUser = (user) => vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user });
-const superAdmin = { id: "user-admin", is_super_admin: true, name: "Admin Boss" };
-const aliceUser = { id: "user-alice", name: "Alice Rep", is_super_admin: false, is_head: false, department: "Sales" };
+const superAdmin = { id: "user-admin", accessRights: { super_admin: "full" }, name: "Admin Boss" };
+const aliceUser = { id: "user-alice", name: "Alice Rep", is_head: false, department: "Sales" };
 
 const alice = { id: "user-alice", name: "Alice Rep", avatarPath: null };
 const bob = { id: "user-bob", name: "Bob Rep", avatarPath: null };
@@ -84,6 +96,7 @@ const beta = deal({
 });
 
 const dashboardData = (dealLedger = [alpha, beta]) => ({
+  fullView: true,
   totalDealsCount: dealLedger.length,
   wonDealsCount: dealLedger.length,
   totalCommissionableRevenue: 2464285.71,
@@ -102,6 +115,28 @@ const dashboardData = (dealLedger = [alpha, beta]) => ({
   ],
   dealLedger,
 });
+
+/**
+ * What the database serves Alice in the normal view (ADR 0065): her own amounts and the percentages.
+ * Every other amount is an absent key.
+ */
+const ownShare = (share) => (share.employee.id === alice.id ? share : { role: share.role, employee: share.employee, percent: share.percent });
+function aliceData() {
+  const full = dashboardData();
+  return {
+    fullView: false,
+    totalDealsCount: 2,
+    wonDealsCount: 2,
+    departmentTotals: full.departmentTotals.map((d) => ({ name: d.name, allocationPercent: d.allocationPercent, isSales: d.isSales })),
+    salesEmployees: [{ employeeId: alice.id, name: alice.name, avatarPath: null, wonDealsCount: 2, totalDealsCount: 2, totalCommissionShare: 7392.85 }],
+    dealLedger: full.dealLedger.map((d) => {
+      const rest = { ...d, salesRoleShares: d.salesRoleShares.map(ownShare) };
+      for (const key of ["contractValue", "commissionableRevenue", "commissionPool", "salesShareAmount", "unattributedSalesAmount"]) delete rest[key];
+      return rest;
+    }),
+    unratedDeals: [],
+  };
+}
 
 const SPLITS = {
   SSP: [{ shareRole: "deal_owner", percent: 80 }, { shareRole: "sales_director", percent: 20 }],
@@ -142,7 +177,7 @@ describe("CommissionDashboardView", () => {
       asUser(superAdmin);
       renderView();
 
-      const header = (await screen.findByRole("heading", { name: /Commission\s*Dashboard/ })).closest("div.border-b");
+      const header = (await screen.findByRole("heading", { name: "Commission" })).closest("div.border-b");
       expect(within(header).getByRole("combobox", { name: /period/i })).toBeInTheDocument();
       expect(within(screen.getByTestId("page-tabs")).getByRole("tab", { name: "Formula" })).toBeInTheDocument();
     });
@@ -166,20 +201,37 @@ describe("CommissionDashboardView", () => {
       expect(screen.getByRole("button", { name: /Export CSV/i })).toBeInTheDocument();
     });
 
-    it("masks the pool and peers' amounts for a standard sales rep, but shows their own", async () => {
+    it("shows a standard sales rep their own amounts, and no one else's", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
       asUser(aliceUser);
       renderView();
 
       await screen.findByText("SOR-001");
-      expect(screen.queryByText("₱24,642.86")).not.toBeInTheDocument();
+      expect(screen.getByText("You see your own amounts only.")).toBeInTheDocument();
       expect(screen.queryByRole("button", { name: /Export CSV/i })).not.toBeInTheDocument();
+      expect(screen.queryByRole("columnheader", { name: "Contract Value" })).not.toBeInTheDocument();
+      expect(screen.getByRole("columnheader", { name: "Your commission" })).toBeInTheDocument();
+      expect(screen.getByText("₱4,107.14")).toBeInTheDocument();
+      expect(screen.getByText("₱3,285.71")).toBeInTheDocument();
 
       fireEvent.click(screen.getByRole("tab", { name: /People/ }));
-      expect(screen.getByText("₱9,035.71")).toBeInTheDocument();
-      expect(screen.queryByText("₱3,285.71")).not.toBeInTheDocument();
+      expect(screen.getByText("₱7,392.85")).toBeInTheDocument();
+      expect(screen.queryByRole("columnheader", { name: /Share of the Sales fund/ })).not.toBeInTheDocument();
+    });
+
+    it("shows a normal viewer no SOR value or Commission Pool in the receipt", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
+      asUser(aliceUser);
+      renderView({ path: "/sors/commission?record=opp-2" });
+
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveTextContent("₱3,285.71");
+      expect(dialog).not.toHaveTextContent(/₱(2,000,000|2\.00M|16,4|16\.4k|4,928)/);
+      expect(within(dialog).getByText(/Deal Owner · 60%/)).toBeInTheDocument();
     });
 
     it("leaves out the pool chart for someone who cannot see amounts (#1420)", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
       asUser(aliceUser);
       const { container } = renderView();
 
@@ -187,17 +239,36 @@ describe("CommissionDashboardView", () => {
       expect(container.querySelector(".recharts-responsive-container")).toBeNull();
     });
 
-    it("masks the Sales fund the same way for a Sales Director with no visible amount and a Sales Executive", async () => {
-      commissionService.getCommissionDashboardData.mockResolvedValue({ ...dashboardData([]), salesDeptTotal: 0 });
-      const director = { id: "user-dir", name: "Dina Director", is_head: true, department: "Sales" };
-      for (const who of [director, aliceUser]) {
-        asUser(who);
-        const view = renderView();
-        const label = await screen.findByText("Sales fund");
-        expect(label.parentElement).toHaveTextContent("••••••");
-        expect(label.parentElement).not.toHaveTextContent("₱0.00");
+    it("masks the Sales fund for anyone without the full view, a head included", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
+      asUser({ id: "user-dir", name: "Dina Director", is_head: true, department: "Sales" });
+      renderView();
+
+      const label = await screen.findByText("Sales fund");
+      expect(label.parentElement).toHaveTextContent("••••••");
+    });
+
+    it("offers the Computation tab to the full view only; everyone else tries the formula instead", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
+      asUser(aliceUser);
+      const { unmount } = renderView({ path: "/sors/commission?tab=formula" });
+      await screen.findByLabelText("Contract value");
+      expect(screen.queryByRole("tab", { name: "Computation" })).not.toBeInTheDocument();
+      unmount();
+
+      commissionService.getCommissionDashboardData.mockResolvedValue(dashboardData());
+      for (const user of [superAdmin, { ...aliceUser, isCommissionManagement: true }, { ...aliceUser, accessRights: { finance: "full" } }]) {
+        asUser(user);
+        const view = renderView({ path: "/sors/commission?tab=formula" });
+        await screen.findByText("Split rules");
+        expect(screen.getByRole("tab", { name: "Computation" })).toBeInTheDocument();
+        expect(screen.queryByText("Try it")).not.toBeInTheDocument();
         view.unmount();
       }
+      asUser({ ...aliceUser, accessRights: { finance: "view" } });
+      renderView({ path: "/sors/commission?tab=formula" });
+      await screen.findByText("Split rules");
+      expect(screen.queryByRole("tab", { name: "Computation" })).not.toBeInTheDocument();
     });
 
     it("filters SORs by search", async () => {
@@ -281,8 +352,9 @@ describe("CommissionDashboardView", () => {
       expect(within(dialog).getByText("Alpha Corp")).toBeInTheDocument();
     });
 
-    it("sends a person's row to the SOR Register filtered to them", async () => {
-      asUser(superAdmin);
+    it("sends a person's row to the SOR Register filtered to them, without the full view", async () => {
+      asUser(aliceUser);
+      commissionService.getCommissionDashboardData.mockResolvedValue({ ...dashboardData(), fullView: false });
       renderView();
 
       await screen.findByText("SOR-001");
@@ -467,6 +539,7 @@ describe("CommissionDashboardView", () => {
     });
 
     it("works the formula through for a typed contract value", async () => {
+      commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
       asUser(aliceUser);
       renderView({ path: "/sors/commission?tab=formula" });
 
@@ -476,5 +549,84 @@ describe("CommissionDashboardView", () => {
       expect(await screen.findByText("₱920,000.00")).toBeInTheDocument();
       expect(screen.getByText("₱9,200.00")).toBeInTheDocument();
     });
+  });
+});
+
+describe("CommissionDashboardView Releases tab", () => {
+  const readiness = (scope = "all") => ({
+    scope,
+    rows: [
+      { opportunityId: "opp-9", sorNo: "SOR-009", projectTitle: "Gamma Ropes", clientName: "Gamma", contractDate: "2026-02-10", ready: false, missing: ["project_completion", "contract_value"] },
+      { opportunityId: "opp-8", sorNo: "SOR-008", projectTitle: "Delta Kit", clientName: "Delta", contractDate: "2026-02-11", ready: true, missing: [] },
+    ],
+  });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    commissionService.listRateHistory.mockResolvedValue([]);
+    commissionService.getCommissionDashboardData.mockResolvedValue(aliceData());
+    commissionService.getReleaseReadiness.mockResolvedValue(readiness());
+    commissionService.getReleases.mockResolvedValue({ canSee: false, canManage: false, releases: [] });
+    commissionService.getSorReleaseConditions.mockResolvedValue({ opportunityId: "opp-9", eligible: true, ready: false, missing: [], conditions: [] });
+  });
+
+  it("is not offered to someone who neither sees nor ticks the Release Conditions", async () => {
+    asUser(aliceUser);
+    renderView({ path: "/sors/commission?tab=releases" });
+    expect(await screen.findByRole("tab", { name: "Pool" })).toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: "Releases" })).not.toBeInTheDocument();
+    expect(commissionService.getReleaseReadiness).not.toHaveBeenCalled();
+  });
+
+  it("lists what each SOR is missing, and opens its Release Conditions", async () => {
+    asUser({ id: "u-hr", accessRights: { hr: "full" } });
+    renderView({ path: "/sors/commission?tab=releases" });
+    expect(await screen.findByText("Project Completion, Contract value")).toBeInTheDocument();
+    expect(screen.queryByText("Delta")).not.toBeInTheDocument();
+    fireEvent.click(screen.getByText("Gamma"));
+    await waitFor(() => expect(commissionService.getSorReleaseConditions).toHaveBeenCalledWith("opp-9"));
+    expect(await screen.findByRole("region", { name: "Release Conditions" })).toBeInTheDocument();
+  });
+
+  it("gives an Operations holder their own waiting list only", async () => {
+    commissionService.getReleaseReadiness.mockResolvedValue(readiness("mine"));
+    asUser({ id: "u-ops", isOperationsHolder: true });
+    renderView({ path: "/sors/commission?tab=releases" });
+    expect(await screen.findByText("Waiting for your Project Completion tick")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Ready" })).not.toBeInTheDocument();
+  });
+});
+
+describe("where the Commission page lands each viewer (#1618)", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    commissionService.getCommissionDashboardData.mockResolvedValue(dashboardData());
+    commissionService.listRateHistory.mockResolvedValue([]);
+  });
+
+  it("sends a normal employee from the menu entry to their own page", async () => {
+    asUser(aliceUser);
+    renderView({ path: "/sors/commission" });
+    expect(await screen.findByText("Own commission page")).toBeInTheDocument();
+    expect(commissionService.getCommissionDashboardData).not.toHaveBeenCalled();
+  });
+
+  it("keeps the full view, HR and Operations holders on the dashboard, with a way to their own page", async () => {
+    for (const user of [superAdmin, { ...aliceUser, accessRights: { hr: "full" } }, { ...aliceUser, isOperationsHolder: true }]) {
+      asUser(user);
+      const { unmount } = renderView({ path: "/sors/commission" });
+      expect(await screen.findByRole("tab", { name: "Releases" })).toBeInTheDocument();
+      expect(screen.getByText("My commission")).toHaveAttribute("href", "/sors/commission/mine");
+      unmount();
+    }
+  });
+
+  it("opens a person's page from the People list for the full view", async () => {
+    asUser(superAdmin);
+    renderView();
+    await screen.findByText("SOR-001");
+    fireEvent.click(screen.getByRole("tab", { name: /People/ }));
+    fireEvent.click(screen.getByText("Bob Rep").closest("tr"));
+    expect(mockNavigate).toHaveBeenCalledWith("/sors/commission/user-bob");
   });
 });

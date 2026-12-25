@@ -66,10 +66,10 @@ async function pickBuyer(user, from, option) {
 }
 
 beforeEach(() => {
-  me = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", has_purchasing_flow: true })
-  colleague = makeEmployee({ name: "Ben Cruz", department: "OPERATIONS", has_purchasing_flow: true })
+  me = makeEmployee({ name: "Pia Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
+  colleague = makeEmployee({ name: "Ben Cruz", department: "OPERATIONS", accessRights: { purchasing: "full" } })
   salesperson = makeEmployee({ name: "Ana Reyes", department: "SALES" })
-  authUser = { id: me.id, name: me.name, has_purchasing_flow: true }
+  authUser = { id: me.id, name: me.name, accessRights: { purchasing: "full" } }
 
   unassigned = request({ ref: "S01001", title: "Harbour lights", items: [["Floodlight", "not_checked"]] })
   request({ ref: "S01002", title: "Bridge rails", buyer: colleague.id, items: [["Rail", "purchased"]] })
@@ -273,5 +273,19 @@ describe("Procurement Queue", () => {
     const sheet = await screen.findByRole("dialog")
     expect(sheet.dataset.modalShell).toBe("record")
     expect(screen.queryByRole("button", { name: "Open full" })).not.toBeInTheDocument()
+  })
+})
+
+describe("View only on the Procurement Queue (#1849)", () => {
+  it("lists every request with the Buyer filter, and nothing only a purchaser does", async () => {
+    authUser = { id: me.id, name: me.name, accessRights: { purchasing: "view" } }
+    renderAt()
+
+    expect(await rowFor("S01001")).toBeInTheDocument()
+    expect(screen.getByRole("button", { name: "Any buyer" })).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /Deleted/ })).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /^Take/ })).not.toBeInTheDocument()
+    // Anyone may still ask for something to be bought.
+    expect(screen.getByRole("button", { name: /New Purchase Request/ })).toBeInTheDocument()
   })
 })

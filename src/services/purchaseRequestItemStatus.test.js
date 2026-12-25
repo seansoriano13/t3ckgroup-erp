@@ -14,7 +14,7 @@ describe("purchaseRequestService — item status", () => {
 
   beforeEach(() => {
     salesperson = makeEmployee({ name: "Sales Person", department: "SALES" })
-    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
     const opportunity = makeOpportunity({ registered_by: salesperson.id, deal_owner_id: salesperson.id })
     request = db.seed("purchase_requests", { opportunity_id: opportunity.id, created_by: salesperson.id, buyer_id: buyer.id })
     db.seed("purchase_request_members", { request_id: request.id, employee_id: salesperson.id, side: "sales" })

@@ -16,8 +16,8 @@ vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: authUser }) })
 let buyer, finance, sales, ipas
 
 beforeEach(() => {
-  buyer = makeEmployee({ name: "Ben Cruz", has_purchasing_flow: true })
-  finance = makeEmployee({ name: "Fe Lim", has_finance_flow: true })
+  buyer = makeEmployee({ name: "Ben Cruz", accessRights: { purchasing: "full" } })
+  finance = makeEmployee({ name: "Fe Lim", accessRights: { finance: "full" } })
   sales = makeEmployee({ name: "Sam Ong", department: "SALES" })
   ipas = db.seed("ipas", {
     number: "TGIPAS_101",
@@ -126,5 +126,21 @@ describe("the IPAS chat", () => {
     await user.type(screen.getByPlaceholderText(/Message about this IPAS/), "@Sa")
     expect(screen.queryByText("Sam Ong")).not.toBeInTheDocument()
     expect(sales.id).toBeTruthy()
+  })
+})
+
+describe("View only on the IPAS chat (#1849)", () => {
+  it("reads the thread and offers no way to post", async () => {
+    authUser = { id: sales.id, name: "Sam Ong", accessRights: { purchasing: "view" } }
+    renderWithProviders(<IpasChat ipasId={ipas.id} />)
+    expect(await screen.findByText("Is the bill in yet?")).toBeInTheDocument()
+    expect(screen.queryByPlaceholderText(/Message about this IPAS/)).not.toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: /send/i })).not.toBeInTheDocument()
+  })
+
+  it("lets a View only person on a sign-off list post", async () => {
+    authUser = { id: sales.id, name: "Sam Ong", accessRights: { finance: "view" }, isIpasApprover: true }
+    renderWithProviders(<IpasChat ipasId={ipas.id} />)
+    expect(await screen.findByPlaceholderText(/Message about this IPAS/)).toBeInTheDocument()
   })
 })

@@ -15,6 +15,7 @@
  */
 
 import { tgFooterHtml, tgFormCss, tgHeaderHtml, printedLine } from './tgForm';
+import { getTgForm } from './formCodes';
 import { PAPER_CSS as CSS } from './paperSet';
 import { escapeHtml as esc, sigBlock } from './sigBlock';
 
@@ -107,11 +108,11 @@ function checkByHtml(plates) {
 const printedOf = (vm) => printedLine({ printedOn: vm.printedOn, printedBy: vm.printedBy });
 
 /** The full sheet set as markup: one sheet per grid page, the last carrying the sections and sign-offs. */
-export function buildTransmittalSheetsHtml(vm) {
+export function buildTransmittalSheetsHtml(vm, { forms } = {}) {
   const last = vm.pages.length - 1;
   return vm.pages
     .map((page, i) => {
-      const header = tgHeaderHtml('transmittal', { number: vm.number, date: vm.preparedOn, note: vm.stateLabel, continued: i > 0 });
+      const header = tgHeaderHtml('transmittal', { number: vm.number, date: vm.preparedOn, note: vm.stateLabel, continued: i > 0, forms });
       const head = i === 0
         ? `${header}
           <div class="head">
@@ -137,18 +138,19 @@ export function buildTransmittalSheetsHtml(vm) {
 }
 
 /** The full printable document: the same HTML the browser prints and "Save as PDF" converts. */
-export function buildTransmittalDocument(vm, { extraHtml = '', extraCss = '' } = {}) {
+export function buildTransmittalDocument(vm, { extraHtml = '', extraCss = '', forms } = {}) {
+  const { code } = getTgForm('transmittal', forms);
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>${esc(vm.number)} · TG03</title>
+<title>${esc(vm.number)}${code ? ` · ${esc(code)}` : ''}</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
 <style>${CSS}${EXTRA_CSS}${tgFormCss('transmittal', { number: vm.number, printed: printedOf(vm) })}${extraCss}</style>
 </head>
 <body>
-${buildTransmittalSheetsHtml(vm)}${extraHtml}
+${buildTransmittalSheetsHtml(vm, { forms })}${extraHtml}
 </body>
 </html>`;
 }

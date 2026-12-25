@@ -7,7 +7,7 @@ import { render, screen } from "@testing-library/react";
  */
 
 let matrix;
-vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1", isSuperAdmin: true } }) }));
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1", accessRights: { super_admin: "full" } } }) }));
 vi.mock("@/components/costing/useCostingMatrix", () => ({ useCostingMatrix: () => ({ data: matrix }) }));
 vi.mock("@/components/ProtectedRoute", () => ({ default: ({ children }) => children }));
 vi.mock("@tanstack/react-query", () => ({

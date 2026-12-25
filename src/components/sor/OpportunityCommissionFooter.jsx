@@ -7,6 +7,9 @@ import { formatPHP } from "../../constants/sor";
 import Spinner from "../ui/Spinner";
 import { Button } from "../ui/button";
 import { CAPTION_BASE } from "@/lib/captionStyle";
+import SorPositionHolders from "./commission/SorPositionHolders";
+import ReleaseConditions from "./commission/ReleaseConditions";
+import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, formatPercent } from "./commission/commissionView";
 
 function useSafeNavigate() {
   try {
@@ -28,14 +31,6 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
   const { user } = useAuth();
   const navigate = useSafeNavigate();
 
-  const isSuperAdmin = !!(user?.is_super_admin || user?.isSuperAdmin);
-  const isHead = !!(user?.is_head || user?.isHead);
-  const isAccounting =
-    isSuperAdmin ||
-    user?.department?.toLowerCase().includes("accounting") ||
-    user?.department?.toLowerCase().includes("finance");
-  const canViewAllFinancials = isSuperAdmin || isAccounting;
-
   const { data: breakdown, isLoading, error } = useQuery({
     queryKey: ["commissionBreakdown", opportunity?.id],
     queryFn: () => commissionService.getCommissionBreakdownForOpportunity(opportunity.id),
@@ -50,7 +45,10 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
   };
 
   const salesRoleShares = breakdown?.salesRoleShares || [];
-  const salesDeptShare = breakdown?.departmentShares?.find((d) => d.name === "Sales")?.amount || 0;
+  const salesDept = breakdown?.departmentShares?.find((d) => d.isSales);
+  // The database decides the view (ADR 0065): in the normal view the amounts are not in the data at all.
+  const fullView = breakdown?.fullView === true;
+  const poolPercent = breakdown?.rates?.poolPercent;
 
   return (
     <div className="space-y-3.5 rounded-2xl border border-border bg-card p-4 sm:p-5 shadow-xs">
@@ -77,7 +75,7 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
           onClick={handleOpenDashboard}
           className="self-end shrink-0 sm:self-center"
         >
-          <span>View in Commission Dashboard</span>
+          <span>View in Commission</span>
           <ArrowRight size={13} className="text-muted-foreground" />
         </Button>
       </div>
@@ -100,30 +98,34 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
               Commissionable Revenue
             </span>
             <p className="text-sm font-extrabold tabular-nums text-foreground">
-              {formatPHP(breakdown?.commissionableRevenue)}
+              {fullView ? formatPHP(breakdown.commissionableRevenue) : MASK}
             </p>
           </div>
 
           {/* Col 2: Commission Pool (1%) */}
           <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
             <span className={`${CAPTION_BASE} tracking-wider text-muted-foreground block mb-0.5`}>
-              Commission Pool (1%)
+              Commission Pool{poolPercent != null ? ` (${formatPercent(poolPercent)})` : ""}
             </span>
             <p className="text-sm font-extrabold tabular-nums text-foreground">
-              {canViewAllFinancials ? formatPHP(breakdown?.commissionPool) : "••••••"}
+              {fullView ? formatPHP(breakdown.commissionPool) : MASK}
             </p>
           </div>
 
           {/* Col 3: Sales Dept (50%) */}
           <div className="rounded-xl border border-border/60 bg-muted/20 p-3">
             <span className={`${CAPTION_BASE} tracking-wider text-muted-foreground block mb-0.5`}>
-              Sales Dept (50%)
+              Sales Dept{salesDept ? ` (${formatPercent(salesDept.allocationPercent)})` : ""}
             </span>
             <p className="text-sm font-extrabold tabular-nums text-foreground">
-              {canViewAllFinancials || isHead ? formatPHP(salesDeptShare) : "50.00% Pool"}
+              {fullView ? formatPHP(salesDept?.amount || 0) : salesDept ? `${formatPercent(salesDept.allocationPercent)} of the pool` : MASK}
             </p>
           </div>
         </div>
+      )}
+
+      {!isLoading && !error && !fullView && (
+        <p className="text-xs text-muted-foreground" title={FULL_VIEW_WHO}>{OWN_AMOUNTS_ONLY}</p>
       )}
 
       {/* Participant Allocation Breakdown (Deal Owner, Support Cast, Sales Director) */}
@@ -142,8 +144,6 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
               {salesRoleShares.map((share, idx) => {
                 const isCurrentUser = share.employee?.id === user?.id;
-                const canSeeParticipantAmount = canViewAllFinancials || isHead || isCurrentUser;
-
                 const isDealOwner = share.role === "deal_owner";
                 const isDirector = share.role === "sales_director";
                 const roleTitle = isDealOwner
@@ -152,11 +152,8 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
                   ? "Sales Director"
                   : "Supporting Sales";
 
-                const displayAmount = canSeeParticipantAmount
-                  ? formatPHP(share.amount)
-                  : share.percent != null
-                  ? `${share.percent}% Share`
-                  : "••••••";
+                const displayAmount =
+                  share.amount != null ? formatPHP(share.amount) : share.percent != null ? `${formatPercent(share.percent)} Share` : MASK;
 
                 return (
                   <div
@@ -185,7 +182,7 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
                           )}
                         </p>
                         <p className="text-[10px] text-muted-foreground">
-                          {roleTitle} {share.percent != null ? `(${share.percent}%)` : ""}
+                          {roleTitle} {share.percent != null ? `(${formatPercent(share.percent)})` : ""}
                         </p>
                       </div>
                     </div>
@@ -201,6 +198,10 @@ export default function OpportunityCommissionFooter({ opportunity, onClose }) {
           )}
         </div>
       )}
+
+      {!isLoading && !error && breakdown && <SorPositionHolders opportunityId={opportunity.id} breakdown={breakdown} />}
+
+      <ReleaseConditions opportunityId={opportunity.id} />
     </div>
   );
 }

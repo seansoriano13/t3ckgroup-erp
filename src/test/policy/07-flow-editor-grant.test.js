@@ -14,7 +14,7 @@ import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { createClient } from "@supabase/supabase-js"
 import { API_URL, ANON_KEY, serviceClient } from "./support/stack.js"
 import { FIXTURE_DOMAIN, CAST_PASSWORD } from "./support/cast.js"
-import { tryInsert, tryUpdate, RLS_VIOLATION } from "./support/access.js"
+import { tryInsert, tryUpdate, trySetAccess, RLS_VIOLATION } from "./support/access.js"
 
 const HR_EMAIL = `flow-editor-hr@${FIXTURE_DOMAIN}`
 const SUPER_ADMIN_EMAIL = `flow-editor-super-admin@${FIXTURE_DOMAIN}`
@@ -76,6 +76,18 @@ function newRow(suffix, extra = {}) {
     }
 }
 
+/** A new employee in the starting group of `right`, made by a Super Admin the way the form does. */
+async function createWith(suffix, right) {
+    const { data: group } = await serviceClient().from("access_groups").select("id").eq("key", right).single()
+    const { data, error } = await clients.superAdmin.rpc("access_create_employee", {
+        p_employee: newRow(suffix),
+        p_groups: [group.id],
+    })
+    if (error) throw new Error(`Creating ${suffix}: ${error.message}`)
+    createdIds.push(data)
+    return data
+}
+
 async function flowFlag(id) {
     const { data, error } = await serviceClient().from("employees").select("can_edit_sales_flows").eq("id", id).single()
     if (error) throw new Error(`Reading flag for ${id}: ${error.message}`)
@@ -116,12 +128,11 @@ describe("can_edit_sales_flows write path, existing employee", () => {
     })
 
     it("lets a Super Admin grant and then remove the Flow editor flag", async () => {
-        const grant = await tryUpdate(clients.superAdmin, "employees", ids.ordinary, { can_edit_sales_flows: true })
+        const grant = await trySetAccess(clients.superAdmin, ids.ordinary, "flow_editor", true)
         expect(grant.ok, grant.message).toBe(true)
-        expect(grant.affected).toBe(1)
         expect(await flowFlag(ids.ordinary)).toBe(true)
 
-        const revoke = await tryUpdate(clients.superAdmin, "employees", ids.ordinary, { can_edit_sales_flows: false })
+        const revoke = await trySetAccess(clients.superAdmin, ids.ordinary, "flow_editor", false)
         expect(revoke.ok, revoke.message).toBe(true)
         expect(await flowFlag(ids.ordinary)).toBe(false)
     })
@@ -142,10 +153,8 @@ describe("can_edit_sales_flows write path, new employee", () => {
     })
 
     it("lets a Super Admin create an employee with the Flow editor flag", async () => {
-        const result = await tryInsert(clients.superAdmin, "employees", newRow("sa-grant", { can_edit_sales_flows: true }))
-        expect(result.ok, result.message).toBe(true)
-        createdIds.push(result.id)
-        expect(await flowFlag(result.id)).toBe(true)
+        const id = await createWith("sa-grant", "flow_editor")
+        expect(await flowFlag(id)).toBe(true)
     })
 })
 
@@ -169,12 +178,9 @@ describe("privileged flags on insert, new employee", () => {
     })
 
     it("lets a Super Admin create a Super Admin and an employee with leave management", async () => {
-        const superRow = await tryInsert(clients.superAdmin, "employees", newRow("sa-super", { is_super_admin: true }))
-        expect(superRow.ok, superRow.message).toBe(true)
-        createdIds.push(superRow.id)
-
-        const leaveRow = await tryInsert(clients.superAdmin, "employees", newRow("sa-leaves", { can_manage_leaves: true }))
-        expect(leaveRow.ok, leaveRow.message).toBe(true)
-        createdIds.push(leaveRow.id)
+        const holds = async (id, right) =>
+            (await serviceClient().rpc("_employee_has_access", { p_employee: id, p_right: right })).data
+        expect(await holds(await createWith("sa-super", "super_admin"), "super_admin")).toBe(true)
+        expect(await holds(await createWith("sa-leaves", "leave_management"), "leave_management")).toBe(true)
     })
 })

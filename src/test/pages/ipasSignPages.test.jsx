@@ -108,7 +108,7 @@ describe("IPAS signing with the evidence in view", () => {
 
   const signIn = (person, opts = {}) => {
     mockUser.current = person;
-    stubIpasRpcs({ actorId: person.id, purchasing: Boolean(person.has_purchasing_flow), ...opts });
+    stubIpasRpcs({ actorId: person.id, purchasing: person.accessRights?.purchasing === "full", ...opts });
   };
 
   /** Everything ready (files, Landed Cost final, Logistics signed), not yet sent. */
@@ -129,7 +129,7 @@ describe("IPAS signing with the evidence in view", () => {
   beforeEach(() => {
     counter = 80;
     stubWide();
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     approver = makeEmployee({ name: "Boss Lito" });
     other = makeEmployee({ name: "Co Approver" });
     seedIpasOptions((table, row) => db.seed(table, row));

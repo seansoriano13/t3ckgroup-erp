@@ -45,13 +45,13 @@ describe("ipasService: section 7 and Filing", () => {
   let buyer, approver, receiver, noter, checker, bystander, superAdmin, options
 
   beforeEach(() => {
-    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
     approver = makeEmployee({ name: "Boss Lito" })
     receiver = makeEmployee({ name: "Receiver" })
     noter = makeEmployee({ name: "Noter" })
     checker = makeEmployee({ name: "Checker" })
     bystander = makeEmployee({ name: "Bystander" })
-    superAdmin = makeEmployee({ name: "Super Admin", is_super_admin: true })
+    superAdmin = makeEmployee({ name: "Super Admin", accessRights: { super_admin: "full" } })
     options = seedIpasOptions((table, row) => db.seed(table, row))
     for (const [listKey, person] of [
       ["s1_approved", approver],
@@ -70,7 +70,7 @@ describe("ipasService: section 7 and Filing", () => {
 
   /** Calls the service as someone else (the stub's identity is the signed-in actor). */
   const as = (person, opts = {}) =>
-    stubIpasRpcs({ actorId: person.id, purchasing: Boolean(person.has_purchasing_flow), ...opts })
+    stubIpasRpcs({ actorId: person.id, purchasing: person.accessRights?.purchasing === "full", ...opts })
 
   let poSeq = 0
   async function raise({ source = "local", lines } = {}) {

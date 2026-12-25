@@ -30,15 +30,16 @@ describe("OpportunityCommissionFooter", () => {
     vi.clearAllMocks();
   });
 
-  it("renders unmasked figures for super admin and accounting users", async () => {
+  it("shows every figure in the full view", async () => {
     vi.spyOn(AuthContext, "useAuth").mockReturnValue({
-      user: { id: "user-admin", is_super_admin: true, name: "Boss Admin" },
+      user: { id: "user-admin", accessRights: { super_admin: "full" }, name: "Boss Admin" },
     });
 
     commissionService.getCommissionBreakdownForOpportunity.mockResolvedValue({
+      fullView: true,
       commissionPool: 8214.29,
       commissionableRevenue: 821428.57,
-      departmentShares: [{ name: "Sales", allocationPercent: 50, amount: 4107.14 }],
+      departmentShares: [{ name: "Sales", isSales: true, allocationPercent: 50, amount: 4107.14 }],
       salesRoleShares: [
         { role: "deal_owner", percent: 60, employee: { id: "u1", name: "Alice Owner" }, amount: 2464.29 },
         { role: "supporting_salesperson", percent: 30, employee: { id: "u2", name: "Bob Support" }, amount: 1232.14 },
@@ -70,62 +71,42 @@ describe("OpportunityCommissionFooter", () => {
     expect(screen.getByText("₱410.71")).toBeInTheDocument();
   });
 
-  it("masks pool and peer amounts for a regular sales employee while showing their own share", async () => {
+  it("shows a normal employee their own amount and the percentages only", async () => {
     vi.spyOn(AuthContext, "useAuth").mockReturnValue({
-      user: {
-        id: "u1",
-        name: "Alice Owner",
-        is_super_admin: false,
-        is_head: false,
-        department: "Sales",
-      },
+      // Neither a head nor a "finance" department name opens anyone else's figures: the data decides.
+      user: { id: "u1", name: "Alice Owner", is_head: true, department: "Finance" },
     });
 
+    // What the database serves in the normal view: no other amount is in it at all.
     commissionService.getCommissionBreakdownForOpportunity.mockResolvedValue({
-      commissionPool: 8214.29,
-      commissionableRevenue: 821428.57,
-      departmentShares: [{ name: "Sales", allocationPercent: 50, amount: 4107.14 }],
+      fullView: false,
+      rates: { vatPercent: 12, withholdingPercent: 8, poolPercent: 1 },
+      departmentShares: [{ name: "Sales", isSales: true, allocationPercent: 50 }],
       salesRoleShares: [
         { role: "deal_owner", percent: 60, employee: { id: "u1", name: "Alice Owner" }, amount: 2464.29 },
-        { role: "supporting_salesperson", percent: 30, employee: { id: "u2", name: "Bob Support" }, amount: 1232.14 },
-        { role: "sales_director", percent: 10, employee: { id: "u3", name: "Dave Director" }, amount: 410.71 },
+        { role: "supporting_salesperson", percent: 30, employee: { id: "u2", name: "Bob Support" } },
+        { role: "sales_director", percent: 10, employee: { id: "u3", name: "Dave Director" } },
       ],
     });
 
-    render(
-      <OpportunityCommissionFooter
-        opportunity={{ id: "opp-123", opportunity_no: "SOR-001" }}
-      />,
-      { wrapper: createWrapper() }
-    );
+    render(<OpportunityCommissionFooter opportunity={{ id: "opp-123" }} />, { wrapper: createWrapper() });
 
-    await waitFor(() => {
-      expect(screen.getByText("₱821,428.57")).toBeInTheDocument();
-    });
-
-    // Commission Pool total should be masked with bullets
-    expect(screen.queryByText("₱8,214.29")).not.toBeInTheDocument();
-    expect(screen.getByText("••••••")).toBeInTheDocument();
-
-    // Sales Dept pool should show "50.00% Pool"
-    expect(screen.getByText("50.00% Pool")).toBeInTheDocument();
-
-    // Alice sees her own money: ₱2,464.29
-    expect(screen.getByText("₱2,464.29")).toBeInTheDocument();
-
-    // Peers Bob & Dave amounts are masked (showing percentage share instead of raw ₱)
-    expect(screen.queryByText("₱1,232.14")).not.toBeInTheDocument();
-    expect(screen.queryByText("₱410.71")).not.toBeInTheDocument();
+    expect(await screen.findByText("₱2,464.29")).toBeInTheDocument();
+    expect(screen.getByText("You see your own amounts only.")).toBeInTheDocument();
+    // Commissionable Revenue and the Commission Pool are masked; the Sales share is its percentage.
+    expect(screen.getAllByText("••••••")).toHaveLength(2);
+    expect(screen.getByText("50% of the pool")).toBeInTheDocument();
     expect(screen.getByText("30% Share")).toBeInTheDocument();
     expect(screen.getByText("10% Share")).toBeInTheDocument();
   });
 
   it("navigates to commission dashboard on click", async () => {
     vi.spyOn(AuthContext, "useAuth").mockReturnValue({
-      user: { id: "user-admin", is_super_admin: true },
+      user: { id: "user-admin", accessRights: { super_admin: "full" } },
     });
 
     commissionService.getCommissionBreakdownForOpportunity.mockResolvedValue({
+      fullView: true,
       commissionPool: 5000,
       commissionableRevenue: 500000,
       departmentShares: [],
@@ -145,7 +126,7 @@ describe("OpportunityCommissionFooter", () => {
       expect(screen.getByText("₱5,000.00")).toBeInTheDocument();
     });
 
-    const btn = screen.getByRole("button", { name: /View in Commission Dashboard/i });
+    const btn = screen.getByRole("button", { name: /View in Commission/i });
     fireEvent.click(btn);
 
     expect(onClose).toHaveBeenCalled();

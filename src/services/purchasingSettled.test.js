@@ -32,7 +32,7 @@ describe("Purchasing settled", () => {
     stubActionRunRpcs()
     stubPurchasingSettledRpc()
     owner = makeEmployee({ name: "Ben Cruz", department: "SALES" })
-    buyer = makeEmployee({ name: "Rey Santos", department: "OPERATIONS", has_purchasing_flow: true })
+    buyer = makeEmployee({ name: "Rey Santos", department: "OPERATIONS", accessRights: { purchasing: "full" } })
     saleType = makeSaleType({ name: "Flow" })
     const flow = makeSalesFlow({ sale_type_id: saleType.id })
     lead = makeFlowStage({ flow_id: flow.id, name: "Lead", sort_order: 0 })

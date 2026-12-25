@@ -1,3 +1,4 @@
+import { refreshActivityQueries } from "@/hooks/activityQueries";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { taskService } from "../services/taskService";
@@ -7,7 +8,7 @@ import { opportunityService } from "../services/opportunityService";
 import { useAuth } from "../context/AuthContext";
 import toast from "react-hot-toast";
 import { meetingRequestService } from "@/services/meetingRequestService";
-import { canManageGroupTasks } from "../utils/permissions";
+import { canManageGroupTasks, getPermissionContext } from "../utils/permissions";
 import { isGroupTaskEvaluator } from "../utils/groupTaskEvaluator";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useRecordParam } from "../hooks/useRecordParam";
@@ -114,9 +115,7 @@ export default function GlobalDetailManager() {
   // Counts every open, so a mention clicked while its request is already open still refreshes the Chat.
   const [purchaseRequestOpenCount, setPurchaseRequestOpenCount] = useState(0);
 
-  const isSuperAdmin = user?.is_super_admin === true || user?.isSuperAdmin === true;
-  const isHead = user?.is_head === true || user?.isHead === true;
-  const isHr = user?.is_hr === true || user?.isHr === true;
+  const { isSuperAdmin, isHr, isHead } = getPermissionContext(user);
   const canManage = isHead || isSuperAdmin;
 
   useEffect(() => {
@@ -285,6 +284,8 @@ export default function GlobalDetailManager() {
     queryClient.invalidateQueries({ queryKey: ["groupTasks"] });
     queryClient.invalidateQueries({ queryKey: ["globalGroupTask", activeItem?.id] });
     queryClient.invalidateQueries({ queryKey: ["superAdminActivityLog"] });
+    // The Calendar shows Due Dates (#1840), and this window can be open over it.
+    refreshActivityQueries(queryClient);
   };
 
   const deleteGroupTaskMutation = useMutation({

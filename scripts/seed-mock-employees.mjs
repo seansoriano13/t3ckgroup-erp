@@ -8,7 +8,7 @@
  * MOCK_STAGING_PASSWORD in .env.local (the repo is public). They are staging-only test
  * accounts; this script runs only against STAGING_DB_URL or, with --local,
  * LOCAL_DB_URL / the default `supabase start` database.
- * Idempotent: re-running resets each password and flag to what's below.
+ * Idempotent: re-running resets each password and Access Group to what's below.
  *
  *   node scripts/seed-mock-employees.mjs [--local]
  */
@@ -16,6 +16,8 @@ import pg from "pg"
 import path from "path"
 import { fileURLToPath } from "url"
 import { DEFAULT_LOCAL_DB_URL, loadDotEnvLocal, stagingPassword } from "./lib/seedShared.mjs"
+import { MOCK } from "./lib/mockCast.mjs"
+import { setStartingGroups } from "./lib/accessGroups.mjs"
 
 const repoRoot = path.join(path.dirname(fileURLToPath(import.meta.url)), "..")
 
@@ -27,27 +29,7 @@ export const LOCAL_MOCK_DOMAIN = "local"
 // The emails before the rename; such an account is renamed in place, so its work stays with it.
 const OLD_DOMAIN = { staging: "mock.t3ck.test", local: "local" }
 
-export const MOCK = {
-  "super-admin": { name: "Mock Super Admin", department: "SUPER ADMIN", role: "SYSTEM ADMINISTRATOR", is_super_admin: true },
-  "sales-head": { name: "Mock Sales Head", department: "SALES", role: "SALES DIRECTOR", is_head: true, has_sales_flow: true, has_retail_access: true },
-  "sales-subhead": { name: "Mock Sales Sub Head", department: "SALES", sub_department: "NGO", role: "NGO TEAM LEAD", is_head: true, has_sales_flow: true, has_retail_access: true },
-  "sales-exec": { name: "Mock Sales Executive", department: "SALES", sub_department: "NGO", role: "SALES EXECUTIVE", has_sales_flow: true, has_retail_access: true },
-  "sales-exec-2": { name: "Mock Sales Executive Two", department: "SALES", sub_department: "GOV", role: "SALES EXECUTIVE", has_sales_flow: true, has_retail_access: true },
-  "hr": { name: "Mock HR Officer", department: "ADMIN", sub_department: "HR", role: "HR OFFICER", is_hr: true },
-  "leave-manager": { name: "Mock Leave Manager", department: "ADMIN", sub_department: "HR", role: "HR ASSISTANT", can_manage_leaves: true },
-  "admin-head": { name: "Mock Admin Head", department: "ADMIN", sub_department: "ADMIN", role: "ADMIN MANAGER", is_head: true, has_task_flow: true },
-  "finance": { name: "Mock Finance Staff", department: "ADMIN", sub_department: "FINANCE", role: "ACCOUNTING STAFF", has_task_flow: true, has_finance_flow: true },
-  "ops-head": { name: "Mock Operations Head", department: "OPERATIONS", role: "OPERATIONS MANAGER", is_head: true, has_task_flow: true },
-  "purchaser": { name: "Mock Purchaser", department: "OPERATIONS", sub_department: "PURCHASING", role: "PURCHASER", has_purchasing_flow: true, has_task_flow: true },
-  "logistics": { name: "Mock Logistics Staff", department: "OPERATIONS", sub_department: "LOGISTICS", role: "LOGISTICS ASSISTANT", has_task_flow: true },
-  "technical": { name: "Mock Technical Staff", department: "OPERATIONS", sub_department: "TECHNICAL", role: "TECHNICIAN", has_task_flow: true },
-  "flow-editor": { name: "Mock Flow Editor", department: "OPERATIONS", sub_department: "IT", role: "IT STAFF", can_edit_sales_flows: true },
-  "plain": { name: "Mock Plain Employee", department: "OPERATIONS", sub_department: "WAREHOUSE", role: "WAREHOUSE STAFF" },
-  // Purchasing stories (docs/stories/purchasing): a second purchaser who is not on
-  // the request, and an approver for the lists nobody else sits on.
-  "purchaser-2": { name: "Mock Purchaser Two", department: "OPERATIONS", sub_department: "PURCHASING", role: "PURCHASER", has_purchasing_flow: true, has_task_flow: true },
-  "approver": { name: "Mock Approver", department: "ADMIN", sub_department: "ADMIN", role: "GENERAL MANAGER", is_head: true, has_task_flow: true },
-}
+export { MOCK }
 
 // Each mock role signs in as the real person who does that job (dani@staging, dani@local), and the
 // name ends in "(staging)" or "(local)" so a mock screen is never mistaken for the real one.
@@ -71,8 +53,6 @@ export const LOGINS = {
   "approver": "201",
 }
 const mockName = (login, where) => `${/^\d+$/.test(login) ? login : login[0].toUpperCase() + login.slice(1)} (${where})`
-
-const FLAGS = ["is_head", "is_hr", "is_super_admin", "can_manage_leaves", "can_edit_sales_flows", "has_sales_flow", "has_task_flow", "has_purchasing_flow", "has_finance_flow", "has_retail_access"]
 
 // Local stack only: put the cast on the Transmittal staff lists (#251) and give
 // the two Check by members the paper call signs. Staging's lists stay real config.
@@ -144,15 +124,15 @@ async function main() {
           [id, email],
         )
       }
-      const flags = FLAGS.map((f) => spec[f] ?? false)
       await c.query(
-        `insert into public.employees (id, email, name, department, sub_department, role, employment_status, is_deleted, is_issued_password, ${FLAGS.join(", ")})
-         values ($1, $2, $3, $4, $5, $6, 'Regular', false, false, ${FLAGS.map((_, i) => `$${i + 7}`).join(", ")})
+        `insert into public.employees (id, email, name, department, sub_department, role, employment_status, is_deleted, is_issued_password, is_head)
+         values ($1, $2, $3, $4, $5, $6, 'Regular', false, false, $7)
          on conflict (id) do update set email = excluded.email, name = excluded.name, department = excluded.department,
            sub_department = excluded.sub_department, role = excluded.role, is_deleted = false,
-           ${FLAGS.map((f) => `${f} = excluded.${f}`).join(", ")}`,
-        [id, email, name, spec.department, spec.sub_department ?? null, spec.role, ...flags],
+           is_head = excluded.is_head`,
+        [id, email, name, spec.department, spec.sub_department ?? null, spec.role, spec.is_head ?? false],
       )
+      await setStartingGroups(c, id, spec.rights)
       await c.query("commit")
       console.log(`ok  ${email}`)
     }

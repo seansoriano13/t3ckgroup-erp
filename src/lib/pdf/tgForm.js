@@ -61,15 +61,18 @@ const spot = (label, value) =>
  * @param opts.note       a short mark after the date (a state, "Filing copy" goes in `numberHtml`)
  * @param opts.numberHtml extra, already escaped markup beside the number
  * @param opts.continued  true on a sheet that continues the form
+ * @param opts.forms      the code and revision from the Forms list (loadPrintedForms)
+ * @param opts.blankCodes false on a form that may go without a code: an empty code or revision is then left out
  */
-export function tgHeaderHtml(formKey, { number, date = '', note = '', numberHtml = '', continued = false } = {}) {
-  const form = getTgForm(formKey);
+export function tgHeaderHtml(formKey, { number, date = '', note = '', numberHtml = '', continued = false, forms, blankCodes = true } = {}) {
+  const form = getTgForm(formKey, forms);
+  const codes = [['Code', form.code], ['Rev', form.revision]].filter(([, value]) => blankCodes || value);
   const under = [date, note].filter(Boolean).map(esc).join(' · ');
   return `<div class="tgh">
     <span class="tgh-mark">${MARK}</span>
     <span class="tgh-org"><b>T3CKGROUP</b>${esc(form.department)} department</span>
     <span class="tgh-form"><span class="tgh-name">${esc(form.name)}${continued ? ' · continued' : ''}</span>
-      <span class="tgh-codes">${spot('Code', form.code)}${spot('Rev', form.revision)}</span></span>
+      <span class="tgh-codes">${codes.map(([label, value]) => spot(label, value)).join('')}</span></span>
     <span class="tgh-doc"><div class="t">${esc(number)}${numberHtml}</div><div class="s">${under || '&nbsp;'}</div></span>
   </div>`;
 }

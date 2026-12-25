@@ -119,7 +119,7 @@ describe("SorModal — access level", () => {
 
   it("disables Move and shows the restricted banner for a full-access viewer shut out of the current stage", async () => {
     const owner = makeEmployee()
-    authUser = { id: owner.id, isSuperAdmin: true }
+    authUser = { id: owner.id, accessRights: { super_admin: "full" } }
 
     const saleType = makeSaleType({ name: "Flow for restricted move" })
     const stage = makeFlowStage({ name: "Restricted Stage" })

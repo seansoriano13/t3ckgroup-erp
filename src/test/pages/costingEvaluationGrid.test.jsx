@@ -37,7 +37,7 @@ describe("the Evaluation of Specification on the grid", () => {
   const storedMatrix = () => db.rows("costing_matrices").find((m) => m.id === matrix.id);
 
   beforeEach(() => {
-    reviewer = makeEmployee({ name: "Purchasing Reviewer", has_purchasing_flow: true });
+    reviewer = makeEmployee({ name: "Purchasing Reviewer", accessRights: { purchasing: "full" } });
     authUser = { id: reviewer.id };
     deal = makeOpportunity({ registered_by: reviewer.id, deal_owner_id: reviewer.id });
     // The reviewer is the Technical in-charge of this S0 Evaluation (#908): they alone give the verdict.
@@ -166,7 +166,7 @@ describe("the Evaluation of Specification on the grid", () => {
   describe("the approval", () => {
     it("offers the button to someone on the evaluation list, disabled until the Technical verdict is given", async () => {
       // The in-charge never approves their own SOR (#911), so the approver is a different employee on the list.
-      const approver = makeEmployee({ name: "Approving Reviewer", has_purchasing_flow: true });
+      const approver = makeEmployee({ name: "Approving Reviewer", accessRights: { purchasing: "full" } });
       db.seed("costing_signer_lists", { list_key: "evaluation", employee_id: approver.id });
       authUser = { id: approver.id };
       await mount({ actorId: approver.id });
@@ -179,7 +179,7 @@ describe("the Evaluation of Specification on the grid", () => {
     it("approves once the Technical verdict is given, and says who and when", async () => {
       db.internal.rowsOf("costing_matrices")[0].compliance = "complies";
       // The verdict's giver cannot approve it (#908), so the approver is a different employee on the list.
-      const approver = makeEmployee({ name: "Approving Reviewer", has_purchasing_flow: true });
+      const approver = makeEmployee({ name: "Approving Reviewer", accessRights: { purchasing: "full" } });
       db.seed("costing_signer_lists", { list_key: "evaluation", employee_id: approver.id });
       authUser = { id: approver.id };
       const user = await mount({ actorId: approver.id });
@@ -207,7 +207,7 @@ describe("the Evaluation of Specification on the grid", () => {
     });
 
     it("says why the approval went when a specification changes, and offers to approve again", async () => {
-      const approver = makeEmployee({ name: "Approving Reviewer", has_purchasing_flow: true });
+      const approver = makeEmployee({ name: "Approving Reviewer", accessRights: { purchasing: "full" } });
       db.seed("costing_signer_lists", { list_key: "evaluation", employee_id: approver.id });
       db.internal.rowsOf("costing_matrices")[0].compliance = "complies";
       db.seed("costing_signoffs", { matrix_id: matrix.id, role: "evaluation_approved", signed_by: approver.id });

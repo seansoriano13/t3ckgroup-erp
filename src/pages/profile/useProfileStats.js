@@ -4,12 +4,14 @@ import { taskService } from "../../services/taskService.js";
 import { selectHrPending, selectHrVerified, selectManagerPending } from "../../utils/approvalQueue.js";
 import { dashboardTasksKey } from "../approvals/_components/useApprovalQueues";
 import { HIDDEN_TASK_STATUS_FILTER, TASK_STATUS } from "../../constants/status";
+import { getPermissionContext } from "../../utils/permissions";
 
 const count = async (build) => (await build(supabase.from("tasks").select("*", { count: "exact", head: true }))).count || 0;
 
 /** The two numbers on the profile page, by role. Super Admin has none. */
 export function useProfileStats(user) {
-  const isHrUser = !user?.isSuperAdmin && !!(user?.isHr || user?.is_hr);
+  const { isSuperAdmin, isHr, isHead } = getPermissionContext(user);
+  const isHrUser = !isSuperAdmin && isHr;
 
   // HR's two numbers use the Approval Center's own queue and the same cached query, so they cannot drift.
   const hrQuery = useQuery({
@@ -27,8 +29,8 @@ export function useProfileStats(user) {
   const otherQuery = useQuery({
     queryKey: ["profileStats", user?.id],
     queryFn: async () => {
-      if (user?.isSuperAdmin) return null;
-      if (user?.isHead || user?.is_head) {
+      if (isSuperAdmin) return null;
+      if (isHead) {
         // The same list and selector as the Task Approvals badge, so the two numbers agree.
         const candidates = await taskService.getApprovalCandidates();
         return {

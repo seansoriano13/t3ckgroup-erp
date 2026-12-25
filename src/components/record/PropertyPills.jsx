@@ -1,5 +1,6 @@
 import PropertyPill from "@/components/ui/PropertyPill";
 import Dropdown from "@/components/ui/Dropdown";
+import { Tooltip } from "@/components/ui/Tooltip";
 import { Button } from "@/components/ui/button";
 import RecordLinks from "@/components/record/RecordLinks";
 import { cn } from "@/lib/utils";
@@ -77,7 +78,7 @@ function PickerPill({ label, value, options, onChange, footer }) {
  * `[{ key, label, value, options?, onChange? }]`. A pill with both `options`
  * (`[{ value, label }]`) and `onChange` is one the viewer may change: it opens
  * a picker; its options may be `disabled` and carry a `hint`, and `footer({ close })` adds a
- * last row. `after` is a node shown beside the pill. An item with `links` (`[{ key?, text, to?, state? }]`) is a
+ * last row. `after` is a node shown beside the pill and `tooltip` is the pill's hover detail. An item with `links` (`[{ key?, text, to?, state? }]`) is a
  * link pill: one linked value each; a link with no `to` is plain text (#1645). The rest are read-only.
  * An item with no value (or no links) is left out.
  */
@@ -88,7 +89,7 @@ export default function PropertyPills({ items, className }) {
     // Wraps at every width: a sideways-scrolling row cut pills mid-word and showed a scrollbar.
     <div className={cn("flex min-w-0 flex-wrap gap-2", className)}>
       {shown.map((item) => {
-        const pill =
+        let pill =
           item.links ? (
             <LinkPill key={item.key ?? item.label} label={item.label} links={item.links} />
           ) : item.options && item.onChange ? (
@@ -96,6 +97,13 @@ export default function PropertyPills({ items, className }) {
           ) : (
             <ReadOnlyPill key={item.key ?? item.label} label={item.label} value={item.value} />
           );
+        if (item.tooltip) {
+          pill = (
+            <Tooltip key={item.key ?? item.label} content={item.tooltip}>
+              <span className="inline-flex min-w-0 max-w-full">{pill}</span>
+            </Tooltip>
+          );
+        }
         if (!item.after) return pill;
         return (
           <span key={item.key ?? item.label} className="inline-flex items-center gap-1">

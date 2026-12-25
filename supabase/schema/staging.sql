@@ -16,7 +16,7 @@
 -- ============================================================
 
 create extension if not exists "btree_gist" with schema "public";
-create extension if not exists "pg_cron" with schema "pg_catalog";
+create extension if not exists "pg_cron" with schema "extensions";
 create extension if not exists "pg_net" with schema "extensions";
 create extension if not exists "pg_stat_statements" with schema "extensions";
 create extension if not exists "pgcrypto" with schema "extensions";
@@ -27,6 +27,198 @@ create extension if not exists "uuid-ossp" with schema "extensions";
 -- Tables
 -- ============================================================
 
+
+create table if not exists public."access_group_members" (
+  "group_id" uuid not null,
+  "employee_id" uuid not null,
+  "added_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."access_group_rights" (
+  "group_id" uuid not null,
+  "right_key" text not null,
+  "level" text not null default 'full'::text
+);
+
+create table if not exists public."access_groups" (
+  "id" uuid not null default gen_random_uuid(),
+  "key" text,
+  "name" text not null,
+  "created_at" timestamp with time zone not null default now(),
+  "description" text
+);
+
+create table if not exists public."access_last_synced" (
+  "employee_id" uuid not null,
+  "full_rights" text[] not null default '{}'::text[]
+);
+
+create table if not exists public."access_log" (
+  "id" uuid not null default gen_random_uuid(),
+  "employee_id" uuid,
+  "group_id" uuid not null,
+  "group_name" text,
+  "action" text not null,
+  "actor_id" uuid,
+  "created_at" timestamp with time zone not null default now(),
+  "detail" text
+);
+
+create table if not exists public."access_rights" (
+  "key" text not null,
+  "label" text not null,
+  "has_view" boolean not null default false
+);
+
+create table if not exists public."access_stamps" (
+  "employee_id" uuid not null,
+  "changed_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."accreditation_bank_details" (
+  "accreditation_id" uuid not null,
+  "details" jsonb not null default '{}'::jsonb
+);
+
+create table if not exists public."accreditation_certificate_counters" (
+  "series" text not null,
+  "year" integer not null,
+  "last_no" integer not null
+);
+
+create table if not exists public."accreditation_document_types" (
+  "id" uuid not null default gen_random_uuid(),
+  "key" text,
+  "label" text not null,
+  "group_no" smallint not null,
+  "asked_of" text[] not null default ARRAY['supplier'::text, 'construction_supplier'::text],
+  "required_for" text[] not null default '{}'::text[],
+  "expires" boolean not null default false,
+  "staff_only" boolean not null default false,
+  "has_result" boolean not null default false,
+  "sort" integer not null default 0,
+  "active" boolean not null default true,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."accreditation_emails" (
+  "id" uuid not null default gen_random_uuid(),
+  "accreditation_id" uuid not null,
+  "kind" text not null,
+  "dedupe_key" text not null,
+  "to_email" text not null,
+  "detail" text,
+  "status" text not null default 'queued'::text,
+  "attempts" integer not null default 0,
+  "next_attempt_at" timestamp with time zone not null default now(),
+  "claimed_at" timestamp with time zone,
+  "sent_at" timestamp with time zone,
+  "sent_to" text,
+  "last_error" text,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."accreditation_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "accreditation_id" uuid not null,
+  "actor_id" uuid,
+  "actor_kind" text not null,
+  "action" text not null,
+  "from_status" text,
+  "to_status" text,
+  "note" text,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."accreditation_group_access" (
+  "group_no" smallint not null,
+  "role" text not null,
+  "can_open" boolean not null default false,
+  "can_review" boolean not null default false
+);
+
+create table if not exists public."accreditation_invite_tokens" (
+  "invite_id" uuid not null,
+  "token" text not null
+);
+
+create table if not exists public."accreditation_invites" (
+  "id" uuid not null default gen_random_uuid(),
+  "company_name" text not null,
+  "email" text not null,
+  "odoo_supplier_id" bigint,
+  "created_by" uuid,
+  "created_at" timestamp with time zone not null default now(),
+  "first_opened_at" timestamp with time zone,
+  "cancelled_at" timestamp with time zone,
+  "cancelled_by" uuid
+);
+
+create table if not exists public."accreditation_paper_files" (
+  "id" uuid not null default gen_random_uuid(),
+  "paper_id" uuid not null,
+  "path" text not null,
+  "file_name" text not null,
+  "mime_type" text not null,
+  "size_bytes" bigint not null,
+  "expiry_date" date,
+  "uploaded_at" timestamp with time zone not null default now(),
+  "replaced_at" timestamp with time zone,
+  "removed_at" timestamp with time zone,
+  "verdict" text,
+  "verdict_note" text,
+  "verdict_by" uuid,
+  "verdict_at" timestamp with time zone
+);
+
+create table if not exists public."accreditation_papers" (
+  "id" uuid not null default gen_random_uuid(),
+  "accreditation_id" uuid not null,
+  "doc_type_id" uuid not null,
+  "label" text not null,
+  "group_no" smallint not null,
+  "required" boolean not null default false,
+  "expires" boolean not null default false,
+  "staff_only" boolean not null default false,
+  "has_result" boolean not null default false,
+  "sort" integer not null default 0,
+  "flagged" boolean not null default false,
+  "result" text,
+  "result_note" text,
+  "result_by" uuid,
+  "result_at" timestamp with time zone
+);
+
+create table if not exists public."accreditation_rate_limits" (
+  "ip_address" text not null,
+  "window_start" timestamp with time zone not null default now(),
+  "request_count" integer not null default 0,
+  "wrong_count" integer not null default 0
+);
+
+create table if not exists public."accreditation_upload_tickets" (
+  "path" text not null,
+  "accreditation_id" uuid not null,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."accreditations" (
+  "id" uuid not null default gen_random_uuid(),
+  "invite_id" uuid not null,
+  "kind" text not null,
+  "status" text not null default 'draft'::text,
+  "details" jsonb not null default '{}'::jsonb,
+  "submitted_at" timestamp with time zone,
+  "created_at" timestamp with time zone not null default now(),
+  "updated_at" timestamp with time zone not null default now(),
+  "certificate_number" text,
+  "approved_on" date,
+  "valid_until" date,
+  "decided_by" uuid,
+  "decided_at" timestamp with time zone,
+  "decision_reason" text,
+  "returned_at" timestamp with time zone
+);
 
 create table if not exists public."activity_general_settings" (
   "id" boolean not null default true,
@@ -223,6 +415,49 @@ create table if not exists public."chat_user_archives" (
   "archived_at" timestamp with time zone default now()
 );
 
+create table if not exists public."commission_change_log" (
+  "id" uuid not null default gen_random_uuid(),
+  "subject" text not null,
+  "opportunity_id" uuid,
+  "position_id" uuid,
+  "label" text not null,
+  "old_value" jsonb not null,
+  "new_value" jsonb not null,
+  "actor_id" uuid,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."commission_computation_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "computation_id" uuid not null,
+  "action" text not null,
+  "changes" jsonb not null default '[]'::jsonb,
+  "actor_id" uuid,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."commission_computations" (
+  "id" uuid not null default gen_random_uuid(),
+  "number" integer not null generated always as identity,
+  "client_name" text not null,
+  "project_title" text,
+  "contract_value" numeric(16,2) not null,
+  "project_type" text not null,
+  "vat_percent" numeric(6,3) not null,
+  "withholding_percent" numeric(6,3) not null,
+  "pool_percent" numeric(6,3) not null,
+  "departments" jsonb not null,
+  "collected_on" date,
+  "released_on" date,
+  "note" text,
+  "created_by" uuid not null,
+  "created_at" timestamp with time zone not null default now(),
+  "updated_by" uuid,
+  "updated_at" timestamp with time zone,
+  "deleted_by" uuid,
+  "deleted_at" timestamp with time zone
+);
+
 create table if not exists public."commission_departments" (
   "id" uuid not null default gen_random_uuid(),
   "key" text not null,
@@ -230,6 +465,15 @@ create table if not exists public."commission_departments" (
   "allocation_percent" numeric(6,3) not null default 0,
   "created_at" timestamp with time zone not null default now(),
   "updated_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."commission_position_holders" (
+  "id" uuid not null default gen_random_uuid(),
+  "opportunity_id" uuid,
+  "position_id" uuid not null,
+  "employee_id" uuid not null,
+  "percent" numeric(6,3),
+  "created_at" timestamp with time zone not null default now()
 );
 
 create table if not exists public."commission_positions" (
@@ -248,6 +492,86 @@ create table if not exists public."commission_rates" (
   "effective_from" date not null,
   "created_at" timestamp with time zone not null default now(),
   "updated_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."commission_release_adjustments" (
+  "line_id" uuid not null,
+  "employee_id" uuid not null,
+  "percent" numeric(6,3) not null,
+  "reason" text not null,
+  "set_by" uuid not null,
+  "set_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."commission_release_conditions" (
+  "id" uuid not null default gen_random_uuid(),
+  "opportunity_id" uuid not null,
+  "condition" text not null,
+  "collected_on" date,
+  "ticked_by" uuid not null,
+  "ticked_at" timestamp with time zone not null default now(),
+  "undone_by" uuid,
+  "undone_at" timestamp with time zone,
+  "undo_reason" text
+);
+
+create table if not exists public."commission_release_confirmations" (
+  "id" uuid not null default gen_random_uuid(),
+  "release_id" uuid not null,
+  "employee_id" uuid not null,
+  "action" text not null,
+  "note" text,
+  "actor_id" uuid,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."commission_release_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "release_id" uuid not null,
+  "opportunity_id" uuid,
+  "action" text not null,
+  "detail" jsonb not null default '{}'::jsonb,
+  "reason" text,
+  "actor_id" uuid,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."commission_release_lines" (
+  "id" uuid not null default gen_random_uuid(),
+  "release_id" uuid not null,
+  "opportunity_id" uuid not null,
+  "status" text not null default 'in_release'::text,
+  "reason" text,
+  "acted_by" uuid,
+  "acted_at" timestamp with time zone,
+  "created_at" timestamp with time zone not null default now(),
+  "approved_by" uuid,
+  "approved_at" timestamp with time zone,
+  "approved_figures" jsonb
+);
+
+create table if not exists public."commission_releases" (
+  "id" uuid not null default gen_random_uuid(),
+  "kind" text not null,
+  "year" integer not null,
+  "coverage_start" date,
+  "coverage_end" date not null,
+  "status" text not null default 'draft'::text,
+  "created_by" uuid not null,
+  "created_at" timestamp with time zone not null default now(),
+  "approved_by" uuid,
+  "approved_at" timestamp with time zone,
+  "released_by" uuid,
+  "released_at" timestamp with time zone,
+  "released_on" date,
+  "reference_no" text,
+  "proof_url" text
+);
+
+create table if not exists public."commission_sor_departments" (
+  "opportunity_id" uuid not null,
+  "department_id" uuid not null,
+  "percent" numeric(6,3) not null
 );
 
 create table if not exists public."commission_splits" (
@@ -357,6 +681,44 @@ create table if not exists public."companies" (
   "sort_order" integer not null,
   "created_at" timestamp with time zone not null default now(),
   "updated_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."company_form_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "form_id" uuid not null,
+  "actor_id" uuid,
+  "action" text not null,
+  "line" text not null,
+  "changes" jsonb not null default '{}'::jsonb,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."company_form_revisions" (
+  "id" uuid not null default gen_random_uuid(),
+  "form_id" uuid not null,
+  "code" text,
+  "revision" text,
+  "file_path" text,
+  "file_name" text,
+  "used_from" timestamp with time zone,
+  "used_until" timestamp with time zone not null default now(),
+  "replaced_by" uuid
+);
+
+create table if not exists public."company_forms" (
+  "id" uuid not null default gen_random_uuid(),
+  "print_key" text,
+  "name" text not null,
+  "code" text,
+  "revision" text,
+  "department" text,
+  "file_path" text,
+  "file_name" text,
+  "revision_since" timestamp with time zone,
+  "created_at" timestamp with time zone not null default now(),
+  "created_by" uuid,
+  "retired_at" timestamp with time zone,
+  "retired_by" uuid
 );
 
 create table if not exists public."costing_bid_decisions" (
@@ -684,31 +1046,20 @@ create table if not exists public."employees" (
   "sub_department" text,
   "role" character varying,
   "is_head" boolean default false,
-  "is_hr" boolean default false,
-  "is_super_admin" boolean default false,
   "is_deleted" boolean default false,
   "avatar_path" text,
   "dashboard_banner_path" text,
   "dashboard_quote" text,
-  "has_sales_flow" boolean default false,
-  "has_task_flow" boolean default true,
   "offset_hours_balance" numeric not null default 0,
   "employment_status" text,
   "sil_hours_balance" numeric default 0,
-  "has_purchasing_flow" boolean not null default false,
-  "can_manage_leaves" boolean not null default false,
   "signature_path" text,
   "last_seen_changelog_version" text,
   "is_role_simulator" boolean not null default false,
   "hidden_nav_keys" text[] not null default '{}'::text[],
   "company_id" uuid,
   "is_issued_password" boolean not null default false,
-  "can_edit_sales_flows" boolean not null default false,
-  "has_retail_access" boolean not null default false,
-  "has_bug_report_access" boolean not null default false,
-  "has_finance_flow" boolean not null default false,
-  "call_sign" text,
-  "has_logistics_flow" boolean not null default false
+  "call_sign" text
 );
 
 create table if not exists public."faq_data" (
@@ -2414,10 +2765,78 @@ create table if not exists public."verification_rate_limits" (
   "last_request" timestamp with time zone not null default now()
 );
 
+create table if not exists public."yearly_record_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "run_id" uuid not null,
+  "year" integer not null,
+  "actor_id" uuid,
+  "action" text not null,
+  "detail" text not null,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."yearly_record_files" (
+  "id" uuid not null default gen_random_uuid(),
+  "run_id" uuid not null,
+  "module" text not null,
+  "name" text not null,
+  "position" integer not null,
+  "status" text not null default 'pending'::text,
+  "path" text,
+  "row_counts" jsonb,
+  "bytes" bigint,
+  "done_at" timestamp with time zone,
+  "removed_at" timestamp with time zone
+);
+
+create table if not exists public."yearly_record_pdf_forms" (
+  "run_id" uuid not null,
+  "form" text not null,
+  "name" text not null,
+  "expected" integer not null,
+  "made" integer not null,
+  "failed" text[] not null default '{}'::text[],
+  "position" integer not null
+);
+
+create table if not exists public."yearly_record_runs" (
+  "id" uuid not null default gen_random_uuid(),
+  "year" integer not null,
+  "status" text not null default 'running'::text,
+  "started_by" uuid,
+  "started_at" timestamp with time zone not null default now(),
+  "heartbeat_at" timestamp with time zone not null default now(),
+  "finished_at" timestamp with time zone,
+  "failed_file" text,
+  "error" text,
+  "stage" text not null default 'excel'::text,
+  "pdf_job" uuid
+);
+
 -- ============================================================
 -- Constraints (primary key, unique, foreign key, check)
 -- ============================================================
 
+alter table access_group_members add constraint "access_group_members_pkey" PRIMARY KEY (group_id, employee_id);
+alter table access_group_rights add constraint "access_group_rights_pkey" PRIMARY KEY (group_id, right_key);
+alter table access_groups add constraint "access_groups_pkey" PRIMARY KEY (id);
+alter table access_last_synced add constraint "access_last_synced_pkey" PRIMARY KEY (employee_id);
+alter table access_log add constraint "access_log_pkey" PRIMARY KEY (id);
+alter table access_rights add constraint "access_rights_pkey" PRIMARY KEY (key);
+alter table access_stamps add constraint "access_stamps_pkey" PRIMARY KEY (employee_id);
+alter table accreditation_bank_details add constraint "accreditation_bank_details_pkey" PRIMARY KEY (accreditation_id);
+alter table accreditation_certificate_counters add constraint "accreditation_certificate_counters_pkey" PRIMARY KEY (series, year);
+alter table accreditation_document_types add constraint "accreditation_document_types_pkey" PRIMARY KEY (id);
+alter table accreditation_emails add constraint "accreditation_emails_pkey" PRIMARY KEY (id);
+alter table accreditation_events add constraint "accreditation_events_pkey" PRIMARY KEY (id);
+alter table accreditation_group_access add constraint "accreditation_group_access_pkey" PRIMARY KEY (group_no, role);
+alter table accreditation_invite_tokens add constraint "accreditation_invite_tokens_pkey" PRIMARY KEY (invite_id);
+alter table accreditation_invites add constraint "accreditation_invites_pkey" PRIMARY KEY (id);
+alter table accreditation_paper_files add constraint "accreditation_paper_files_pkey" PRIMARY KEY (id);
+alter table accreditation_papers add constraint "accreditation_papers_pkey" PRIMARY KEY (id);
+alter table accreditation_rate_limits add constraint "accreditation_rate_limits_pkey" PRIMARY KEY (ip_address);
+alter table accreditation_upload_tickets add constraint "accreditation_upload_tickets_pkey" PRIMARY KEY (path);
+alter table accreditations add constraint "accreditations_pkey" PRIMARY KEY (id);
 alter table activity_general_settings add constraint "activity_general_settings_pkey" PRIMARY KEY (id);
 alter table activity_series add constraint "activity_series_pkey" PRIMARY KEY (id);
 alter table activity_status_words add constraint "activity_status_words_pkey" PRIMARY KEY (id);
@@ -2435,9 +2854,20 @@ alter table calendar_venues add constraint "calendar_venues_pkey" PRIMARY KEY (i
 alter table categories add constraint "categories_pkey" PRIMARY KEY (id);
 alter table chat_read_receipts add constraint "chat_read_receipts_pkey" PRIMARY KEY (user_id, entity_type, entity_id);
 alter table chat_user_archives add constraint "chat_user_archives_pkey" PRIMARY KEY (user_id, entity_type, entity_id);
+alter table commission_change_log add constraint "commission_change_log_pkey" PRIMARY KEY (id);
+alter table commission_computation_events add constraint "commission_computation_events_pkey" PRIMARY KEY (id);
+alter table commission_computations add constraint "commission_computations_pkey" PRIMARY KEY (id);
 alter table commission_departments add constraint "commission_departments_pkey" PRIMARY KEY (id);
+alter table commission_position_holders add constraint "commission_position_holders_pkey" PRIMARY KEY (id);
 alter table commission_positions add constraint "commission_positions_pkey" PRIMARY KEY (id);
 alter table commission_rates add constraint "commission_rates_pkey" PRIMARY KEY (id);
+alter table commission_release_adjustments add constraint "commission_release_adjustments_pkey" PRIMARY KEY (line_id, employee_id);
+alter table commission_release_conditions add constraint "commission_release_conditions_pkey" PRIMARY KEY (id);
+alter table commission_release_confirmations add constraint "commission_release_confirmations_pkey" PRIMARY KEY (id);
+alter table commission_release_events add constraint "commission_release_events_pkey" PRIMARY KEY (id);
+alter table commission_release_lines add constraint "commission_release_lines_pkey" PRIMARY KEY (id);
+alter table commission_releases add constraint "commission_releases_pkey" PRIMARY KEY (id);
+alter table commission_sor_departments add constraint "commission_sor_departments_pkey" PRIMARY KEY (opportunity_id, department_id);
 alter table commission_splits add constraint "commission_splits_pkey" PRIMARY KEY (id);
 alter table committee_roles add constraint "committee_roles_pkey" PRIMARY KEY (id);
 alter table committee_task_activity add constraint "committee_task_activity_pkey" PRIMARY KEY (id);
@@ -2447,6 +2877,9 @@ alter table committee_task_references add constraint "committee_task_references_
 alter table committee_task_tags add constraint "committee_task_tags_pkey" PRIMARY KEY (committee_task_id, tag_id);
 alter table committee_tasks add constraint "committee_tasks_pkey" PRIMARY KEY (id);
 alter table companies add constraint "companies_pkey" PRIMARY KEY (id);
+alter table company_form_events add constraint "company_form_events_pkey" PRIMARY KEY (id);
+alter table company_form_revisions add constraint "company_form_revisions_pkey" PRIMARY KEY (id);
+alter table company_forms add constraint "company_forms_pkey" PRIMARY KEY (id);
 alter table costing_bid_decisions add constraint "costing_bid_decisions_pkey" PRIMARY KEY (id);
 alter table costing_column_bands add constraint "costing_column_bands_pkey" PRIMARY KEY (table_name, column_name);
 alter table costing_column_tiers add constraint "costing_column_tiers_pkey" PRIMARY KEY (table_name, column_name);
@@ -2596,9 +3029,21 @@ alter table transmittal_stages add constraint "transmittal_stages_pkey" PRIMARY 
 alter table transmittals add constraint "transmittals_pkey" PRIMARY KEY (id);
 alter table undertime_requests add constraint "undertime_requests_pkey" PRIMARY KEY (id);
 alter table verification_rate_limits add constraint "verification_rate_limits_pkey" PRIMARY KEY (ip_address);
+alter table yearly_record_events add constraint "yearly_record_events_pkey" PRIMARY KEY (id);
+alter table yearly_record_files add constraint "yearly_record_files_pkey" PRIMARY KEY (id);
+alter table yearly_record_pdf_forms add constraint "yearly_record_pdf_forms_pkey" PRIMARY KEY (run_id, form);
+alter table yearly_record_runs add constraint "yearly_record_runs_pkey" PRIMARY KEY (id);
+alter table access_groups add constraint "access_groups_key_key" UNIQUE (key);
+alter table accreditation_document_types add constraint "accreditation_document_types_key_key" UNIQUE (key);
+alter table accreditation_emails add constraint "accreditation_emails_dedupe_key_key" UNIQUE (dedupe_key);
+alter table accreditation_invite_tokens add constraint "accreditation_invite_tokens_token_key" UNIQUE (token);
+alter table accreditation_paper_files add constraint "accreditation_paper_files_path_key" UNIQUE (path);
+alter table accreditation_papers add constraint "accreditation_papers_one_per_type" UNIQUE (accreditation_id, doc_type_id);
+alter table accreditations add constraint "accreditations_invite_id_key" UNIQUE (invite_id);
 alter table approval_steps add constraint "approval_steps_type_key_position_key" UNIQUE (type_key, "position");
 alter table approvals add constraint "approvals_type_key_record_id_round_key" UNIQUE (type_key, record_id, round);
 alter table categories add constraint "categories_category_id_key" UNIQUE (category_id);
+alter table commission_computations add constraint "commission_computations_number_key" UNIQUE (number);
 alter table commission_departments add constraint "commission_departments_key_key" UNIQUE (key);
 alter table commission_departments add constraint "commission_departments_name_key" UNIQUE (name);
 alter table commission_positions add constraint "commission_positions_unique_name_per_department" UNIQUE (department_id, name);
@@ -2606,6 +3051,7 @@ alter table commission_rates add constraint "commission_rates_unique_type_date" 
 alter table commission_splits add constraint "commission_splits_unique_role" UNIQUE (project_type, share_role);
 alter table committee_roles add constraint "committee_roles_role_name_key" UNIQUE (role_name);
 alter table committee_task_references add constraint "committee_task_references_task_kind_record_key" UNIQUE (committee_task_id, kind, record_id);
+alter table company_forms add constraint "company_forms_print_key_key" UNIQUE (print_key);
 alter table costing_matrices add constraint "costing_matrices_opportunity_key" UNIQUE (opportunity_id);
 alter table costing_signer_lists add constraint "costing_signer_lists_unique" UNIQUE (list_key, employee_id);
 alter table currency_rates add constraint "currency_rates_currency_day_key" UNIQUE (currency, rate_date);
@@ -2658,6 +3104,26 @@ alter table transmittal_sors add constraint "transmittal_sors_key" UNIQUE (trans
 alter table transmittal_stages add constraint "transmittal_stages_key" UNIQUE (transmittal_id, stage);
 alter table transmittals add constraint "transmittals_number_key" UNIQUE (number);
 alter table undertime_requests add constraint "undertime_requests_verification_token_key" UNIQUE (verification_token);
+alter table yearly_record_files add constraint "yearly_record_files_run_id_module_key" UNIQUE (run_id, module);
+alter table access_group_rights add constraint "access_group_rights_level_check" CHECK ((level = ANY (ARRAY['view'::text, 'full'::text])));
+alter table access_log add constraint "access_log_action_check" CHECK (((action = ANY (ARRAY['added'::text, 'removed'::text, 'group_made'::text, 'group_renamed'::text, 'group_described'::text, 'group_rights_changed'::text, 'group_removed'::text])) AND ((employee_id IS NOT NULL) OR (action ~~ 'group\_%'::text))));
+alter table accreditation_document_types add constraint "accreditation_document_types_group_no_check" CHECK (((group_no >= 1) AND (group_no <= 3)));
+alter table accreditation_document_types add constraint "accreditation_document_types_label_check" CHECK (((btrim(label) <> ''::text) AND (char_length(label) <= 200)));
+alter table accreditation_document_types add constraint "accreditation_document_types_required_chk" CHECK ((required_for <@ asked_of));
+alter table accreditation_document_types add constraint "accreditation_document_types_staff_chk" CHECK (((NOT staff_only) OR (required_for = '{}'::text[])));
+alter table accreditation_emails add constraint "accreditation_emails_kind_check" CHECK ((kind = ANY (ARRAY['invite'::text, 'submitted'::text, 'returned'::text, 'approved'::text, 'rejected'::text, 'expiry_reminder'::text, 'certificate_reminder'::text, 'expired'::text])));
+alter table accreditation_emails add constraint "accreditation_emails_status_check" CHECK ((status = ANY (ARRAY['queued'::text, 'sending'::text, 'sent'::text, 'failed'::text, 'cancelled'::text, 'skipped'::text])));
+alter table accreditation_events add constraint "accreditation_events_actor_kind_check" CHECK ((actor_kind = ANY (ARRAY['supplier'::text, 'staff'::text, 'system'::text])));
+alter table accreditation_group_access add constraint "accreditation_group_access_group_no_check" CHECK (((group_no >= 1) AND (group_no <= 3)));
+alter table accreditation_group_access add constraint "accreditation_group_access_review_chk" CHECK ((can_open OR (NOT can_review)));
+alter table accreditation_group_access add constraint "accreditation_group_access_role_check" CHECK ((role = ANY (ARRAY['purchasing'::text, 'finance'::text])));
+alter table accreditation_invites add constraint "accreditation_invites_company_name_check" CHECK (((btrim(company_name) <> ''::text) AND (char_length(company_name) <= 200)));
+alter table accreditation_invites add constraint "accreditation_invites_email_check" CHECK (((btrim(email) <> ''::text) AND (char_length(email) <= 200)));
+alter table accreditation_paper_files add constraint "accreditation_paper_files_verdict_check" CHECK ((verdict = ANY (ARRAY['ok'::text, 'needs_fix'::text])));
+alter table accreditation_papers add constraint "accreditation_papers_group_no_check" CHECK (((group_no >= 1) AND (group_no <= 3)));
+alter table accreditation_papers add constraint "accreditation_papers_result_check" CHECK ((result = ANY (ARRAY['pass'::text, 'flag'::text, 'not_done'::text])));
+alter table accreditations add constraint "accreditations_kind_check" CHECK ((kind = ANY (ARRAY['supplier'::text, 'construction_supplier'::text, 'dealer'::text])));
+alter table accreditations add constraint "accreditations_status_check" CHECK ((status = ANY (ARRAY['draft'::text, 'submitted'::text, 'under_review'::text, 'returned'::text, 'for_approval'::text, 'approved'::text, 'rejected'::text, 'expired'::text])));
 alter table activity_general_settings add constraint "activity_general_default_chk" CHECK (((default_start < default_end) AND (default_start >= earliest_start) AND (default_end <= latest_end)));
 alter table activity_general_settings add constraint "activity_general_one_meeting_type_chk" CHECK ((meeting_onsite OR meeting_online OR meeting_hybrid));
 alter table activity_general_settings add constraint "activity_general_settings_id_check" CHECK (id);
@@ -2688,13 +3154,37 @@ alter table approvals add constraint "approvals_state_check" CHECK ((state = ANY
 alter table bug_report_notes add constraint "bug_report_notes_kind_check" CHECK ((kind = ANY (ARRAY['note'::text, 'resolved'::text, 'reopened'::text])));
 alter table bug_reports add constraint "bug_reports_description_not_blank" CHECK ((length(bug_report_trim(description)) > 0));
 alter table chat_read_receipts add constraint "chat_read_receipts_entity_type_check" CHECK ((entity_type = ANY (ARRAY['TASK'::text, 'SALES'::text, 'COMMITTEE_TASK'::text, 'GROUP_TASK'::text])));
+alter table commission_change_log add constraint "commission_change_log_subject_check" CHECK ((subject = ANY (ARRAY['position_holders'::text, 'sor_departments'::text])));
+alter table commission_computation_events add constraint "commission_computation_events_action_check" CHECK ((action = ANY (ARRAY['created'::text, 'changed'::text, 'deleted'::text])));
+alter table commission_computations add constraint "commission_computations_contract_value_check" CHECK ((contract_value > (0)::numeric));
+alter table commission_computations add constraint "commission_computations_departments_check" CHECK ((jsonb_typeof(departments) = 'array'::text));
+alter table commission_computations add constraint "commission_computations_pool_percent_check" CHECK (((pool_percent >= (0)::numeric) AND (pool_percent <= (100)::numeric)));
+alter table commission_computations add constraint "commission_computations_project_type_check" CHECK ((project_type = ANY (ARRAY['SSP'::text, 'CP'::text, 'STRATEGIC'::text])));
+alter table commission_computations add constraint "commission_computations_vat_percent_check" CHECK (((vat_percent >= (0)::numeric) AND (vat_percent <= (100)::numeric)));
+alter table commission_computations add constraint "commission_computations_withholding_percent_check" CHECK (((withholding_percent >= (0)::numeric) AND (withholding_percent <= (100)::numeric)));
 alter table commission_departments add constraint "commission_departments_allocation_percent_range" CHECK (((allocation_percent >= (0)::numeric) AND (allocation_percent <= (100)::numeric)));
+alter table commission_position_holders add constraint "commission_position_holders_percent_check" CHECK (((percent >= (0)::numeric) AND (percent <= (100)::numeric)));
 alter table commission_positions add constraint "commission_positions_allocation_percent_range" CHECK (((allocation_percent >= (0)::numeric) AND (allocation_percent <= (100)::numeric)));
 alter table commission_rates add constraint "commission_rates_rate_type_chk" CHECK ((rate_type = ANY (ARRAY['VAT'::text, 'WITHHOLDING'::text, 'POOL'::text, 'RETENTION'::text])));
+alter table commission_release_adjustments add constraint "commission_release_adjustments_percent_check" CHECK (((percent >= (0)::numeric) AND (percent <= (100)::numeric)));
+alter table commission_release_conditions add constraint "commission_release_conditions_check" CHECK (((condition = 'full_collection'::text) = (collected_on IS NOT NULL)));
+alter table commission_release_conditions add constraint "commission_release_conditions_check1" CHECK ((((undone_at IS NULL) = (undone_by IS NULL)) AND ((undone_at IS NULL) = (undo_reason IS NULL))));
+alter table commission_release_conditions add constraint "commission_release_conditions_condition_check" CHECK ((condition = ANY (ARRAY['full_collection'::text, 'finance_validation'::text, 'project_completion'::text, 'hr_clearance'::text])));
+alter table commission_release_confirmations add constraint "commission_release_confirmations_action_check" CHECK ((action = ANY (ARRAY['received'::text, 'not_received'::text, 'answered'::text])));
+alter table commission_release_events add constraint "commission_release_events_action_check" CHECK ((action = ANY (ARRAY['created'::text, 'joined'::text, 'left'::text, 'adjustment_set'::text, 'adjustment_removed'::text, 'held_back'::text, 'paid_outside'::text, 'approved'::text, 'approval_cleared'::text, 'release_approved'::text, 'released'::text, 'adjustment_carried'::text])));
+alter table commission_release_lines add constraint "commission_release_lines_copy_check" CHECK ((((approved_at IS NULL) = (approved_figures IS NULL)) AND ((approved_at IS NOT NULL) OR (approved_by IS NULL)) AND ((approved_at IS NULL) OR (status = 'in_release'::text))));
+alter table commission_release_lines add constraint "commission_release_lines_status_check" CHECK ((status = ANY (ARRAY['in_release'::text, 'removed'::text, 'held_back'::text, 'paid_outside'::text])));
+alter table commission_releases add constraint "commission_releases_check" CHECK (((kind <> 'catch_up'::text) OR (year = 2026)));
+alter table commission_releases add constraint "commission_releases_kind_check" CHECK ((kind = ANY (ARRAY['may'::text, 'november'::text, 'catch_up'::text])));
+alter table commission_releases add constraint "commission_releases_released_check" CHECK (((status = 'released'::text) = ((released_at IS NOT NULL) AND (released_on IS NOT NULL) AND (reference_no IS NOT NULL))));
+alter table commission_releases add constraint "commission_releases_status_check" CHECK ((status = ANY (ARRAY['draft'::text, 'approved'::text, 'released'::text])));
+alter table commission_sor_departments add constraint "commission_sor_departments_percent_check" CHECK (((percent >= (0)::numeric) AND (percent <= (100)::numeric)));
 alter table commission_splits add constraint "commission_splits_percent_range" CHECK (((percent >= (0)::numeric) AND (percent <= (100)::numeric)));
 alter table commission_splits add constraint "commission_splits_project_type_chk" CHECK ((project_type = ANY (ARRAY['SSP'::text, 'CP'::text, 'STRATEGIC'::text])));
 alter table commission_splits add constraint "commission_splits_share_role_chk" CHECK ((share_role = ANY (ARRAY['deal_owner'::text, 'supporting_salesperson'::text, 'closing_salesperson'::text, 'sales_director'::text])));
 alter table committee_task_references add constraint "committee_task_references_kind_check" CHECK ((kind = ANY (ARRAY['PURCHASE_REQUEST'::text, 'SOR'::text, 'IPAS'::text, 'CANVASS'::text])));
+alter table company_form_events add constraint "company_form_events_action_check" CHECK ((action = ANY (ARRAY['ADDED'::text, 'EDITED'::text, 'NEW_REVISION'::text, 'RETIRED'::text])));
+alter table company_forms add constraint "company_forms_name_check" CHECK ((btrim(name) <> ''::text));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_cleared_chk" CHECK (((cleared_at IS NULL) = (cleared_reason IS NULL)));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_verdict_chk" CHECK ((verdict = ANY (ARRAY['go'::text, 'no_go'::text, 'revise'::text])));
@@ -2854,8 +3344,8 @@ alter table ipas_payments add constraint "ipas_payments_percent_max_chk" CHECK (
 alter table ipas_payments add constraint "ipas_payments_php_debited_chk" CHECK (((php_debited IS NULL) OR (php_debited > (0)::numeric)));
 alter table ipas_payments add constraint "ipas_payments_proof_url_chk" CHECK (((proof_url IS NULL) OR (proof_url ~* '^https?://'::text)));
 alter table ipas_signer_list_log add constraint "ipas_signer_list_log_action_chk" CHECK ((action = ANY (ARRAY['added'::text, 'removed'::text])));
-alter table ipas_signer_list_log add constraint "ipas_signer_list_log_key_chk" CHECK ((list_key = ANY (ARRAY['s1_approved'::text, 's3_approved'::text, 's6_approved'::text, 's7_received'::text, 's7_noted'::text, 's7_checked'::text, 's7_approved'::text, 'logistics_signed'::text, 'payers'::text, 'request_approvers'::text, 'transmittal_warehouse'::text, 'transmittal_technical'::text, 'transmittal_logistics'::text, 'transmittal_check_by'::text, 'final_acquire'::text, 'evaluation'::text, 'markup'::text])));
-alter table ipas_signer_lists add constraint "ipas_signer_lists_key_chk" CHECK ((list_key = ANY (ARRAY['s1_approved'::text, 's3_approved'::text, 's6_approved'::text, 's7_received'::text, 's7_noted'::text, 's7_checked'::text, 's7_approved'::text, 'logistics_signed'::text, 'payers'::text, 'request_approvers'::text, 'transmittal_warehouse'::text, 'transmittal_technical'::text, 'transmittal_logistics'::text, 'transmittal_check_by'::text])));
+alter table ipas_signer_list_log add constraint "ipas_signer_list_log_key_chk" CHECK ((list_key = ANY (ARRAY['s1_approved'::text, 's3_approved'::text, 's6_approved'::text, 's7_received'::text, 's7_noted'::text, 's7_checked'::text, 's7_approved'::text, 'logistics_signed'::text, 'payers'::text, 'request_approvers'::text, 'transmittal_warehouse'::text, 'transmittal_technical'::text, 'transmittal_logistics'::text, 'transmittal_check_by'::text, 'final_acquire'::text, 'evaluation'::text, 'markup'::text, 'commission_management'::text, 'accreditation_approvers'::text])));
+alter table ipas_signer_lists add constraint "ipas_signer_lists_key_chk" CHECK ((list_key = ANY (ARRAY['s1_approved'::text, 's3_approved'::text, 's6_approved'::text, 's7_received'::text, 's7_noted'::text, 's7_checked'::text, 's7_approved'::text, 'logistics_signed'::text, 'payers'::text, 'request_approvers'::text, 'transmittal_warehouse'::text, 'transmittal_technical'::text, 'transmittal_logistics'::text, 'transmittal_check_by'::text, 'commission_management'::text, 'accreditation_approvers'::text])));
 alter table ipas_signoffs add constraint "ipas_signoffs_cleared_chk" CHECK ((((cleared_at IS NULL) AND (cleared_reason IS NULL) AND (cleared_by IS NULL)) OR ((cleared_at IS NOT NULL) AND (cleared_reason IS NOT NULL) AND (length(btrim(cleared_reason)) > 0))));
 alter table ipas_signoffs add constraint "ipas_signoffs_pair_chk" CHECK (_ipas_signoff_pair_ok((section)::integer, role));
 alter table ipas_signoffs add constraint "ipas_signoffs_role_chk" CHECK ((role = ANY (ARRAY['prepared'::text, 'approved'::text, 'received'::text, 'noted'::text, 'checked'::text])));
@@ -3015,6 +3505,33 @@ alter table undertime_requests add constraint "undertime_requests_date_range_che
 alter table undertime_requests add constraint "undertime_requests_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
 alter table undertime_requests add constraint "undertime_requests_hours_range_check" CHECK (((hours > (0)::numeric) AND (hours <= (24)::numeric))) NOT VALID;
 alter table undertime_requests add constraint "undertime_requests_status_check" CHECK ((status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text, 'CANCELLED'::text])));
+alter table yearly_record_events add constraint "yearly_record_events_action_check" CHECK ((action = ANY (ARRAY['started'::text, 'downloaded'::text, 'finished'::text, 'failed'::text])));
+alter table yearly_record_files add constraint "yearly_record_files_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'working'::text, 'done'::text])));
+alter table yearly_record_pdf_forms add constraint "yearly_record_pdf_forms_adds_up" CHECK (((made >= 0) AND (expected = (made + cardinality(failed)))));
+alter table yearly_record_pdf_forms add constraint "yearly_record_pdf_forms_form" CHECK ((form = ANY (ARRAY['ipas'::text, 's0_evaluations'::text, 'tsr'::text, 'transmittals'::text, 'leave'::text, 'overtime'::text, 'undertime'::text])));
+alter table yearly_record_runs add constraint "yearly_record_runs_stage_check" CHECK ((stage = ANY (ARRAY['excel'::text, 'pdfs'::text])));
+alter table yearly_record_runs add constraint "yearly_record_runs_status_check" CHECK ((status = ANY (ARRAY['running'::text, 'current'::text, 'replaced'::text, 'failed'::text])));
+alter table access_group_members add constraint "access_group_members_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table access_group_members add constraint "access_group_members_group_id_fkey" FOREIGN KEY (group_id) REFERENCES access_groups(id) ON DELETE CASCADE;
+alter table access_group_rights add constraint "access_group_rights_group_id_fkey" FOREIGN KEY (group_id) REFERENCES access_groups(id) ON DELETE CASCADE;
+alter table access_group_rights add constraint "access_group_rights_right_key_fkey" FOREIGN KEY (right_key) REFERENCES access_rights(key);
+alter table access_last_synced add constraint "access_last_synced_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table access_stamps add constraint "access_stamps_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table accreditation_bank_details add constraint "accreditation_bank_details_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
+alter table accreditation_emails add constraint "accreditation_emails_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
+alter table accreditation_events add constraint "accreditation_events_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
+alter table accreditation_events add constraint "accreditation_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table accreditation_invite_tokens add constraint "accreditation_invite_tokens_invite_id_fkey" FOREIGN KEY (invite_id) REFERENCES accreditation_invites(id) ON DELETE CASCADE;
+alter table accreditation_invites add constraint "accreditation_invites_cancelled_by_fkey" FOREIGN KEY (cancelled_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table accreditation_invites add constraint "accreditation_invites_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table accreditation_paper_files add constraint "accreditation_paper_files_paper_id_fkey" FOREIGN KEY (paper_id) REFERENCES accreditation_papers(id) ON DELETE CASCADE;
+alter table accreditation_paper_files add constraint "accreditation_paper_files_verdict_by_fkey" FOREIGN KEY (verdict_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table accreditation_papers add constraint "accreditation_papers_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
+alter table accreditation_papers add constraint "accreditation_papers_doc_type_id_fkey" FOREIGN KEY (doc_type_id) REFERENCES accreditation_document_types(id);
+alter table accreditation_papers add constraint "accreditation_papers_result_by_fkey" FOREIGN KEY (result_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table accreditation_upload_tickets add constraint "accreditation_upload_tickets_accreditation_id_fkey" FOREIGN KEY (accreditation_id) REFERENCES accreditations(id) ON DELETE CASCADE;
+alter table accreditations add constraint "accreditations_decided_by_fkey" FOREIGN KEY (decided_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table accreditations add constraint "accreditations_invite_id_fkey" FOREIGN KEY (invite_id) REFERENCES accreditation_invites(id) ON DELETE CASCADE;
 alter table activity_series add constraint "activity_series_filed_by_fkey" FOREIGN KEY (filed_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table activity_status_words add constraint "activity_status_words_hidden_by_fkey" FOREIGN KEY (hidden_by) REFERENCES employees(id);
@@ -3033,7 +3550,38 @@ alter table bug_reports add constraint "bug_reports_resolved_by_fkey" FOREIGN KE
 alter table categories add constraint "categories_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
 alter table chat_read_receipts add constraint "chat_read_receipts_user_id_fkey" FOREIGN KEY (user_id) REFERENCES employees(id);
 alter table chat_user_archives add constraint "chat_user_archives_user_id_fkey" FOREIGN KEY (user_id) REFERENCES employees(id);
+alter table commission_change_log add constraint "commission_change_log_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table commission_change_log add constraint "commission_change_log_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
+alter table commission_computation_events add constraint "commission_computation_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table commission_computation_events add constraint "commission_computation_events_computation_id_fkey" FOREIGN KEY (computation_id) REFERENCES commission_computations(id) ON DELETE CASCADE;
+alter table commission_computations add constraint "commission_computations_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
+alter table commission_computations add constraint "commission_computations_deleted_by_fkey" FOREIGN KEY (deleted_by) REFERENCES employees(id);
+alter table commission_computations add constraint "commission_computations_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
+alter table commission_position_holders add constraint "commission_position_holders_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table commission_position_holders add constraint "commission_position_holders_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
+alter table commission_position_holders add constraint "commission_position_holders_position_id_fkey" FOREIGN KEY (position_id) REFERENCES commission_positions(id) ON DELETE CASCADE;
 alter table commission_positions add constraint "commission_positions_department_id_fkey" FOREIGN KEY (department_id) REFERENCES commission_departments(id) ON DELETE CASCADE;
+alter table commission_release_adjustments add constraint "commission_release_adjustments_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
+alter table commission_release_adjustments add constraint "commission_release_adjustments_line_id_fkey" FOREIGN KEY (line_id) REFERENCES commission_release_lines(id) ON DELETE CASCADE;
+alter table commission_release_adjustments add constraint "commission_release_adjustments_set_by_fkey" FOREIGN KEY (set_by) REFERENCES employees(id);
+alter table commission_release_conditions add constraint "commission_release_conditions_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
+alter table commission_release_conditions add constraint "commission_release_conditions_ticked_by_fkey" FOREIGN KEY (ticked_by) REFERENCES employees(id);
+alter table commission_release_conditions add constraint "commission_release_conditions_undone_by_fkey" FOREIGN KEY (undone_by) REFERENCES employees(id);
+alter table commission_release_confirmations add constraint "commission_release_confirmations_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table commission_release_confirmations add constraint "commission_release_confirmations_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table commission_release_confirmations add constraint "commission_release_confirmations_release_id_fkey" FOREIGN KEY (release_id) REFERENCES commission_releases(id) ON DELETE CASCADE;
+alter table commission_release_events add constraint "commission_release_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table commission_release_events add constraint "commission_release_events_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
+alter table commission_release_events add constraint "commission_release_events_release_id_fkey" FOREIGN KEY (release_id) REFERENCES commission_releases(id) ON DELETE CASCADE;
+alter table commission_release_lines add constraint "commission_release_lines_acted_by_fkey" FOREIGN KEY (acted_by) REFERENCES employees(id);
+alter table commission_release_lines add constraint "commission_release_lines_approved_by_fkey" FOREIGN KEY (approved_by) REFERENCES employees(id);
+alter table commission_release_lines add constraint "commission_release_lines_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
+alter table commission_release_lines add constraint "commission_release_lines_release_id_fkey" FOREIGN KEY (release_id) REFERENCES commission_releases(id) ON DELETE CASCADE;
+alter table commission_releases add constraint "commission_releases_approved_by_fkey" FOREIGN KEY (approved_by) REFERENCES employees(id);
+alter table commission_releases add constraint "commission_releases_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
+alter table commission_releases add constraint "commission_releases_released_by_fkey" FOREIGN KEY (released_by) REFERENCES employees(id);
+alter table commission_sor_departments add constraint "commission_sor_departments_department_id_fkey" FOREIGN KEY (department_id) REFERENCES commission_departments(id) ON DELETE CASCADE;
+alter table commission_sor_departments add constraint "commission_sor_departments_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
 alter table committee_task_activity add constraint "committee_task_activity_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
 alter table committee_task_activity add constraint "committee_task_activity_task_id_fkey" FOREIGN KEY (task_id) REFERENCES committee_tasks(id);
 alter table committee_task_logs add constraint "committee_task_logs_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id);
@@ -3056,6 +3604,12 @@ alter table committee_tasks add constraint "committee_tasks_opportunity_id_fkey"
 alter table committee_tasks add constraint "committee_tasks_stage_action_id_fkey" FOREIGN KEY (stage_action_id) REFERENCES flow_stage_actions(id) ON DELETE SET NULL;
 alter table committee_tasks add constraint "committee_tasks_stage_visit_id_fkey" FOREIGN KEY (stage_visit_id) REFERENCES sor_stage_visits(id) ON DELETE SET NULL;
 alter table committee_tasks add constraint "committee_tasks_template_id_fkey" FOREIGN KEY (template_id) REFERENCES group_task_templates(id) ON DELETE SET NULL;
+alter table company_form_events add constraint "company_form_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table company_form_events add constraint "company_form_events_form_id_fkey" FOREIGN KEY (form_id) REFERENCES company_forms(id) ON DELETE CASCADE;
+alter table company_form_revisions add constraint "company_form_revisions_form_id_fkey" FOREIGN KEY (form_id) REFERENCES company_forms(id) ON DELETE CASCADE;
+alter table company_form_revisions add constraint "company_form_revisions_replaced_by_fkey" FOREIGN KEY (replaced_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table company_forms add constraint "company_forms_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table company_forms add constraint "company_forms_retired_by_fkey" FOREIGN KEY (retired_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_decided_by_fkey" FOREIGN KEY (decided_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_unlocked_by_fkey" FOREIGN KEY (unlocked_by) REFERENCES employees(id) ON DELETE SET NULL;
@@ -3426,6 +3980,11 @@ alter table undertime_requests add constraint "undertime_requests_employee_id_fk
 alter table undertime_requests add constraint "undertime_requests_head_id_fkey" FOREIGN KEY (head_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table undertime_requests add constraint "undertime_requests_hr_processed_by_fkey" FOREIGN KEY (hr_processed_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table undertime_requests add constraint "undertime_requests_printed_by_fkey" FOREIGN KEY (printed_by) REFERENCES employees(id);
+alter table yearly_record_events add constraint "yearly_record_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table yearly_record_events add constraint "yearly_record_events_run_id_fkey" FOREIGN KEY (run_id) REFERENCES yearly_record_runs(id) ON DELETE CASCADE;
+alter table yearly_record_files add constraint "yearly_record_files_run_id_fkey" FOREIGN KEY (run_id) REFERENCES yearly_record_runs(id) ON DELETE CASCADE;
+alter table yearly_record_pdf_forms add constraint "yearly_record_pdf_forms_run_id_fkey" FOREIGN KEY (run_id) REFERENCES yearly_record_runs(id) ON DELETE CASCADE;
+alter table yearly_record_runs add constraint "yearly_record_runs_started_by_fkey" FOREIGN KEY (started_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table ipas add constraint "ipas_sor_rule_on_ipas" TRIGGER DEFERRABLE INITIALLY DEFERRED;
 alter table ipas_sors add constraint "ipas_sor_rule_on_sors" TRIGGER DEFERRABLE INITIALLY DEFERRED;
 alter table meeting_request_days add constraint "meeting_request_days_meeting_check" TRIGGER DEFERRABLE INITIALLY DEFERRED;
@@ -3437,6 +3996,19 @@ alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGG
 -- Indexes (excluding those backing constraints)
 -- ============================================================
 
+CREATE INDEX access_group_members_employee_idx ON public.access_group_members USING btree (employee_id);
+CREATE UNIQUE INDEX access_groups_name_key ON public.access_groups USING btree (lower(btrim(name)));
+CREATE INDEX access_log_employee_idx ON public.access_log USING btree (employee_id, created_at DESC);
+CREATE UNIQUE INDEX accreditation_document_types_label_key ON public.accreditation_document_types USING btree (lower(btrim(label)));
+CREATE INDEX accreditation_emails_accreditation_idx ON public.accreditation_emails USING btree (accreditation_id);
+CREATE INDEX accreditation_emails_due_idx ON public.accreditation_emails USING btree (next_attempt_at) WHERE (status = ANY (ARRAY['queued'::text, 'sending'::text]));
+CREATE INDEX accreditation_events_accreditation_idx ON public.accreditation_events USING btree (accreditation_id, created_at);
+CREATE INDEX accreditation_invites_odoo_idx ON public.accreditation_invites USING btree (odoo_supplier_id);
+CREATE UNIQUE INDEX accreditation_paper_files_current_key ON public.accreditation_paper_files USING btree (paper_id) WHERE (replaced_at IS NULL);
+CREATE INDEX accreditation_paper_files_paper_idx ON public.accreditation_paper_files USING btree (paper_id);
+CREATE INDEX accreditation_upload_tickets_accreditation_idx ON public.accreditation_upload_tickets USING btree (accreditation_id);
+CREATE UNIQUE INDEX accreditations_certificate_number_key ON public.accreditations USING btree (certificate_number);
+CREATE INDEX accreditations_status_idx ON public.accreditations USING btree (status);
 CREATE UNIQUE INDEX activity_status_words_lower_word ON public.activity_status_words USING btree (lower(word));
 CREATE INDEX activity_templates_owner_idx ON public.activity_templates USING btree (owner_id);
 CREATE INDEX activity_templates_shared_idx ON public.activity_templates USING btree (name) WHERE shared;
@@ -3446,8 +4018,21 @@ CREATE INDEX approvals_waiting ON public.approvals USING btree (type_key, opened
 CREATE INDEX bug_report_notes_report_idx ON public.bug_report_notes USING btree (report_id, created_at);
 CREATE INDEX bug_reports_created_at_idx ON public.bug_reports USING btree (created_at DESC);
 CREATE UNIQUE INDEX calendar_venues_name_lower_key ON public.calendar_venues USING btree (lower(name));
+CREATE INDEX commission_change_log_sor_idx ON public.commission_change_log USING btree (opportunity_id, created_at DESC);
+CREATE INDEX commission_computation_events_idx ON public.commission_computation_events USING btree (computation_id, created_at DESC);
+CREATE UNIQUE INDEX commission_position_holders_company_key ON public.commission_position_holders USING btree (position_id, employee_id) WHERE (opportunity_id IS NULL);
+CREATE INDEX commission_position_holders_employee_idx ON public.commission_position_holders USING btree (employee_id);
+CREATE UNIQUE INDEX commission_position_holders_sor_key ON public.commission_position_holders USING btree (opportunity_id, position_id, employee_id) WHERE (opportunity_id IS NOT NULL);
 CREATE INDEX commission_positions_department_id_idx ON public.commission_positions USING btree (department_id);
 CREATE INDEX commission_rates_rate_type_idx ON public.commission_rates USING btree (rate_type);
+CREATE UNIQUE INDEX commission_release_conditions_current_key ON public.commission_release_conditions USING btree (opportunity_id, condition) WHERE (undone_at IS NULL);
+CREATE INDEX commission_release_conditions_sor_idx ON public.commission_release_conditions USING btree (opportunity_id);
+CREATE INDEX commission_release_confirmations_person_idx ON public.commission_release_confirmations USING btree (release_id, employee_id, created_at);
+CREATE INDEX commission_release_events_release_idx ON public.commission_release_events USING btree (release_id, opportunity_id, created_at);
+CREATE UNIQUE INDEX commission_release_lines_one_release_key ON public.commission_release_lines USING btree (opportunity_id) WHERE (status = ANY (ARRAY['in_release'::text, 'paid_outside'::text]));
+CREATE UNIQUE INDEX commission_release_lines_release_sor_key ON public.commission_release_lines USING btree (release_id, opportunity_id);
+CREATE UNIQUE INDEX commission_releases_kind_year_key ON public.commission_releases USING btree (kind, year);
+CREATE UNIQUE INDEX commission_releases_one_draft_key ON public.commission_releases USING btree ((true)) WHERE (status = 'draft'::text);
 CREATE INDEX commission_splits_project_type_idx ON public.commission_splits USING btree (project_type);
 CREATE INDEX committee_task_activity_task_created_idx ON public.committee_task_activity USING btree (task_id, created_at DESC);
 CREATE INDEX committee_task_logs_created_at_idx ON public.committee_task_logs USING btree (created_at);
@@ -3455,6 +4040,9 @@ CREATE INDEX committee_tasks_opportunity_id_idx ON public.committee_tasks USING 
 CREATE INDEX committee_tasks_stage_visit_id_idx ON public.committee_tasks USING btree (stage_visit_id);
 CREATE INDEX committee_tasks_template_idx ON public.committee_tasks USING btree (template_id);
 CREATE UNIQUE INDEX companies_sort_order_key ON public.companies USING btree (sort_order);
+CREATE INDEX company_form_events_form_idx ON public.company_form_events USING btree (form_id, created_at DESC);
+CREATE INDEX company_form_revisions_form_idx ON public.company_form_revisions USING btree (form_id, used_until DESC);
+CREATE INDEX company_forms_file_path_idx ON public.company_forms USING btree (file_path) WHERE (file_path IS NOT NULL);
 CREATE UNIQUE INDEX costing_bid_decisions_live_key ON public.costing_bid_decisions USING btree (matrix_id) WHERE (cleared_at IS NULL);
 CREATE INDEX costing_bid_decisions_matrix_idx ON public.costing_bid_decisions USING btree (matrix_id, decided_at);
 CREATE INDEX costing_components_line_idx ON public.costing_components USING btree (tender_line_id, "position");
@@ -3691,11 +4279,33 @@ CREATE INDEX transmittals_state_idx ON public.transmittals USING btree (state, c
 CREATE INDEX undertime_requests_attachments_gin ON public.undertime_requests USING gin (attachments jsonb_path_ops);
 CREATE INDEX undertime_requests_employee_id_idx ON public.undertime_requests USING btree (employee_id);
 CREATE INDEX undertime_requests_head_id_idx ON public.undertime_requests USING btree (head_id);
+CREATE UNIQUE INDEX yearly_record_runs_one_current ON public.yearly_record_runs USING btree (year) WHERE (status = 'current'::text);
+CREATE UNIQUE INDEX yearly_record_runs_one_running ON public.yearly_record_runs USING btree (year) WHERE (status = 'running'::text);
 
 -- ============================================================
 -- Row Level Security (enable/force)
 -- ============================================================
 
+alter table public."access_group_members" enable row level security;
+alter table public."access_group_rights" enable row level security;
+alter table public."access_groups" enable row level security;
+alter table public."access_last_synced" enable row level security;
+alter table public."access_log" enable row level security;
+alter table public."access_rights" enable row level security;
+alter table public."access_stamps" enable row level security;
+alter table public."accreditation_bank_details" enable row level security;
+alter table public."accreditation_certificate_counters" enable row level security;
+alter table public."accreditation_document_types" enable row level security;
+alter table public."accreditation_emails" enable row level security;
+alter table public."accreditation_events" enable row level security;
+alter table public."accreditation_group_access" enable row level security;
+alter table public."accreditation_invite_tokens" enable row level security;
+alter table public."accreditation_invites" enable row level security;
+alter table public."accreditation_paper_files" enable row level security;
+alter table public."accreditation_papers" enable row level security;
+alter table public."accreditation_rate_limits" enable row level security;
+alter table public."accreditation_upload_tickets" enable row level security;
+alter table public."accreditations" enable row level security;
 alter table public."activity_general_settings" enable row level security;
 alter table public."activity_series" enable row level security;
 alter table public."activity_status_words" enable row level security;
@@ -3713,9 +4323,20 @@ alter table public."calendar_venues" enable row level security;
 alter table public."categories" enable row level security;
 alter table public."chat_read_receipts" enable row level security;
 alter table public."chat_user_archives" enable row level security;
+alter table public."commission_change_log" enable row level security;
+alter table public."commission_computation_events" enable row level security;
+alter table public."commission_computations" enable row level security;
 alter table public."commission_departments" enable row level security;
+alter table public."commission_position_holders" enable row level security;
 alter table public."commission_positions" enable row level security;
 alter table public."commission_rates" enable row level security;
+alter table public."commission_release_adjustments" enable row level security;
+alter table public."commission_release_conditions" enable row level security;
+alter table public."commission_release_confirmations" enable row level security;
+alter table public."commission_release_events" enable row level security;
+alter table public."commission_release_lines" enable row level security;
+alter table public."commission_releases" enable row level security;
+alter table public."commission_sor_departments" enable row level security;
 alter table public."commission_splits" enable row level security;
 alter table public."committee_roles" enable row level security;
 alter table public."committee_task_activity" enable row level security;
@@ -3725,6 +4346,9 @@ alter table public."committee_task_references" enable row level security;
 alter table public."committee_task_tags" enable row level security;
 alter table public."committee_tasks" enable row level security;
 alter table public."companies" enable row level security;
+alter table public."company_form_events" enable row level security;
+alter table public."company_form_revisions" enable row level security;
+alter table public."company_forms" enable row level security;
 alter table public."costing_bid_decisions" enable row level security;
 alter table public."costing_column_bands" enable row level security;
 alter table public."costing_column_tiers" enable row level security;
@@ -3874,11 +4498,106 @@ alter table public."transmittal_stages" enable row level security;
 alter table public."transmittals" enable row level security;
 alter table public."undertime_requests" enable row level security;
 alter table public."verification_rate_limits" enable row level security;
+alter table public."yearly_record_events" enable row level security;
+alter table public."yearly_record_files" enable row level security;
+alter table public."yearly_record_pdf_forms" enable row level security;
+alter table public."yearly_record_runs" enable row level security;
 
 -- ============================================================
 -- RLS Policies
 -- ============================================================
 
+create policy "access_group_members_read" on public."access_group_members"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_group_rights_read" on public."access_group_rights"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_groups_read" on public."access_groups"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_log_read" on public."access_log"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_rights_read" on public."access_rights"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "access_stamps_own_read" on public."access_stamps"
+  as permissive
+  for select
+  to authenticated
+  using ((employee_id = ( SELECT get_employee_id() AS get_employee_id)));
+create policy "accreditation_bank_details_read" on public."accreditation_bank_details"
+  as permissive
+  for select
+  to authenticated
+  using ((accreditation_can_open_group((2)::smallint) OR accreditation_approver_opens(accreditation_id)));
+create policy "accreditation_document_types_insert" on public."accreditation_document_types"
+  as permissive
+  for insert
+  to authenticated
+  with check (((key IS NULL) AND (NOT staff_only) AND (NOT has_result) AND (has_purchasing_access() OR COALESCE(is_super_admin(), false))));
+create policy "accreditation_document_types_read" on public."accreditation_document_types"
+  as permissive
+  for select
+  to authenticated
+  using ((accreditation_can_read() OR has_purchasing_access() OR COALESCE(is_super_admin(), false)));
+create policy "accreditation_document_types_update" on public."accreditation_document_types"
+  as permissive
+  for update
+  to authenticated
+  using ((has_purchasing_access() OR COALESCE(is_super_admin(), false)))
+  with check ((has_purchasing_access() OR COALESCE(is_super_admin(), false)));
+create policy "accreditation_events_read" on public."accreditation_events"
+  as permissive
+  for select
+  to authenticated
+  using ((accreditation_can_read() OR accreditation_approver_reads(accreditation_id)));
+create policy "accreditation_group_access_read" on public."accreditation_group_access"
+  as permissive
+  for select
+  to authenticated
+  using (accreditation_can_read());
+create policy "accreditation_group_access_update" on public."accreditation_group_access"
+  as permissive
+  for update
+  to authenticated
+  using (COALESCE(is_super_admin(), false))
+  with check (COALESCE(is_super_admin(), false));
+create policy "accreditation_invites_read" on public."accreditation_invites"
+  as permissive
+  for select
+  to authenticated
+  using ((accreditation_can_read() OR (EXISTS ( SELECT 1
+   FROM accreditations a
+  WHERE ((a.invite_id = accreditation_invites.id) AND accreditation_approver_reads(a.id))))));
+create policy "accreditation_paper_files_read" on public."accreditation_paper_files"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM accreditation_papers p
+  WHERE ((p.id = accreditation_paper_files.paper_id) AND (accreditation_can_open_group(p.group_no) OR accreditation_approver_opens(p.accreditation_id))))));
+create policy "accreditation_papers_read" on public."accreditation_papers"
+  as permissive
+  for select
+  to authenticated
+  using ((accreditation_can_read() OR accreditation_approver_reads(accreditation_id)));
+create policy "accreditations_read" on public."accreditations"
+  as permissive
+  for select
+  to authenticated
+  using ((accreditation_can_read() OR accreditation_approver_reads(id)));
 create policy "activity_general_settings_read" on public."activity_general_settings"
   as permissive
   for select
@@ -4025,6 +4744,21 @@ create policy "Users can manage own archives" on public."chat_user_archives"
   for all
   to public
   using ((user_id = get_employee_id()));
+create policy "commission_change_log_read" on public."commission_change_log"
+  as permissive
+  for select
+  to authenticated
+  using (commission_full_view());
+create policy "commission_computation_events_read" on public."commission_computation_events"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT commission_full_view() AS commission_full_view));
+create policy "commission_computations_read" on public."commission_computations"
+  as permissive
+  for select
+  to authenticated
+  using (((deleted_at IS NULL) AND ( SELECT commission_full_view() AS commission_full_view)));
 create policy "commission_departments_read" on public."commission_departments"
   as permissive
   for select
@@ -4034,12 +4768,13 @@ create policy "commission_departments_write" on public."commission_departments"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
+create policy "commission_position_holders_read" on public."commission_position_holders"
+  as permissive
+  for select
+  to authenticated
+  using (true);
 create policy "commission_positions_read" on public."commission_positions"
   as permissive
   for select
@@ -4049,12 +4784,8 @@ create policy "commission_positions_write" on public."commission_positions"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "commission_rates_read" on public."commission_rates"
   as permissive
   for select
@@ -4064,12 +4795,13 @@ create policy "commission_rates_write" on public."commission_rates"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
+create policy "commission_sor_departments_read" on public."commission_sor_departments"
+  as permissive
+  for select
+  to authenticated
+  using (true);
 create policy "commission_splits_read" on public."commission_splits"
   as permissive
   for select
@@ -4079,14 +4811,10 @@ create policy "commission_splits_write" on public."commission_splits"
   as permissive
   for all
   to authenticated
-  using (((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))) OR (EXISTS ( SELECT 1
+  using ((( SELECT is_super_admin() AS is_super_admin) OR (EXISTS ( SELECT 1
    FROM sales_opportunities so
   WHERE (so.sales_director_id = get_employee_id())))))
-  with check (((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))) OR (EXISTS ( SELECT 1
+  with check ((( SELECT is_super_admin() AS is_super_admin) OR (EXISTS ( SELECT 1
    FROM sales_opportunities so
   WHERE (so.sales_director_id = get_employee_id())))));
 create policy "Allow authenticated users to delete committee roles" on public."committee_roles"
@@ -4237,12 +4965,23 @@ create policy "companies_write" on public."companies"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)))
+  with check ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
+create policy "company_form_events_select" on public."company_form_events"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT company_form_is_keeper() AS company_form_is_keeper));
+create policy "company_form_revisions_select" on public."company_form_revisions"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT company_form_is_keeper() AS company_form_is_keeper));
+create policy "company_forms_select" on public."company_forms"
+  as permissive
+  for select
+  to authenticated
+  using ((((retired_at IS NULL) AND (( SELECT get_employee_id() AS get_employee_id) IS NOT NULL)) OR ( SELECT company_form_is_keeper() AS company_form_is_keeper)));
 create policy "costing_bid_decisions_read" on public."costing_bid_decisions"
   as permissive
   for select
@@ -4471,12 +5210,8 @@ create policy "crm_pipeline_stages_write" on public."crm_pipeline_stages"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "currency_rate_currencies_read" on public."currency_rate_currencies"
   as permissive
   for select
@@ -4706,16 +5441,12 @@ create policy "group_task_templates_delete" on public."group_task_templates"
   as permissive
   for delete
   to authenticated
-  using (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))));
+  using (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "group_task_templates_insert" on public."group_task_templates"
   as permissive
   for insert
   to authenticated
-  with check (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))));
+  with check (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "group_task_templates_read" on public."group_task_templates"
   as permissive
   for select
@@ -4725,12 +5456,8 @@ create policy "group_task_templates_update" on public."group_task_templates"
   as permissive
   for update
   to authenticated
-  using (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))))
-  with check (((created_by = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_head OR e.is_super_admin))))));
+  using (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)))
+  with check (((created_by = get_employee_id()) OR ( SELECT is_head() AS is_head) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "hr_day_shift_config_read" on public."hr_day_shift_config"
   as permissive
   for select
@@ -4740,12 +5467,8 @@ create policy "hr_day_shift_config_write" on public."hr_day_shift_config"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND e.is_super_admin))));
+  using (( SELECT is_super_admin() AS is_super_admin))
+  with check (( SELECT is_super_admin() AS is_super_admin));
 create policy "hr_leave_categories_read" on public."hr_leave_categories"
   as permissive
   for select
@@ -4755,12 +5478,8 @@ create policy "hr_leave_categories_write" on public."hr_leave_categories"
   as permissive
   for all
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)))
+  with check ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin)));
 create policy "ipas_read" on public."ipas"
   as permissive
   for select
@@ -4816,7 +5535,7 @@ create policy "ipas_messages_insert" on public."ipas_messages"
   as permissive
   for insert
   to authenticated
-  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND ipas_can_read()));
+  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND ipas_can_post()));
 create policy "ipas_messages_read" on public."ipas_messages"
   as permissive
   for select
@@ -4858,6 +5577,11 @@ create policy "ipas_signer_list_log_read" on public."ipas_signer_list_log"
   for select
   to authenticated
   using (COALESCE(is_super_admin(), false));
+create policy "ipas_signer_lists_hr_read" on public."ipas_signer_lists"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT is_hr() AS is_hr));
 create policy "ipas_signer_lists_own_read" on public."ipas_signer_lists"
   as permissive
   for select
@@ -4902,23 +5626,17 @@ create policy "lwop_leaves_insert" on public."lwop_leaves"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "lwop_leaves_select" on public."lwop_leaves"
   as permissive
   for select
   to public
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "lwop_leaves_update" on public."lwop_leaves"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "lwop_leaves_withdraw" on public."lwop_leaves"
   as permissive
   for update
@@ -5041,65 +5759,149 @@ create policy "offset_leaves_insert" on public."offset_leaves"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "offset_leaves_select" on public."offset_leaves"
   as permissive
   for select
   to public
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "offset_leaves_update" on public."offset_leaves"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "offset_leaves_withdraw" on public."offset_leaves"
   as permissive
   for update
   to authenticated
   using (((employee_id = get_employee_id()) AND (status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text]))))
   with check (((employee_id = get_employee_id()) AND (status = 'CANCELLED'::text)));
-create policy "opex_left_out_expenses_finance" on public."opex_left_out_expenses"
+create policy "opex_left_out_expenses_delete" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for delete
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_line_prices_finance" on public."opex_line_prices"
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_left_out_expenses_insert" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for insert
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_report_p0s_finance" on public."opex_report_p0s"
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_left_out_expenses_read" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for select
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_report_snapshots_finance" on public."opex_report_snapshots"
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_left_out_expenses_update" on public."opex_left_out_expenses"
   as permissive
-  for all
+  for update
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_reports_finance" on public."opex_reports"
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_delete" on public."opex_line_prices"
   as permissive
-  for all
+  for delete
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
-create policy "opex_typed_costs_finance" on public."opex_typed_costs"
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_insert" on public."opex_line_prices"
   as permissive
-  for all
+  for insert
   to authenticated
-  using ((has_finance_access() OR COALESCE(is_super_admin(), false)))
-  with check ((has_finance_access() OR COALESCE(is_super_admin(), false)));
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_read" on public."opex_line_prices"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_line_prices_update" on public."opex_line_prices"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_delete" on public."opex_report_p0s"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_insert" on public."opex_report_p0s"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_read" on public."opex_report_p0s"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_p0s_update" on public."opex_report_p0s"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_delete" on public."opex_report_snapshots"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_insert" on public."opex_report_snapshots"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_read" on public."opex_report_snapshots"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_report_snapshots_update" on public."opex_report_snapshots"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_delete" on public."opex_reports"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_insert" on public."opex_reports"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_read" on public."opex_reports"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_reports_update" on public."opex_reports"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_delete" on public."opex_typed_costs"
+  as permissive
+  for delete
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_insert" on public."opex_typed_costs"
+  as permissive
+  for insert
+  to authenticated
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_read" on public."opex_typed_costs"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT can_view_finance() AS can_view_finance) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
+create policy "opex_typed_costs_update" on public."opex_typed_costs"
+  as permissive
+  for update
+  to authenticated
+  using ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")))
+  with check ((( SELECT has_finance_access() AS has_finance_access) OR ( SELECT COALESCE(is_super_admin(), false) AS "coalesce")));
 create policy "order_ageing_rules_insert" on public."order_ageing_rules"
   as permissive
   for insert
@@ -5141,9 +5943,7 @@ create policy "HR can view all overtime" on public."overtime_requests"
   as permissive
   for select
   to public
-  using ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_hr = true)))));
+  using (( SELECT auth_uid_is_hr() AS auth_uid_is_hr));
 create policy "overtime_requests_head_select" on public."overtime_requests"
   as permissive
   for select
@@ -5158,23 +5958,17 @@ create policy "overtime_requests_insert" on public."overtime_requests"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "overtime_requests_select" on public."overtime_requests"
   as permissive
   for select
   to authenticated
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "overtime_requests_update" on public."overtime_requests"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "overtime_requests_withdraw" on public."overtime_requests"
   as permissive
   for update
@@ -5464,19 +6258,13 @@ create policy "hr_read_revenue_activity_logs" on public."revenue_activity_logs"
   as permissive
   for select
   to public
-  using ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_hr = true)))));
+  using (( SELECT auth_uid_is_hr() AS auth_uid_is_hr));
 create policy "super_admin_all_revenue_activity_logs" on public."revenue_activity_logs"
   as permissive
   for all
   to public
-  using ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_super_admin = true)))))
-  with check ((EXISTS ( SELECT 1
-   FROM employees
-  WHERE ((employees.id = auth.uid()) AND (employees.is_super_admin = true)))));
+  using (( SELECT auth_uid_is_super_admin() AS auth_uid_is_super_admin))
+  with check (( SELECT auth_uid_is_super_admin() AS auth_uid_is_super_admin));
 create policy "sale_types_read" on public."sale_types"
   as permissive
   for select
@@ -5531,7 +6319,7 @@ create policy "sor_insert" on public."sales_opportunities"
   as permissive
   for insert
   to authenticated
-  with check ((registered_by = get_employee_id()));
+  with check (((registered_by = get_employee_id()) AND ( SELECT can_register_sor() AS can_register_sor)));
 create policy "sor_read" on public."sales_opportunities"
   as permissive
   for select
@@ -5598,23 +6386,17 @@ create policy "sil_leaves_insert" on public."sil_leaves"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "sil_leaves_select" on public."sil_leaves"
   as permissive
   for select
   to public
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "sil_leaves_update" on public."sil_leaves"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "sil_leaves_withdraw" on public."sil_leaves"
   as permissive
   for update
@@ -5860,7 +6642,7 @@ create policy "transmittal_messages_insert" on public."transmittal_messages"
   as permissive
   for insert
   to authenticated
-  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND transmittal_can_read(transmittal_id)));
+  with check (((author_id = get_employee_id()) AND (NOT (metadata ? 'event'::text)) AND transmittal_can_post(transmittal_id)));
 create policy "transmittal_messages_read" on public."transmittal_messages"
   as permissive
   for select
@@ -5910,34 +6692,978 @@ create policy "undertime_requests_insert" on public."undertime_requests"
   as permissive
   for insert
   to authenticated
-  with check (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  with check (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "undertime_requests_select" on public."undertime_requests"
   as permissive
   for select
   to authenticated
-  using (((employee_id = get_employee_id()) OR (EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves))))));
+  using (((employee_id = get_employee_id()) OR ( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "undertime_requests_update" on public."undertime_requests"
   as permissive
   for update
   to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM employees e
-  WHERE ((e.id = get_employee_id()) AND (e.is_hr OR e.is_super_admin OR e.can_manage_leaves)))));
+  using ((( SELECT is_hr() AS is_hr) OR ( SELECT is_super_admin() AS is_super_admin) OR ( SELECT can_manage_leaves() AS can_manage_leaves)));
 create policy "undertime_requests_withdraw" on public."undertime_requests"
   as permissive
   for update
   to authenticated
   using (((employee_id = get_employee_id()) AND (status = 'PENDING'::text)))
   with check (((employee_id = get_employee_id()) AND (status = 'CANCELLED'::text)));
+create policy "yearly_record_events_super_admin_read" on public."yearly_record_events"
+  as permissive
+  for select
+  to authenticated
+  using ((is_super_admin() IS TRUE));
+create policy "yearly_record_files_super_admin_read" on public."yearly_record_files"
+  as permissive
+  for select
+  to authenticated
+  using ((is_super_admin() IS TRUE));
+create policy "yearly_record_pdf_forms_super_admin_read" on public."yearly_record_pdf_forms"
+  as permissive
+  for select
+  to authenticated
+  using ((is_super_admin() IS TRUE));
+create policy "yearly_record_runs_super_admin_read" on public."yearly_record_runs"
+  as permissive
+  for select
+  to authenticated
+  using ((is_super_admin() IS TRUE));
 
 -- ============================================================
 -- Functions
 -- ============================================================
 
+CREATE OR REPLACE FUNCTION public._access_assert_may_change(p_actor uuid, p_employee uuid, p_rights text[])
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_refusal text := public._access_refusal(p_actor, p_employee, p_rights);
+begin
+  if v_refusal is not null then
+    raise exception '%', v_refusal using errcode = '42501';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_assert_may_edit_groups()
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: it is the check. EXECUTE is revoked from anon and authenticated below.
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if v_actor is null or not public._employee_has_access(v_actor, 'super_admin') then
+    raise exception 'Only a Super Admin makes, changes or removes an Access Group.'
+      using errcode = '42501';
+  end if;
+  return v_actor;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_assert_super_admin_left()
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
+begin
+  if auth.jwt() ->> 'email' is null then
+    return;
+  end if;
+  -- Held to the end of the transaction, so of two people removing each other the
+  -- second looks only after the first has committed, and is refused.
+  perform pg_advisory_xact_lock(hashtext('access.super_admin'));
+  if not exists (select 1 from public._access_held h
+                  where h.right_key = 'super_admin' and h.level = 'full') then
+    raise exception 'Someone must stay a Super Admin. Put another person in the Super Admin group first.'
+      using errcode = '23514';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_group_log(p_actor uuid, p_group uuid, p_name text, p_action text, p_detail text, p_sentence text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  insert into public.access_log (group_id, group_name, action, actor_id, detail, created_at)
+  values (p_group, p_name, p_action, p_actor, p_detail, clock_timestamp());
+
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  select p_actor, 'SYSTEM', 'HR_SETTINGS', p_group::text,
+         coalesce((select a.name from public.employees a where a.id = p_actor), 'Someone') || ' ' || p_sentence,
+         jsonb_build_object('event', 'ACCESS_' || upper(p_action), 'groupId', p_group);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_group_right_level()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if new.level = 'view' and not coalesce(
+    (select has_view from public.access_rights where key = new.right_key), false)
+  then
+    raise exception 'The % right has one level: Full access.', new.right_key
+      using errcode = '23514';
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_group_rights_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_groups uuid[];
+begin
+  v_groups := case tg_op
+    when 'INSERT' then array[new.group_id]
+    when 'DELETE' then array[old.group_id]
+    else array[old.group_id, new.group_id] end;
+  perform public._access_sync(m.employee_id)
+     from (select distinct employee_id from public.access_group_members
+            where group_id = any(v_groups) order by employee_id) m;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_group_rights_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_groups uuid[];
+begin
+  v_groups := case tg_op
+    when 'INSERT' then array[new.group_id]
+    when 'DELETE' then array[old.group_id]
+    else array[old.group_id, new.group_id] end;
+  perform public._access_stamp(m.employee_id)
+     from (select distinct employee_id from public.access_group_members
+            where group_id = any(v_groups) order by employee_id) m;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_lock_group(p_group uuid)
+ RETURNS access_groups
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_group public.access_groups;
+begin
+  perform 1 from public.employees e
+    where e.id in (select m.employee_id from public.access_group_members m where m.group_id = p_group)
+    order by e.id
+    for no key update;
+  select * into v_group from public.access_groups where id = p_group for update;
+  if not found then
+    raise exception 'That Access Group does not exist.' using errcode = 'P0002';
+  end if;
+  return v_group;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_member_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_row public.access_group_members;
+  v_actor uuid := public.get_employee_id();
+  v_group text;
+  v_action text := case when tg_op = 'INSERT' then 'added' else 'removed' end;
+begin
+  if tg_op = 'INSERT' then v_row := new; else v_row := old; end if;
+  select name into v_group from public.access_groups where id = v_row.group_id;
+
+  -- The clock, not the transaction's start: a change that waited on a lock is later.
+  insert into public.access_log (employee_id, group_id, group_name, action, actor_id, created_at)
+  values (v_row.employee_id, v_row.group_id, v_group, v_action, v_actor, clock_timestamp());
+
+  -- The Activity Log too, for what a person did (the employee may be going away).
+  if v_actor is not null then
+    insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+    select v_actor, 'SYSTEM', 'EMPLOYEE', e.id::text,
+           format('%s %s %s %s the %s Access Group.',
+                  coalesce((select a.name from public.employees a where a.id = v_actor), 'Someone'),
+                  v_action, e.name, case when tg_op = 'INSERT' then 'to' else 'from' end,
+                  coalesce(v_group, 'deleted')),
+           jsonb_build_object('event', 'ACCESS_GROUP_' || upper(v_action),
+                              'employeeId', e.id, 'groupId', v_row.group_id)
+      from public.employees e
+     where e.id = v_row.employee_id;
+  end if;
+
+  -- A caller making several changes syncs once, at the end.
+  if coalesce(current_setting('access.copying', true), '') <> 'on' then
+    perform public._access_sync(v_row.employee_id);
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_member_stamp()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  perform public._access_stamp(case when tg_op = 'DELETE' then old.employee_id else new.employee_id end);
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_people(p_right text, p_level text DEFAULT 'full'::text)
+ RETURNS SETOF uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  -- Raises on an unknown right or level, even when nobody holds it.
+  perform public._employee_has_access(null, p_right, p_level);
+  return query
+    select distinct h.employee_id
+      from public._access_held h
+     where h.right_key = p_right
+       and (h.level = 'full' or p_level = 'view');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_refusal(p_actor uuid, p_employee uuid, p_rights text[])
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if public._employee_has_access(p_actor, 'super_admin') then
+    return null;
+  end if;
+  if not public._employee_has_access(p_actor, 'hr') then
+    return 'Only HR and Super Admins change who is in an Access Group.';
+  end if;
+  if p_rights && array['super_admin', 'leave_management', 'flow_editor'] then
+    return 'Only a Super Admin gives or takes Super Admin, leave management or Flow editor access.';
+  end if;
+  if p_actor = p_employee and p_rights && array['purchasing', 'finance', 'logistics'] then
+    return 'You cannot change your own Purchasing, Finance or Logistics access.';
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_rights_text(p_group uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select coalesce(string_agg(a.label || case when r.level = 'view' then ' (View only)' else '' end,
+                             ', ' order by a.label), 'nothing')
+    from public.access_group_rights r
+    join public.access_rights a on a.key = r.right_key
+   where r.group_id = p_group;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_stamp(p_employee uuid)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
+  -- Nothing for an employee on the way out: the select finds no row.
+  insert into public.access_stamps (employee_id, changed_at)
+  select e.id, clock_timestamp() from public.employees e where e.id = p_employee
+  on conflict (employee_id) do update set changed_at = excluded.changed_at;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_super_admin_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_touches boolean;
+begin
+  if tg_table_name = 'access_group_members' then
+    v_touches := exists (select 1 from public.access_group_rights r
+                          where r.group_id = old.group_id and r.right_key = 'super_admin');
+  elsif tg_table_name = 'access_group_rights' then
+    v_touches := old.right_key = 'super_admin';
+  else
+    v_touches := exists (select 1 from public.access_group_members m
+                           join public.access_group_rights r on r.group_id = m.group_id
+                          where m.employee_id = new.id and r.right_key = 'super_admin');
+  end if;
+  if v_touches then
+    perform public._access_assert_super_admin_left();
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._access_sync(p_employee uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
+declare
+  v_full text[];
+  v_was text[];
+begin
+  -- Two changes for one person wait here; the next statement then sees the other's.
+  perform 1 from public.employees where id = p_employee for no key update;
+  if not found then
+    return;
+  end if;
+
+  select coalesce(array_agg(distinct r.right_key order by r.right_key), '{}')
+    into v_full
+    from public.access_group_members m
+    join public.access_group_rights r on r.group_id = m.group_id
+   where m.employee_id = p_employee and r.level = 'full';
+
+  select full_rights into v_was from public.access_last_synced where employee_id = p_employee;
+  v_was := coalesce(v_was, '{}');
+  if v_full = v_was then
+    return;
+  end if;
+  insert into public.access_last_synced (employee_id, full_rights) values (p_employee, v_full)
+  on conflict (employee_id) do update set full_rights = excluded.full_rights;
+
+  if ('purchasing' = any(v_full)) <> ('purchasing' = any(v_was)) then
+    perform public._purchase_request_purchasing_sync(p_employee);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_all_required_ok(p_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select not exists (
+    select 1 from accreditation_papers p
+     where p.accreditation_id = p_id and p.required and not p.staff_only
+       and not exists (select 1 from accreditation_paper_files f
+                        where f.paper_id = p.id and f.replaced_at is null and f.removed_at is null and f.verdict = 'ok')
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_client_ip()
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  -- The LAST entry of x-forwarded-for: the one the caller cannot set.
+  select coalesce(nullif(btrim((string_to_array(
+           coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'x-forwarded-for', ''), ','
+         ))[greatest(array_length(string_to_array(
+           coalesce(nullif(current_setting('request.headers', true), '')::json ->> 'x-forwarded-for', ''), ','), 1), 1)]), ''), 'unknown');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_detail_fields()
+ RETURNS TABLE(key text, label text, bank boolean)
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  values
+    ('registered_name', 'Registered name', false),
+    ('trade_name', 'Trade name', false),
+    ('address', 'Address', false),
+    ('tin', 'TIN', false),
+    ('contact_person', 'Contact person', false),
+    ('position', 'Position', false),
+    ('phone', 'Phone', false),
+    ('email', 'Email', false),
+    ('website', 'Website', false),
+    ('line_of_business', 'Line of business', false),
+    ('bank_name', 'Bank name', true),
+    ('account_name', 'Account name', true),
+    ('account_number', 'Account number', true);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_details_editable(p_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select exists (select 1 from accreditations where id = p_id and status = 'draft');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_document_types_history()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_supplier text := public._accreditation_kind_mark('supplier', new.asked_of, new.required_for);
+  v_construction text := public._accreditation_kind_mark('construction_supplier', new.asked_of, new.required_for);
+  v_changes text[] := '{}';
+  v_text text;
+begin
+  -- Trigger only. A seed or a service write has nobody to name.
+  if v_actor is null then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    v_text := 'Added Accreditation Document "' || new.label || '" (group ' || new.group_no
+      || ', Supplier: ' || v_supplier || ', Construction Supplier: ' || v_construction || ')';
+  else
+    if old.label is distinct from new.label then
+      v_changes := v_changes || ('renamed from "' || old.label || '"');
+    end if;
+    if old.group_no <> new.group_no then
+      v_changes := v_changes || ('group ' || old.group_no || ' to ' || new.group_no);
+    elsif old.sort <> new.sort then
+      v_changes := v_changes || (case when new.sort < old.sort then 'moved up' else 'moved down' end);
+    end if;
+    if public._accreditation_kind_mark('supplier', old.asked_of, old.required_for) <> v_supplier then
+      v_changes := v_changes || ('Supplier: ' || public._accreditation_kind_mark('supplier', old.asked_of, old.required_for) || ' to ' || v_supplier);
+    end if;
+    if public._accreditation_kind_mark('construction_supplier', old.asked_of, old.required_for) <> v_construction then
+      v_changes := v_changes || ('Construction Supplier: ' || public._accreditation_kind_mark('construction_supplier', old.asked_of, old.required_for) || ' to ' || v_construction);
+    end if;
+    if old.expires <> new.expires then
+      v_changes := v_changes || (case when new.expires then 'now has an expiry date' else 'no longer has an expiry date' end);
+    end if;
+    if old.active <> new.active then
+      v_changes := v_changes || (case when new.active then 'offered again' else 'retired' end);
+    end if;
+    if cardinality(v_changes) = 0 then
+      return new;
+    end if;
+    v_text := 'Accreditation Document "' || new.label || '": ' || array_to_string(v_changes, ', ');
+  end if;
+
+  insert into system_audit_logs (author_id, entity_type, entity_id, content, type, metadata)
+  values (v_actor, 'SETTINGS', 'accreditation_document_types', v_text, 'SYSTEM',
+          jsonb_build_object('document_type_id', new.id));
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_email_fix_text(p_accreditation_id uuid, p_note text)
+ RETURNS text
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(
+    (select string_agg(p.label || ': ' || coalesce(
+              (select f.verdict_note from accreditation_paper_files f
+                where f.paper_id = p.id and f.verdict = 'needs_fix'
+                order by f.verdict_at desc limit 1), 'needs fix'), E'\n' order by p.group_no, p.sort)
+       from accreditation_papers p
+      where p.accreditation_id = p_accreditation_id and p.flagged),
+    nullif(btrim(p_note), ''));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_email_on_event()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.action = 'invited' then
+    perform public._accreditation_queue_email(new.accreditation_id, 'invite', 'event:' || new.id);
+  elsif new.action = 'status' and new.to_status in ('submitted', 'returned', 'approved', 'rejected', 'expired') then
+    perform public._accreditation_queue_email(new.accreditation_id, new.to_status, 'event:' || new.id,
+      case new.to_status
+        when 'returned' then public._accreditation_email_fix_text(new.accreditation_id, new.note)
+        when 'rejected' then nullif(btrim(new.note), '')
+        -- What to send: the job flags the papers before it makes the move.
+        when 'expired' then coalesce(
+          (select string_agg(p.label, E'\n' order by p.group_no, p.sort) from accreditation_papers p
+            where p.accreditation_id = new.accreditation_id and p.flagged),
+          'No paper. Open your link and press Send for renewal.')
+      end);
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_event(p_id uuid, p_action text, p_actor uuid, p_by text, p_note text DEFAULT NULL::text, p_from text DEFAULT NULL::text, p_to text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE sql
+ SET search_path TO 'public'
+AS $function$
+  insert into accreditation_events (accreditation_id, actor_id, actor_kind, action, note, from_status, to_status)
+  values (p_id, p_actor, coalesce(p_by, case when p_actor is null then 'supplier' else 'staff' end), p_action, p_note, p_from, p_to);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_files_due()
+ RETURNS TABLE(file_id uuid, path text, due_at timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No client caller. The one place that says when a stored file may be deleted; due_at
+  -- null means never, as things stand; least() skips the rule that does not apply.
+  select f.id, f.path,
+         least(
+           case when a.status = 'rejected' then
+             (select max(e.created_at) from accreditation_events e
+               where e.accreditation_id = a.id and e.action = 'status' and e.to_status = 'rejected') + interval '1 year'
+           end,
+           case when f.replaced_at is not null and i.cancelled_at is null then
+             (select min(e.created_at) from accreditation_events e
+               where e.accreditation_id = a.id and e.action = 'status' and e.to_status = 'approved'
+                 and e.created_at > f.replaced_at) + interval '30 days'
+           end)
+    from accreditation_paper_files f
+    join accreditation_papers p on p.id = f.paper_id
+    join accreditations a on a.id = p.accreditation_id
+    join accreditation_invites i on i.id = a.invite_id
+   -- A cancelled invite keeps its files, unless its application was Rejected.
+   where f.removed_at is null and (i.cancelled_at is null or a.status = 'rejected');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_flag_renewal(p_id uuid, p_today date, p_fallback boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Internal: no client can call this; the caller function checks the actor.
+  if p_fallback and not exists (select 1 from public._accreditation_past_papers(p_id, p_today)) then
+    update accreditation_papers set flagged = true
+     where accreditation_id = p_id and required and expires and not staff_only and not flagged;
+  else
+    update accreditation_papers set flagged = true
+     where id in (select d.paper_id from public._accreditation_past_papers(p_id, p_today) d) and not flagged;
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_gate(p_token text, p_ip text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_limit accreditation_rate_limits;
+  v_invite uuid;
+  v_id uuid;
+  v_key text;
+begin
+  -- The caller is an outsider holding (maybe) a token.
+  select i.id, a.id into v_invite, v_id
+    from accreditation_invite_tokens t
+    join accreditation_invites i on i.id = t.invite_id and i.cancelled_at is null
+    join accreditations a on a.invite_id = i.id
+   where t.token = p_token;
+
+  -- A wrong token counts against the address it came from; a valid one against its own
+  -- application, so other people's wrong tokens never block a supplier.
+  v_key := case when v_id is null then p_ip else 'app:' || v_id::text end;
+  insert into accreditation_rate_limits (ip_address) values (v_key) on conflict (ip_address) do nothing;
+  select * into v_limit from accreditation_rate_limits where ip_address = v_key for update;
+  if v_limit.window_start < now() - interval '1 minute' then
+    v_limit.window_start := now();
+    v_limit.request_count := 0;
+    v_limit.wrong_count := 0;
+  end if;
+  if (v_id is null and v_limit.wrong_count >= 10) or (v_id is not null and v_limit.request_count >= 120) then
+    return jsonb_build_object('ok', false, 'reason', 'rate_limited');
+  end if;
+
+  update accreditation_rate_limits
+     set window_start = v_limit.window_start,
+         request_count = v_limit.request_count + 1,
+         wrong_count = v_limit.wrong_count + case when v_id is null then 1 else 0 end
+   where ip_address = v_key;
+
+  if v_id is null then
+    return jsonb_build_object('ok', false, 'reason', 'not_found');
+  end if;
+  return jsonb_build_object('ok', true, 'accreditation_id', v_id, 'invite_id', v_invite);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_group_2_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Trigger only. Signed-in callers only: a migration or the service role may move a paper.
+  if old.group_no <> new.group_no and 2 in (old.group_no, new.group_no)
+     and current_user in ('authenticated', 'anon') and not coalesce(public.is_super_admin(), false) then
+    raise exception 'Only a Super Admin can move a paper into or out of Tax & Financial.' using errcode = '42501';
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_group_access_history()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_changes text[] := '{}';
+begin
+  -- Trigger only. A seed or a service write has nobody to name.
+  if v_actor is null then
+    return new;
+  end if;
+  if old.can_open <> new.can_open then
+    v_changes := v_changes || (case when new.can_open then 'can now open it' else 'can no longer open it' end);
+  end if;
+  if old.can_review <> new.can_review then
+    v_changes := v_changes || (case when new.can_review then 'now reviews it' else 'no longer reviews it' end);
+  end if;
+  if cardinality(v_changes) = 0 then
+    return new;
+  end if;
+
+  insert into system_audit_logs (author_id, entity_type, entity_id, content, type, metadata)
+  values (v_actor, 'SETTINGS', 'accreditation_group_access',
+          'Accreditation access, '
+            || case new.group_no when 1 then 'Legal & Business Registration'
+                                 when 2 then 'Tax & Financial Documents'
+                                 else 'Company Profile, Capabilities & Compliance' end
+            || ': ' || initcap(new.role) || ' ' || array_to_string(v_changes, ' and '),
+          'SYSTEM',
+          jsonb_build_object('group_no', new.group_no, 'role', new.role,
+                             'can_open', new.can_open, 'can_review', new.can_review));
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_issue_certificate(p_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_today date := (now() at time zone 'Asia/Manila')::date;
+  v_year integer := extract(year from (now() at time zone 'Asia/Manila'))::integer;
+  v_app accreditations;
+  v_series text;
+  v_no integer;
+  v_number text;
+  v_until date;
+  v_dead record;
+begin
+  -- Internal: no client can call this; the caller function checks the actor.
+  select * into v_app from accreditations where id = p_id;
+
+  select p.label, f.expiry_date into v_dead
+    from accreditation_papers p
+    join accreditation_paper_files f on f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+   where p.accreditation_id = p_id and p.required and p.expires and not p.staff_only and f.expiry_date < v_today
+   order by f.expiry_date
+   limit 1;
+  if found then
+    raise exception 'accreditation: % expired on %, so no certificate can be issued. Decline, and the supplier applies again with a current paper.',
+      v_dead.label, to_char(v_dead.expiry_date, 'FMMon FMDD, YYYY') using errcode = 'AC409';
+  end if;
+
+  select least((v_today + interval '1 year')::date, min(f.expiry_date)) into v_until
+    from accreditation_papers p
+    join accreditation_paper_files f on f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+   where p.accreditation_id = p_id and p.required and p.expires and not p.staff_only;
+
+  v_number := v_app.certificate_number;
+  if v_number is null then
+    v_series := case v_app.kind when 'dealer' then 'DA' else 'SA' end;
+    insert into accreditation_certificate_counters as c (series, year, last_no) values (v_series, v_year, 1)
+    on conflict (series, year) do update set last_no = c.last_no + 1
+    returning c.last_no into v_no;
+    v_number := v_series || '-' || v_year || '-' || lpad(v_no::text, greatest(4, length(v_no::text)), '0');
+  end if;
+
+  update accreditations set certificate_number = v_number, approved_on = v_today, valid_until = v_until where id = p_id;
+  return 'Certificate ' || v_number || ', valid until ' || to_char(v_until, 'FMMon FMDD, YYYY');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_kind_mark(p_kind text, p_asked text[], p_required text[])
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case when p_kind = any (p_required) then 'Required'
+              when p_kind = any (p_asked) then 'Optional'
+              else 'Not asked' end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_move(p_id uuid, p_to text, p_actor uuid, p_note text DEFAULT NULL::text, p_by text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_from text;
+  v_cancelled timestamptz;
+  v_note text := p_note;
+begin
+  -- Internal: no client can call this; the caller function checks the actor.
+  select a.status, i.cancelled_at into v_from, v_cancelled
+    from accreditations a
+    join accreditation_invites i on i.id = a.invite_id
+   where a.id = p_id
+     for update of a;
+  if not found then
+    raise exception 'accreditation: no such application' using errcode = 'AC404';
+  end if;
+  -- A cancelled invite freezes its application for people; a job may still move it.
+  if v_cancelled is not null and coalesce(p_by, '') <> 'system' then
+    raise exception 'accreditation: this invite was cancelled, so its application can no longer change' using errcode = 'AC409';
+  end if;
+  if not public._accreditation_move_allowed(v_from, p_to) then
+    raise exception 'accreditation: cannot move from % to %', v_from, p_to using errcode = 'AC409';
+  end if;
+  -- Only the daily job takes an application back from the approver (a paper ran out).
+  if v_from = 'for_approval' and p_to = 'under_review' and coalesce(p_by, '') <> 'system' then
+    raise exception 'accreditation: cannot move from % to %', v_from, p_to using errcode = 'AC409';
+  end if;
+
+  -- Before the history line, so the approved email goes out with the certificate made.
+  if p_to = 'approved' then
+    v_note := concat_ws('. ', public._accreditation_issue_certificate(p_id), p_note);
+  end if;
+
+  update accreditations
+     set status = p_to,
+         updated_at = now(),
+         submitted_at = case when p_to = 'submitted' then now() else submitted_at end,
+         returned_at = case when p_to = 'returned' then now() else returned_at end,
+         -- The approver's answer stands while it describes the status; a new round starts empty.
+         decided_by = case when v_from = 'for_approval' or p_to = 'expired' then decided_by end,
+         decided_at = case when v_from = 'for_approval' or p_to = 'expired' then decided_at end,
+         decision_reason = case when v_from = 'for_approval' or p_to = 'expired' then decision_reason end
+   where id = p_id;
+
+  perform public._accreditation_event(p_id, 'status', p_actor, p_by, v_note, v_from, p_to);
+  -- Status emails hang off the history line (accreditation_events_queue_email).
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_move_allowed(p_from text, p_to text)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select (p_from, p_to) in (
+    values
+      ('draft', 'submitted'),
+      ('submitted', 'under_review'),
+      ('under_review', 'returned'),
+      ('returned', 'submitted'),
+      ('under_review', 'for_approval'),
+      ('for_approval', 'approved'),
+      ('for_approval', 'rejected'),
+      ('for_approval', 'under_review'),
+      ('under_review', 'rejected'),
+      ('returned', 'rejected'),
+      ('approved', 'expired'),
+      ('expired', 'under_review')
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_on_approver_list()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- About the caller only.
+  select exists (
+    select 1 from ipas_signer_lists l
+    join employees e on e.id = l.employee_id
+    where l.list_key = 'accreditation_approvers' and l.employee_id = get_employee_id()
+      and not coalesce(e.is_deleted, false)
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_orphan_uploads()
+ RETURNS TABLE(path text, created_at timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No client caller.
+  select t.path, t.created_at from accreditation_upload_tickets t
+   where t.created_at < now() - interval '48 hours'
+     and not exists (select 1 from accreditation_paper_files f where f.path = t.path);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_paper_editable(p_id uuid, p_paper_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from accreditations a
+    join accreditation_papers p on p.accreditation_id = a.id
+    where a.id = p_id and p.id = p_paper_id and not p.staff_only
+      and (a.status = 'draft' or (a.status in ('returned', 'expired') and p.flagged))
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_past_papers(p_id uuid, p_today date)
+ RETURNS TABLE(paper_id uuid, file_id uuid, label text, expiry_date date)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select p.id, f.id, p.label, f.expiry_date
+    from accreditation_papers p
+    join accreditation_paper_files f on f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+   where p.accreditation_id = p_id and p.required and p.expires and not p.staff_only and f.expiry_date < p_today
+   order by p.group_no, p.sort;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_queue_email(p_accreditation_id uuid, p_kind text, p_dedupe_key text, p_detail text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE sql
+ SET search_path TO 'public'
+AS $function$
+  insert into accreditation_emails (accreditation_id, kind, dedupe_key, to_email, detail)
+  select a.id, p_kind, p_dedupe_key, i.email, p_detail
+    from accreditations a
+    join accreditation_invites i on i.id = a.invite_id
+   where a.id = p_accreditation_id
+  on conflict (dedupe_key) do nothing;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_refuse_cancelled()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_id uuid;
+begin
+  if tg_table_name = 'accreditation_papers' then
+    v_id := new.accreditation_id;
+  else
+    select accreditation_id into v_id from accreditation_papers where id = new.paper_id;
+  end if;
+  if exists (select 1 from accreditations a
+              join accreditation_invites i on i.id = a.invite_id
+             where a.id = v_id and i.cancelled_at is not null) then
+    raise exception 'accreditation: this invite was cancelled, so its application can no longer change' using errcode = 'AC409';
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_sync_papers(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_kind text;
+begin
+  -- Internal: no client can call this; the caller function checks the actor.
+  select kind into v_kind from accreditations where id = p_id and status = 'draft';
+  if not found then
+    return;
+  end if;
+
+  insert into accreditation_papers as p (accreditation_id, doc_type_id, label, group_no, required, expires, staff_only, has_result, sort)
+  select p_id, t.id, t.label, t.group_no, v_kind = any (t.required_for), t.expires, t.staff_only, t.has_result, t.sort
+    from accreditation_document_types t
+   where t.active and v_kind = any (t.asked_of)
+  on conflict (accreditation_id, doc_type_id) do update
+    set label = excluded.label,
+        group_no = case when exists (select 1 from accreditation_paper_files f where f.paper_id = p.id)
+                        then p.group_no else excluded.group_no end,
+        required = excluded.required,
+        expires = excluded.expires, staff_only = excluded.staff_only, has_result = excluded.has_result,
+        sort = excluded.sort;
+
+  -- A paper no longer asked for goes, unless a file was sent for it: then it
+  -- stays, no longer required.
+  delete from accreditation_papers p
+   where p.accreditation_id = p_id
+     and not exists (select 1 from accreditation_document_types t
+                      where t.id = p.doc_type_id and t.active and v_kind = any (t.asked_of))
+     and not exists (select 1 from accreditation_paper_files f where f.paper_id = p.id);
+  update accreditation_papers p set required = false
+   where p.accreditation_id = p_id
+     and not exists (select 1 from accreditation_document_types t
+                      where t.id = p.doc_type_id and t.active and v_kind = any (t.asked_of));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._accreditation_try_for_approval(p_id uuid, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Internal: no client can call this; the caller function checks the actor.
+  if not exists (select 1 from accreditations where id = p_id and status = 'under_review')
+     or not public._accreditation_all_required_ok(p_id)
+     or exists (select 1 from accreditation_papers p
+                 join accreditation_paper_files f on f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+                where p.accreditation_id = p_id and not p.staff_only
+                  and (f.verdict = 'needs_fix'
+                       or (p.required and p.expires and f.expiry_date < (now() at time zone 'Asia/Manila')::date))) then
+    return;
+  end if;
+  perform public._accreditation_move(p_id, 'for_approval', p_actor);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._activity_series_follow(p_anchor uuid, p_to text, p_action text, p_actor uuid, p_note text)
  RETURNS integer
  LANGUAGE plpgsql
@@ -6091,6 +7817,103 @@ begin
     perform public._approval_log_error('activity', p_record, 'repoint', sqlerrm, sqlstate);
   end;
   perform set_config('approval.by_rule', v_by_rule, true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_accreditation_apply(p_record uuid, p_answer text, p_reason text, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the engine).
+declare
+  v_status text;
+begin
+  select status into v_status from accreditations where id = p_record for update;
+  if v_status is distinct from 'for_approval' then
+    raise exception 'This application is not waiting for approval.' using errcode = '22023';
+  end if;
+  if p_answer not in ('approved', 'declined') then
+    raise exception 'Accreditation answers cannot be taken back.' using errcode = '22023';
+  end if;
+  update accreditations
+     set decided_by = p_actor, decided_at = now(),
+         decision_reason = case when p_answer = 'declined' then p_reason end
+   where id = p_record;
+  -- The move refuses a cancelled invite, and an approval issues the certificate.
+  perform public._accreditation_move(p_record, case p_answer when 'approved' then 'approved' else 'rejected' end, p_actor,
+    case when p_answer = 'declined' then p_reason end);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_accreditation_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select jsonb_build_object(
+    'noun', 'Supplier Accreditation',
+    'ref', case a.kind when 'construction_supplier' then 'Construction Supplier' when 'dealer' then 'Dealer' else 'Supplier' end,
+    'title', i.company_name,
+    'person_id', null,
+    'person_name', i.company_name,
+    'summary', left(i.company_name || ': every required paper is checked', 280),
+    'opened_at', a.updated_at,
+    'listable', a.status = 'for_approval' and i.cancelled_at is null
+  )
+  from accreditations a
+  join accreditation_invites i on i.id = a.invite_id
+  where a.id = p_record;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_accreditation_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_app accreditations;
+  v_invite accreditation_invites;
+  v_state text;
+begin
+  select * into v_app from accreditations where id = p_record;
+  select * into v_invite from accreditation_invites where id = v_app.invite_id;
+  v_state := case
+    when v_app.status = 'for_approval' then case when v_invite.cancelled_at is null then 'waiting' else 'cancelled' end
+    when v_app.status = 'approved' and v_app.decided_at is not null then 'approved'
+    when v_app.status = 'rejected' and v_app.decided_at is not null then 'declined'
+  end;
+  if v_state is null then
+    return null;
+  end if;
+  return jsonb_build_object(
+    'state', v_state,
+    'by', case when v_state in ('approved', 'declined') then v_app.decided_by end,
+    'at', case when v_state in ('approved', 'declined') then v_app.decided_at end,
+    'reason', case when v_state = 'declined' then v_app.decision_reason end,
+    'opener', null,
+    -- Who hears the answer: the invite's sender and whoever checked a paper.
+    'notify', (
+      select coalesce(to_jsonb(array_agg(distinct x)), '[]'::jsonb) from (
+        select v_invite.created_by as x
+        union all
+        select f.verdict_by from accreditation_paper_files f
+          join accreditation_papers p on p.id = f.paper_id
+         where p.accreditation_id = p_record
+      ) s where x is not null),
+    'current', 'approve',
+    'answers', case
+      when v_state = 'cancelled' then null
+      when v_state = 'waiting' then '[]'::jsonb
+      else jsonb_build_array(jsonb_build_object('step', 'approve', 'answer', v_state, 'by', v_app.decided_by,
+                                                'reason', v_app.decision_reason, 'at', v_app.decided_at))
+    end
+  );
 end;
 $function$
 ;
@@ -6313,10 +8136,9 @@ CREATE OR REPLACE FUNCTION public._approval_activity_staff()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
-  select e.id from public.employees e
-   where not coalesce(e.is_deleted, false)
-     and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false));
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
+  select public._access_people('hr')
+  union select public._access_people('super_admin');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_activity_step_people(p_record uuid)
@@ -6399,6 +8221,14 @@ begin
   -- Lock the IPAS before the Approval, the order today's functions (and Observe after them) take.
   if p_type in ('ipas_order', 'ipas_payments', 'ipas_costs', 'ipas_delivery', 'ipas_filing') then
     perform public._approval_ipas_lock(p_record);
+  end if;
+
+  -- >>> TYPE BRANCH: commission_line (#1616). Logic lives in _approval_commission_line_*.
+  -- Lock the SOR, the releases and the line before the Approval, the order a tick and an SOR save take.
+  if p_type = 'commission_line' then
+    perform public._approval_commission_line_lock(p_record);
+    -- The fingerprint of the figures the approver saw, for Apply to compare with the copy it takes.
+    perform set_config('commission.seen_figures', coalesce(p_detail->>'fingerprint', ''), true);
   end if;
 
   v_id := public._approval_ensure(p_type, p_record);
@@ -6681,6 +8511,12 @@ begin
     -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
     when 'bid_decision' then
       perform public._approval_bid_apply(p_record, p_answer, p_reason, p_detail, p_actor);
+    -- >>> TYPE BRANCH: commission_line (#1616). Logic lives in _approval_commission_line_*.
+    when 'commission_line' then
+      perform public._approval_commission_line_apply(p_record, p_answer, p_reason, p_actor);
+    -- >>> TYPE BRANCH: accreditation (#1550). Logic lives in _approval_accreditation_*.
+    when 'accreditation' then
+      perform public._approval_accreditation_apply(p_record, p_answer, p_reason, p_actor);
     else
       raise exception '_approval_apply: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -6832,7 +8668,8 @@ AS $function$
     select 1 from public.employees e
      where e.id = p_actor
        and not coalesce(e.is_deleted, false)
-       and (coalesce(e.is_super_admin, false)
+       and (exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
             or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id)));
 $function$
 ;
@@ -6860,7 +8697,8 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select e.id from public.employees e
    where not coalesce(e.is_deleted, false)
-     and (coalesce(e.is_super_admin, false)
+     and (exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
           or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id));
 $function$
 ;
@@ -7019,6 +8857,12 @@ begin
     when 'bid_decision' then
       -- Who may read the Bid Decision on the sheet: not a purchaser with no part in the deal (#1107).
       return coalesce(public.costing_tier(p_record) = 'closed_book' and public.costing_sees_bid(p_record), false);
+    -- >>> TYPE BRANCH: commission_line (#1616). Logic lives in _approval_commission_line_*.
+    when 'commission_line' then
+      return public._approval_commission_line_can_read();
+    -- >>> TYPE BRANCH: accreditation (#1550). Logic lives in _approval_accreditation_*.
+    when 'accreditation' then
+      return public.accreditation_can_read() or public.accreditation_approver_reads(p_record);
     else
       return false;
   end case;
@@ -7102,10 +8946,189 @@ begin
     -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
     when 'bid_decision' then
       return public._approval_bid_card(p_record);
+    -- >>> TYPE BRANCH: commission_line (#1616). Logic lives in _approval_commission_line_*.
+    when 'commission_line' then
+      return public._approval_commission_line_card(p_record);
+    -- >>> TYPE BRANCH: accreditation (#1550). Logic lives in _approval_accreditation_*.
+    when 'accreditation' then
+      return public._approval_accreditation_card(p_record);
     else
       raise exception '_approval_card: unknown approval type %', p_type using errcode = '22023';
   end case;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_commission_line_apply(p_record uuid, p_answer text, p_reason text, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_line commission_release_lines;
+  v_release commission_releases;
+  v_figures jsonb;
+begin
+  select * into v_line from commission_release_lines where id = p_record for update;
+  if not found then
+    raise exception 'That release line was not found.' using errcode = 'P0002';
+  end if;
+  select * into v_release from commission_releases where id = v_line.release_id;
+  if v_release.status <> 'draft' then
+    raise exception 'This Commission Release is Approved, so its lines cannot change.' using errcode = 'AP409';
+  end if;
+  if v_line.status <> 'in_release' then
+    raise exception 'This line is no longer on a Draft. Reload and try again.' using errcode = 'AP409';
+  end if;
+
+  if p_answer = 'taken_back' then
+    if v_line.approved_at is null then
+      raise exception 'This line is not approved.' using errcode = 'AP409';
+    end if;
+    update commission_release_lines
+       set approved_by = null, approved_at = null, approved_figures = null
+     where id = p_record;
+    insert into commission_release_events (release_id, opportunity_id, action, detail, reason, actor_id)
+    values (v_line.release_id, v_line.opportunity_id, 'approval_cleared',
+            jsonb_build_object('approvedBy', v_line.approved_by, 'approvedAt', v_line.approved_at), p_reason, p_actor);
+    return;
+  end if;
+
+  if p_answer is distinct from 'approved' then
+    raise exception 'A release line is approved, or left waiting. Hold it back instead.' using errcode = '22023';
+  end if;
+  if v_line.approved_at is not null then
+    raise exception 'This line is already approved.' using errcode = 'AP409';
+  end if;
+  if not public._commission_sor_ready(v_line.opportunity_id)
+     or not exists (select 1 from commission_release_conditions c
+                     where c.opportunity_id = v_line.opportunity_id and c.condition = 'full_collection'
+                       and c.undone_at is null and c.collected_on <= v_release.coverage_end) then
+    raise exception 'This SOR is no longer ready for this release, so it cannot be approved.' using errcode = 'AP409';
+  end if;
+  v_figures := public._commission_release_line_figures(p_record);
+  if coalesce((v_figures->>'unrated')::boolean, false) then
+    raise exception 'No Commission Rate covers this Contract Date, so there are no figures to approve.' using errcode = '22023';
+  end if;
+  if coalesce(current_setting('commission.seen_figures', true), '') not in ('', md5(v_figures::text)) then
+    raise exception 'The figures changed since you looked. Check them and approve again.' using errcode = 'AP409';
+  end if;
+  update commission_release_lines
+     set approved_by = p_actor, approved_at = now(), approved_figures = v_figures
+   where id = p_record;
+  insert into commission_release_events (release_id, opportunity_id, action, actor_id)
+  values (v_line.release_id, v_line.opportunity_id, 'approved', p_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_commission_line_can_read()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public._commission_full_view(public.get_employee_id());
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_commission_line_card(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select jsonb_build_object(
+    'noun', 'Commission release line',
+    'ref', coalesce(o.sor_code, 'SOR-' || o.serial_no),
+    'title', coalesce(o.project_title, o.client_name, 'Commission release line'),
+    'person_id', o.deal_owner_id,
+    'person_name', e.name,
+    'summary', left(coalesce(o.sor_code, 'SOR-' || o.serial_no) || ' ' || coalesce(o.project_title, '')
+                    || coalesce(' for ' || nullif(o.client_name, ''), '')
+                    || ', ' || public._commission_release_name(r) || ' Commission Release', 280),
+    'opened_at', l.created_at,
+    'listable', l.status = 'in_release' and r.status = 'draft'
+  )
+  from public.commission_release_lines l
+  join public.commission_releases r on r.id = l.release_id
+  join public.sales_opportunities o on o.id = l.opportunity_id
+  left join public.employees e on e.id = o.deal_owner_id
+  where l.id = p_record;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_commission_line_describe(p_record uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_line commission_release_lines;
+  v_release commission_releases;
+  v_state text;
+begin
+  select * into v_line from commission_release_lines where id = p_record;
+  if not found then
+    return null;
+  end if;
+  select * into v_release from commission_releases where id = v_line.release_id;
+  v_state := case
+    when v_line.status = 'in_release' and v_line.approved_at is not null then 'approved'
+    when v_line.status = 'in_release' and v_release.status = 'draft' then 'waiting'
+    else 'cancelled' end;
+  return jsonb_build_object(
+    'state', v_state,
+    'by', v_line.approved_by,
+    'at', v_line.approved_at,
+    -- Nobody is left out of "needs your approval", not even whoever made the release.
+    'opener', null,
+    'notify', jsonb_build_array(v_release.created_by),
+    'current', 'approve',
+    'answers', case v_state
+      when 'approved' then jsonb_build_array(jsonb_build_object(
+        'step', 'approve', 'answer', 'approved', 'by', v_line.approved_by, 'at', v_line.approved_at))
+      when 'waiting' then '[]'::jsonb end
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_commission_line_lock(p_record uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_sor uuid;
+begin
+  select opportunity_id into v_sor from commission_release_lines where id = p_record;
+  if v_sor is null then
+    return;
+  end if;
+  perform public._commission_lock_sor(v_sor);
+  perform 1 from sales_opportunities where id = v_sor for share;
+  perform public._commission_lock_releases(false);
+  perform 1 from commission_release_lines where id = p_record for update;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_commission_line_person_on_step(p_actor uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public._commission_can_override(p_actor);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_commission_line_records()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select l.id from public.commission_release_lines l
+    join public.commission_releases r on r.id = l.release_id and r.status = 'draft'
+   where l.status = 'in_release';
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_describe(p_type text, p_record uuid)
@@ -7202,6 +9225,12 @@ begin
     -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
     when 'bid_decision' then
       return public._approval_bid_describe(p_record);
+    -- >>> TYPE BRANCH: commission_line (#1616). Logic lives in _approval_commission_line_*.
+    when 'commission_line' then
+      return public._approval_commission_line_describe(p_record);
+    -- >>> TYPE BRANCH: accreditation (#1550). Logic lives in _approval_accreditation_*.
+    when 'accreditation' then
+      return public._approval_accreditation_describe(p_record);
     else
       raise exception '_approval_describe: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -7629,7 +9658,9 @@ begin
   end if;
   -- The engine's own check: the old guard relies on the caller's identity, which does not apply here.
   if not exists (select 1 from public.employees e where e.id = p_actor and not coalesce(e.is_deleted, false)
-                  and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false))) then
+                  and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))) then
     raise exception 'Only HR can verify a Group Task' using errcode = '42501';
   end if;
   if t.status = 'HR_VERIFIED' then
@@ -7670,7 +9701,10 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select coalesce(t.evaluator_id, t.created_by) = e.id
-           or coalesce(e.is_head, false) or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
+           or coalesce(e.is_head, false)
+           or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
       from public.committee_tasks t
       join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
      where t.id = p_record
@@ -7686,7 +9720,9 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select t.created_by = me.id or t.evaluator_id = me.id
-           or coalesce(me.is_hr, false) or coalesce(me.is_super_admin, false)
+           or exists (select 1 from public._access_held h
+                   where h.employee_id = me.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
            or exists (select 1 from public.committee_task_members m where m.committee_task_id = t.id and m.employee_id = me.id)
       from public.committee_tasks t
       join public.employees me on me.id = public.get_employee_id()
@@ -7831,8 +9867,12 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select case
-      when coalesce(e.is_super_admin, false) then true
-      when p_step = 'verify' then coalesce(e.is_hr, false)
+      when exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'super_admin') then true
+      when p_step = 'verify' then exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
       else coalesce(t.evaluator_id, t.created_by) = e.id
     end
       from public.committee_tasks t
@@ -7873,7 +9913,9 @@ begin
     return query
       select e.id
         from public.committee_tasks t
-        join public.employees e on not coalesce(e.is_deleted, false) and coalesce(e.is_hr, false)
+        join public.employees e on not coalesce(e.is_deleted, false) and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
        where t.id = p_record and t.status = 'HR_PENDING';
   end if;
 end;
@@ -8716,6 +10758,76 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._approval_observe_accreditation()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_a public.approvals;
+  v_steps jsonb;
+  v_id uuid;
+begin
+  if coalesce(current_setting('approval.engine', true), '') = 'on' or new.status is not distinct from old.status then
+    return null;
+  end if;
+  begin
+    select * into v_a from approvals a
+     where a.type_key = 'accreditation' and a.record_id = new.id
+     order by a.round desc limit 1 for update;
+    if new.status = 'for_approval' then
+      if v_a.id is null then
+        perform public._approval_ensure('accreditation', new.id, true);
+      elsif v_a.state <> 'waiting' then
+        select coalesce(jsonb_agg(jsonb_build_object(
+                 'key', s.key, 'position', s.rn, 'word', s.word, 'who_kind', s.who_kind, 'who_ref', s.who_ref,
+                 'answers', to_jsonb(s.answers), 'people_needed', s.people_needed,
+                 'decline_advances', s.decline_advances) order by s.rn), '[]'::jsonb)
+          into v_steps
+          from (select t.*, row_number() over (order by t.position) as rn
+                  from approval_steps t where t.type_key = 'accreditation' and t.enabled) s;
+        insert into approvals (type_key, record_id, round, state, steps, current_step, opened_at)
+        values ('accreditation', new.id, v_a.round + 1, 'waiting', v_steps, 1, now())
+        returning id into v_id;
+        perform public._approval_notify_needed(v_id);
+      end if;
+    elsif v_a.id is not null then
+      perform public._approval_reconcile(v_a.id, 'accreditation', new.id);
+    end if;
+  exception when sqlstate 'AP403' then raise;
+    when others then
+    perform public._approval_log_error('accreditation', new.id, 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_observe_accreditation_cancel()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_row record;
+begin
+  begin
+    for v_row in
+      select v.id, v.record_id from approvals v
+        join accreditations a on a.id = v.record_id
+       where v.type_key = 'accreditation' and v.state = 'waiting' and a.invite_id = new.id
+    loop
+      perform public._approval_reconcile(v_row.id, 'accreditation', v_row.record_id);
+    end loop;
+  exception when sqlstate 'AP403' then raise;
+    when others then
+    perform public._approval_log_error('accreditation', new.id, 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._approval_observe_activity()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -8773,6 +10885,46 @@ begin
   exception when sqlstate 'AP403' then raise;
     when others then
     perform public._approval_log_error('activity', coalesce(new.id, null), 'observe', sqlerrm, sqlstate);
+  end;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._approval_observe_commission_line()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_id uuid;
+  v_before text;
+  v_after text;
+begin
+  if coalesce(current_setting('approval.engine', true), '') = 'on' then
+    return null;
+  end if;
+  begin
+    select id, state into v_id, v_before from approvals
+     where type_key = 'commission_line' and record_id = new.id order by round desc limit 1;
+    if v_id is null then
+      v_id := public._approval_ensure('commission_line', new.id);
+    else
+      if new.approved_at is null then
+        update approval_answers
+           set cleared_at = now(), cleared_by = new.acted_by, cleared_reason = coalesce(new.reason, 'changed')
+         where approval_id = v_id and cleared_at is null;
+      end if;
+      perform public._approval_reconcile(v_id, 'commission_line', new.id);
+    end if;
+    -- A new line, or one that came back to the Draft, asks again.
+    select state into v_after from approvals where id = v_id;
+    if v_after = 'waiting' and (v_before is null or v_before = 'cancelled') then
+      perform public._approval_notify_needed(v_id);
+    end if;
+  exception when sqlstate 'AP403' then raise;
+    when others then
+    perform public._approval_log_error('commission_line', new.id, 'observe', sqlerrm, sqlstate);
   end;
   return null;
 end;
@@ -9030,6 +11182,10 @@ begin
   if p_step->>'who_kind' = 'list' and p_step->>'who_ref' in ('s1_approved', 's3_approved', 's6_approved', 'logistics_signed', 's7_check', 's7_approved') then
     return public._approval_ipas_person_on_step(p_step, p_record, p_actor);
   end if;
+  -- >>> TYPE BRANCH: commission_line (#1616). Logic lives in _approval_commission_line_*.
+  if p_step->>'who_kind' = 'list' and p_step->>'who_ref' = 'commission_management' then
+    return public._approval_commission_line_person_on_step(p_actor);
+  end if;
   if p_step->>'who_kind' = 'list' then
     -- >>> TYPE BRANCH: eval_approval (#1514)
     if p_step->>'who_ref' = 'evaluation' then
@@ -9062,7 +11218,9 @@ begin
       select 1 from public.employees e
        where e.id = p_actor and not coalesce(e.is_deleted, false)
          and ((p_step->>'who_kind' = 'head' and v_head = p_actor)
-              or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)));
+              or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management'))));
   end if;
   raise exception '_approval_person_on_step: who kind % is not built yet', p_step->>'who_kind' using errcode = '0A000';
 end;
@@ -9229,6 +11387,9 @@ begin
     -- >>> TYPE BRANCH: bid_decision (#1516). Logic lives in _approval_bid_*.
     when 'bid_decision' then
       return query select r from public._approval_bid_records() r;
+    -- >>> TYPE BRANCH: commission_line (#1616). Logic lives in _approval_commission_line_*.
+    when 'commission_line' then
+      return query select r from public._approval_commission_line_records() r;
     else
       raise exception '_approval_records: unknown approval type %', p_type using errcode = '22023';
   end case;
@@ -9416,6 +11577,16 @@ begin
     perform public._approval_bid_lock(p_record);
   end if;
 
+  -- >>> TYPE BRANCH: commission_line (#1616). Logic lives in _approval_commission_line_*.
+  -- Lock the SOR, the releases and the line before the Approval, the order a tick and an SOR save take.
+  if p_type = 'commission_line' then
+    -- Whoever answered must still be on the list: leaving it ends their say over earlier approvals.
+    if not public._commission_can_override(v_actor) then
+      raise exception 'approval_take_back: only the Commission Management list or a Super Admin takes this approval back' using errcode = '42501';
+    end if;
+    perform public._approval_commission_line_lock(p_record);
+  end if;
+
   v_id := public._approval_ensure(p_type, p_record);
   if v_id is null then
     raise exception 'approval_take_back: this record was not found, or never waits for approval' using errcode = 'P0002';
@@ -9432,7 +11603,8 @@ begin
   select n.answered_by into v_answerer from public.approval_answers n
    where n.approval_id = v_id and n.step_key = p_step and n.cleared_at is null
    order by n.answered_at desc, n.id desc limit 1;
-  if v_answerer is distinct from v_actor and not coalesce((select e.is_super_admin from public.employees e where e.id = v_actor), false)
+  if v_answerer is distinct from v_actor and not exists (select 1 from public._access_held h
+                    where h.employee_id = v_actor and h.level = 'full' and h.right_key = 'super_admin')
      -- >>> TYPE BRANCH: ipas_order, ipas_payments, ipas_costs (#1518). Undo approval asks only for the list, not "never the submitter".
      and not (v_type.anyone_takes_back and (public._approval_person_on_step(v_step, p_record, v_actor)
                                             or public._approval_ipas_may_answer_no(p_type, v_actor)
@@ -9632,7 +11804,9 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select coalesce((
     select t.logged_by = me.id or t.reported_to = me.id or t.evaluated_by = me.id
-           or coalesce(me.is_hr, false) or coalesce(me.is_super_admin, false)
+           or exists (select 1 from public._access_held h
+                   where h.employee_id = me.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
            or (coalesce(me.is_head, false) and not (me.department is distinct from c.department))
       from public.tasks t
       join public.employees c on c.id = t.logged_by
@@ -9767,7 +11941,10 @@ AS $function$
     join public.employees c on c.id = t.logged_by
     left join public.employees r
       on r.id = t.reported_to and not coalesce(r.is_deleted, false)
-     and (coalesce(r.is_head, false) or coalesce(r.is_super_admin, false))
+     and (coalesce(r.is_head, false)
+          or exists (select 1 from public._access_held h
+                   where h.employee_id = r.id and h.level = 'full'
+                     and h.right_key = 'super_admin'))
     join public.employees e on not coalesce(e.is_deleted, false) and e.id is distinct from t.logged_by
    where t.id = p_record
      and t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
@@ -9801,8 +11978,12 @@ AS $function$
   select coalesce((
     select case
       when t.logged_by = e.id then false
-      when coalesce(e.is_super_admin, false) then true
-      when p_step = 'verify' then coalesce(e.is_hr, false)
+      when exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'super_admin') then true
+      when p_step = 'verify' then exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
       else
         (r.id is not null and r.id = e.id and coalesce(e.is_head, false))
         or (t.evaluated_by = e.id and coalesce(e.is_head, false))
@@ -9816,7 +11997,10 @@ AS $function$
       join public.employees c on c.id = t.logged_by
       left join public.employees r
         on r.id = t.reported_to and not coalesce(r.is_deleted, false)
-       and (coalesce(r.is_head, false) or coalesce(r.is_super_admin, false))
+       and (coalesce(r.is_head, false)
+            or exists (select 1 from public._access_held h
+                   where h.employee_id = r.id and h.level = 'full'
+                     and h.right_key = 'super_admin'))
       join public.employees e on e.id = p_actor and not coalesce(e.is_deleted, false)
      where t.id = p_record
   ), false);
@@ -9863,7 +12047,10 @@ AS $function$
   -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
   select e.id
     from public.tasks t
-    join public.employees e on not coalesce(e.is_deleted, false) and coalesce(e.is_hr, false) and e.id is distinct from t.logged_by
+    join public.employees e on not coalesce(e.is_deleted, false) and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'hr')
+      and e.id is distinct from t.logged_by
    where t.id = p_record
      and t.status = 'COMPLETED' and not coalesce(t.hr_verified, false) and t.evaluated_by is not null;
 $function$
@@ -9874,10 +12061,10 @@ CREATE OR REPLACE FUNCTION public._approval_time_off_staff()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
-  select e.id from public.employees e
-   where not coalesce(e.is_deleted, false)
-     and (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false));
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
+  select public._access_people('hr')
+  union select public._access_people('super_admin')
+  union select public._access_people('leave_management');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._approval_timeoff_row(p_table text, p_record uuid)
@@ -10190,7 +12377,9 @@ begin
     select 1 from public.employees e
      where e.id = p_actor and not coalesce(e.is_deleted, false)
        and ((p_step->>'who_kind' = 'head' and v_head = p_actor)
-            or coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)));
+            or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management'))));
 end;
 $function$
 ;
@@ -10785,6 +12974,1155 @@ begin
     perform public.canvass_fill_from_winner(v_item, p_supplier_id);
   end loop;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_can_override(p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from employees e
+    where e.id = p_employee_id
+      and not coalesce(e.is_deleted, false)
+      and (exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin'))
+           or public._ipas_on_list('commission_management', e.id))
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_computation_facts(p commission_computations)
+ RETURNS TABLE(field text, value text, place integer)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select * from (values
+    ('Client', p.client_name, 1),
+    ('Project', p.project_title, 2),
+    ('Contract value', '₱' || to_char(p.contract_value, 'FM999,999,999,999,990.00'), 3),
+    ('Project Type', case p.project_type when 'SSP' then 'Single' when 'CP' then 'Collaborative' else 'Strategic' end, 4),
+    ('VAT', trim_scale(p.vat_percent)::text || '%', 5),
+    ('Withholding', trim_scale(p.withholding_percent)::text || '%', 6),
+    ('Pool rate', trim_scale(p.pool_percent)::text || '%', 7),
+    ('Date collected', to_char(p.collected_on, 'FMMon FMDD, YYYY'), 8),
+    ('Date released', to_char(p.released_on, 'FMMon FMDD, YYYY'), 9),
+    ('Note', p.note, 10)
+  ) f (field, value, place)
+  union all
+  select d.value ->> 'name', trim_scale((d.value ->> 'percent')::numeric)::text || '%', 100 * d.ordinality::integer
+    from jsonb_array_elements(p.departments) with ordinality d
+  union all
+  select (d.value ->> 'name') || ': ' || (q.value ->> 'label'),
+         concat_ws(', ', trim_scale((q.value ->> 'percent')::numeric)::text || '%',
+                   (select string_agg(n.value, ', ' order by n.ordinality)
+                      from jsonb_array_elements_text(q.value -> 'names') with ordinality n)),
+         100 * d.ordinality::integer + q.ordinality::integer
+    from jsonb_array_elements(p.departments) with ordinality d
+    cross join lateral jsonb_array_elements(d.value -> 'parts') with ordinality q;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_computation_shares(p_departments jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_department jsonb;
+  v_total numeric;
+begin
+  if p_departments is null or jsonb_typeof(p_departments) <> 'array' or jsonb_array_length(p_departments) not between 1 and 30 then
+    raise exception 'The computation has no department shares.' using errcode = '22023';
+  end if;
+  for v_department in select value from jsonb_array_elements(p_departments) loop
+    if coalesce(btrim(v_department ->> 'name'), '') = '' or jsonb_typeof(v_department -> 'percent') is distinct from 'number' then
+      raise exception 'Every department needs a name and a percentage.' using errcode = '22023';
+    end if;
+    if jsonb_typeof(coalesce(v_department -> 'parts', '[]'::jsonb)) <> 'array' or jsonb_array_length(coalesce(v_department -> 'parts', '[]'::jsonb)) > 50 then
+      raise exception 'The positions of % are not a list.', v_department ->> 'name' using errcode = '22023';
+    end if;
+    if exists (select 1 from jsonb_array_elements(coalesce(v_department -> 'parts', '[]'::jsonb)) p
+                where coalesce(btrim(p ->> 'label'), '') = '' or jsonb_typeof(p -> 'percent') is distinct from 'number'
+                   or (p ->> 'percent')::numeric not between 0 and 100
+                   or jsonb_typeof(coalesce(p -> 'names', '[]'::jsonb)) <> 'array') then
+      raise exception 'Every position of % needs a name and a percentage from 0 to 100.', v_department ->> 'name' using errcode = '22023';
+    end if;
+    select coalesce(sum((p ->> 'percent')::numeric), 0) into v_total
+      from jsonb_array_elements(coalesce(v_department -> 'parts', '[]'::jsonb)) p;
+    if v_total > 100.01 then
+      raise exception 'The positions of % add up to more than 100%%.', v_department ->> 'name' using errcode = '22023';
+    end if;
+  end loop;
+  select sum((d ->> 'percent')::numeric) into v_total from jsonb_array_elements(p_departments) d;
+  if v_total > 100.01 or exists (select 1 from jsonb_array_elements(p_departments) d where (d ->> 'percent')::numeric < 0) then
+    raise exception 'The department shares must add up to 100%% or less.' using errcode = '22023';
+  end if;
+
+  return (
+    select jsonb_agg(jsonb_build_object(
+             'key', d.value ->> 'key', 'name', btrim(d.value ->> 'name'), 'percent', (d.value ->> 'percent')::numeric,
+             'parts', (
+               select coalesce(jsonb_agg(jsonb_build_object(
+                        'key', p.value ->> 'key', 'label', btrim(p.value ->> 'label'), 'percent', (p.value ->> 'percent')::numeric,
+                        'fund', coalesce(p.value ->> 'fund', '') = 'true',
+                        'names', (
+                          select coalesce(jsonb_agg(left(btrim(n.value #>> '{}'), 200) order by n.ordinality), '[]'::jsonb)
+                            from jsonb_array_elements(coalesce(p.value -> 'names', '[]'::jsonb)) with ordinality n
+                           where coalesce(btrim(n.value #>> '{}'), '') <> '' and coalesce(p.value ->> 'fund', '') <> 'true')
+                      ) order by p.ordinality), '[]'::jsonb)
+                 from jsonb_array_elements(coalesce(d.value -> 'parts', '[]'::jsonb)) with ordinality p)
+           ) order by d.ordinality)
+      from jsonb_array_elements(p_departments) with ordinality d);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_confirmation_history(p_release_id uuid, p_employee_id uuid, p_notes boolean)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(jsonb_agg(
+           jsonb_build_object('action', c.action, 'at', c.created_at,
+             'by', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = c.actor_id))
+           || case when p_notes then jsonb_build_object('note', c.note) else '{}'::jsonb end
+           order by c.created_at), '[]'::jsonb)
+    from commission_release_confirmations c
+   where c.release_id = p_release_id and c.employee_id = p_employee_id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_confirmation_state(p_release_id uuid, p_employee_id uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(
+    (select case c.action when 'received' then 'received' when 'not_received' then 'disputed' else 'waiting' end
+       from commission_release_confirmations c
+      where c.release_id = p_release_id and c.employee_id = p_employee_id
+      order by c.created_at desc limit 1),
+    'waiting');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_department_positions(p_opportunity_id uuid, p_department_id uuid, p_amount numeric, p_viewer uuid, p_full boolean)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with held as (
+    select h.position_id, h.percent, e.id, e.name, e.avatar_path
+      from public._commission_sor_holders(p_opportunity_id) h
+      join employees e on e.id = h.employee_id
+  )
+  select coalesce(jsonb_agg(
+           jsonb_build_object(
+             'id', p.id, 'name', p.name, 'allocationPercent', p.allocation_percent,
+             'isFund', public._commission_is_fund(p.name),
+             'ownSet', exists (select 1 from commission_position_holders own
+                                where own.opportunity_id = p_opportunity_id and own.position_id = p.id),
+             'unattributedPercent',
+               case when public._commission_is_fund(p.name) then 0
+                    -- Within 0.01 of 100 is all of it: three even thirds, or typed thirds.
+                    when 100 - t.given <= 0.01 then 0 else 100 - t.given end,
+             'holders', (
+               select coalesce(jsonb_agg(
+                        jsonb_build_object('percent', h.percent,
+                                           'employee', jsonb_build_object('id', h.id, 'name', h.name, 'avatar_path', h.avatar_path))
+                        || case when p_full or h.id = p_viewer then jsonb_build_object(
+                             'amount', p_amount * (p.allocation_percent / 100) * (h.percent / 100)) else '{}'::jsonb end
+                        order by h.name, h.id), '[]'::jsonb)
+                 from held h where h.position_id = p.id))
+           || case when p_full then jsonb_build_object('amount', p_amount * (p.allocation_percent / 100)) else '{}'::jsonb end
+           order by p.name), '[]'::jsonb)
+    from commission_positions p
+    cross join lateral (select coalesce(sum(h.percent), 0) as given from held h where h.position_id = p.id) t
+   where p.department_id = p_department_id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_draft_line(p_line_id uuid, p_actor uuid, p_reason text)
+ RETURNS commission_release_lines
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_line commission_release_lines;
+begin
+  if not public._commission_can_override(p_actor) then
+    raise exception 'Only a Super Admin or the Commission Management list can change a release line.' using errcode = '42501';
+  end if;
+  if btrim(coalesce(p_reason, '')) = '' then
+    raise exception 'Give a reason.' using errcode = '22023';
+  end if;
+  select * into v_line from commission_release_lines where id = p_line_id;
+  if not found then
+    raise exception 'That release line was not found.' using errcode = 'P0002';
+  end if;
+  perform public._commission_lock_sor(v_line.opportunity_id);
+  perform public._commission_lock_releases(false);
+  select * into v_line from commission_release_lines where id = p_line_id for update;
+  if v_line.status <> 'in_release'
+     or not exists (select 1 from commission_releases where id = v_line.release_id and status = 'draft') then
+    raise exception 'This line is no longer on a Draft. Reload and try again.' using errcode = 'AP409';
+  end if;
+  if v_line.approved_at is not null then
+    raise exception 'This line is approved. Take the approval back first.' using errcode = 'AP409';
+  end if;
+  return v_line;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_flow_stage_class(p_snapshot jsonb, p_stage_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_won text := p_snapshot->>'wonStageId';
+  v_id text := p_stage_id::text;
+  v_stage jsonb;
+  v_stage_at bigint;
+  v_won_stage jsonb;
+  v_won_at bigint;
+  v_from_won boolean;
+  v_to_won boolean;
+begin
+  select s, n into v_stage, v_stage_at
+    from jsonb_array_elements(p_snapshot->'stages') with ordinality as t(s, n)
+   where s->>'id' = v_id limit 1;
+  if v_stage is null then
+    return null;
+  end if;
+
+  if coalesce((v_stage->>'is_terminal')::boolean, false) and v_id is distinct from v_won then
+    return case v_stage->>'terminal_outcome' when 'won' then 'POST_WON' when 'lost' then 'LOST' end;
+  end if;
+  if v_won is null then
+    return 'PRE_WON';
+  end if;
+  if v_id = v_won then
+    return 'WON';
+  end if;
+
+  with recursive edge as (
+    select e->>'from_stage_id' as a, e->>'to_stage_id' as b
+      from jsonb_array_elements(coalesce(p_snapshot->'edges', '[]'::jsonb)) as e
+  ), after_won(id) as (
+    select v_won union select edge.b from after_won join edge on edge.a = after_won.id
+  ), after_stage(id) as (
+    select v_id union select edge.b from after_stage join edge on edge.a = after_stage.id
+  )
+  select exists (select 1 from after_won where id = v_id), exists (select 1 from after_stage where id = v_won)
+    into v_from_won, v_to_won;
+
+  if v_from_won and not v_to_won then
+    return 'POST_WON';
+  end if;
+  if not v_from_won and not v_to_won then
+    -- No path either way: the stage order decides.
+    select s, n into v_won_stage, v_won_at
+      from jsonb_array_elements(p_snapshot->'stages') with ordinality as t(s, n)
+     where s->>'id' = v_won limit 1;
+    if v_won_stage is not null
+       and coalesce((v_stage->>'sort_order')::numeric, v_stage_at - 1)
+         > coalesce((v_won_stage->>'sort_order')::numeric, v_won_at - 1) then
+      return 'POST_WON';
+    end if;
+  end if;
+  return 'PRE_WON';
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_full_view(p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from employees e
+    where e.id = p_employee_id
+      and not coalesce(e.is_deleted, false)
+      and (
+        exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'finance'))
+        or public._ipas_on_list('commission_management', e.id)
+      )
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_holder_set(p_position_id uuid, p_opportunity_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(jsonb_agg(
+           jsonb_build_object('employeeId', h.employee_id, 'name', e.name, 'percent', h.percent)
+           order by e.name, h.employee_id), '[]'::jsonb)
+    from commission_position_holders h
+    join employees e on e.id = h.employee_id
+   where h.position_id = p_position_id and h.opportunity_id is not distinct from p_opportunity_id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_is_fund(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select lower(btrim(p_name)) = 'department reserve fund';
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_is_lost(p_sor sales_opportunities)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select case
+    when p_sor.sale_type_id is null or p_sor.flow_snapshot_id is null then coalesce(p_sor.status = 'CLOSED_LOST', false)
+    else exists (
+      select 1
+        from flow_snapshots f, jsonb_array_elements(f.snapshot_data->'stages') as s
+       where f.id = p_sor.flow_snapshot_id
+         and s->>'id' = p_sor.flow_stage_id::text
+         and coalesce((s->>'is_terminal')::boolean, false)
+         and s->>'terminal_outcome' = 'lost'
+         and s->>'id' is distinct from f.snapshot_data->>'wonStageId')
+  end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_is_operations_holder(p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from commission_position_holders h
+      join commission_positions p on p.id = h.position_id and not public._commission_is_fund(p.name)
+      join commission_departments d on d.id = p.department_id and d.key = 'operations'
+      join employees e on e.id = h.employee_id and not coalesce(e.is_deleted, false)
+     where h.employee_id = p_employee_id);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_is_past_won(p_sor sales_opportunities)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select case
+    when p_sor.sale_type_id is null or p_sor.flow_snapshot_id is null then coalesce(p_sor.status in (
+      'AWARDED', 'PAYMENT_VERIFICATION', 'PO_RECEIVED', 'PROJECT_DELIVERY', 'COLLECTION', 'CLOSED_WON', 'RETENTION'), false)
+    else coalesce((
+      select public._commission_flow_stage_class(f.snapshot_data, p_sor.flow_stage_id) in ('WON', 'POST_WON')
+        from flow_snapshots f where f.id = p_sor.flow_snapshot_id), false)
+  end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_lock_confirmation(p_release_id uuid, p_employee_id uuid)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select pg_advisory_xact_lock(hashtextextended('commission_confirmation:' || p_release_id || ':' || p_employee_id, 0));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_lock_releases(p_alone boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if p_alone then
+    perform pg_advisory_xact_lock(hashtextextended('commission_releases', 0));
+  else
+    perform pg_advisory_xact_lock_shared(hashtextextended('commission_releases', 0));
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_lock_sor(p_opportunity_id uuid)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select pg_advisory_xact_lock(hashtextextended('commission_release:' || p_opportunity_id::text, 0));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_log_position_removed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  insert into commission_change_log (subject, opportunity_id, position_id, label, old_value, new_value, actor_id)
+  select 'position_holders', s.opportunity_id, old.id,
+         coalesce((select d.name || ': ' from commission_departments d where d.id = old.department_id), '') || old.name,
+         public._commission_holder_set(old.id, s.opportunity_id), '[]'::jsonb, public.get_employee_id()
+    from (select distinct opportunity_id from commission_position_holders where position_id = old.id) s;
+  return old;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_may_release(p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from employees e
+     where e.id = p_employee_id and not coalesce(e.is_deleted, false)
+       and exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'finance')));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_may_tick(p_condition text, p_opportunity_id uuid, p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from employees e
+     where e.id = p_employee_id and not coalesce(e.is_deleted, false)
+       and (exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin'))
+            or case p_condition
+                 when 'full_collection' then exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('finance'))
+                 when 'finance_validation' then exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('finance'))
+                 when 'hr_clearance' then exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('hr'))
+                 when 'project_completion' then exists (
+                   select 1 from public._commission_sor_holders(p_opportunity_id) h
+                     join commission_positions p on p.id = h.position_id
+                     join commission_departments d on d.id = p.department_id and d.key = 'operations'
+                    where h.employee_id = e.id)
+                 else false
+               end));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_page_person(p_viewer uuid, p_employee_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_person uuid := coalesce(p_employee_id, p_viewer);
+begin
+  if not exists (select 1 from employees e where e.id = p_viewer and not coalesce(e.is_deleted, false))
+     or (v_person <> p_viewer and not public._commission_full_view(p_viewer)) then
+    raise exception 'You can see only your own commission.' using errcode = '42501';
+  end if;
+  if not exists (select 1 from employees e where e.id = v_person) then
+    raise exception 'That person was not found.' using errcode = 'P0002';
+  end if;
+  return v_person;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_person_sors(p_employee_id uuid)
+ RETURNS SETOF sales_opportunities
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with held as (
+    select h.opportunity_id, h.position_id
+      from commission_position_holders h
+     where h.employee_id = p_employee_id
+  )
+  select o.*
+    from sales_opportunities o
+   where o.is_deleted is not true
+     and o.is_scratch = false
+     and o.is_retail = false
+     and (p_employee_id in (o.deal_owner_id, o.closing_sales_id, o.support_sales_1_id, o.support_sales_2_id, o.sales_director_id)
+          or o.id in (select opportunity_id from held where opportunity_id is not null)
+          or exists (select 1 from held h
+                      where h.opportunity_id is null
+                        and not exists (select 1 from commission_position_holders own
+                                         where own.opportunity_id = o.id and own.position_id = h.position_id)))
+     and not public._commission_is_lost(o);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_rate(p_type text, p_on date)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select percent from commission_rates
+   where rate_type = p_type and effective_from <= p_on
+   order by effective_from desc
+   limit 1;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_adjustments_carry()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_from uuid;
+begin
+  if new.status <> 'in_release'
+     or not exists (select 1 from commission_release_lines
+                     where opportunity_id = new.opportunity_id and id <> new.id and status = 'held_back') then
+    return null;
+  end if;
+  select l.id into v_from
+    from commission_release_lines l
+    join commission_releases r on r.id = l.release_id
+   where l.opportunity_id = new.opportunity_id and l.id <> new.id
+   order by r.created_at desc, l.created_at desc
+   limit 1;
+
+  with carried as (
+    insert into commission_release_adjustments (line_id, employee_id, percent, reason, set_by, set_at)
+    select new.id, employee_id, percent, reason, set_by, set_at
+      from commission_release_adjustments
+     where line_id = v_from
+    returning employee_id, percent, reason, set_by, set_at
+  )
+  -- The clock, not the transaction's time: it reads after the line's "joined".
+  insert into commission_release_events (release_id, opportunity_id, action, detail, reason, actor_id, created_at)
+  select new.release_id, new.opportunity_id, 'adjustment_carried',
+         jsonb_build_object('employeeId', c.employee_id, 'name', e.name, 'percent', c.percent,
+                            'setBy', c.set_by, 'setByName', b.name, 'setAt', c.set_at),
+         c.reason, public.get_employee_id(), clock_timestamp()
+    from carried c
+    join employees e on e.id = c.employee_id
+    left join employees b on b.id = c.set_by;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_adjustments_locked()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_lines uuid[];
+begin
+  if tg_op = 'INSERT' then
+    v_lines := array[new.line_id];
+  elsif tg_op = 'DELETE' then
+    v_lines := array[old.line_id];
+  else
+    v_lines := array[old.line_id, new.line_id];
+  end if;
+  if exists (select 1 from commission_release_lines l
+               join commission_releases r on r.id = l.release_id and r.status <> 'draft'
+              where l.id = any (v_lines)) then
+    raise exception 'This Commission Release is Approved, so its Commission Adjustments cannot change.' using errcode = 'AP409';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_amounts(p_release_id uuid)
+ RETURNS TABLE(employee_id uuid, lines jsonb, total numeric)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with share as (
+    select (p->'employee'->>'id')::uuid as employee_id,
+           l.id as line_id,
+           l.approved_figures as f,
+           p,
+           round((p->>'releaseAmount')::numeric, 2) as amount
+      from commission_release_lines l
+      cross join lateral jsonb_array_elements(l.approved_figures->'people') as p
+     where l.release_id = p_release_id and l.status = 'in_release'
+  )
+  select s.employee_id,
+         jsonb_agg(jsonb_build_object(
+           'lineId', s.line_id,
+           'sorNo', s.f->>'sorNo',
+           'projectTitle', s.f->>'projectTitle',
+           'clientName', s.f->>'clientName',
+           'parts', (select coalesce(jsonb_agg(part - 'amount' - 'positionId'), '[]'::jsonb)
+                       from jsonb_array_elements(s.p->'parts') as part),
+           'adjustedPercent', s.p->'adjustment'->'percent',
+           'amount', s.amount
+         ) order by s.f->>'clientName', s.f->>'sorNo', s.line_id),
+         sum(s.amount)
+    from share s
+   group by s.employee_id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_conditions_locked()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if public._commission_sor_released(old.opportunity_id) then
+    raise exception 'This SOR is on an Approved Commission Release, so its Release Conditions cannot be undone.' using errcode = 'AP409';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_header(p_release commission_releases)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select jsonb_build_object(
+    'id', p_release.id, 'kind', p_release.kind, 'year', p_release.year, 'status', p_release.status,
+    'coverageStart', p_release.coverage_start, 'coverageEnd', p_release.coverage_end,
+    'createdAt', p_release.created_at,
+    'createdBy', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = p_release.created_by),
+    'approvedAt', p_release.approved_at,
+    'approvedBy', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = p_release.approved_by),
+    'lineCount', c.total, 'approvedCount', c.approved, 'waitingCount', c.total - c.approved)
+  from (select count(*) as total, count(l.approved_at) as approved
+          from commission_release_lines l
+         where l.release_id = p_release.id and l.status = 'in_release') c;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_line_copy(p_line commission_release_lines)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(p_line.approved_figures, public._commission_release_line_figures(p_line.id));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_line_figures(p_line_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_line commission_release_lines;
+  v_sor sales_opportunities;
+  v_on date;
+  v_entry jsonb;
+  v_identity jsonb;
+  v_people jsonb;
+  v_pool numeric;
+  v_total numeric;
+  v_exact numeric;
+  v_release numeric;
+begin
+  select * into v_line from commission_release_lines where id = p_line_id;
+  select * into v_sor from sales_opportunities where id = v_line.opportunity_id;
+  v_on := coalesce(v_sor.contract_date, (now() at time zone 'Asia/Manila')::date);
+  v_identity := jsonb_build_object(
+    'opportunityId', v_sor.id,
+    'sorNo', coalesce(v_sor.sor_code, 'SOR-' || v_sor.serial_no),
+    'projectTitle', v_sor.project_title,
+    'clientName', v_sor.client_name,
+    'contractDate', v_sor.contract_date,
+    'collectedOn', (select c.collected_on from commission_release_conditions c
+                     where c.opportunity_id = v_sor.id and c.condition = 'full_collection' and c.undone_at is null));
+  v_entry := public._commission_sor_entry(v_sor, v_on, null, true);
+  if v_entry is null then
+    return v_identity || jsonb_build_object('unrated', true, 'people', '[]'::jsonb);
+  end if;
+  v_pool := (v_entry->>'commissionPool')::numeric;
+
+  with part as (
+    select (s->'employee'->>'id')::uuid as employee_id, 1 as n,
+           jsonb_build_object('role', s->>'role', 'percent', (s->>'percent')::numeric,
+                              'amount', (s->>'amount')::numeric) as part,
+           (s->>'amount')::numeric as amount
+      from jsonb_array_elements(v_entry->'salesRoleShares') as s
+    union all
+    select h.employee_id, 2,
+           jsonb_build_object('department', d.name, 'positionId', p.id, 'position', p.name,
+                              'positionPercent', p.allocation_percent, 'percent', h.percent, 'amount', a.amount),
+           a.amount
+      from public._commission_sor_holders(v_sor.id) h
+      join commission_positions p on p.id = h.position_id
+      join commission_departments d on d.id = p.department_id
+      join lateral (
+        select v_pool * ((s->>'allocationPercent')::numeric / 100) * (p.allocation_percent / 100) * (h.percent / 100) as amount
+          from jsonb_array_elements(v_entry->'departmentShares') as s
+         where s->>'name' = d.name) a on true
+  ), person as (
+    select employee_id, jsonb_agg(part order by n, part->>'role', part->>'position') as parts, sum(amount) as amount
+      from part group by employee_id
+    union all
+    -- Adjusted, then left the SOR: still listed, so the adjustment can be seen and removed.
+    select x.employee_id, '[]'::jsonb, 0
+      from commission_release_adjustments x
+     where x.line_id = v_line.id and not exists (select 1 from part where part.employee_id = x.employee_id)
+  ), figured as (
+    select p.*, e.name, e.avatar_path,
+           -- To the centavo, per person per line, as their card shows them.
+           round(p.amount, 2) as shown,
+           round(p.amount * (1 - coalesce(x.percent, 0) / 100), 2) as adjusted,
+           case when x.line_id is not null then jsonb_build_object(
+             'percent', x.percent, 'reason', x.reason, 'at', x.set_at,
+             'by', (select jsonb_build_object('id', b.id, 'name', b.name) from employees b where b.id = x.set_by))
+           end as adjustment
+      from person p
+      join employees e on e.id = p.employee_id
+      left join commission_release_adjustments x on x.line_id = v_line.id and x.employee_id = p.employee_id
+  )
+  select coalesce(jsonb_agg(
+           jsonb_build_object(
+             'employee', jsonb_build_object('id', employee_id, 'name', name, 'avatar_path', avatar_path),
+             'parts', parts, 'amount', shown, 'adjustment', adjustment, 'releaseAmount', adjusted)
+           order by name, employee_id), '[]'::jsonb),
+         coalesce(sum(shown), 0),
+         coalesce(sum(adjusted), 0),
+         coalesce(sum(amount), 0)
+    into v_people, v_total, v_release, v_exact
+    from figured;
+
+  return v_identity || jsonb_build_object(
+    'projectType', v_entry->'projectType',
+    'rateAsOfDate', v_on,
+    'rates', v_entry->'rates',
+    'contractValue', v_entry->'contractValue',
+    'commissionableRevenue', v_entry->'commissionableRevenue',
+    'commissionPool', v_pool,
+    'departmentShares', v_entry->'departmentShares',
+    'usesOwnDepartments', v_entry->'usesOwnDepartments',
+    'usesOwnHolders', v_entry->'usesOwnHolders',
+    'people', v_people,
+    'releaseAmount', v_release,
+    'keptByCompany', v_total - v_release,
+    -- Unfilled Sales roles, Positions with no holder and the Department Reserve Fund. The remainder of
+    -- the pool, so that released + kept + not assigned is the pool to the centavo.
+    -- Nothing, when the whole pool is assigned and only the rounding of each person differs.
+    'unassignedAmount', case when abs(v_pool - v_exact) < 0.005 then 0 else round(v_pool, 2) - v_total end);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_line_leaving()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.status <> 'in_release' and old.approved_at is not null then
+    insert into commission_release_events (release_id, opportunity_id, action, detail, reason, actor_id)
+    values (old.release_id, old.opportunity_id, 'approval_cleared',
+            jsonb_build_object('approvedBy', old.approved_by, 'approvedAt', old.approved_at), new.reason, new.acted_by);
+    new.approved_by := null;
+    new.approved_at := null;
+    new.approved_figures := null;
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_lines_locked()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_releases uuid[];
+begin
+  -- A release that is itself being deleted is no longer there to lock its lines.
+  if tg_op = 'INSERT' then
+    v_releases := array[new.release_id];
+  elsif tg_op = 'DELETE' then
+    v_releases := array[old.release_id];
+  else
+    v_releases := array[old.release_id, new.release_id];
+  end if;
+  if exists (select 1 from commission_releases where id = any (v_releases) and status <> 'draft') then
+    raise exception 'This Commission Release is Approved, so its lines cannot change.' using errcode = 'AP409';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_name(p_release commission_releases)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case p_release.kind
+           when 'may' then 'May ' || p_release.year
+           when 'november' then 'November ' || p_release.year
+           else p_release.year || ' catch-up' end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_place(p_opportunity_id uuid, p_reason text, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_draft commission_releases;
+  v_wanted boolean;
+  v_changed integer := 0;
+begin
+  perform public._commission_lock_releases(false);
+  select * into v_draft from commission_releases where status = 'draft';
+  if not found then
+    return;
+  end if;
+  v_wanted := public._commission_sor_ready(p_opportunity_id)
+    and exists (select 1 from commission_release_conditions c
+                 where c.opportunity_id = p_opportunity_id and c.condition = 'full_collection'
+                   and c.undone_at is null and c.collected_on <= v_draft.coverage_end);
+
+  if v_wanted then
+    if exists (select 1 from commission_release_lines
+                where opportunity_id = p_opportunity_id and status in ('in_release', 'paid_outside')) then
+      return;
+    end if;
+    -- A held-back line stays as it is: that SOR waits for the next Draft.
+    insert into commission_release_lines as l (release_id, opportunity_id)
+    values (v_draft.id, p_opportunity_id)
+    on conflict (release_id, opportunity_id) do update
+      set status = 'in_release', reason = null, acted_by = null, acted_at = null
+      where l.status = 'removed';
+    get diagnostics v_changed = row_count;
+    if v_changed > 0 then
+      insert into commission_release_events (release_id, opportunity_id, action, actor_id)
+      values (v_draft.id, p_opportunity_id, 'joined', p_actor);
+    end if;
+  else
+    update commission_release_lines
+       set status = 'removed', reason = p_reason, acted_by = p_actor, acted_at = now()
+     where release_id = v_draft.id and opportunity_id = p_opportunity_id and status = 'in_release';
+    if found then
+      insert into commission_release_events (release_id, opportunity_id, action, reason, actor_id)
+      values (v_draft.id, p_opportunity_id, 'left', p_reason, p_actor);
+    end if;
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_sor_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Without a Full Collection tick an SOR is on no Draft and cannot join one.
+  if not exists (select 1 from commission_release_conditions
+                  where opportunity_id = new.id and condition = 'full_collection' and undone_at is null) then
+    return null;
+  end if;
+  begin
+    perform public._commission_release_place(new.id, 'The SOR was changed.', public.get_employee_id());
+  exception when others then
+    raise warning 'commission release: SOR % was not placed: %', new.id, sqlerrm;
+  end;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_release_sync(p_opportunity_id uuid, p_reason text, p_actor uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Waits for an unfinished save of the SOR, and makes the next one wait for this tick.
+  perform 1 from sales_opportunities where id = p_opportunity_id for share;
+  perform public._commission_lock_releases(false);
+  if p_reason is not null and public._commission_sor_released(p_opportunity_id) then
+    raise exception 'This SOR is on an Approved Commission Release, so its Release Conditions cannot be undone.' using errcode = 'AP409';
+  end if;
+  perform public._commission_release_place(p_opportunity_id, p_reason, p_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_releases_locked()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if old.status = 'released' then
+    raise exception 'This Commission Release is Released, so it cannot change.' using errcode = 'AP409';
+  end if;
+  if old.status <> 'draft'
+     and (new.status = 'draft'
+          or (new.kind, new.year, new.coverage_start, new.coverage_end)
+             is distinct from (old.kind, old.year, old.coverage_start, old.coverage_end)) then
+    raise exception 'This Commission Release is Approved, so it cannot change.' using errcode = 'AP409';
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_sees_releases(p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public._commission_full_view(p_employee_id)
+      or exists (select 1 from public._access_held h
+                    where h.employee_id = p_employee_id and h.level = 'full' and h.right_key in ('hr'));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_sor_eligible(p_sor sales_opportunities)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select not coalesce(p_sor.is_deleted, false)
+     and not coalesce(p_sor.is_scratch, false)
+     and not coalesce(p_sor.is_retail, false)
+     and not coalesce(public._commission_is_lost(p_sor), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_sor_entry(p_sor sales_opportunities, p_on date, p_viewer uuid, p_full boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_vat numeric := public._commission_rate('VAT', p_on);
+  v_wht numeric := public._commission_rate('WITHHOLDING', p_on);
+  v_pool_rate numeric := public._commission_rate('POOL', p_on);
+  v_value numeric := coalesce(p_sor.expected_value, 0);
+  v_revenue numeric;
+  v_pool numeric;
+  v_sales_percent numeric;
+  v_sales numeric;
+  v_departments jsonb;
+  v_shares jsonb;
+  v_attributed numeric;
+  v_attributed_percent numeric;
+  v_people jsonb;
+  v_entry jsonb;
+  v_own_departments boolean;
+  v_own_holders boolean;
+  v_position_shares jsonb;
+begin
+  if v_vat is null or v_wht is null or v_pool_rate is null then
+    return null;
+  end if;
+  v_revenue := v_value / (1 + v_vat / 100) * (1 - v_wht / 100);
+  v_pool := v_revenue * (v_pool_rate / 100);
+
+  v_own_departments := exists (select 1 from commission_sor_departments where opportunity_id = p_sor.id);
+  v_own_holders := exists (select 1 from commission_position_holders where opportunity_id = p_sor.id);
+
+  -- The SOR's own Department Allocation, where it has one.
+  with department as (
+    select d.name, coalesce(d.key = 'sales' or lower(d.name) = 'sales', false) as is_sales,
+           case when v_own_departments then coalesce(o.percent, 0) else d.allocation_percent end as percent
+      from commission_departments d
+      left join commission_sor_departments o on o.department_id = d.id and o.opportunity_id = p_sor.id
+  )
+  select coalesce(jsonb_agg(
+           jsonb_build_object('name', name, 'allocationPercent', percent, 'isSales', is_sales)
+           || case when p_full then jsonb_build_object('amount', v_pool * (percent / 100)) else '{}'::jsonb end
+           order by name), '[]'::jsonb),
+         (array_agg(percent order by name) filter (where is_sales))[1]
+    into v_departments, v_sales_percent
+    from department;
+  v_sales := v_pool * (coalesce(v_sales_percent, 0) / 100);
+
+  select coalesce(jsonb_agg(
+           jsonb_build_object('role', s.role, 'percent', s.percent,
+                              'employee', jsonb_build_object('id', e.id, 'name', e.name, 'avatar_path', e.avatar_path))
+           || case when p_full or s.employee_id = p_viewer
+                   then jsonb_build_object('amount', v_sales * (s.percent / 100)) else '{}'::jsonb end
+           order by s.role_order), '[]'::jsonb),
+         coalesce(sum(v_sales * (s.percent / 100)), 0),
+         coalesce(sum(s.percent), 0)
+    into v_shares, v_attributed, v_attributed_percent
+    from public._commission_sor_shares(p_sor) s
+    join employees e on e.id = s.employee_id;
+
+  select jsonb_object_agg(x.k, case when e.id is not null
+           then jsonb_build_object('id', e.id, 'name', e.name, 'avatar_path', e.avatar_path) end)
+    into v_people
+    from (values ('dealOwner', p_sor.deal_owner_id), ('closingSales', p_sor.closing_sales_id),
+                 ('support1', p_sor.support_sales_1_id), ('support2', p_sor.support_sales_2_id),
+                 ('salesDirector', p_sor.sales_director_id)) as x(k, id)
+    left join employees e on e.id = x.id;
+
+  -- The viewer's own Position Holder shares. Everyone's are on the SOR's commission view.
+  select coalesce(jsonb_agg(
+           jsonb_build_object(
+             'department', d.name, 'position', p.name, 'positionPercent', p.allocation_percent, 'percent', h.percent,
+             'employee', jsonb_build_object('id', e.id, 'name', e.name, 'avatar_path', e.avatar_path),
+             'amount', v_pool
+               * (case when v_own_departments then coalesce(o.percent, 0) else d.allocation_percent end / 100)
+               * (p.allocation_percent / 100) * (h.percent / 100))
+           order by d.name, p.name), '[]'::jsonb)
+    into v_position_shares
+    from public._commission_sor_holders(p_sor.id) h
+    join employees e on e.id = h.employee_id
+    join commission_positions p on p.id = h.position_id
+    join commission_departments d on d.id = p.department_id
+    left join commission_sor_departments o on o.department_id = d.id and o.opportunity_id = p_sor.id
+   where h.employee_id = p_viewer
+     -- Most viewers hold nothing: don't work out the SOR's holders for them.
+     and exists (select 1 from commission_position_holders mine where mine.employee_id = p_viewer);
+
+  v_entry := jsonb_build_object(
+    'id', p_sor.id,
+    'opportunityNo', p_sor.opportunity_no,
+    'sorCode', coalesce(p_sor.sor_code, 'SOR-' || p_sor.serial_no),
+    'projectTitle', p_sor.project_title,
+    'clientName', p_sor.client_name,
+    'status', p_sor.status,
+    'saleTypeId', p_sor.sale_type_id,
+    'flowStageId', p_sor.flow_stage_id,
+    'projectType', p_sor.project_type,
+    'contractDate', p_sor.contract_date,
+    'createdAt', p_sor.created_at,
+    'rates', jsonb_build_object('vatPercent', v_vat, 'withholdingPercent', v_wht, 'poolPercent', v_pool_rate),
+    'departmentShares', v_departments,
+    'salesRoleShares', v_shares,
+    'positionShares', v_position_shares,
+    'usesOwnDepartments', v_own_departments,
+    'usesOwnHolders', v_own_holders,
+    'unattributedSalesPercent', greatest(0, 100 - v_attributed_percent),
+    'hasMissingParticipants', p_sor.deal_owner_id is null or p_sor.sales_director_id is null
+      or (coalesce(p_sor.project_type, 'SSP') = 'STRATEGIC' and p_sor.closing_sales_id is null),
+    'participants', v_people
+  );
+
+  if p_full then
+    v_entry := v_entry || jsonb_build_object(
+      'contractValue', v_value,
+      'commissionableRevenue', v_revenue,
+      'commissionPool', v_pool,
+      'salesShareAmount', v_sales,
+      'unattributedSalesAmount', greatest(0, v_sales - v_attributed));
+  end if;
+  return v_entry;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_sor_holders(p_opportunity_id uuid)
+ RETURNS TABLE(position_id uuid, employee_id uuid, percent numeric)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+begin
+  return query
+  select h.position_id, h.employee_id,
+         coalesce(h.percent, 100.0 / count(*) over (partition by h.position_id))
+    from commission_position_holders h
+    join commission_positions p on p.id = h.position_id and not public._commission_is_fund(p.name)
+    join commission_departments d on d.id = p.department_id
+     and not coalesce(d.key = 'sales' or lower(d.name) = 'sales', false)
+    join employees e on e.id = h.employee_id and not coalesce(e.is_deleted, false)
+   where case
+           when exists (select 1 from commission_position_holders own
+                         where own.opportunity_id = p_opportunity_id and own.position_id = h.position_id)
+             then h.opportunity_id = p_opportunity_id
+           else h.opportunity_id is null
+         end;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_sor_missing(p_sor sales_opportunities)
+ RETURNS text[]
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select array(
+    select c.key
+      from unnest(array['full_collection', 'finance_validation', 'project_completion', 'hr_clearance'])
+           with ordinality as c(key, n)
+     where not exists (select 1 from commission_release_conditions t
+                        where t.opportunity_id = p_sor.id and t.condition = c.key and t.undone_at is null)
+     order by c.n)
+    || case when p_sor.contract_date is null then array['contract_date'] else '{}'::text[] end
+    || case when coalesce(p_sor.expected_value, 0) <= 0 then array['contract_value'] else '{}'::text[] end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_sor_pool(p_sor sales_opportunities, p_on date)
+ RETURNS numeric
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(p_sor.expected_value, 0)
+         / (1 + public._commission_rate('VAT', p_on) / 100)
+         * (1 - public._commission_rate('WITHHOLDING', p_on) / 100)
+         * (public._commission_rate('POOL', p_on) / 100);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_sor_ready(p_opportunity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(
+    (select public._commission_sor_eligible(o) and cardinality(public._commission_sor_missing(o)) = 0
+       from sales_opportunities o where o.id = p_opportunity_id),
+    false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_sor_released(p_opportunity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from public.commission_release_lines l
+      join public.commission_releases r on r.id = l.release_id and r.status <> 'draft'
+     where l.opportunity_id = p_opportunity_id and l.status = 'in_release');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_sor_shares(p_sor sales_opportunities)
+ RETURNS TABLE(role_order integer, role text, employee_id uuid, percent numeric)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with person(role, slot, employee_id) as (
+    values ('deal_owner', 1, p_sor.deal_owner_id),
+           ('closing_salesperson', 2, p_sor.closing_sales_id),
+           ('supporting_salesperson', 3, p_sor.support_sales_1_id),
+           ('supporting_salesperson', 4, p_sor.support_sales_2_id),
+           ('sales_director', 5, p_sor.sales_director_id)
+  )
+  select p.slot, p.role, p.employee_id, s.percent / count(*) over (partition by p.role)
+    from person p
+    join commission_splits s on s.project_type = coalesce(p_sor.project_type, 'SSP') and s.share_role = p.role
+   where p.employee_id is not null;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._costing_action_open_args(p_opp sales_opportunities, p_config jsonb, p_visit uuid)
@@ -11423,18 +14761,44 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._employee_has_access(p_employee uuid, p_right text, p_level text DEFAULT 'full'::text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+ SET plan_cache_mode TO 'force_generic_plan'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  if exists (
+    select 1 from public._access_held h
+     where h.employee_id = p_employee
+       and h.right_key = p_right
+       and (h.level = 'full' or p_level = 'view')
+  ) and p_level in ('view', 'full') then
+    return true;
+  end if;
+  if coalesce(p_level, '') not in ('view', 'full') then
+    raise exception 'Unknown access level: %', p_level using errcode = '22023';
+  end if;
+  if not exists (select 1 from public.access_rights a where a.key = p_right) then
+    raise exception 'Unknown right: %', p_right using errcode = '22023';
+  end if;
+  return false;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._employee_has_purchasing_access(p_employee_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = p_employee_id
-      and e.has_purchasing_flow
-      and not coalesce(e.is_deleted, false)
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = p_employee_id and h.level = 'full'
+                      and h.right_key = 'purchasing'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._flag_short_available_items()
@@ -12148,27 +15512,30 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_employee_can_read(p_employee_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = p_employee_id
-      and not coalesce(e.is_deleted, false)
-      and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.has_logistics_flow, false)
-        or coalesce(e.is_super_admin, false)
-        or exists (
-          select 1 from ipas_signer_lists l
-           where l.employee_id = e.id
-             and l.list_key not in ('payers', 'request_approvers')
-             and l.list_key not like 'transmittal\_%' escape '\'
+
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = p_employee_id
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers', 'commission_management', 'accreditation_approvers')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
         )
-      )
-  );
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_file_name_from_url(p_url text)
@@ -13400,6 +16767,7 @@ CREATE OR REPLACE FUNCTION public._ipas_seed_payers()
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
 declare
   v_added integer;
 begin
@@ -13412,7 +16780,7 @@ begin
        or (
          e.call_sign is null
          and e.name = '201'
-         and e.is_super_admin
+         and public._employee_has_access(e.id, 'super_admin')
          and not exists (
            select 1 from public.employees c
             where c.call_sign = '201' and not coalesce(c.is_deleted, false)
@@ -13435,12 +16803,10 @@ declare
   v_added integer;
 begin
   insert into public.ipas_signer_lists (list_key, employee_id)
-  select 's6_approved', e.id
-    from public.employees e
-   where e.has_finance_flow
-     and not coalesce(e.is_deleted, false)
-     and not exists (
-       select 1 from public.ipas_signer_lists l where l.list_key = 's6_approved' and l.employee_id = e.id
+  select 's6_approved', p.id
+    from public._access_people('finance') as p(id)
+   where not exists (
+       select 1 from public.ipas_signer_lists l where l.list_key = 's6_approved' and l.employee_id = p.id
      );
   get diagnostics v_added = row_count;
   return v_added;
@@ -14325,6 +17691,17 @@ AS $function$
       and l.employee_id = p_employee_id
       and not coalesce(e.is_deleted, false)
   );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._is_service_role()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO ''
+AS $function$
+begin
+  return coalesce(auth.role(), '') = 'service_role';
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._lc_ipas_for_po(p_po_number text)
@@ -15231,38 +18608,56 @@ CREATE OR REPLACE FUNCTION public._purchase_request_purchasing_access_changed()
  RETURNS trigger
  LANGUAGE plpgsql
  SECURITY DEFINER
- SET search_path TO 'public'
+ SET search_path TO 'public', 'pg_temp'
 AS $function$
+begin
+  perform public._purchase_request_purchasing_sync(new.id);
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._purchase_request_purchasing_sync(p_employee uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the triggers).
 declare
   v_actor uuid := public.get_employee_id();
+  v_name text;
   v_req public.purchase_requests;
 begin
-  -- An AFTER trigger: the row as changed is what the rule reads.
-  if public._employee_has_purchasing_access(new.id) then
+  select name into v_name from public.employees where id = p_employee;
+  if not found then
+    return;
+  end if;
+
+  if public._employee_has_purchasing_access(p_employee) then
     for v_req in
       select r.* from public.purchase_requests r where public._purchase_request_is_live(r)
     loop
-      if not public._purchase_request_add_member(v_req.id, new.id, v_actor) then
+      if not public._purchase_request_add_member(v_req.id, p_employee, v_actor) then
         update public.purchase_request_members
         set side = 'purchasing'
-        where request_id = v_req.id and employee_id = new.id and side <> 'purchasing';
+        where request_id = v_req.id and employee_id = p_employee and side <> 'purchasing';
         if found then
-          perform public._purchase_request_open_window(v_req, new.id);
+          perform public._purchase_request_open_window(v_req, p_employee);
         end if;
       end if;
     end loop;
-  elsif tg_op = 'UPDATE' then
+  else
     -- A Buyer must hold Purchasing access (pr_set_buyer): their live requests go
     -- back to the queue, the way clearing the Buyer does, and Purchasing hears.
     for v_req in
       select r.* from public.purchase_requests r
-      where r.buyer_id = new.id and public._purchase_request_is_live(r)
+      where r.buyer_id = p_employee and public._purchase_request_is_live(r)
     loop
       update public.purchase_requests set buyer_id = null where id = v_req.id;
       perform public._purchase_request_post_event(
         v_req.id, v_actor,
-        format('%s no longer has Purchasing access; the request is back in the queue.', new.name),
-        jsonb_build_object('event', 'buyer_set', 'buyer_id', null, 'previous_buyer_id', new.id)
+        format('%s no longer has Purchasing access; the request is back in the queue.', v_name),
+        jsonb_build_object('event', 'buyer_set', 'buyer_id', null, 'previous_buyer_id', p_employee)
       );
       perform public._purchase_request_notify(
         v_req.id,
@@ -15280,21 +18675,20 @@ begin
     -- by hand or as an action's extra stay, on the side they'd otherwise have.
     delete from public.purchase_request_members m
     using public.purchase_requests r
-    where r.id = m.request_id and m.employee_id = new.id and m.side = 'purchasing'
-      and r.buyer_id is distinct from new.id
-      and public._purchase_request_side_on(r, new.id) = 'other'
-      and not public._purchase_request_member_was_chosen(r, new.id);
+    where r.id = m.request_id and m.employee_id = p_employee and m.side = 'purchasing'
+      and r.buyer_id is distinct from p_employee
+      and public._purchase_request_side_on(r, p_employee) = 'other'
+      and not public._purchase_request_member_was_chosen(r, p_employee);
 
     update public.purchase_request_members m
-    set side = public._purchase_request_side_on(r, new.id)
+    set side = public._purchase_request_side_on(r, p_employee)
     from public.purchase_requests r
-    where r.id = m.request_id and m.employee_id = new.id and m.side = 'purchasing';
+    where r.id = m.request_id and m.employee_id = p_employee and m.side = 'purchasing';
 
     update public.sor_stage_participants
     set closed_at = now(), closed_reason = 'access_revoked', removed_by = v_actor
-    where source = 'purchase_request' and employee_id = new.id and closed_at is null;
+    where source = 'purchase_request' and employee_id = p_employee and closed_at is null;
   end if;
-  return null;
 end;
 $function$
 ;
@@ -15835,8 +19229,9 @@ begin
       into v_heads
     from public.employees e
     where e.is_head
-      and e.has_purchasing_flow
-      and e.is_deleted is not true;
+      and exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'purchasing');
     return v_heads;
   end if;
 
@@ -17239,6 +20634,1672 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._yearly_record_failed(p_run_id uuid, p_file text, p_error text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_run public.yearly_record_runs;
+begin
+  update public.yearly_record_runs
+     set status = 'failed', finished_at = now(),
+         failed_file = case when stage = 'pdfs' then 'PDFs' else p_file end, error = left(p_error, 500)
+   where id = p_run_id and status = 'running'
+  returning * into v_run;
+  if v_run.id is null then return; end if;
+  insert into public.yearly_record_events (run_id, year, actor_id, action, detail)
+  values (v_run.id, v_run.year, v_run.started_by, 'failed',
+          'Making the ' || v_run.year || ' record failed' ||
+          case when v_run.stage = 'pdfs' then ' at the PDFs.' else coalesce(' at the ' || p_file || ' file', '') || '.' end);
+end $function$
+;
+CREATE OR REPLACE FUNCTION public._yearly_record_job_run(p_run_id uuid, p_job uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if public.yearly_record_pdf_beat(p_run_id, p_job) is not true then
+    raise exception 'This run is not this job''s any more.';
+  end if;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public._yearly_record_stalled(r yearly_record_runs)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select r.status = 'running' and r.heartbeat_at <= now() - case
+    when r.stage = 'excel' then interval '5 minutes'
+    when r.pdf_job is null then interval '3 hours'
+    else interval '15 minutes'
+  end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_add_member(p_employee uuid, p_group uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- The caller is checked by access_change_person_groups.
+begin
+  perform public.access_change_person_groups(p_employee, array[p_group], '{}');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_change_person_groups(p_employee uuid, p_add uuid[], p_remove uuid[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_add uuid[];
+  v_remove uuid[];
+  v_rights text[];
+begin
+  if v_actor is null then
+    raise exception 'Only HR and Super Admins change who is in an Access Group.'
+      using errcode = '42501';
+  end if;
+  perform 1 from public.employees where id = p_employee for no key update;
+  if not found then
+    raise exception 'That employee does not exist.' using errcode = 'P0002';
+  end if;
+  perform 1 from public.access_groups g
+    where g.id = any(p_add || p_remove)
+       or g.id in (select m.group_id from public.access_group_members m where m.employee_id = p_employee)
+    order by g.id
+    for key share;
+  if exists (select 1 from unnest(p_add) w
+              where not exists (select 1 from public.access_groups g where g.id = w)) then
+    raise exception 'That Access Group does not exist.' using errcode = 'P0002';
+  end if;
+
+  select coalesce(array_agg(distinct w), '{}') into v_add
+    from unnest(p_add) w
+   where w <> all(coalesce(p_remove, '{}'))
+     and not exists (select 1 from public.access_group_members m
+                      where m.employee_id = p_employee and m.group_id = w);
+  select coalesce(array_agg(m.group_id), '{}') into v_remove
+    from public.access_group_members m
+   where m.employee_id = p_employee and m.group_id = any(p_remove);
+  select coalesce(array_agg(r.right_key), '{}') into v_rights
+    from public.access_group_rights r
+   where r.group_id = any(v_add || v_remove);
+
+  perform public._access_assert_may_change(v_actor, p_employee, v_rights);
+
+  perform set_config('access.copying', 'on', true);
+  insert into public.access_group_members (group_id, employee_id)
+  select w, p_employee from unnest(v_add) w
+  on conflict do nothing;
+  delete from public.access_group_members
+   where employee_id = p_employee and group_id = any(v_remove);
+  perform set_config('access.copying', '', true);
+
+  perform public._access_sync(p_employee);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_create_employee(p_employee jsonb, p_groups uuid[])
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_row jsonb := coalesce(p_employee, '{}'::jsonb);
+  v_columns text;
+  v_id uuid;
+begin
+  -- Only the columns sent, so the rest keep their defaults.
+  select string_agg(quote_ident(a.attname), ', ') into v_columns
+    from pg_catalog.pg_attribute a
+   where a.attrelid = 'public.employees'::regclass
+     and a.attnum > 0 and not a.attisdropped
+     and v_row ? a.attname::text;
+
+  execute format(
+    'insert into public.employees (%1$s)
+     select %1$s from jsonb_populate_record(null::public.employees, $1)
+     returning id', v_columns)
+    into v_id using v_row;
+
+  perform public.access_change_person_groups(v_id, p_groups, '{}');
+  return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_group_choices(p_employee uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(group_id uuid, refusal text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if not (public._employee_has_access(v_actor, 'hr') or public._employee_has_access(v_actor, 'super_admin')) then
+    raise exception 'Only HR and Super Admins change who is in an Access Group.'
+      using errcode = '42501';
+  end if;
+  return query
+    select g.id,
+           public._access_refusal(v_actor, p_employee, array(
+             select r.right_key from public.access_group_rights r where r.group_id = g.id))
+      from public.access_groups g;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_remove_group(p_group uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._access_assert_may_edit_groups();
+  v_group public.access_groups := public._access_lock_group(p_group);
+  v_gave text;
+begin
+  if v_group.key in ('super_admin', 'hr') then
+    raise exception 'The % group cannot be removed.', v_group.name using errcode = '23514';
+  end if;
+  v_gave := public._access_rights_text(p_group);
+  delete from public.access_group_members where group_id = p_group;
+  perform public._access_group_log(v_actor, p_group, v_group.name, 'group_removed', v_gave,
+    format('removed the %s Access Group, which gave %s.', v_group.name, v_gave));
+  delete from public.access_groups where id = p_group;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_remove_member(p_employee uuid, p_group uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- The caller is checked by access_change_person_groups.
+begin
+  perform public.access_change_person_groups(p_employee, '{}', array[p_group]);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_save_group(p_group uuid, p_name text, p_description text DEFAULT NULL::text, p_rights jsonb DEFAULT NULL::jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._access_assert_may_edit_groups();
+  v_name text := btrim(coalesce(p_name, ''), E' \t\r\n');
+  v_description text := nullif(btrim(coalesce(p_description, ''), E' \t\r\n'), '');
+  v_old public.access_groups;
+  v_id uuid := p_group;
+  v_before text;
+  v_after text;
+  v_bad text;
+begin
+  if v_name = '' then
+    raise exception 'Give the Access Group a name.' using errcode = '23514';
+  end if;
+  if p_rights is not null then
+    if jsonb_typeof(p_rights) <> 'object' then
+      raise exception 'Send what the group gives as right and level pairs.' using errcode = '22023';
+    end if;
+    select w.key into v_bad from jsonb_each_text(p_rights) w
+     where not exists (select 1 from public.access_rights a where a.key = w.key) limit 1;
+    if v_bad is not null then
+      raise exception 'Unknown right: %', v_bad using errcode = '22023';
+    end if;
+    select w.value into v_bad from jsonb_each_text(p_rights) w
+     where coalesce(w.value, '') not in ('view', 'full') limit 1;
+    if found then
+      raise exception 'Unknown access level: %', v_bad using errcode = '22023';
+    end if;
+  end if;
+
+  if p_group is not null then
+    v_old := public._access_lock_group(p_group);
+    if p_rights is not null and v_old.key in ('super_admin', 'hr')
+       and p_rights ->> v_old.key is distinct from 'full' then
+      raise exception 'The % group always gives %.',
+        v_old.name, (select label from public.access_rights where key = v_old.key)
+        using errcode = '23514';
+    end if;
+    v_before := public._access_rights_text(p_group);
+  end if;
+
+  begin
+    if p_group is null then
+      insert into public.access_groups (name, description) values (v_name, v_description)
+      returning id into v_id;
+    else
+      update public.access_groups set name = v_name, description = v_description where id = p_group;
+    end if;
+  exception when unique_violation then
+    raise exception 'There is already an Access Group called %.', v_name using errcode = '23505';
+  end;
+
+  if p_rights is not null then
+    delete from public.access_group_rights where group_id = v_id and not p_rights ? right_key;
+    insert into public.access_group_rights (group_id, right_key, level)
+    select v_id, w.key, w.value from jsonb_each_text(p_rights) w
+    on conflict (group_id, right_key) do update set level = excluded.level
+      where access_group_rights.level is distinct from excluded.level;
+  end if;
+  v_after := public._access_rights_text(v_id);
+
+  if p_group is null then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_made', v_after,
+      format('made the %s Access Group, giving %s.', v_name, v_after));
+    return v_id;
+  end if;
+  if v_old.name <> v_name then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_renamed', v_old.name || ' → ' || v_name,
+      format('renamed the %s Access Group to %s.', v_old.name, v_name));
+  end if;
+  if v_old.description is distinct from v_description then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_described',
+      coalesce(v_old.description, 'none') || ' → ' || coalesce(v_description, 'none'),
+      format('changed the description of the %s Access Group from %s to %s.', v_name,
+             coalesce('"' || v_old.description || '"', 'none'), coalesce('"' || v_description || '"', 'none')));
+  end if;
+  if v_before <> v_after then
+    perform public._access_group_log(v_actor, v_id, v_name, 'group_rights_changed', v_before || ' → ' || v_after,
+      format('changed what the %s Access Group gives: %s → %s.', v_name, v_before, v_after));
+  end if;
+  return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.access_simulate(p_hr boolean, p_super_admin boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_on text[] := array_remove(array[case when p_hr then 'hr' end, case when p_super_admin then 'super_admin' end], null);
+begin
+  if not exists (select 1 from public.employees where id = v_me and is_role_simulator and is_deleted is not true) then
+    raise exception 'Only a role simulator can switch their own access.' using errcode = '42501';
+  end if;
+
+  perform set_config('access.copying', 'on', true);
+  insert into public.access_group_members (group_id, employee_id)
+  select g.id, v_me from public.access_groups g where g.key = any(v_on)
+  on conflict do nothing;
+  delete from public.access_group_members m
+   using public.access_groups g
+   where g.id = m.group_id and m.employee_id = v_me
+     and g.key in ('hr', 'super_admin') and g.key <> all(v_on);
+  perform set_config('access.copying', '', true);
+  perform public._access_sync(v_me);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_approver_opens(p_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- About the caller only.
+  select public._accreditation_on_approver_list()
+     and exists (select 1 from accreditations a
+                  join accreditation_invites i on i.id = a.invite_id and i.cancelled_at is null
+                 where a.id = p_id and a.status = 'for_approval');
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_approver_reads(p_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- About the caller only.
+  select (public._accreditation_on_approver_list()
+          and exists (select 1 from accreditations a where a.id = p_id and a.status = 'for_approval'))
+      or exists (select 1 from approvals v
+                  join approval_answers n on n.approval_id = v.id
+                 where v.type_key = 'accreditation' and v.record_id = p_id and n.answered_by = get_employee_id());
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_can_invite()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from _access_held h
+    where h.employee_id = get_employee_id() and h.level = 'full'
+      and h.right_key in ('purchasing', 'super_admin')
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_can_open_file(p_path text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller opens a stored file only through the paper that records it.
+  select exists (
+    select 1 from accreditation_paper_files f
+    join accreditation_papers p on p.id = f.paper_id
+    where f.path = p_path and f.removed_at is null
+      and (public.accreditation_can_open_group(p.group_no) or public.accreditation_approver_opens(p.accreditation_id))
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_can_open_group(p_group smallint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from _access_held h
+    where h.employee_id = get_employee_id() and h.level = 'full'
+      and (
+        h.right_key = 'super_admin'
+        or exists (
+          select 1 from accreditation_group_access a
+          where a.group_no = p_group and a.can_open and a.role = h.right_key
+        )
+      )
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_can_read()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller opens at least one group.
+  select public.accreditation_can_open_group(1::smallint)
+      or public.accreditation_can_open_group(2::smallint)
+      or public.accreditation_can_open_group(3::smallint);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_can_review_group(p_group smallint)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from _access_held h
+    where h.employee_id = get_employee_id() and h.level = 'full'
+      and (
+        h.right_key = 'super_admin'
+        or exists (
+          select 1 from accreditation_group_access a
+          where a.group_no = p_group and a.can_review and a.role = h.right_key
+        )
+      )
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_can_upload_file(p_path text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- Only for a caller who reviews that group.
+  select p_path ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.(pdf|jpg|png)$' and exists (
+    select 1 from accreditations a
+    join accreditation_papers p on p.accreditation_id = a.id
+    where a.id::text = split_part(p_path, '/', 1) and a.status <> 'rejected'
+      and p.staff_only and public.accreditation_can_review_group(p.group_no)
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_cleanup_due(p_limit integer DEFAULT 100)
+ RETURNS TABLE(file_id uuid, path text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The only caller is the service role (the cleanup job). Longest overdue first.
+  select d.file_id, d.path from public._accreditation_files_due() d
+   where d.due_at <= now()
+   order by d.due_at, d.file_id
+   limit greatest(0, least(coalesce(p_limit, 100), 500));
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_cleanup_is_due(p_file_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The only caller is the service role, asking again just before it deletes a file.
+  select exists (select 1 from public._accreditation_files_due() d where d.file_id = p_file_id and d.due_at <= now());
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_cleanup_orphan_is_due(p_path text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The only caller is the service role, asking again just before it deletes the object.
+  select exists (select 1 from public._accreditation_orphan_uploads() o where o.path = p_path);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_cleanup_orphan_removed(p_path text)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- The only caller is the service role. The object is gone (or was never uploaded).
+  delete from accreditation_upload_tickets t
+   where t.path = p_path and not exists (select 1 from accreditation_paper_files f where f.path = t.path);
+  return found;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_cleanup_orphans_due(p_limit integer DEFAULT 100)
+ RETURNS TABLE(path text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The only caller is the service role (the cleanup job). Oldest first.
+  select o.path from public._accreditation_orphan_uploads() o
+   order by o.created_at, o.path
+   limit greatest(0, least(coalesce(p_limit, 100), 500));
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_cleanup_removed(p_file_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_paper_id uuid;
+  v_replaced timestamptz;
+begin
+  -- The only caller is the service role. The stored object is already gone, so this records it
+  -- without asking again whether it was due. A second call writes nothing.
+  update accreditation_paper_files set removed_at = now()
+   where id = p_file_id and removed_at is null
+  returning paper_id, replaced_at into v_paper_id, v_replaced;
+  if not found then
+    return false;
+  end if;
+  perform public._accreditation_event(p.accreditation_id, 'file', null, 'system',
+            p.label || case when v_replaced is null then ': file removed' else ': old file removed' end)
+     from accreditation_papers p
+    where p.id = v_paper_id;
+  return true;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_daily(p_today date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_today date := coalesce(p_today, (now() at time zone 'Asia/Manila')::date);
+  v_id uuid;
+  v_app accreditations;
+  v_past text;
+  v_file record;
+  v_key text;
+  v_expired integer := 0;
+  v_reopened integer := 0;
+  v_reminded integer := 0;
+  v_failed integer := 0;
+begin
+  -- The caller is the scheduled job (or the service role): no client has EXECUTE.
+  for v_id in
+    select a.id from accreditations a
+      join accreditation_invites i on i.id = a.invite_id and i.cancelled_at is null
+     where a.status in ('approved', 'for_approval', 'expired')
+     order by a.created_at
+  loop
+    begin
+      -- The order an approver's answer locks in: the approval, then the application.
+      perform 1 from approvals where type_key = 'accreditation' and record_id = v_id and state = 'waiting' for update;
+      select a.* into v_app from accreditations a
+        join accreditation_invites i on i.id = a.invite_id and i.cancelled_at is null
+       where a.id = v_id
+         for update of a;
+      select string_agg(d.label || ' (' || to_char(d.expiry_date, 'FMMon FMDD, YYYY') || ')', ', ')
+        into v_past from public._accreditation_past_papers(v_id, v_today) d;
+
+      if v_app.status = 'approved' and (v_past is not null or v_app.valid_until < v_today) then
+        perform public._accreditation_flag_renewal(v_id, v_today, true);
+        perform public._accreditation_move(v_id, 'expired', null,
+          coalesce('Past its date: ' || v_past,
+                   'The certificate was valid until ' || to_char(v_app.valid_until, 'FMMon FMDD, YYYY')), 'system');
+        v_expired := v_expired + 1;
+
+      elsif v_app.status = 'approved' then
+        for v_file in
+          select f.id, f.expiry_date, p.label
+            from accreditation_papers p
+            join accreditation_paper_files f on f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+           where p.accreditation_id = v_id and p.required and p.expires and not p.staff_only
+             and f.expiry_date between v_today and v_today + 30
+           order by p.group_no, p.sort
+        loop
+          -- Once per file and date: a renewed paper is a new file.
+          v_key := 'reminder:' || v_file.id || ':' || v_file.expiry_date;
+          if not exists (select 1 from accreditation_emails where dedupe_key = v_key) then
+            perform public._accreditation_queue_email(v_id, 'expiry_reminder', v_key,
+              v_file.label || ': ' || to_char(v_file.expiry_date, 'FMMon FMDD, YYYY'));
+            v_reminded := v_reminded + 1;
+          end if;
+        end loop;
+
+        -- The certificate's own end (its one-year cap), when no paper's reminder names that date.
+        if v_app.valid_until between v_today and v_today + 30
+           and not exists (select 1 from accreditation_papers p
+                             join accreditation_paper_files f
+                               on f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+                            where p.accreditation_id = v_id and p.required and p.expires and not p.staff_only
+                              and f.expiry_date <= v_app.valid_until) then
+          v_key := 'certificate:' || v_id || ':' || v_app.valid_until;
+          if not exists (select 1 from accreditation_emails where dedupe_key = v_key) then
+            perform public._accreditation_queue_email(v_id, 'certificate_reminder', v_key,
+              to_char(v_app.valid_until, 'FMMon FMDD, YYYY'));
+            v_reminded := v_reminded + 1;
+          end if;
+        end if;
+
+      elsif v_app.status = 'expired' then
+        perform public._accreditation_flag_renewal(v_id, v_today, false);
+
+      elsif v_app.status = 'for_approval' and v_past is not null then
+        perform public._accreditation_move(v_id, 'under_review', null,
+          'A paper ran out while waiting for approval: ' || v_past, 'system');
+        update approvals set state = 'cancelled', closed_at = now()
+         where type_key = 'accreditation' and record_id = v_id and state = 'waiting';
+        for v_file in select * from public._accreditation_past_papers(v_id, v_today) loop
+          v_key := 'Expired on ' || to_char(v_file.expiry_date, 'FMMon FMDD, YYYY') || '. Send a current one.';
+          update accreditation_paper_files
+             set verdict = 'needs_fix', verdict_note = v_key, verdict_by = null, verdict_at = now()
+           where id = v_file.file_id;
+          perform public._accreditation_event(v_id, 'verdict', null, 'system', v_file.label || ': Declined: ' || v_key);
+        end loop;
+        -- Tell the people who review the groups of the papers that ran out.
+        insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
+        select e.id, null, 'ACCREDITATION_SUBMITTED', 'Accreditation back under review',
+               i.company_name || ': a paper expired while it waited for approval', v_id
+          from employees e
+          cross join (accreditations a join accreditation_invites i on i.id = a.invite_id)
+         where a.id = v_id and not coalesce(e.is_deleted, false)
+           and exists (select 1 from public._accreditation_past_papers(v_id, v_today) d
+                         join accreditation_papers p on p.id = d.paper_id
+                         join accreditation_group_access g on g.group_no = p.group_no and g.can_review
+                        join _access_held h on h.right_key = g.role and h.level = 'full' and h.employee_id = e.id);
+        v_reopened := v_reopened + 1;
+      end if;
+    exception when others then
+      v_failed := v_failed + 1;
+      raise warning 'accreditation_daily: application % failed: % (%)', v_id, sqlerrm, sqlstate;
+    end;
+  end loop;
+
+  return jsonb_build_object('expired', v_expired, 'reopened', v_reopened, 'reminded', v_reminded, 'failed', v_failed);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_email_claim(p_limit integer)
+ RETURNS TABLE(id uuid, kind text, to_email text, company_name text, token text, detail text, attempts integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- The caller is the sender function (service role).
+  update accreditation_emails e set status = 'cancelled'
+    from accreditations a
+    join accreditation_invites i on i.id = a.invite_id
+   where a.id = e.accreditation_id and i.cancelled_at is not null
+     and (e.status = 'queued' or (e.status = 'sending' and e.claimed_at < now() - interval '15 minutes'));
+
+  update accreditation_emails e set status = 'failed', last_error = coalesce(e.last_error, 'Gave up: the last try was never answered')
+   where e.status = 'sending' and e.claimed_at < now() - interval '15 minutes'
+     and (e.attempts >= 5 or e.claimed_at < now() - interval '23 hours');
+
+  -- Too old to send: the news in it may no longer be true.
+  update accreditation_emails e set status = 'skipped', last_error = 'Not sent: it waited more than 7 days'
+   where e.created_at < now() - interval '7 days'
+     and (e.status = 'queued' or (e.status = 'sending' and e.claimed_at < now() - interval '15 minutes'));
+
+  return query
+  with due as (
+    select e.id
+      from accreditation_emails e
+      join accreditations a on a.id = e.accreditation_id
+      join accreditation_invites i on i.id = a.invite_id and i.cancelled_at is null
+     where (e.status = 'queued' and e.next_attempt_at <= now())
+        or (e.status = 'sending' and e.claimed_at < now() - interval '15 minutes')
+     order by e.created_at
+     limit greatest(coalesce(p_limit, 0), 0)
+     for update of e skip locked
+  ), taken as (
+    update accreditation_emails e
+       set status = 'sending', claimed_at = now(), attempts = e.attempts + 1
+      from due
+     where e.id = due.id
+    returning e.*
+  )
+  select t.id, t.kind, t.to_email, i.company_name, k.token, t.detail, t.attempts
+    from taken t
+    join accreditations a on a.id = t.accreditation_id
+    join accreditation_invites i on i.id = a.invite_id
+    join accreditation_invite_tokens k on k.invite_id = i.id
+   order by t.created_at;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_email_done(p_id uuid, p_attempt integer, p_sent_to text, p_error text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller is the sender function (service role).
+  update accreditation_emails
+     set status = case when p_error is null then 'sent' when attempts >= 5 then 'failed' else 'queued' end,
+         sent_at = case when p_error is null then now() end,
+         sent_to = case when p_error is null then p_sent_to end,
+         last_error = left(p_error, 500),
+         next_attempt_at = now() + case attempts
+           when 1 then interval '5 minutes'
+           when 2 then interval '15 minutes'
+           when 3 then interval '1 hour'
+           else interval '4 hours'
+         end
+   where id = p_id and attempts = p_attempt and status = 'sending';
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_has_approver()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- Only for a signed-in employee; a yes or no, never who.
+  select get_employee_id() is not null and exists (
+    select 1 from ipas_signer_lists l
+    join employees e on e.id = l.employee_id
+    where l.list_key = 'accreditation_approvers' and not coalesce(e.is_deleted, false)
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_invite_batch(p_invites jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_row record;
+  v_name text;
+  v_invited integer := 0;
+  v_skipped text[] := '{}';
+begin
+  -- Only a caller who may invite gets past the first check.
+  if not public.accreditation_can_invite() then
+    raise exception 'accreditation: Purchasing access is needed to invite' using errcode = '42501';
+  end if;
+  -- One batch at a time, so the "already invited" check below holds.
+  perform pg_advisory_xact_lock(hashtext('accreditation_invite_batch'));
+
+  for v_row in
+    select * from jsonb_to_recordset(p_invites) as r(odoo_supplier_id bigint, email text, kind text)
+  loop
+    select c.name into v_name from public.accreditation_invite_batch_candidates() c
+     where c.odoo_supplier_id = v_row.odoo_supplier_id;
+    if found then
+      -- Writes the invite, its history line and its email.
+      perform public.accreditation_invite_create(v_row.kind, v_name, v_row.email, v_row.odoo_supplier_id);
+      v_invited := v_invited + 1;
+    else
+      v_skipped := v_skipped || coalesce(
+        (select i.company_name from accreditation_invites i
+          where i.odoo_supplier_id = v_row.odoo_supplier_id and i.cancelled_at is null
+          order by i.created_at limit 1),
+        'Supplier ' || coalesce(v_row.odoo_supplier_id::text, '?'));
+    end if;
+  end loop;
+  return jsonb_build_object('invited', v_invited, 'skipped', to_jsonb(v_skipped));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_invite_batch_candidates()
+ RETURNS TABLE(odoo_supplier_id bigint, name text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+begin
+  -- Only a caller who may invite gets past the first check.
+  if not public.accreditation_can_invite() then
+    raise exception 'accreditation: Purchasing access is needed to invite' using errcode = '42501';
+  end if;
+  return query
+  with on_ipas as (
+    select distinct on (s.supplier_id) s.supplier_id, s.supplier_name
+      from (
+        select case when p.odoo_copy -> 'supplier' ->> 'id' ~ '^[0-9]{1,18}$'
+                    then (p.odoo_copy -> 'supplier' ->> 'id')::bigint end as supplier_id,
+               btrim(p.odoo_copy -> 'supplier' ->> 'name') as supplier_name,
+               p.created_at
+          from ipas p
+         where p.state <> 'cancelled'
+      ) s
+     where s.supplier_id is not null and s.supplier_name <> ''
+     order by s.supplier_id, s.created_at desc
+  )
+  select o.supplier_id, left(o.supplier_name, 200)
+    from on_ipas o
+   where not exists (select 1 from accreditation_invites i
+                      where i.odoo_supplier_id = o.supplier_id and i.cancelled_at is null)
+   order by lower(o.supplier_name), o.supplier_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_invite_cancel(p_invite_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_invite accreditation_invites;
+  v_id uuid;
+begin
+  if not public.accreditation_can_invite() then
+    raise exception 'accreditation: Purchasing access is needed to cancel an invite' using errcode = '42501';
+  end if;
+  select * into v_invite from accreditation_invites where id = p_invite_id for update;
+  if not found then
+    raise exception 'accreditation: no such invite' using errcode = 'AC404';
+  end if;
+  if v_invite.cancelled_at is not null then
+    return jsonb_build_object('ok', false, 'reason', 'already_cancelled');
+  end if;
+
+  -- The supplier gate and accreditation_invite_token both refuse from here on.
+  update accreditation_invites set cancelled_at = now(), cancelled_by = v_actor where id = p_invite_id;
+  select a.id into v_id from accreditations a where a.invite_id = p_invite_id;
+  update accreditation_emails set status = 'cancelled' where accreditation_id = v_id and status = 'queued';
+  perform public._accreditation_event(v_id, 'cancelled', v_actor, 'staff', 'Cancelled the invite to ' || v_invite.email);
+  return jsonb_build_object('ok', true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_invite_create(p_kind text, p_company_name text, p_email text, p_odoo_supplier_id bigint DEFAULT NULL::bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'extensions'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_name text := btrim(coalesce(p_company_name, ''));
+  v_email text := btrim(coalesce(p_email, ''));
+  v_token text := encode(extensions.gen_random_bytes(32), 'hex');
+  v_invite uuid;
+  v_id uuid;
+begin
+  if not public.accreditation_can_invite() then
+    raise exception 'accreditation: Purchasing access is needed to invite' using errcode = '42501';
+  end if;
+  if p_kind is null or p_kind not in ('supplier', 'construction_supplier') then
+    raise exception 'accreditation: pick Supplier or Construction Supplier' using errcode = '22023';
+  end if;
+  if v_name = '' or v_email !~ '^[^@\s]+@[^@\s]+$' then
+    raise exception 'accreditation: a company name and an email address are needed' using errcode = '22023';
+  end if;
+
+  insert into accreditation_invites (company_name, email, odoo_supplier_id, created_by)
+  values (v_name, v_email, p_odoo_supplier_id, v_actor)
+  returning id into v_invite;
+  insert into accreditation_invite_tokens (invite_id, token) values (v_invite, v_token);
+  insert into accreditations (invite_id, kind) values (v_invite, p_kind) returning id into v_id;
+  perform public._accreditation_sync_papers(v_id);
+  perform public._accreditation_event(v_id, 'invited', v_actor, 'staff', 'Invited ' || v_name || ' (' || v_email || ')', null, 'draft');
+  -- The invite email is queued here (#1551).
+
+  return jsonb_build_object('invite_id', v_invite, 'accreditation_id', v_id, 'token', v_token);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_invite_resend(p_invite_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_invite accreditation_invites;
+  v_id uuid;
+begin
+  if not public.accreditation_can_invite() then
+    raise exception 'accreditation: Purchasing access is needed to resend an invite' using errcode = '42501';
+  end if;
+  -- The lock makes two clicks take turns, so the second sees the first's email.
+  select * into v_invite from accreditation_invites where id = p_invite_id for update;
+  if not found then
+    raise exception 'accreditation: no such invite' using errcode = 'AC404';
+  end if;
+  if v_invite.cancelled_at is not null then
+    return jsonb_build_object('ok', false, 'reason', 'cancelled');
+  end if;
+  select a.id into v_id from accreditations a where a.invite_id = p_invite_id;
+  -- One still waiting (and not too old to be sent), or one queued this minute.
+  if exists (
+    select 1 from accreditation_emails e
+     where e.accreditation_id = v_id and e.kind = 'invite'
+       and ((e.status in ('queued', 'sending') and e.created_at >= now() - interval '7 days')
+            or (e.dedupe_key like 'resend:%' and e.created_at > now() - interval '1 minute'))
+  ) then
+    return jsonb_build_object('ok', false, 'reason', 'already_queued');
+  end if;
+
+  perform public._accreditation_queue_email(v_id, 'invite', 'resend:' || gen_random_uuid());
+  perform public._accreditation_event(v_id, 'resent', v_actor, 'staff', 'Resent the invite email to ' || v_invite.email);
+  return jsonb_build_object('ok', true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_invite_token(p_invite_id uuid)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- Only a caller who may invite gets it.
+  select t.token
+    from accreditation_invite_tokens t
+    join accreditation_invites i on i.id = t.invite_id
+   where i.id = p_invite_id and i.cancelled_at is null and public.accreditation_can_invite();
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_ipas_badge(p_ipas_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_supplier text;
+  v_id uuid;
+  v_status text;
+  v_valid_until date;
+begin
+  -- Null means no badge: the caller does not read IPAS, or the IPAS has no Odoo supplier.
+  if not public.ipas_can_read() then
+    return null;
+  end if;
+  select odoo_copy->'supplier'->>'id' into v_supplier from ipas where id = p_ipas_id;
+  if v_supplier is null then
+    return null;
+  end if;
+
+  -- The best application whose invite is not cancelled: Approved first, then Expired, then a
+  -- renewal being checked (approved once, so it holds a certificate number, and not Rejected).
+  select a.id, a.status, a.valid_until into v_id, v_status, v_valid_until
+    from accreditations a
+    join accreditation_invites i on i.id = a.invite_id
+   where i.odoo_supplier_id::text = v_supplier
+     and i.cancelled_at is null
+     and (a.status in ('approved', 'expired') or (a.certificate_number is not null and a.status <> 'rejected'))
+   order by a.status = 'approved' desc, a.status = 'expired' desc, a.valid_until desc nulls last
+   limit 1;
+
+  return jsonb_build_object(
+    'state', case when v_id is null then 'not_accredited' when v_status = 'approved' then 'accredited' else 'expired' end,
+    'renewing', v_id is not null and v_status not in ('approved', 'expired'),
+    'valid_until', v_valid_until,
+    'accreditation_id',
+      case when v_id is not null and (public.accreditation_can_read() or public.accreditation_approver_reads(v_id)) then v_id end
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_my_access()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller's own rights, for the screens.
+  select jsonb_build_object(
+    'invite', public.accreditation_can_invite(),
+    'open', coalesce((select jsonb_agg(g order by g) from generate_series(1, 3) g
+                       where public.accreditation_can_open_group(g::smallint)), '[]'::jsonb),
+    'review', coalesce((select jsonb_agg(g order by g) from generate_series(1, 3) g
+                         where public.accreditation_can_review_group(g::smallint)), '[]'::jsonb)
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_reject(p_id uuid, p_reason text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_reason text := left(btrim(coalesce(p_reason, '')), 500);
+  v_status text;
+begin
+  if not (public.accreditation_can_review_group(1::smallint) or public.accreditation_can_review_group(2::smallint)
+          or public.accreditation_can_review_group(3::smallint)) then
+    raise exception 'accreditation: only a reviewer can reject an application' using errcode = '42501';
+  end if;
+  select status into v_status from accreditations where id = p_id for update;
+  -- For Approval is answered by the approval engine, not here.
+  if v_status is null or v_status not in ('under_review', 'returned') then
+    raise exception 'accreditation: only an application Under Review or Returned can be rejected' using errcode = 'AC409';
+  end if;
+  if v_reason = '' then
+    raise exception 'accreditation: give a reason' using errcode = '22023';
+  end if;
+
+  update accreditation_papers set flagged = false where accreditation_id = p_id and flagged;
+  perform public._accreditation_move(p_id, 'rejected', v_actor, v_reason);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_review_summary(p_id uuid)
+ RETURNS TABLE(paper_id uuid, has_file boolean, verdict text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- Only for a caller who reads this application.
+  select p.id, f.id is not null, f.verdict
+    from accreditation_papers p
+    left join accreditation_paper_files f
+      on f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+   where p.accreditation_id = p_id
+     and (public.accreditation_can_read() or public.accreditation_approver_reads(p_id));
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_send_back(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_status text;
+  v_labels text;
+begin
+  if not (public.accreditation_can_review_group(1::smallint) or public.accreditation_can_review_group(2::smallint)
+          or public.accreditation_can_review_group(3::smallint)) then
+    raise exception 'accreditation: only a reviewer can send an application back' using errcode = '42501';
+  end if;
+  select status into v_status from accreditations where id = p_id for update;
+  if v_status is distinct from 'under_review' then
+    raise exception 'accreditation: only an application Under Review can be sent back' using errcode = 'AC409';
+  end if;
+
+  update accreditation_papers p
+     set flagged = exists (select 1 from accreditation_paper_files f
+                            where f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+                              and f.verdict = 'needs_fix')
+   where p.accreditation_id = p_id and not p.staff_only;
+  select string_agg(p.label, ', ' order by p.group_no, p.sort) into v_labels
+    from accreditation_papers p where p.accreditation_id = p_id and p.flagged;
+  if v_labels is null then
+    raise exception 'accreditation: decline a paper first' using errcode = '22023';
+  end if;
+
+  perform public._accreditation_move(p_id, 'returned', v_actor, 'To re-send: ' || v_labels);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_set_expiry(p_file_id uuid, p_expiry_date date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_id uuid;
+  v_status text;
+  v_paper accreditation_papers;
+  v_file accreditation_paper_files;
+begin
+  select p.accreditation_id into v_id
+    from accreditation_paper_files f join accreditation_papers p on p.id = f.paper_id
+   where f.id = p_file_id;
+  select status into v_status from accreditations where id = v_id for update;
+  select * into v_file from accreditation_paper_files where id = p_file_id;
+  select * into v_paper from accreditation_papers where id = v_file.paper_id;
+  if v_paper.id is null or v_paper.staff_only or not public.accreditation_can_review_group(v_paper.group_no) then
+    raise exception 'accreditation: you do not review this paper' using errcode = '42501';
+  end if;
+  if v_status not in ('submitted', 'under_review', 'returned') then
+    raise exception 'accreditation: this application is not open for review' using errcode = 'AC409';
+  end if;
+  if not v_paper.expires or v_file.replaced_at is not null or v_file.removed_at is not null then
+    raise exception 'accreditation: this file takes no expiry date' using errcode = 'AC409';
+  end if;
+  if v_file.expiry_date is not distinct from p_expiry_date then
+    return;
+  end if;
+
+  update accreditation_paper_files set expiry_date = p_expiry_date where id = p_file_id;
+  perform public._accreditation_event(v_id, 'expiry', v_actor, 'staff',
+    v_paper.label || ': expiry date ' || coalesce(v_file.expiry_date::text, 'none') || ' to ' || coalesce(p_expiry_date::text, 'none'));
+  perform public._accreditation_try_for_approval(v_id, v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_set_odoo_supplier(p_invite_id uuid, p_odoo_supplier_id bigint, p_supplier_name text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_invite accreditation_invites;
+  v_id uuid;
+  v_name text := left(btrim(coalesce(p_supplier_name, '')), 200);
+begin
+  if not public.accreditation_can_invite() then
+    raise exception 'accreditation: Purchasing access is needed to link a supplier' using errcode = '42501';
+  end if;
+  if p_odoo_supplier_id is null or p_odoo_supplier_id < 1 then
+    raise exception 'accreditation: pick a supplier from Odoo' using errcode = '22023';
+  end if;
+  select * into v_invite from accreditation_invites where id = p_invite_id for update;
+  if not found then
+    raise exception 'accreditation: no such invite' using errcode = 'AC404';
+  end if;
+  if v_invite.cancelled_at is not null then
+    return jsonb_build_object('ok', false, 'reason', 'cancelled');
+  end if;
+  if v_invite.odoo_supplier_id is not distinct from p_odoo_supplier_id then
+    return jsonb_build_object('ok', true);
+  end if;
+
+  update accreditation_invites set odoo_supplier_id = p_odoo_supplier_id where id = p_invite_id;
+  select a.id into v_id from accreditations a where a.invite_id = p_invite_id;
+  perform public._accreditation_event(v_id, 'odoo', v_actor, 'staff',
+    case when v_invite.odoo_supplier_id is null then 'Linked to the Odoo supplier ' else 'Odoo supplier changed to ' end
+    || coalesce(nullif(v_name, ''), '#' || p_odoo_supplier_id::text));
+  return jsonb_build_object('ok', true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_set_result(p_paper_id uuid, p_result text, p_note text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_note text := nullif(left(btrim(coalesce(p_note, '')), 500), '');
+  v_status text;
+  v_paper accreditation_papers;
+begin
+  select * into v_paper from accreditation_papers where id = p_paper_id;
+  if v_paper.id is null or not v_paper.has_result or not public.accreditation_can_review_group(v_paper.group_no) then
+    raise exception 'accreditation: you cannot record this result' using errcode = '42501';
+  end if;
+  select status into v_status from accreditations where id = v_paper.accreditation_id for update;
+  if v_status = 'rejected' then
+    raise exception 'accreditation: this application is closed' using errcode = 'AC409';
+  end if;
+  if p_result is null or p_result not in ('pass', 'flag', 'not_done') then
+    raise exception 'accreditation: pick Pass, Flag or Not done' using errcode = '22023';
+  end if;
+  if v_paper.result is not distinct from p_result and v_paper.result_note is not distinct from v_note then
+    return;
+  end if;
+
+  update accreditation_papers
+     set result = p_result, result_note = v_note, result_by = v_actor, result_at = now()
+   where id = p_paper_id;
+  perform public._accreditation_event(v_paper.accreditation_id, 'result', v_actor, 'staff',
+    v_paper.label || ': '
+    || case v_paper.result when 'pass' then 'Pass' when 'flag' then 'Flag' when 'not_done' then 'Not done' else 'not recorded' end
+    || ' to '
+    || case p_result when 'pass' then 'Pass' when 'flag' then 'Flag' else 'Not done' end
+    || coalesce(' (' || v_note || ')', ''));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_set_verdict(p_file_id uuid, p_verdict text, p_note text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_note text := nullif(left(btrim(coalesce(p_note, '')), 500), '');
+  v_id uuid;
+  v_status text;
+  v_paper accreditation_papers;
+  v_file accreditation_paper_files;
+begin
+  select p.accreditation_id into v_id
+    from accreditation_paper_files f join accreditation_papers p on p.id = f.paper_id
+   where f.id = p_file_id;
+  select status into v_status from accreditations where id = v_id for update;
+  select * into v_file from accreditation_paper_files where id = p_file_id;
+  select * into v_paper from accreditation_papers where id = v_file.paper_id;
+  if v_paper.id is null or v_paper.staff_only or not public.accreditation_can_review_group(v_paper.group_no) then
+    raise exception 'accreditation: you do not review this paper' using errcode = '42501';
+  end if;
+  if v_status not in ('submitted', 'under_review') then
+    raise exception 'accreditation: this application is not open for review' using errcode = 'AC409';
+  end if;
+  if v_file.replaced_at is not null or v_file.removed_at is not null then
+    raise exception 'accreditation: a newer file was sent for this paper; reload and check that one' using errcode = 'AC409';
+  end if;
+  if p_verdict is null or p_verdict not in ('ok', 'needs_fix') then
+    raise exception 'accreditation: pick Approve or Decline' using errcode = '22023';
+  end if;
+  if p_verdict = 'needs_fix' and v_note is null then
+    raise exception 'accreditation: write your remarks' using errcode = '22023';
+  end if;
+  if p_verdict = 'ok' then
+    v_note := null;
+  end if;
+  if v_file.verdict is not distinct from p_verdict and v_file.verdict_note is not distinct from v_note then
+    return;
+  end if;
+
+  if v_status = 'submitted' then
+    perform public._accreditation_move(v_id, 'under_review', v_actor);
+  end if;
+  update accreditation_paper_files
+     set verdict = p_verdict, verdict_note = v_note, verdict_by = v_actor, verdict_at = now()
+   where id = p_file_id;
+  -- The note is written for the applicant; it never carries a file name.
+  perform public._accreditation_event(v_id, 'verdict', v_actor, 'staff',
+    v_paper.label || ': '
+    || case v_file.verdict when 'ok' then 'Approved' when 'needs_fix' then 'Declined' else 'not checked' end
+    || ' to '
+    || case p_verdict when 'ok' then 'Approved' else 'Declined: ' || v_note end);
+  perform public._accreditation_try_for_approval(v_id, v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_staff_add_file(p_paper_id uuid, p_path text, p_file_name text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := get_employee_id();
+  v_paper accreditation_papers;
+  v_size bigint;
+  v_mime text;
+  v_replaced uuid;
+begin
+  select * into v_paper from accreditation_papers where id = p_paper_id;
+  if v_paper.id is null or not v_paper.staff_only or not public.accreditation_can_review_group(v_paper.group_no) then
+    raise exception 'accreditation: you cannot add a file to this paper' using errcode = '42501';
+  end if;
+  perform 1 from accreditations where id = v_paper.accreditation_id for update;
+  if split_part(coalesce(p_path, ''), '/', 1) <> v_paper.accreditation_id::text
+     or not public.accreditation_can_upload_file(p_path) then
+    raise exception 'accreditation: that file was not accepted' using errcode = '22023';
+  end if;
+  select (o.metadata ->> 'size')::bigint, o.metadata ->> 'mimetype' into v_size, v_mime
+    from storage.objects o
+   where o.bucket_id = 'accreditation-papers' and o.name = p_path;
+  if v_size is null or v_size < 1 or v_size > 10485760
+     or v_mime is null or v_mime not in ('application/pdf', 'image/jpeg', 'image/png')
+     or exists (select 1 from accreditation_paper_files where path = p_path) then
+    raise exception 'accreditation: that file was not accepted' using errcode = '22023';
+  end if;
+
+  update accreditation_paper_files set replaced_at = now()
+   where paper_id = p_paper_id and replaced_at is null
+  returning id into v_replaced;
+  insert into accreditation_paper_files (paper_id, path, file_name, mime_type, size_bytes)
+  values (p_paper_id, p_path, coalesce(nullif(left(btrim(coalesce(p_file_name, '')), 200), ''), 'file'), v_mime, v_size);
+  perform public._accreditation_event(v_paper.accreditation_id, 'file', v_actor, 'staff',
+    v_paper.label || case when v_replaced is null then ': file added' else ': file replaced' end);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_add_file(p_token text, p_paper_id uuid, p_path text, p_file_name text, p_expiry_date date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_id uuid;
+  v_size bigint;
+  v_mime text;
+  v_name text := left(btrim(coalesce(p_file_name, '')), 200);
+  v_paper accreditation_papers;
+  v_replaced text;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+  perform 1 from accreditations where id = v_id for update;
+  if not public._accreditation_paper_editable(v_id, p_paper_id) then
+    return jsonb_build_object('ok', false, 'reason', 'not_editable');
+  end if;
+  select * into v_paper from accreditation_papers where id = p_paper_id;
+
+  if p_path is null or p_path !~ ('^' || v_id::text || '/[A-Za-z0-9-]+\.(pdf|jpg|png)$') then
+    return jsonb_build_object('ok', false, 'reason', 'bad_file');
+  end if;
+  select (o.metadata ->> 'size')::bigint, o.metadata ->> 'mimetype' into v_size, v_mime
+    from storage.objects o
+   where o.bucket_id = 'accreditation-papers' and o.name = p_path;
+  if v_size is null or v_size < 1 or v_size > 10485760
+     or v_mime is null or v_mime not in ('application/pdf', 'image/jpeg', 'image/png')
+     or exists (select 1 from accreditation_paper_files where path = p_path)
+     -- An upload this old may be deleted by the cleanup at any moment.
+     or exists (select 1 from accreditation_upload_tickets t
+                 where t.path = p_path and t.created_at < now() - interval '48 hours') then
+    return jsonb_build_object('ok', false, 'reason', 'bad_file');
+  end if;
+  if v_name = '' then
+    v_name := 'file';
+  end if;
+
+  update accreditation_paper_files set replaced_at = now()
+   where paper_id = p_paper_id and replaced_at is null
+  returning file_name into v_replaced;
+  insert into accreditation_paper_files (paper_id, path, file_name, mime_type, size_bytes, expiry_date)
+  values (p_paper_id, p_path, v_name, v_mime, v_size, case when v_paper.expires then p_expiry_date end);
+
+  -- The paper only, never the file name: staff who cannot open the group read this.
+  perform public._accreditation_event(v_id, 'file', null, 'supplier',
+    v_paper.label || case when v_replaced is null then ': file added' else ': file replaced' end);
+  return jsonb_build_object('ok', true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_certificate(p_token text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_out jsonb;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  select jsonb_build_object(
+           'ok', true,
+           'company_name', coalesce(nullif(a.details ->> 'registered_name', ''), i.company_name),
+           'kind', a.kind,
+           'certificate_number', a.certificate_number,
+           'approved_on', a.approved_on,
+           'valid_until', a.valid_until)
+    into v_out
+    from accreditations a
+    join accreditation_invites i on i.id = a.invite_id
+   where a.id = (v_gate ->> 'accreditation_id')::uuid and a.status = 'approved' and a.certificate_number is not null;
+  return coalesce(v_out, jsonb_build_object('ok', false, 'reason', 'not_approved'));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_file_ticket(p_token text, p_action text, p_paper_id uuid, p_client_ip text, p_mime_type text DEFAULT NULL::text, p_size_bytes bigint DEFAULT NULL::bigint)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, coalesce(nullif(p_client_ip, ''), 'unknown'));
+  v_id uuid;
+  v_path text;
+begin
+  -- The caller is the edge function, acting for the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+
+  if p_action = 'upload' then
+    if not public._accreditation_paper_editable(v_id, p_paper_id) then
+      return jsonb_build_object('ok', false, 'reason', 'not_editable');
+    end if;
+    if p_mime_type is null or p_mime_type not in ('application/pdf', 'image/jpeg', 'image/png')
+       or p_size_bytes is null or p_size_bytes < 1 or p_size_bytes > 10485760 then
+      return jsonb_build_object('ok', false, 'reason', 'bad_file');
+    end if;
+    v_path := v_id::text || '/' || gen_random_uuid()::text
+      || case p_mime_type when 'application/pdf' then '.pdf' when 'image/jpeg' then '.jpg' else '.png' end;
+    -- Uploads started and never recorded are limited; the daily cleanup frees them after 48 hours.
+    -- The gate above holds this application's limit row, so two calls cannot both pass the count.
+    if (select count(*) from accreditation_upload_tickets t
+         where t.accreditation_id = v_id
+           and not exists (select 1 from accreditation_paper_files f where f.path = t.path)) >= 40 then
+      return jsonb_build_object('ok', false, 'reason', 'too_many_uploads');
+    end if;
+    insert into accreditation_upload_tickets (path, accreditation_id) values (v_path, v_id);
+    return jsonb_build_object('ok', true, 'path', v_path);
+  end if;
+
+  if p_action = 'open' then
+    select f.path into v_path
+      from accreditation_paper_files f
+      join accreditation_papers p on p.id = f.paper_id
+     where p.id = p_paper_id and p.accreditation_id = v_id and not p.staff_only and p.group_no <> 2
+       and f.replaced_at is null and f.removed_at is null;
+    if v_path is not null then
+      return jsonb_build_object('ok', true, 'path', v_path);
+    end if;
+  end if;
+  return jsonb_build_object('ok', false, 'reason', 'bad_paper');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_open(p_token text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_id uuid;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+  update accreditation_invites set first_opened_at = now()
+   where id = (v_gate ->> 'invite_id')::uuid and first_opened_at is null;
+  perform public._accreditation_sync_papers(v_id);
+
+  return (
+    select jsonb_build_object(
+      'ok', true,
+      'company_name', i.company_name,
+      'kind', a.kind,
+      'status', a.status,
+      'submitted_at', a.submitted_at,
+      'can_edit', public._accreditation_details_editable(a.id),
+      'details', a.details,
+      -- The applicant's own saved bank details, without the account number.
+      'bank', coalesce((
+        select jsonb_object_agg(v.key, v.value)
+          from accreditation_bank_details b
+         cross join lateral jsonb_each_text(b.details) v
+         where b.accreditation_id = a.id and v.value <> '' and v.key <> 'account_number'
+      ), '{}'::jsonb),
+      -- Only its end ever leaves through the link. Same rule as maskAccountNumber() on the
+      -- IPAS print: a number of four characters or fewer is masked whole.
+      'account_number_masked', (
+        select case when length(n.compact) > 4 then '•••• ' || right(n.compact, 4) else '••••' end
+          from accreditation_bank_details b
+         cross join lateral (select regexp_replace(b.details ->> 'account_number', '[[:space:]-]', '', 'g') as compact) n
+         where b.accreditation_id = a.id and n.compact <> ''
+      ),
+      'papers', coalesce((
+        select jsonb_agg(jsonb_build_object(
+          'id', p.id, 'label', p.label, 'group_no', p.group_no, 'required', p.required, 'expires', p.expires,
+          'can_edit', public._accreditation_paper_editable(a.id, p.id),
+          -- A Tax & Financial (group 2) file is never opened through the token.
+          'can_open', p.group_no <> 2,
+          'file', (select jsonb_build_object('name', f.file_name, 'size', f.size_bytes,
+                                             'uploaded_at', f.uploaded_at, 'expiry_date', f.expiry_date)
+                     from accreditation_paper_files f
+                    where f.paper_id = p.id and f.replaced_at is null and f.removed_at is null)
+        ) order by p.group_no, p.sort, p.label)
+          from accreditation_papers p
+         where p.accreditation_id = a.id and not p.staff_only
+      ), '[]'::jsonb)
+    )
+      from accreditations a
+      join accreditation_invites i on i.id = a.invite_id
+     where a.id = v_id
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_review(p_token text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_id uuid;
+  v_status text;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+  select status into v_status from accreditations where id = v_id;
+
+  return jsonb_build_object(
+    'ok', true,
+    'flagged', coalesce((
+      select jsonb_agg(jsonb_build_object(
+        'paper_id', p.id,
+        'note', (select f.verdict_note from accreditation_paper_files f
+                  where f.paper_id = p.id and f.verdict = 'needs_fix' and v_status = 'returned'
+                  order by f.verdict_at desc limit 1),
+        -- Whether a new file is in: an answered one is the old one.
+        'sent', exists (select 1 from accreditation_paper_files f
+                         where f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+                           and f.verdict is null)))
+        from accreditation_papers p
+       where p.accreditation_id = v_id and p.flagged and not p.staff_only and v_status in ('returned', 'expired')
+    ), '[]'::jsonb),
+    'rejected_reason', (
+      select e.note from accreditation_events e
+       where e.accreditation_id = v_id and e.to_status = 'rejected' and v_status = 'rejected'
+       order by e.created_at desc limit 1)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_save(p_token text, p_details jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_id uuid;
+  v_plain jsonb;
+  v_bank jsonb;
+  v_field record;
+  v_old text;
+  v_new text;
+  v_changes text[] := '{}';
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+  select details into v_plain from accreditations where id = v_id for update;
+  if not public._accreditation_details_editable(v_id) then
+    return jsonb_build_object('ok', false, 'reason', 'not_editable');
+  end if;
+  select details into v_bank from accreditation_bank_details where accreditation_id = v_id;
+  v_bank := coalesce(v_bank, '{}'::jsonb);
+
+  -- Only the known fields, as text. A field not sent is left as it was.
+  for v_field in select * from public._accreditation_detail_fields() loop
+    continue when p_details is null or not p_details ? v_field.key;
+    v_old := coalesce(case when v_field.bank then v_bank else v_plain end ->> v_field.key, '');
+    v_new := left(btrim(coalesce(p_details ->> v_field.key, '')), 500);
+    continue when v_old = v_new;
+    if v_field.bank then
+      v_bank := v_bank || jsonb_build_object(v_field.key, v_new);
+      -- Bank values stay out of the history: staff who cannot open group 2 read it.
+      v_changes := v_changes || (v_field.label || ' changed');
+    else
+      v_plain := v_plain || jsonb_build_object(v_field.key, v_new);
+      v_changes := v_changes || (v_field.label || ': "' || v_old || '" to "' || v_new || '"');
+    end if;
+  end loop;
+
+  if cardinality(v_changes) > 0 then
+    update accreditations set details = v_plain, updated_at = now() where id = v_id;
+    insert into accreditation_bank_details (accreditation_id, details) values (v_id, v_bank)
+    on conflict (accreditation_id) do update set details = excluded.details;
+    perform public._accreditation_event(v_id, 'details', null, 'supplier', array_to_string(v_changes, '; '));
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_set_expiry(p_token text, p_paper_id uuid, p_expiry_date date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_id uuid;
+  v_paper accreditation_papers;
+  v_old date;
+  v_file uuid;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+  perform 1 from accreditations where id = v_id for update;
+  if not public._accreditation_paper_editable(v_id, p_paper_id) then
+    return jsonb_build_object('ok', false, 'reason', 'not_editable');
+  end if;
+  select * into v_paper from accreditation_papers where id = p_paper_id;
+  select id, expiry_date into v_file, v_old from accreditation_paper_files where paper_id = p_paper_id and replaced_at is null;
+  -- An Expired paper's answered file keeps its date: renewing means sending a new one.
+  if v_file is null or not v_paper.expires
+     or exists (select 1 from accreditation_paper_files f
+                  join accreditations a on a.id = v_id and a.status = 'expired'
+                 where f.id = v_file and f.verdict is not null) then
+    return jsonb_build_object('ok', false, 'reason', 'not_editable');
+  end if;
+  if v_old is distinct from p_expiry_date then
+    update accreditation_paper_files set expiry_date = p_expiry_date where id = v_file;
+    perform public._accreditation_event(v_id, 'expiry', null, 'supplier',
+      v_paper.label || ': expiry date ' || coalesce(v_old::text, 'none') || ' to ' || coalesce(p_expiry_date::text, 'none'));
+  end if;
+  return jsonb_build_object('ok', true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.accreditation_supplier_submit(p_token text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._accreditation_gate(p_token, public._accreditation_client_ip());
+  v_id uuid;
+  v_status text;
+  v_missing jsonb;
+  v_today date := (now() at time zone 'Asia/Manila')::date;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  v_id := (v_gate ->> 'accreditation_id')::uuid;
+  select status into v_status from accreditations where id = v_id for update;
+  if v_status not in ('draft', 'returned', 'expired') then
+    return jsonb_build_object('ok', false, 'reason', 'not_editable');
+  end if;
+  -- A Draft only; a submitted application keeps its paper list.
+  perform public._accreditation_sync_papers(v_id);
+
+  -- A paper that ran out since the job last looked is asked for too.
+  if v_status = 'expired' then
+    perform public._accreditation_flag_renewal(v_id, v_today, false);
+  end if;
+
+  -- Draft: every required paper attached. Returned or Expired: every flagged paper re-sent.
+  select jsonb_agg(p.label order by p.group_no, p.sort) into v_missing
+    from accreditation_papers p
+   where p.accreditation_id = v_id and not p.staff_only
+     and case when v_status = 'draft' then p.required else p.flagged end
+     and not exists (select 1 from accreditation_paper_files f
+                      where f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+                        and case when v_status = 'expired'
+                                 -- A new file (not yet answered) that has not itself run out.
+                                 then f.verdict is null and coalesce(f.expiry_date >= v_today, true)
+                                 else f.verdict is distinct from 'needs_fix' end);
+  if v_missing is not null then
+    return jsonb_build_object('ok', false, 'reason', 'missing', 'missing', v_missing);
+  end if;
+
+  update accreditation_papers set flagged = false where accreditation_id = v_id and flagged;
+  perform public._accreditation_move(v_id, case when v_status = 'expired' then 'under_review' else 'submitted' end, null);
+
+  insert into notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select e.id, null, 'ACCREDITATION_SUBMITTED', 'Accreditation submitted',
+         i.company_name || case v_status when 'draft' then ' submitted its application'
+                                         when 'expired' then ' asked to renew its accreditation'
+                                         else ' re-sent its papers' end,
+         v_id
+    from employees e
+    cross join (accreditations a join accreditation_invites i on i.id = a.invite_id)
+   where a.id = v_id and public._employee_has_purchasing_access(e.id);
+
+  -- A renewal with no paper to check goes straight on to the approver; otherwise this does nothing.
+  if v_status = 'expired' then
+    perform public._accreditation_try_for_approval(v_id, null);
+  end if;
+
+  return jsonb_build_object('ok', true);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.activity_booked_dates(p_items jsonb, p_exclude_series uuid DEFAULT NULL::uuid)
  RETURNS TABLE(item_date date, venue_id uuid, holder_id uuid, purpose text, starts_at timestamp with time zone, ends_at timestamp with time zone, applicant_name text, venue_name text)
  LANGUAGE sql
@@ -17396,8 +22457,10 @@ CREATE OR REPLACE FUNCTION public.activity_is_approver(p_employee_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select coalesce((select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-                   from public.employees e where e.id = p_employee_id), false);
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers).
+  select exists (select 1 from public._access_held h
+                   where h.employee_id = p_employee_id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.activity_needs_hr(p_activity_type text, p_venue_id uuid, p_filer_id uuid DEFAULT NULL::uuid)
@@ -17529,7 +22592,8 @@ begin
     select e.id, v_me, 'BUG_REPORT_NOTE', 'Reply on a bug report',
            left(split_part(v_body, E'\n', 1), 140), p_report_id::text
     from employees e
-    where (e.is_super_admin or e.has_bug_report_access)
+    where exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'bug_reports'))
       and not coalesce(e.is_deleted, false)
       and e.id <> v_me;
   else
@@ -17541,6 +22605,46 @@ begin
       and not coalesce(e.is_deleted, false);
   end if;
 
+  return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.add_company_form(p_name text, p_code text DEFAULT NULL::text, p_revision text DEFAULT NULL::text, p_department text DEFAULT NULL::text, p_file_path text DEFAULT NULL::text, p_file_name text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_name text := btrim(coalesce(p_name, ''));
+  v_code text := nullif(btrim(p_code), '');
+  v_revision text := nullif(btrim(p_revision), '');
+  v_department text := nullif(btrim(p_department), '');
+  v_path text := nullif(btrim(p_file_path), '');
+  v_file text := nullif(btrim(p_file_name), '');
+  v_id uuid;
+begin
+  if v_actor is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  if v_name = '' then
+    raise exception 'A form needs a name.' using errcode = '22023';
+  end if;
+  if (v_path is null) <> (v_file is null) then
+    raise exception 'The file did not upload properly. Pick it again.' using errcode = '22023';
+  end if;
+
+  insert into public.company_forms (name, code, revision, department, file_path, file_name, revision_since, created_by)
+  values (v_name, v_code, v_revision, v_department, v_path, v_file, now(), v_actor)
+  returning id into v_id;
+
+  perform public.company_form_log(
+    v_id, 'ADDED',
+    format('added the form “%s” (code %s, revision %s, department %s, file %s).',
+           v_name, coalesce(v_code, 'Not set'), coalesce(v_revision, 'Not set'),
+           coalesce(v_department, 'Not set'), coalesce(v_file, 'Not set')),
+    jsonb_build_object('name', v_name, 'code', v_code, 'revision', v_revision, 'department', v_department, 'file', v_file));
   return v_id;
 end;
 $function$
@@ -18059,6 +23163,30 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.auth_uid_is_hr()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = auth.uid() and h.level = 'full'
+                      and h.right_key = 'hr'));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.auth_uid_is_super_admin()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select exists (select 1 from public._access_held h
+                  where h.employee_id = auth.uid() and h.level = 'full'
+                    and h.right_key = 'super_admin');
+$function$
+;
 CREATE OR REPLACE FUNCTION public.bug_report_trim(p_text text)
  RETURNS text
  LANGUAGE sql
@@ -18072,6 +23200,55 @@ AS $function$
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.calendar_entries(p_from date, p_to date, p_include_pending boolean DEFAULT false)
+ RETURNS TABLE(kind text, id uuid, group_id uuid, starts_at timestamp with time zone, ends_at timestamp with time zone, all_day boolean, manila_date date, employee jsonb, status text, hours numeric, venue text, title text, details jsonb)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select q.* from (
+    select r.* from public.calendar_record_entries(p_from, p_to, p_include_pending) r
+
+    union all
+
+    -- ---- GROUP_TASK_DUE: the Due Date of a Group Task the caller can open (#1840) ----
+    -- One all-day row on the Due Date's Manila day. On hold and cancelled tasks give none; a finished one
+    -- stays. `mine` says the caller is a member, the creator or the Evaluator: the screen holds the others
+    -- back behind a switch. Not the GROUP_TASK Activity type, which is a `MEETING` row filed by hand.
+    select
+      'GROUP_TASK_DUE'::text,
+      ct.id,
+      ct.id,
+      ct.due_date,
+      ct.due_date,
+      true,
+      (ct.due_date at time zone 'Asia/Manila')::date,
+      null::jsonb,
+      'APPROVED'::text,
+      null::numeric,
+      null::text,
+      ct.title,
+      jsonb_build_object(
+        'task_status', ct.status,
+        'mine', coalesce(ct.created_by = me.id, false)
+                or coalesce(ct.evaluator_id = me.id, false)
+                or ct.id in (select public.my_committee_task_ids()),
+        'members', coalesce((
+          select jsonb_agg(jsonb_build_object('id', e.id, 'name', e.name, 'department', e.department) order by e.name, e.id)
+            from public.employees e
+           where e.id in (select m.employee_id from public.committee_task_members m where m.committee_task_id = ct.id)
+        ), '[]'::jsonb)
+      )
+    from public.committee_tasks ct
+    cross join (select public.get_employee_id() as id) me
+    where me.id is not null
+      and ct.due_date is not null
+      and ct.status not in ('ON_HOLD', 'CANCELLED')
+      and (ct.due_date at time zone 'Asia/Manila')::date between p_from and p_to
+  ) q
+  order by q.manila_date, q.starts_at, q.id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.calendar_record_entries(p_from date, p_to date, p_include_pending boolean DEFAULT false)
  RETURNS TABLE(kind text, id uuid, group_id uuid, starts_at timestamp with time zone, ends_at timestamp with time zone, all_day boolean, manila_date date, employee jsonb, status text, hours numeric, venue text, title text, details jsonb)
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -18087,13 +23264,11 @@ begin
     return;
   end if;
 
-  select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false),
-         coalesce(e.is_super_admin, false)
+  select coalesce(bool_or(h.right_key in ('hr', 'super_admin', 'leave_management')), false),
+         coalesce(bool_or(h.right_key = 'super_admin'), false)
     into v_hr, v_super
-    from public.employees e
-    where e.id = v_viewer;
-  v_hr := coalesce(v_hr, false);
-  v_super := coalesce(v_super, false);
+    from public._access_held h
+    where h.employee_id = v_viewer and h.level = 'full';
   v_pending := v_hr and coalesce(p_include_pending, false);
 
   return query
@@ -18327,111 +23502,174 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_edit_sales_flows()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT can_edit_sales_flows FROM public.employees WHERE email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'flow_editor')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_handle_retail_queue()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and (e.is_super_admin or e.has_retail_access)
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('super_admin', 'retail')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_activity_settings()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO ''
 AS $function$
-  select coalesce(
-    (select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-       from public.employees e where e.id = public.get_employee_id()),
-    false
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('hr', 'super_admin')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_group_tasks()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select coalesce(
-    (select e.is_head or e.is_hr or e.is_super_admin
-       from public.employees e
-      where e.id = public.get_employee_id()),
-    false
-  )
+begin
+  return (select coalesce(
+      (select e.is_head
+           or exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key in ('hr', 'super_admin'))
+         from public.employees e
+        where e.id = public.get_employee_id() and e.is_deleted is not true),
+      false
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_leaves()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT can_manage_leaves FROM public.employees WHERE email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'leave_management')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_manage_venues()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select coalesce(
-    (select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-       from public.employees e
-      where e.id = public.get_employee_id()),
-    false
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('hr', 'super_admin')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_read_bug_reports()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and (e.is_super_admin or e.has_bug_report_access)
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('super_admin', 'bug_reports')));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.can_read_purchase_request(p_request_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select not exists (
-      select 1 from purchase_requests r
-      where r.id = p_request_id and r.deleted_at is not null
-    )
-    and (
-      coalesce(is_super_admin(), false)
-      or is_purchase_request_member(p_request_id)
-      or public._is_request_approver(get_employee_id())
-      or (
-        has_purchasing_access()
-        and exists (
-          select 1 from purchase_requests r
-          where r.id = p_request_id and r.buyer_id is null
+begin
+  return (
+    select not exists (
+        select 1 from purchase_requests r
+        where r.id = p_request_id and r.deleted_at is not null
+      )
+      and (
+        coalesce(is_super_admin(), false)
+        or is_purchase_request_member(p_request_id)
+        or public._is_request_approver(get_employee_id())
+        or (
+          has_purchasing_access()
+          and exists (
+            select 1 from purchase_requests r
+            where r.id = p_request_id and r.buyer_id is null
+          )
+        )
+        or (
+          not coalesce(has_purchasing_access(), false)
+          and exists (select 1 from public._access_held h
+                       where h.employee_id = public.get_employee_id()
+                         and h.right_key = 'purchasing')
         )
       )
-    );
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.can_register_sor()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key in ('sales', 'purchasing', 'hr', 'super_admin')));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.can_view_finance()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id()
+                      and h.right_key = 'finance'));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.can_view_purchasing()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id()
+                      and h.right_key = 'purchasing'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.cancel_activity_series_from(p_request_id uuid, p_reason text DEFAULT NULL::text)
@@ -18646,9 +23884,9 @@ begin
     raise exception 'Sign in to cancel an Activity.' using errcode = '42501';
   end if;
 
-  select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false)
-    into v_is_hr from public.employees e where e.id = v_actor;
-  v_is_hr := coalesce(v_is_hr, false);
+  v_is_hr := exists (select 1 from public._access_held h
+                   where h.employee_id = v_actor and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'));
 
   select * into v_req from public.meeting_requests where id = p_request_id for update;
   if not found then
@@ -19258,7 +24496,7 @@ AS $function$
   join public.costing_components c on c.tender_line_id = l.id
   join public.ipas i on i.po_number = upper(btrim(c.po_rfq_no)) and i.state <> 'cancelled'
   where m.opportunity_id = p_opportunity_id
-    and public.costing_can_read(p_opportunity_id)
+    and (public._is_service_role() or public.costing_can_read(p_opportunity_id))
     and c.po_rfq_no is not null
 $function$
 ;
@@ -19843,6 +25081,1364 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.commission_answer_dispute(p_release_id uuid, p_employee_id uuid, p_note text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_release commission_releases;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if not public._commission_may_release(v_actor) then
+    raise exception 'Only Finance access or a Super Admin can answer a dispute.' using errcode = '42501';
+  end if;
+  if v_note is null then
+    raise exception 'Answer with a note.' using errcode = '22023';
+  end if;
+  select * into v_release from commission_releases where id = p_release_id;
+  if not found then
+    raise exception 'That Commission Release was not found.' using errcode = 'P0002';
+  end if;
+  perform public._commission_lock_confirmation(p_release_id, p_employee_id);
+  if public._commission_confirmation_state(p_release_id, p_employee_id) <> 'disputed' then
+    raise exception 'There is no open dispute to answer. Reload and try again.' using errcode = 'AP409';
+  end if;
+
+  insert into commission_release_confirmations (release_id, employee_id, action, note, actor_id)
+  values (p_release_id, p_employee_id, 'answered', v_note, v_actor);
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select e.id, v_actor, 'COMMISSION_DISPUTE_ANSWERED', 'Finance answered your commission note',
+         'Finance answered about the ' || public._commission_release_name(v_release)
+           || ' Commission Release. Open it and confirm again.',
+         p_release_id::text
+    from employees e
+   where e.id = p_employee_id and not coalesce(e.is_deleted, false) and e.id <> v_actor;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_approve_release(p_release_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_release commission_releases;
+  v_waiting integer;
+begin
+  if not public._commission_can_override(v_actor) then
+    raise exception 'Only a Super Admin or the Commission Management list can approve a Commission Release.' using errcode = '42501';
+  end if;
+  -- Alone: no line is joining, leaving or being approved while this is decided.
+  perform public._commission_lock_releases(true);
+  select * into v_release from commission_releases where id = p_release_id for update;
+  if not found then
+    raise exception 'That Commission Release was not found.' using errcode = 'P0002';
+  end if;
+  if v_release.status <> 'draft' then
+    raise exception 'This Commission Release is already Approved.' using errcode = 'AP409';
+  end if;
+  select count(*) filter (where approved_at is null) into v_waiting
+    from commission_release_lines where release_id = p_release_id and status = 'in_release';
+  if v_waiting > 0 then
+    raise exception 'Lines still waiting: %. Approve, hold back or mark each one paid outside the app first.', v_waiting
+      using errcode = '22023';
+  end if;
+  update commission_releases set status = 'approved', approved_by = v_actor, approved_at = now() where id = p_release_id;
+  insert into commission_release_events (release_id, action, actor_id) values (p_release_id, 'release_approved', v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_confirm_receipt(p_release_id uuid, p_received boolean, p_note text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_release commission_releases;
+  v_state text;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  if not exists (select 1 from employees e where e.id = v_actor and not coalesce(e.is_deleted, false)) then
+    raise exception 'You cannot confirm this.' using errcode = '42501';
+  end if;
+  if p_received is null then
+    raise exception 'Say Received or Not received.' using errcode = '22023';
+  end if;
+  select * into v_release from commission_releases where id = p_release_id;
+  if not found then
+    raise exception 'That Commission Release was not found.' using errcode = 'P0002';
+  end if;
+  if v_release.status <> 'released' then
+    raise exception 'This Commission Release is not Released yet.' using errcode = 'AP409';
+  end if;
+  if not exists (select 1 from public._commission_release_amounts(p_release_id) a where a.employee_id = v_actor and a.total > 0) then
+    raise exception 'You have no amount on this Commission Release.' using errcode = '42501';
+  end if;
+  if not p_received and v_note is null then
+    raise exception 'Say what is wrong in a note.' using errcode = '22023';
+  end if;
+  perform public._commission_lock_confirmation(p_release_id, v_actor);
+  v_state := public._commission_confirmation_state(p_release_id, v_actor);
+  if v_state = 'received' then
+    raise exception 'You already confirmed Received.' using errcode = 'AP409';
+  end if;
+  if v_state = 'disputed' then
+    raise exception 'Finance has not answered your last note yet.' using errcode = 'AP409';
+  end if;
+
+  insert into commission_release_confirmations (release_id, employee_id, action, note, actor_id)
+  values (p_release_id, v_actor, case when p_received then 'received' else 'not_received' end, v_note, v_actor);
+
+  if not p_received then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select e.id, v_actor, 'COMMISSION_NOT_RECEIVED', 'Commission not received',
+           coalesce((select name from employees where id = v_actor), 'Someone') || ' says they did not receive theirs from the '
+             || public._commission_release_name(v_release) || ' Commission Release.',
+           p_release_id::text
+      from employees e
+     where exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('hr', 'finance'))
+       and not coalesce(e.is_deleted, false) and e.id <> v_actor;
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_create_release(p_kind text, p_year integer DEFAULT NULL::integer)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_year integer := case when p_kind = 'catch_up' then coalesce(p_year, 2026) else p_year end;
+  v_start date;
+  v_end date;
+  v_id uuid;
+begin
+  if not public._commission_can_override(v_actor) then
+    raise exception 'Only a Super Admin or the Commission Management list can make a Commission Release.' using errcode = '42501';
+  end if;
+  if p_kind is null or p_kind not in ('may', 'november', 'catch_up') then
+    raise exception 'Choose May, November or the 2026 catch-up.' using errcode = '22023';
+  end if;
+  if v_year is null or v_year not between 2026 and 2100 or (p_kind = 'catch_up' and v_year <> 2026) then
+    raise exception 'Give a year from 2026. The catch-up is for 2026 only.' using errcode = '22023';
+  end if;
+  if p_kind = 'may' then
+    v_start := make_date(v_year - 1, 10, 1);
+    v_end := make_date(v_year, 3, 31);
+  elsif p_kind = 'november' then
+    v_start := make_date(v_year, 4, 1);
+    v_end := make_date(v_year, 9, 30);
+  else
+    v_end := make_date(2026, 12, 31);
+  end if;
+
+  -- Wait out any unfinished save of a candidate SOR, before holding anything that save would need.
+  perform 1 from sales_opportunities o
+    where o.id in (select c.opportunity_id from commission_release_conditions c
+                    where c.condition = 'full_collection' and c.undone_at is null and c.collected_on <= v_end)
+    order by o.id
+    for share;
+  perform public._commission_lock_releases(true);
+
+  if exists (select 1 from commission_releases where kind = p_kind and year = v_year) then
+    raise exception 'That Commission Release was already made.' using errcode = '23505';
+  end if;
+  if exists (select 1 from commission_releases where status = 'draft') then
+    raise exception 'Another Commission Release is still a Draft.' using errcode = '23505';
+  end if;
+  insert into commission_releases (kind, year, coverage_start, coverage_end, created_by)
+  values (p_kind, v_year, v_start, v_end, v_actor)
+  returning id into v_id;
+  insert into commission_release_events (release_id, action, actor_id) values (v_id, 'created', v_actor);
+
+  -- Every ready SOR collected by the end of the coverage that is on no release.
+  with joined as (
+    insert into commission_release_lines (release_id, opportunity_id)
+    select v_id, c.opportunity_id
+      from commission_release_conditions c
+     where c.condition = 'full_collection' and c.undone_at is null and c.collected_on <= v_end
+       and public._commission_sor_ready(c.opportunity_id)
+       and not exists (select 1 from commission_release_lines l
+                        where l.opportunity_id = c.opportunity_id and l.status in ('in_release', 'paid_outside'))
+    returning opportunity_id
+  )
+  insert into commission_release_events (release_id, opportunity_id, action, actor_id)
+  select v_id, opportunity_id, 'joined', v_actor from joined;
+  return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_dashboard(p_scope text DEFAULT 'REALIZED'::text, p_start date DEFAULT NULL::date, p_end date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_full boolean;
+  v_today date := (now() at time zone 'Asia/Manila')::date;
+  v_ledger jsonb;
+  v_unrated jsonb;
+  v_won integer;
+  v_departments jsonb;
+  v_people jsonb;
+  v_result jsonb;
+  v_value numeric;
+  v_revenue numeric;
+  v_pool numeric;
+  v_sales numeric;
+begin
+  if v_viewer is null then
+    raise exception 'commission_dashboard: not signed in' using errcode = '42501';
+  end if;
+  if p_scope is null or p_scope not in ('ALL', 'REALIZED', 'FORECAST') then
+    raise exception 'commission_dashboard: % isn''t a scope', coalesce(p_scope, 'null') using errcode = '22023';
+  end if;
+  v_full := public._commission_full_view(v_viewer);
+
+  -- The Positions the caller can have a share through.
+  with company_or_own as (
+    select h.position_id, bool_or(h.opportunity_id is null) as company
+      from commission_position_holders h
+      join commission_positions p on p.id = h.position_id and not public._commission_is_fund(p.name)
+      join commission_departments d on d.id = p.department_id
+       and not coalesce(d.key = 'sales' or lower(d.name) = 'sales', false)
+      join employees e on e.id = h.employee_id and not coalesce(e.is_deleted, false)
+     where h.employee_id = v_viewer
+     group by h.position_id
+  ), picked as materialized (
+    -- Materialized: each SOR is priced once. Inlined, the entry would be worked out for every use of it.
+    select o.id, o.contract_date, o.created_at, o.project_title,
+           coalesce(o.sor_code, 'SOR-' || o.serial_no) as sor_code,
+           public._commission_sor_entry(o, coalesce(o.contract_date, v_today), v_viewer, v_full) as entry
+      from sales_opportunities o
+     where o.is_deleted is not true
+       and o.is_scratch = false
+       and o.is_retail = false
+       and (v_full
+            or (v_viewer in (o.deal_owner_id, o.closing_sales_id, o.support_sales_1_id, o.support_sales_2_id, o.sales_director_id)
+                and exists (select 1 from public._commission_sor_shares(o) s where s.employee_id = v_viewer))
+            -- A Position Holder: company-wide unless the SOR has its own holders of that Position,
+            -- or named on the SOR's own set.
+            or o.id in (select h.opportunity_id from commission_position_holders h
+                         where h.employee_id = v_viewer and h.opportunity_id is not null
+                           and h.position_id in (select p.position_id from company_or_own p))
+            or exists (select 1 from company_or_own p
+                        where p.company
+                          and not exists (select 1 from commission_position_holders own
+                                           where own.opportunity_id = o.id and own.position_id = p.position_id)))
+       and not public._commission_is_lost(o)
+       and (p_scope <> 'REALIZED' or o.contract_date is not null)
+       and (p_scope <> 'FORECAST' or (o.contract_date is null and not public._commission_is_past_won(o)))
+       and (p_start is null or coalesce(o.contract_date, (o.created_at at time zone 'Asia/Manila')::date, p_start) >= p_start)
+       and (p_end is null or coalesce(o.contract_date, (o.created_at at time zone 'Asia/Manila')::date, p_end) <= p_end)
+  )
+  select
+    coalesce(jsonb_agg(entry order by contract_date desc nulls last, created_at desc, id) filter (where entry is not null), '[]'::jsonb),
+    coalesce(jsonb_agg(jsonb_build_object('id', id, 'sorCode', sor_code, 'projectTitle', project_title, 'contractDate', contract_date)
+                       order by contract_date desc nulls last, created_at desc, id) filter (where entry is null), '[]'::jsonb),
+    count(*) filter (where entry is not null and contract_date is not null)
+    into v_ledger, v_unrated, v_won
+    from picked;
+
+  -- One row per person and SOR. Only shares that carry an amount: all of them for the full view,
+  -- the caller's own otherwise.
+  -- Sales shares carry a role; Position Holder shares do not. The company holders are read once: only
+  -- an SOR with its own holders is asked for its set.
+  with company_holders as materialized (
+    select * from public._commission_sor_holders(null) where v_full
+  ), share as (
+    select (s->'employee'->>'id')::uuid as employee_id,
+           s->'employee'->>'name' as name,
+           s->'employee'->>'avatar_path' as avatar_path,
+           s->>'role' as role,
+           (s->>'amount')::numeric as amount,
+           d->>'id' as sor_id,
+           d->>'contractDate' is not null as won,
+           (d->>'contractValue')::numeric as value
+      from jsonb_array_elements(v_ledger) as d, jsonb_array_elements(d->'salesRoleShares') as s
+     where s ? 'amount'
+    union all
+    -- The caller's own Position Holder shares come with each SOR; the full view takes every holder's.
+    select (s->'employee'->>'id')::uuid, s->'employee'->>'name', s->'employee'->>'avatar_path', null,
+           (s->>'amount')::numeric, d->>'id', d->>'contractDate' is not null, (d->>'contractValue')::numeric
+      from jsonb_array_elements(v_ledger) as d, jsonb_array_elements(d->'positionShares') as s
+     where not v_full
+    union all
+    select e.id, e.name, e.avatar_path, null,
+           (d->>'commissionPool')::numeric * (x.percent / 100) * (p.allocation_percent / 100) * (h.percent / 100),
+           d->>'id', d->>'contractDate' is not null, (d->>'contractValue')::numeric
+      from jsonb_array_elements(v_ledger) as d
+     cross join lateral (
+            select c.* from company_holders c where not (d->>'usesOwnHolders')::boolean
+            union all
+            select o.* from public._commission_sor_holders((d->>'id')::uuid) as o where (d->>'usesOwnHolders')::boolean
+          ) as h
+      join employees e on e.id = h.employee_id
+      join commission_positions p on p.id = h.position_id
+      join commission_departments c on c.id = p.department_id
+     cross join lateral (select (a->>'allocationPercent')::numeric as percent
+                           from jsonb_array_elements(d->'departmentShares') as a
+                          where a->>'name' = c.name) as x
+     where v_full
+  ), per_sor as (
+    select employee_id, name, avatar_path, sor_id, won, value, sum(amount) as amount,
+           coalesce(sum(amount) filter (where role is not null), 0) as sales
+      from share group by employee_id, name, avatar_path, sor_id, won, value
+  ), per_role as (
+    select employee_id, role, sum(amount) as amount from share where role is not null group by employee_id, role
+  ), person as (
+    select p.employee_id, p.name, p.avatar_path,
+           count(*) filter (where p.won) as won_count, count(*) as deal_count,
+           sum(p.value) as value, sum(p.amount) as amount, sum(p.sales) as sales, jsonb_agg(p.sor_id) as sor_ids
+      from per_sor p group by p.employee_id, p.name, p.avatar_path
+  )
+  select coalesce(jsonb_agg(
+           jsonb_build_object(
+             'employeeId', p.employee_id, 'name', p.name, 'avatarPath', p.avatar_path,
+             'wonDealsCount', p.won_count, 'totalDealsCount', p.deal_count,
+             'totalCommissionShare', p.amount,
+             'salesCommissionShare', p.sales,
+             'roleBreakdown', jsonb_build_object('deal_owner', 0, 'supporting_salesperson', 0, 'closing_salesperson', 0, 'sales_director', 0)
+               || coalesce((select jsonb_object_agg(r.role, r.amount) from per_role r where r.employee_id = p.employee_id), '{}'::jsonb),
+             'dealIds', p.sor_ids)
+           || case when v_full then jsonb_build_object('totalContractValue', p.value) else '{}'::jsonb end
+           order by p.amount desc, p.name), '[]'::jsonb)
+    into v_people
+    from person p;
+
+  -- The Department totals: each Department's share of every SOR's pool, or its percentage alone.
+  select coalesce(jsonb_agg(
+           jsonb_build_object('name', c.name, 'allocationPercent', c.allocation_percent,
+                              'isSales', coalesce(c.key = 'sales' or lower(c.name) = 'sales', false))
+           || case when v_full then jsonb_build_object('amount', (
+                select coalesce(sum((s->>'amount')::numeric), 0)
+                  from jsonb_array_elements(v_ledger) as d, jsonb_array_elements(d->'departmentShares') as s
+                 where s->>'name' = c.name)) else '{}'::jsonb end
+           order by c.name), '[]'::jsonb)
+    into v_departments
+    from commission_departments c;
+
+  v_result := jsonb_build_object(
+    'fullView', v_full,
+    'totalDealsCount', jsonb_array_length(v_ledger),
+    'wonDealsCount', v_won,
+    'departmentTotals', v_departments,
+    'salesEmployees', v_people,
+    'dealLedger', v_ledger,
+    'unratedDeals', v_unrated);
+
+  if v_full then
+    select coalesce(sum((d->>'contractValue')::numeric), 0),
+           coalesce(sum((d->>'commissionableRevenue')::numeric), 0),
+           coalesce(sum((d->>'commissionPool')::numeric), 0)
+      into v_value, v_revenue, v_pool
+      from jsonb_array_elements(v_ledger) as d;
+    select coalesce(sum((s->>'amount')::numeric), 0) into v_sales
+      from jsonb_array_elements(v_departments) as s
+     where (s->>'isSales')::boolean;
+    v_result := v_result || jsonb_build_object(
+      'totalContractValue', v_value,
+      'totalCommissionableRevenue', v_revenue,
+      'totalCommissionPool', v_pool,
+      'salesDeptTotal', v_sales,
+      'otherDeptsTotal', v_pool - v_sales);
+  end if;
+  return v_result;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_delete_computation(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if not public._commission_full_view(v_actor) then
+    raise exception 'Only a Super Admin, the Commission Management list or Finance access can delete a Commission Computation.' using errcode = '42501';
+  end if;
+  update commission_computations set deleted_by = v_actor, deleted_at = now() where id = p_id and deleted_at is null;
+  if not found then
+    raise exception 'This Commission Computation is already deleted.' using errcode = 'P0002';
+  end if;
+  insert into commission_computation_events (computation_id, action, actor_id) values (p_id, 'deleted', v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_follow_up_releases()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not public._commission_sees_releases(public.get_employee_id()) then
+    return '[]'::jsonb;
+  end if;
+  return coalesce((select jsonb_agg(jsonb_build_object(
+      'id', r.id, 'kind', r.kind, 'year', r.year, 'status', r.status,
+      'coverageStart', r.coverage_start, 'coverageEnd', r.coverage_end, 'releasedOn', r.released_on
+    ) order by r.coverage_end desc, r.created_at desc)
+    from commission_releases r where r.status = 'released'), '[]'::jsonb);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_full_view()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public._commission_full_view(public.get_employee_id());
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_line_release(p_line_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if not public._commission_full_view(public.get_employee_id()) then
+    raise exception 'You cannot see this Commission Release.' using errcode = '42501';
+  end if;
+  return (select release_id from commission_release_lines where id = p_line_id);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_mark_released(p_release_id uuid, p_reference text, p_released_on date, p_proof_url text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_release commission_releases;
+  v_reference text := btrim(coalesce(p_reference, ''));
+  v_proof text := nullif(btrim(coalesce(p_proof_url, '')), '');
+begin
+  if not public._commission_may_release(v_actor) then
+    raise exception 'Only Finance access or a Super Admin can mark a Commission Release Released.' using errcode = '42501';
+  end if;
+  if v_reference = '' then
+    raise exception 'Give the reference number: voucher, payroll batch or check number.' using errcode = '22023';
+  end if;
+  if p_released_on is null then
+    raise exception 'Give the date it was released.' using errcode = '22023';
+  end if;
+  if v_proof is not null and v_proof !~* '^https?://' then
+    raise exception 'That proof file link is not valid.' using errcode = '22023';
+  end if;
+  -- Alone, so that a second click waits and then finds it Released: one set of notices.
+  perform public._commission_lock_releases(true);
+  select * into v_release from commission_releases where id = p_release_id for update;
+  if not found then
+    raise exception 'That Commission Release was not found.' using errcode = 'P0002';
+  end if;
+  if v_release.status = 'released' then
+    raise exception 'This Commission Release is already Released.' using errcode = 'AP409';
+  end if;
+  if v_release.status <> 'approved' then
+    raise exception 'Only an Approved Commission Release can be marked Released.' using errcode = 'AP409';
+  end if;
+
+  update commission_releases
+     set status = 'released', released_by = v_actor, released_at = now(), released_on = p_released_on,
+         reference_no = v_reference, proof_url = v_proof
+   where id = p_release_id;
+  insert into commission_release_events (release_id, action, detail, actor_id)
+  values (p_release_id, 'released', jsonb_build_object('referenceNo', v_reference, 'releasedOn', p_released_on), v_actor);
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select a.employee_id, v_actor, 'COMMISSION_RELEASED', 'Commission released',
+         'The ' || public._commission_release_name(v_release)
+           || ' Commission Release was marked Released. Open it and confirm you received yours.',
+         p_release_id::text
+    from public._commission_release_amounts(p_release_id) a
+    join employees e on e.id = a.employee_id and not coalesce(e.is_deleted, false)
+   where a.total > 0;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_person(p_employee_id uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_person uuid := public._commission_page_person(v_viewer, p_employee_id);
+  v_today date := (now() at time zone 'Asia/Manila')::date;
+  v_realized jsonb;
+  v_projected jsonb;
+  v_unrated jsonb;
+  v_releases jsonb;
+begin
+  with picked as materialized (
+    select o.id, o.contract_date, o.created_at, o.project_title, o.client_name,
+           coalesce(o.sor_code, 'SOR-' || o.serial_no) as sor_code,
+           -- Realized and Projected as the Commission Dashboard splits them.
+           case when o.contract_date is not null then 'realized'
+                when not public._commission_is_past_won(o) then 'projected' end as scope,
+           -- Priced as that person's own normal view: no other amount comes back.
+           public._commission_sor_entry(o, coalesce(o.contract_date, v_today), v_person, false) as entry
+      from public._commission_person_sors(v_person) o
+  ), share as (
+    select p.*, mine.parts, mine.amount
+      from picked p
+      left join lateral (
+        select jsonb_agg(x.part - 'employee' - 'amount' order by x.n, x.part->>'role', x.part->>'position') as parts,
+               round(sum((x.part->>'amount')::numeric), 2) as amount
+          from (select 1 as n, s as part from jsonb_array_elements(p.entry->'salesRoleShares') as s
+                 where s->'employee'->>'id' = v_person::text
+                union all
+                select 2, s from jsonb_array_elements(p.entry->'positionShares') as s) x) mine on true
+     where p.scope is not null and (p.entry is null or mine.parts is not null)
+  ), row as (
+    select scope, entry is null as unrated, contract_date, created_at, id,
+           jsonb_build_object('id', id, 'sorCode', sor_code, 'projectTitle', project_title,
+                              'clientName', client_name, 'contractDate', contract_date)
+           || case when entry is null then '{}'::jsonb
+                   else jsonb_build_object('parts', parts, 'amount', amount) end as body
+      from share
+  )
+  select coalesce(jsonb_agg(body order by contract_date desc nulls last, created_at desc, id)
+                    filter (where scope = 'realized' and not unrated), '[]'::jsonb),
+         coalesce(jsonb_agg(body order by created_at desc, id)
+                    filter (where scope = 'projected' and not unrated), '[]'::jsonb),
+         coalesce(jsonb_agg(body order by created_at desc, id) filter (where unrated), '[]'::jsonb)
+    into v_realized, v_projected, v_unrated
+    from row;
+
+  select coalesce(jsonb_agg(jsonb_build_object('id', r.id, 'kind', r.kind, 'year', r.year)
+                            order by r.released_on desc, r.released_at desc), '[]'::jsonb)
+    into v_releases
+    from commission_releases r
+   where r.status = 'released'
+     and exists (select 1 from public._commission_release_amounts(r.id) a
+                  where a.employee_id = v_person and a.total > 0);
+
+  return jsonb_build_object(
+    'employee', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = v_person),
+    'isMine', v_person = v_viewer,
+    'fullView', public._commission_full_view(v_viewer),
+    'realized', v_realized,
+    'projected', v_projected,
+    'unrated', v_unrated,
+    'releases', v_releases);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_release(p_release_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_release commission_releases;
+  v_lines jsonb;
+begin
+  if not public._commission_full_view(v_viewer) then
+    raise exception 'You cannot see this Commission Release.' using errcode = '42501';
+  end if;
+  select * into v_release from commission_releases where id = p_release_id;
+  if not found then
+    raise exception 'That Commission Release was not found.' using errcode = 'P0002';
+  end if;
+
+  with line as (
+    select l as row, l.id, l.status, l.opportunity_id, l.reason, l.acted_at, l.acted_by, l.approved_at, l.approved_by,
+           coalesce(o.sor_code, 'SOR-' || o.serial_no) as sor_no, o.project_title, o.client_name
+      from commission_release_lines l
+      join sales_opportunities o on o.id = l.opportunity_id
+     where l.release_id = p_release_id and l.status <> 'removed'
+  )
+  select coalesce(jsonb_agg(
+           case when l.status = 'in_release' then f.figures
+                  || case when l.approved_at is null then jsonb_build_object('fingerprint', md5(f.figures::text))
+                          else '{}'::jsonb end
+                  || jsonb_build_object('approved', case when l.approved_at is not null then jsonb_build_object(
+                       'at', l.approved_at,
+                       'by', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = l.approved_by)) end)
+                else jsonb_build_object(
+                  'opportunityId', l.opportunity_id, 'sorNo', l.sor_no, 'projectTitle', l.project_title,
+                  'clientName', l.client_name, 'reason', l.reason, 'actedAt', l.acted_at,
+                  'actedBy', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = l.acted_by))
+           end
+           || jsonb_build_object('id', l.id, 'status', l.status, 'history', coalesce(
+                (select jsonb_agg(jsonb_build_object(
+                          'action', v.action, 'detail', v.detail, 'reason', v.reason, 'at', v.created_at,
+                          'by', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = v.actor_id))
+                        order by v.created_at)
+                   from commission_release_events v
+                  where v.release_id = p_release_id and v.opportunity_id = l.opportunity_id), '[]'::jsonb))
+           order by l.client_name, l.sor_no, l.id), '[]'::jsonb)
+    into v_lines
+    from line l
+    -- Worked out once per line (offset 0): shown, and fingerprinted.
+    cross join lateral (
+      select case when l.status = 'in_release' then public._commission_release_line_copy(l.row) end as figures offset 0) f;
+
+  return public._commission_release_header(v_release) || jsonb_build_object(
+    'canManage', public._commission_can_override(v_viewer),
+    'canRelease', public._commission_may_release(v_viewer),
+    'releasedOn', v_release.released_on,
+    'releasedBy', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = v_release.released_by),
+    'referenceNo', v_release.reference_no,
+    'proofUrl', v_release.proof_url,
+    'lines', v_lines);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_release_card(p_release_id uuid, p_employee_id uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_person uuid := coalesce(p_employee_id, v_viewer);
+  v_full boolean := public._commission_full_view(v_viewer);
+  v_release commission_releases;
+  v_lines jsonb;
+  v_total numeric;
+  v_state text;
+begin
+  if not exists (select 1 from employees e where e.id = v_viewer and not coalesce(e.is_deleted, false))
+     or (v_person <> v_viewer and not v_full) then
+    raise exception 'You can see only your own commission.' using errcode = '42501';
+  end if;
+  select * into v_release from commission_releases where id = p_release_id and status = 'released';
+  if not found then
+    raise exception 'That Commission Release was not found, or is not Released yet.' using errcode = 'P0002';
+  end if;
+  select a.lines, a.total into v_lines, v_total
+    from public._commission_release_amounts(p_release_id) a
+   where a.employee_id = v_person and a.total > 0;
+  if not found then
+    raise exception 'There is no amount for % on this Commission Release.',
+      case when v_person = v_viewer then 'you' else 'them' end using errcode = 'P0002';
+  end if;
+  v_state := public._commission_confirmation_state(p_release_id, v_person);
+
+  return jsonb_build_object(
+    'id', v_release.id, 'kind', v_release.kind, 'year', v_release.year,
+    'releasedOn', v_release.released_on, 'referenceNo', v_release.reference_no,
+    'employee', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = v_person),
+    'isMine', v_person = v_viewer,
+    'lines', v_lines,
+    'total', v_total,
+    'state', v_state,
+    'canConfirm', coalesce(v_person = v_viewer and v_state = 'waiting', false),
+    'history', public._commission_confirmation_history(p_release_id, v_person, true)
+  ) || case when v_full then jsonb_build_object('proofUrl', v_release.proof_url) else '{}'::jsonb end;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_release_confirmations(p_release_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_full boolean := public._commission_full_view(v_viewer);
+  v_release commission_releases;
+  v_late boolean;
+  v_people jsonb;
+begin
+  if not public._commission_sees_releases(v_viewer) then
+    raise exception 'You cannot see who has confirmed.' using errcode = '42501';
+  end if;
+  select * into v_release from commission_releases where id = p_release_id and status = 'released';
+  if not found then
+    raise exception 'That Commission Release was not found, or is not Released yet.' using errcode = 'P0002';
+  end if;
+  v_late := (now() at time zone 'Asia/Manila')::date - (v_release.released_at at time zone 'Asia/Manila')::date >= 7;
+
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'employee', jsonb_build_object('id', e.id, 'name', e.name, 'avatar_path', e.avatar_path),
+           'state', s.state,
+           'overdue', v_late and s.state <> 'received',
+           'history', public._commission_confirmation_history(p_release_id, e.id, v_full)
+         ) order by e.name, e.id), '[]'::jsonb)
+    into v_people
+    from public._commission_release_amounts(p_release_id) a
+    join employees e on e.id = a.employee_id
+    cross join lateral (select public._commission_confirmation_state(p_release_id, e.id) as state) s
+   where a.total > 0;
+
+  return jsonb_build_object(
+    'id', v_release.id, 'kind', v_release.kind, 'year', v_release.year, 'releasedOn', v_release.released_on,
+    'canAnswer', public._commission_may_release(v_viewer),
+    'people', v_people);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_release_readiness()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_all boolean := public._commission_sees_releases(v_viewer);
+  v_rows jsonb;
+begin
+  if not v_all and not public._commission_is_operations_holder(v_viewer) then
+    raise exception 'You cannot see Commission Releases.' using errcode = '42501';
+  end if;
+
+  with picked as materialized (
+    select o.id, o.sor_code, o.serial_no, o.project_title, o.client_name, o.contract_date,
+           public._commission_sor_missing(o) as missing
+      from sales_opportunities o
+     where o.contract_date is not null and public._commission_sor_eligible(o)
+  )
+  select coalesce(jsonb_agg(
+           jsonb_build_object(
+             'opportunityId', p.id,
+             'sorNo', coalesce(p.sor_code, 'SOR-' || p.serial_no),
+             'projectTitle', p.project_title,
+             'clientName', p.client_name,
+             'contractDate', p.contract_date,
+             'ready', cardinality(p.missing) = 0,
+             'missing', to_jsonb(p.missing))
+           order by p.contract_date, p.id), '[]'::jsonb)
+    into v_rows
+    from picked p
+   where v_all
+      or ('project_completion' = any (p.missing)
+          and public._commission_may_tick('project_completion', p.id, v_viewer));
+
+  return jsonb_build_object('scope', case when v_all then 'all' else 'mine' end, 'rows', v_rows);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_releases()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_full boolean := public._commission_full_view(v_viewer);
+begin
+  return jsonb_build_object(
+    'canSee', v_full,
+    'canManage', public._commission_can_override(v_viewer),
+    'releases', case when v_full then coalesce(
+      (select jsonb_agg(public._commission_release_header(r) order by r.coverage_end desc, r.created_at desc)
+         from commission_releases r), '[]'::jsonb) else '[]'::jsonb end);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_save_computation(p_id uuid, p_values jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_old commission_computations;
+  v_new commission_computations;
+  v_changes jsonb;
+begin
+  if not public._commission_full_view(v_actor) then
+    raise exception 'Only a Super Admin, the Commission Management list or Finance access can save a Commission Computation.' using errcode = '42501';
+  end if;
+
+  if p_id is not null then
+    select * into v_old from commission_computations where id = p_id and deleted_at is null for update;
+    if not found then
+      raise exception 'This Commission Computation was deleted. Save it as a new one.' using errcode = 'P0002';
+    end if;
+  end if;
+
+  v_new := v_old;
+  v_new.client_name := btrim(coalesce(p_values ->> 'clientName', ''));
+  v_new.project_title := nullif(btrim(coalesce(p_values ->> 'projectTitle', '')), '');
+  v_new.contract_value := round((p_values ->> 'contractValue')::numeric, 2);
+  v_new.project_type := p_values ->> 'projectType';
+  v_new.vat_percent := (p_values ->> 'vatPercent')::numeric;
+  v_new.withholding_percent := (p_values ->> 'withholdingPercent')::numeric;
+  v_new.pool_percent := (p_values ->> 'poolPercent')::numeric;
+  v_new.departments := public._commission_computation_shares(p_values -> 'departments');
+  v_new.collected_on := nullif(p_values ->> 'collectedOn', '')::date;
+  v_new.released_on := nullif(p_values ->> 'releasedOn', '')::date;
+  v_new.note := nullif(btrim(coalesce(p_values ->> 'note', '')), '');
+
+  if v_new.client_name = '' then
+    raise exception 'Give the client''s name.' using errcode = '22023';
+  end if;
+  if coalesce(v_new.contract_value, 0) <= 0 then
+    raise exception 'Give the contract value.' using errcode = '22023';
+  end if;
+  if v_new.project_type is null or v_new.project_type not in ('SSP', 'CP', 'STRATEGIC') then
+    raise exception 'Choose the Project Type.' using errcode = '22023';
+  end if;
+  if v_new.vat_percent is null or v_new.withholding_percent is null or v_new.pool_percent is null
+     or v_new.vat_percent not between 0 and 100 or v_new.withholding_percent not between 0 and 100
+     or v_new.pool_percent not between 0 and 100 then
+    raise exception 'VAT, withholding and the pool rate go from 0 to 100.' using errcode = '22023';
+  end if;
+
+  if p_id is null then
+    insert into commission_computations (client_name, project_title, contract_value, project_type, vat_percent,
+      withholding_percent, pool_percent, departments, collected_on, released_on, note, created_by)
+    values (v_new.client_name, v_new.project_title, v_new.contract_value, v_new.project_type, v_new.vat_percent,
+      v_new.withholding_percent, v_new.pool_percent, v_new.departments, v_new.collected_on, v_new.released_on, v_new.note, v_actor)
+    returning * into v_new;
+    insert into commission_computation_events (computation_id, action, actor_id) values (v_new.id, 'created', v_actor);
+    return v_new.id;
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object('field', coalesce(o.field, n.field), 'old', o.value, 'new', n.value)
+                            order by coalesce(n.place, o.place)), '[]'::jsonb)
+    into v_changes
+    from public._commission_computation_facts(v_old) o
+    full join public._commission_computation_facts(v_new) n on n.field = o.field
+   where o.value is distinct from n.value;
+  if v_changes = '[]'::jsonb then
+    return p_id;
+  end if;
+
+  update commission_computations
+     set client_name = v_new.client_name, project_title = v_new.project_title, contract_value = v_new.contract_value,
+         project_type = v_new.project_type, vat_percent = v_new.vat_percent, withholding_percent = v_new.withholding_percent,
+         pool_percent = v_new.pool_percent, departments = v_new.departments, collected_on = v_new.collected_on,
+         released_on = v_new.released_on, note = v_new.note, updated_by = v_actor, updated_at = now()
+   where id = p_id;
+  insert into commission_computation_events (computation_id, action, changes, actor_id)
+  values (p_id, 'changed', v_changes, v_actor);
+  return p_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_set_adjustment(p_line_id uuid, p_employee_id uuid, p_percent numeric, p_reason text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_line commission_release_lines := public._commission_draft_line(p_line_id, v_actor, p_reason);
+  v_old numeric;
+  v_name text;
+begin
+  select percent into v_old from commission_release_adjustments where line_id = p_line_id and employee_id = p_employee_id;
+  select name into v_name from employees where id = p_employee_id;
+
+  if p_percent is null then
+    delete from commission_release_adjustments where line_id = p_line_id and employee_id = p_employee_id;
+    if not found then
+      raise exception 'There is no Commission Adjustment to remove.' using errcode = 'P0002';
+    end if;
+  else
+    if not p_percent between 0 and 100 then
+      raise exception 'A Commission Adjustment takes off from 0 to 100 percent.' using errcode = '22023';
+    end if;
+    if not exists (select 1 from jsonb_array_elements(public._commission_release_line_figures(p_line_id)->'people') as s
+                    where (s->'employee'->>'id')::uuid = p_employee_id) then
+      raise exception 'That person has no share on this line.' using errcode = '22023';
+    end if;
+    insert into commission_release_adjustments (line_id, employee_id, percent, reason, set_by)
+    values (p_line_id, p_employee_id, p_percent, btrim(p_reason), v_actor)
+    on conflict (line_id, employee_id) do update
+      set percent = excluded.percent, reason = excluded.reason, set_by = excluded.set_by, set_at = now();
+  end if;
+
+  insert into commission_release_events (release_id, opportunity_id, action, detail, reason, actor_id)
+  values (v_line.release_id, v_line.opportunity_id,
+          case when p_percent is null then 'adjustment_removed' else 'adjustment_set' end,
+          jsonb_build_object('employeeId', p_employee_id, 'name', v_name, 'oldPercent', v_old, 'newPercent', p_percent),
+          btrim(p_reason), v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_set_line_aside(p_line_id uuid, p_how text, p_reason text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_line commission_release_lines := public._commission_draft_line(p_line_id, v_actor, p_reason);
+begin
+  if p_how is null or p_how not in ('held_back', 'paid_outside') then
+    raise exception 'Hold the line back or mark it paid outside the app.' using errcode = '22023';
+  end if;
+  update commission_release_lines
+     set status = p_how, reason = btrim(p_reason), acted_by = v_actor, acted_at = now()
+   where id = p_line_id;
+  insert into commission_release_events (release_id, opportunity_id, action, reason, actor_id)
+  values (v_line.release_id, v_line.opportunity_id, p_how, btrim(p_reason), v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_set_position_holders(p_position_id uuid, p_holders jsonb, p_opportunity_id uuid DEFAULT NULL::uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_holders jsonb := coalesce(p_holders, '[]'::jsonb);
+  v_position record;
+  v_old jsonb;
+  v_new jsonb;
+  v_count integer;
+  v_typed integer;
+  v_total numeric;
+begin
+  if p_opportunity_id is null then
+    if v_actor is null or not exists (select 1 from public._access_held h
+                    where h.employee_id = v_actor and h.level = 'full' and h.right_key in ('super_admin')) then
+      raise exception 'Only a Super Admin can name Position Holders.' using errcode = '42501';
+    end if;
+  elsif not public._commission_can_override(v_actor) then
+    raise exception 'Only a Super Admin or the Commission Management list can set an SOR''s own holders.' using errcode = '42501';
+  elsif not exists (select 1 from sales_opportunities where id = p_opportunity_id) then
+    raise exception 'That SOR was not found.' using errcode = 'P0002';
+  end if;
+
+  select p.name, d.name as department, coalesce(d.key = 'sales' or lower(d.name) = 'sales', false) as is_sales
+    into v_position
+    from commission_positions p join commission_departments d on d.id = p.department_id
+   where p.id = p_position_id;
+  if v_position.name is null then
+    raise exception 'That Commission Position was not found.' using errcode = 'P0002';
+  end if;
+
+  select count(*), count(h->>'percent'), sum(round((h->>'percent')::numeric, 3))
+    into v_count, v_typed, v_total
+    from jsonb_array_elements(v_holders) as h;
+  if v_count > 0 then
+    if v_position.is_sales then
+      raise exception 'Sales shares follow the people named on the SOR.' using errcode = '22023';
+    end if;
+    if public._commission_is_fund(v_position.name) then
+      raise exception 'The Department Reserve Fund has no holder.' using errcode = '22023';
+    end if;
+    if (select count(distinct h->>'employeeId') from jsonb_array_elements(v_holders) as h) <> v_count then
+      raise exception 'Name each holder once.' using errcode = '22023';
+    end if;
+    if exists (
+      select 1 from jsonb_array_elements(v_holders) as h
+       where not exists (select 1 from employees e
+                          where e.id = (h->>'employeeId')::uuid and not coalesce(e.is_deleted, false))
+    ) then
+      raise exception 'A holder must be an active employee.' using errcode = '22023';
+    end if;
+    if v_typed > 0 then
+      if v_typed <> v_count then
+        raise exception 'Type a percentage for every holder, or for none.' using errcode = '22023';
+      end if;
+      if abs(v_total - 100) > 0.01
+         or exists (select 1 from jsonb_array_elements(v_holders) as h where (h->>'percent')::numeric not between 0 and 100) then
+        raise exception 'The holders'' percentages must add up to 100.' using errcode = '22023';
+      end if;
+    end if;
+  end if;
+
+  -- One change to a Position at a time.
+  perform pg_advisory_xact_lock(hashtext('commission_holders:' || p_position_id::text));
+  v_old := public._commission_holder_set(p_position_id, p_opportunity_id);
+
+  delete from commission_position_holders
+   where position_id = p_position_id and opportunity_id is not distinct from p_opportunity_id;
+  insert into commission_position_holders (opportunity_id, position_id, employee_id, percent)
+  select p_opportunity_id, p_position_id, (h->>'employeeId')::uuid, (h->>'percent')::numeric
+    from jsonb_array_elements(v_holders) as h;
+
+  v_new := public._commission_holder_set(p_position_id, p_opportunity_id);
+  if v_new is distinct from v_old then
+    insert into commission_change_log (subject, opportunity_id, position_id, label, old_value, new_value, actor_id)
+    values ('position_holders', p_opportunity_id, p_position_id, v_position.department || ': ' || v_position.name, v_old, v_new, v_actor);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_set_sor_departments(p_opportunity_id uuid, p_allocations jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_wanted jsonb := coalesce(p_allocations, '[]'::jsonb);
+  v_old jsonb;
+  v_new jsonb;
+begin
+  if not public._commission_can_override(v_actor) then
+    raise exception 'Only a Super Admin or the Commission Management list can set an SOR''s own allocation.' using errcode = '42501';
+  end if;
+  -- One change to an SOR at a time.
+  perform 1 from sales_opportunities where id = p_opportunity_id for no key update;
+  if not found then
+    raise exception 'That SOR was not found.' using errcode = 'P0002';
+  end if;
+
+  if jsonb_array_length(v_wanted) > 0 then
+    if jsonb_array_length(v_wanted) <> (select count(*) from commission_departments)
+       or exists (select 1 from commission_departments d
+                   where not exists (select 1 from jsonb_array_elements(v_wanted) as a
+                                      where (a->>'departmentId')::uuid = d.id and a->>'percent' is not null)) then
+      raise exception 'Give every Commission Department a percentage.' using errcode = '22023';
+    end if;
+    if exists (select 1 from jsonb_array_elements(v_wanted) as a where (a->>'percent')::numeric not between 0 and 100)
+       or abs((select sum(round((a->>'percent')::numeric, 3)) from jsonb_array_elements(v_wanted) as a) - 100) > 0.01 then
+      raise exception 'The Department percentages must add up to 100.' using errcode = '22023';
+    end if;
+  end if;
+
+  select coalesce(jsonb_agg(jsonb_build_object('departmentId', d.id, 'name', d.name, 'percent', o.percent) order by d.name), '[]'::jsonb)
+    into v_old
+    from commission_sor_departments o join commission_departments d on d.id = o.department_id
+   where o.opportunity_id = p_opportunity_id;
+
+  delete from commission_sor_departments where opportunity_id = p_opportunity_id;
+  insert into commission_sor_departments (opportunity_id, department_id, percent)
+  select p_opportunity_id, (a->>'departmentId')::uuid, (a->>'percent')::numeric
+    from jsonb_array_elements(v_wanted) as a;
+
+  select coalesce(jsonb_agg(jsonb_build_object('departmentId', d.id, 'name', d.name, 'percent', o.percent) order by d.name), '[]'::jsonb)
+    into v_new
+    from commission_sor_departments o join commission_departments d on d.id = o.department_id
+   where o.opportunity_id = p_opportunity_id;
+
+  if v_new is distinct from v_old then
+    insert into commission_change_log (subject, opportunity_id, label, old_value, new_value, actor_id)
+    values ('sor_departments', p_opportunity_id, 'Department Allocation', v_old, v_new, v_actor);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_sor_breakdown(p_opportunity_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_full boolean;
+  v_sor public.sales_opportunities;
+  v_on date;
+  v_entry jsonb;
+begin
+  if v_viewer is null then
+    raise exception 'commission_sor_breakdown: not signed in' using errcode = '42501';
+  end if;
+  v_full := public._commission_full_view(v_viewer);
+
+  select * into v_sor from sales_opportunities where id = p_opportunity_id;
+  if v_sor.id is null then
+    raise exception 'That SOR was not found.' using errcode = 'P0002';
+  end if;
+  -- Without the full view: only someone who can open the SOR, or has a share on it.
+  if not v_full
+     and coalesce(public.sor_access_level(p_opportunity_id), 'none') not in ('full', 'participant')
+     and not exists (select 1 from public._commission_sor_shares(v_sor) s where s.employee_id = v_viewer)
+     and not exists (select 1 from public._commission_sor_holders(v_sor.id) h where h.employee_id = v_viewer) then
+    raise exception 'You can''t see the commission on this SOR.' using errcode = '42501';
+  end if;
+
+  v_on := coalesce(v_sor.contract_date, (now() at time zone 'Asia/Manila')::date);
+  v_entry := public._commission_sor_entry(v_sor, v_on, v_viewer, v_full);
+  if v_entry is null then
+    raise exception 'No effective Commission Rate found as of %.', v_on using errcode = 'P0002';
+  end if;
+  -- Each Department's Positions and holders, with the pool share they are cut from.
+  select v_entry || jsonb_build_object('departmentShares', coalesce(jsonb_agg(
+           s.share || case when (s.share->>'isSales')::boolean then '{}'::jsonb else jsonb_build_object(
+             'positions', public._commission_department_positions(
+               v_sor.id, d.id,
+               coalesce((s.share->>'amount')::numeric, public._commission_sor_pool(v_sor, v_on)
+                 * ((s.share->>'allocationPercent')::numeric / 100)),
+               v_viewer, v_full)) end
+           order by s.n), '[]'::jsonb))
+    into v_entry
+    from jsonb_array_elements(v_entry->'departmentShares') with ordinality as s(share, n)
+    join commission_departments d on d.name = s.share->>'name';
+
+  return v_entry || jsonb_build_object('fullView', v_full, 'opportunityId', v_sor.id, 'rateAsOfDate', v_on,
+                                       'canOverride', public._commission_can_override(v_viewer));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_sor_conditions(p_opportunity_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_sor sales_opportunities;
+  v_full boolean;
+  v_eligible boolean;
+  v_missing text[];
+  v_conditions jsonb;
+begin
+  if not exists (select 1 from employees where id = v_viewer and not coalesce(is_deleted, false))
+     or not (public._commission_sees_releases(v_viewer)
+             or public._commission_may_tick('project_completion', p_opportunity_id, v_viewer)
+             or public.sor_access_level(p_opportunity_id) in ('full', 'participant')) then
+    raise exception 'You cannot open this SOR.' using errcode = '42501';
+  end if;
+  select * into v_sor from sales_opportunities where id = p_opportunity_id;
+  if not found then
+    raise exception 'SOR not found.' using errcode = 'P0002';
+  end if;
+  v_full := public._commission_full_view(v_viewer);
+  v_eligible := public._commission_sor_eligible(v_sor);
+  v_missing := public._commission_sor_missing(v_sor);
+
+  with ticks as (
+    select t.*,
+           jsonb_build_object('id', b.id, 'name', b.name) as by_json,
+           case when u.id is not null then jsonb_build_object('id', u.id, 'name', u.name) end as undone_by_json
+      from commission_release_conditions t
+      join employees b on b.id = t.ticked_by
+      left join employees u on u.id = t.undone_by
+     where t.opportunity_id = p_opportunity_id
+    union all
+    -- Management Approval is not a tick: it is the approval of the SOR's release line, and its clearings.
+    select null, p_opportunity_id, 'management_approval', null, l.approved_by, l.approved_at,
+           null, null, null,
+           jsonb_build_object('id', b.id, 'name', b.name), null
+      from commission_release_lines l
+      join employees b on b.id = l.approved_by
+     where l.opportunity_id = p_opportunity_id and l.status = 'in_release'
+    union all
+    select null, v.opportunity_id, 'management_approval', null, b.id, (v.detail->>'approvedAt')::timestamptz,
+           v.actor_id, v.created_at, v.reason,
+           jsonb_build_object('id', b.id, 'name', b.name),
+           case when u.id is not null then jsonb_build_object('id', u.id, 'name', u.name) end
+      from commission_release_events v
+      left join employees b on b.id = (v.detail->>'approvedBy')::uuid
+      left join employees u on u.id = v.actor_id
+     where v.opportunity_id = p_opportunity_id and v.action = 'approval_cleared'
+  )
+  select jsonb_agg(
+           jsonb_build_object(
+             'key', c.key,
+             'done', t.ticked_at is not null and t.undone_at is null,
+             'by', t.by_json,
+             'at', t.ticked_at,
+             'collectedOn', t.collected_on,
+             'canTick', v_eligible and public._commission_may_tick(c.key, p_opportunity_id, v_viewer),
+             'history', coalesce(
+               (select jsonb_agg(jsonb_build_object(
+                         'by', h.by_json, 'at', h.ticked_at, 'collectedOn', h.collected_on,
+                         'undoneBy', h.undone_by_json, 'undoneAt', h.undone_at,
+                         -- What Management typed, or what cleared its approval: the full view only.
+                         'reason', case when h.condition <> 'management_approval' or v_full then h.undo_reason end)
+                       order by h.undone_at)
+                  from ticks h where h.condition = c.key and h.undone_at is not null),
+               '[]'::jsonb))
+           order by c.n)
+    into v_conditions
+    from unnest(array['full_collection', 'finance_validation', 'project_completion', 'hr_clearance',
+                      'management_approval']) with ordinality as c(key, n)
+    left join ticks t on t.condition = c.key and t.undone_at is null and t.ticked_at is not null;
+
+  return jsonb_build_object(
+    'opportunityId', p_opportunity_id,
+    'eligible', v_eligible,
+    'ready', v_eligible and cardinality(v_missing) = 0,
+    'missing', to_jsonb(v_missing),
+    'conditions', v_conditions);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_task_summary(p_employee_id uuid DEFAULT NULL::uuid, p_start date DEFAULT NULL::date, p_end date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_viewer uuid := public.get_employee_id();
+  v_person uuid := public._commission_page_person(v_viewer, p_employee_id);
+  v_today date := (now() at time zone 'Asia/Manila')::date;
+  v_default boolean := p_end is null;
+  v_start date := p_start;
+  v_end date := p_end;
+  v_release jsonb;
+  v_year integer;
+  v_tasks jsonb;
+  v_groups jsonb;
+begin
+  if v_default then
+    select r.coverage_start, r.coverage_end, jsonb_build_object('kind', r.kind, 'year', r.year)
+      into v_start, v_end, v_release
+      from commission_releases r
+     order by (r.status <> 'released') desc, r.coverage_end desc, r.created_at desc
+     limit 1;
+    if v_end is null then
+      v_year := extract(year from v_today);
+      if extract(month from v_today) between 4 and 9 then
+        v_start := make_date(v_year, 4, 1);
+        v_end := make_date(v_year, 9, 30);
+      else
+        if extract(month from v_today) < 4 then v_year := v_year - 1; end if;
+        v_start := make_date(v_year, 10, 1);
+        v_end := make_date(v_year + 1, 3, 31);
+      end if;
+    end if;
+  elsif v_start > v_end then
+    raise exception 'The period starts after it ends.' using errcode = '22023';
+  end if;
+
+  select jsonb_build_object(
+           'count', count(*),
+           'graded', count(*) filter (where t.grade > 0),
+           'averageGrade', round(avg(t.grade) filter (where t.grade > 0), 2))
+    into v_tasks
+    from tasks t
+    cross join lateral (select (coalesce(t.end_at, t.created_at) at time zone 'Asia/Manila')::date as day) d
+   where t.logged_by = v_person
+     and t.converted_to_group_task_id is null
+     -- A cancelled task is kept as CANCELLED, or as DELETED with its reason.
+     and coalesce(t.status, '') not in ('CANCELLED', 'DELETED')
+     and (v_start is null or d.day >= v_start) and d.day <= v_end;
+
+  with mine as (
+    select c.status, c.awaiting_evaluation_at,
+           (c.due_date at time zone 'Asia/Manila')::date as due,
+           (coalesce(c.due_date, c.created_at) at time zone 'Asia/Manila')::date as day,
+           c.status in ('AWAITING_EVALUATION', 'HR_PENDING', 'HR_VERIFIED') as sent,
+           (select max(m.grade) from committee_task_members m
+             where m.committee_task_id = c.id and m.employee_id = v_person and m.grade > 0) as grade
+      from committee_tasks c
+     where c.status <> 'CANCELLED'
+       and exists (select 1 from committee_task_members m where m.committee_task_id = c.id and m.employee_id = v_person)
+  ), timed as (
+    select grade,
+           due is null as no_due,
+           due is not null and sent and awaiting_evaluation_at is null as no_record,
+           -- A send-back leaves the old stamp, so only one that is sent now counts as sent.
+           due is not null and ((sent and awaiting_evaluation_at is not null)
+                                or (not sent and status <> 'ON_HOLD' and due < v_today)) as counted,
+           sent and (awaiting_evaluation_at at time zone 'Asia/Manila')::date <= due as on_time
+      from mine
+     where (v_start is null or day >= v_start) and day <= v_end
+  )
+  select jsonb_build_object(
+           'count', count(*),
+           'graded', count(grade),
+           'averageGrade', round(avg(grade), 2),
+           'onTime', count(*) filter (where counted and on_time),
+           'dueCount', count(*) filter (where counted),
+           'noDueDate', count(*) filter (where no_due),
+           'noRecord', count(*) filter (where no_record))
+    into v_groups
+    from timed;
+
+  return jsonb_build_object(
+    'start', v_start, 'end', v_end, 'isDefault', v_default, 'release', v_release,
+    'tasks', v_tasks, 'groupTasks', v_groups);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_tick_condition(p_opportunity_id uuid, p_condition text, p_collected_on date DEFAULT NULL::date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_sor sales_opportunities;
+begin
+  if p_condition is null or p_condition not in ('full_collection', 'finance_validation', 'project_completion', 'hr_clearance') then
+    raise exception 'This Release Condition cannot be ticked.' using errcode = '22023';
+  end if;
+  perform public._commission_lock_sor(p_opportunity_id);
+  if not public._commission_may_tick(p_condition, p_opportunity_id, v_actor) then
+    raise exception 'You are not allowed to tick this Release Condition.' using errcode = '42501';
+  end if;
+  select * into v_sor from sales_opportunities where id = p_opportunity_id;
+  if not found then
+    raise exception 'SOR not found.' using errcode = 'P0002';
+  end if;
+  if not public._commission_sor_eligible(v_sor) then
+    raise exception 'Retail, scratch, deleted and lost SORs have no Release Conditions.' using errcode = '22023';
+  end if;
+  if p_condition = 'full_collection' and p_collected_on is null then
+    raise exception 'Give the date the client finished paying.' using errcode = '22023';
+  end if;
+
+  begin
+    insert into commission_release_conditions (opportunity_id, condition, collected_on, ticked_by)
+    values (p_opportunity_id, p_condition, case when p_condition = 'full_collection' then p_collected_on end, v_actor);
+  exception when unique_violation then
+    raise exception 'This Release Condition is already ticked.' using errcode = '23505';
+  end;
+
+  perform public._commission_release_sync(p_opportunity_id, null, v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.commission_undo_condition(p_opportunity_id uuid, p_condition text, p_reason text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_reason text := btrim(coalesce(p_reason, ''));
+begin
+  perform public._commission_lock_sor(p_opportunity_id);
+  if not public._commission_may_tick(p_condition, p_opportunity_id, v_actor) then
+    raise exception 'You are not allowed to undo this Release Condition.' using errcode = '42501';
+  end if;
+  if v_reason = '' then
+    raise exception 'Give a reason for undoing this.' using errcode = '22023';
+  end if;
+
+  update commission_release_conditions
+     set undone_by = v_actor, undone_at = now(), undo_reason = v_reason
+   where opportunity_id = p_opportunity_id and condition = p_condition and undone_at is null;
+  if not found then
+    raise exception 'This Release Condition is not ticked.' using errcode = 'P0002';
+  end if;
+
+  perform public._commission_release_sync(p_opportunity_id, v_reason, v_actor);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.committee_task_logs_stamp_actor()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -20072,6 +26668,46 @@ begin
   return new;
 end $function$
 ;
+CREATE OR REPLACE FUNCTION public.company_form_file_is_current(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'storage'
+AS $function$
+  select exists (
+    select 1 from public.company_forms f
+     where f.file_path = p_name and f.retired_at is null
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.company_form_is_keeper()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(public.is_hr(), false) or coalesce(public.is_super_admin(), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.company_form_log(p_form_id uuid, p_action text, p_line text, p_changes jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_name text := coalesce((select e.name from public.employees e where e.id = v_actor), 'Someone');
+begin
+  insert into public.company_form_events (form_id, actor_id, action, line, changes)
+  values (p_form_id, v_actor, p_action, p_line, p_changes);
+
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  values (v_actor, 'SYSTEM', 'COMPANY_FORM', p_form_id::text, v_name || ' ' || p_line,
+          jsonb_build_object('action', p_action, 'changes', p_changes));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.convert_task_to_group_task(p_task_id uuid, p_member_ids uuid[] DEFAULT '{}'::uuid[])
  RETURNS uuid
  LANGUAGE plpgsql
@@ -20111,7 +26747,9 @@ begin
 
   -- Reach: Super Admins and HR convert any task; a head only tasks they own, receive or that
   -- belong to their department.
-  if not (public.is_super_admin() or exists (select 1 from public.employees where id = v_me and is_hr)) then
+  if not exists (select 1 from public._access_held h
+                   where h.employee_id = v_me and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin')) then
     select department into v_my_dept from public.employees where id = v_me;
     select department into v_owner_dept from public.employees where id = v_task.logged_by;
     if v_task.logged_by is distinct from v_me
@@ -20289,7 +26927,8 @@ AS $function$
       where e.id = p_actor
         and not coalesce(e.is_deleted, false)
         and (
-          coalesce(e.is_super_admin, false)
+          exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
           or public._employee_has_purchasing_access(e.id)
           or m.created_by = e.id
           or m.sales_incharge_id = e.id
@@ -20304,7 +26943,8 @@ AS $function$
       where e.id = p_actor
         and not coalesce(e.is_deleted, false)
         and (
-          coalesce(e.is_super_admin, false)
+          exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
           or public._employee_has_purchasing_access(e.id)
           or public.sor_is_deal_team(o, e.id)
           or exists (select 1 from public.costing_signer_lists l where l.list_key = 'final_acquire' and l.employee_id = e.id)
@@ -20876,7 +27516,7 @@ AS $function$
     join public.costing_tender_lines t on t.id = c.tender_line_id
     join public.costing_matrices m on m.id = t.matrix_id
     where m.opportunity_id = p_opportunity_id
-      and public.costing_can_read(p_opportunity_id)
+      and (public._is_service_role() or public.costing_can_read(p_opportunity_id))
   ),
   linked as (
     select ic.component_id, pri.id, pri.request_id, pri.name, pri.po_number, pri.status, pri.quantity, pri.odoo_po_line_ids, pri.created_at
@@ -21777,7 +28417,7 @@ AS $function$
     join public.costing_tender_lines t on t.id = c.tender_line_id
     join public.costing_matrices m on m.id = t.matrix_id
     where m.opportunity_id = p_opportunity_id
-      and public.costing_can_read_cost(p_opportunity_id)
+      and (public._is_service_role() or public.costing_can_read_cost(p_opportunity_id))
   ),
   -- Purchased and Received claim; Cancelled, Cancelled and Cannot source claim nothing.
   live as (
@@ -22243,7 +28883,7 @@ CREATE OR REPLACE FUNCTION public.costing_matrix_header(p_opportunity_id uuid)
  SET search_path TO 'public'
 AS $function$
 declare
-  v_tier text := public.costing_tier(p_opportunity_id);
+  v_tier text := case when public._is_service_role() then 'closed_book' else public.costing_tier(p_opportunity_id) end;
   v_opp record;
   v_m   record;
 begin
@@ -22437,7 +29077,7 @@ CREATE OR REPLACE FUNCTION public.costing_matrix_read(p_opportunity_id uuid)
  SET search_path TO 'public'
 AS $function$
 declare
-  v_tier   text := public.costing_tier(p_opportunity_id);
+  v_tier   text := case when public._is_service_role() then 'closed_book' else public.costing_tier(p_opportunity_id) end;
   v_matrix uuid;
   v_def    public.costing_tables;
   v_cols   text[];
@@ -24709,6 +31349,63 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.edit_company_form(p_form_id uuid, p_name text, p_code text DEFAULT NULL::text, p_revision text DEFAULT NULL::text, p_department text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_form public.company_forms;
+  v_name text := btrim(coalesce(p_name, ''));
+  v_code text := nullif(btrim(p_code), '');
+  v_revision text := nullif(btrim(p_revision), '');
+  v_department text := nullif(btrim(p_department), '');
+  v_parts text[] := '{}';
+  v_changes jsonb := '{}'::jsonb;
+  r record;
+begin
+  if public.get_employee_id() is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  select * into v_form from public.company_forms where id = p_form_id for update;
+  if not found or v_form.retired_at is not null then
+    raise exception 'This form is no longer on the list.' using errcode = '22023';
+  end if;
+  if v_name = '' then
+    raise exception 'A form needs a name.' using errcode = '22023';
+  end if;
+
+  for r in
+    select * from (values
+      (1, 'name', v_form.name, v_name),
+      (2, 'code', v_form.code, v_code),
+      (3, 'revision', v_form.revision, v_revision),
+      (4, 'department', v_form.department, v_department)
+    ) as t(place, field, was, is_now)
+    order by t.place
+  loop
+    if r.was is distinct from r.is_now then
+      v_parts := v_parts || format('%s “%s” → “%s”', r.field, coalesce(r.was, 'Not set'), coalesce(r.is_now, 'Not set'));
+      v_changes := v_changes || jsonb_build_object(r.field, jsonb_build_object('from', r.was, 'to', r.is_now));
+    end if;
+  end loop;
+  -- Saved with nothing changed: nothing happened, so no history line.
+  if cardinality(v_parts) = 0 then
+    return;
+  end if;
+
+  update public.company_forms
+     set name = v_name, code = v_code, revision = v_revision, department = v_department
+   where id = p_form_id;
+
+  perform public.company_form_log(
+    p_form_id, 'EDITED',
+    format('changed the form “%s”: %s.', v_form.name, array_to_string(v_parts, '; ')),
+    v_changes);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.edit_meeting_request(p_request_id uuid, p_venue_id uuid, p_starts_at timestamp with time zone, p_ends_at timestamp with time zone, p_facilitator_id uuid, p_purpose text, p_guests text[] DEFAULT '{}'::text[], p_participant_ids uuid[] DEFAULT '{}'::uuid[], p_head_id uuid DEFAULT NULL::uuid, p_meeting_type text DEFAULT NULL::text, p_meeting_link text DEFAULT NULL::text, p_guest_emails text[] DEFAULT '{}'::text[], p_activity_type text DEFAULT NULL::text, p_days jsonb DEFAULT NULL::jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -25092,8 +31789,7 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- OLD is the caller's own row, so its flags are the caller's.
-  v_privileged := (OLD.is_super_admin IS TRUE OR OLD.is_hr IS TRUE);
+  v_privileged := public.has_access('super_admin') OR public.has_access('hr');
   v_simulator  := (OLD.is_role_simulator IS TRUE);
 
   -- A leave function moving this person's balance (see below).
@@ -25810,6 +32506,22 @@ begin
     raise exception 'flow_stage_set_buying_opens: not allowed to change this stage' using errcode = '42501';
   end if;
   return v_row;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.full_access(e employees)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: every signed-in person could read the switches on every employee, and
+  -- this says no more than they did. View only is left out, and a deleted person holds nothing.
+  -- plpgsql keeps its plan between rows (20270125170000).
+begin
+  return (select coalesce(jsonb_object_agg(distinct h.right_key, 'full'), '{}'::jsonb)
+            from public._access_held h
+           where h.employee_id = e.id and h.level = 'full');
 end;
 $function$
 ;
@@ -27104,7 +33816,9 @@ AS $function$
         or exists (
           select 1 from public.employees e
           where e.id = public.get_employee_id()
-            and (e.is_head or e.is_super_admin)
+            and (e.is_head or exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key = 'super_admin'))
         )
       )
   )
@@ -27289,41 +34003,52 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.has_finance_access()
+CREATE OR REPLACE FUNCTION public.has_access(p_right text, p_level text DEFAULT 'full'::text)
  RETURNS boolean
  LANGUAGE sql
  STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select public._employee_has_access(public.get_employee_id(), p_right, p_level);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.has_finance_access()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and e.has_finance_flow
-      and not coalesce(e.is_deleted, false)
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key = 'finance'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.has_logistics_access()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and e.has_logistics_flow
-      and not coalesce(e.is_deleted, false)
-  );
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key = 'logistics'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.has_purchasing_access()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select public._employee_has_purchasing_access(get_employee_id());
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = public.get_employee_id() and h.level = 'full'
+                      and h.right_key = 'purchasing'));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.hook_before_user_created(event jsonb)
@@ -27372,11 +34097,9 @@ AS $function$
   select public.get_employee_id() is not null
     and (
       (storage.foldername(p_name))[1] = public.get_employee_id()::text
-      or exists (
-        select 1 from public.employees e
-         where e.id = public.get_employee_id()
-           and (e.is_hr or e.is_super_admin or e.can_manage_leaves)
-      )
+      or exists (select 1 from public._access_held h
+                   where h.employee_id = public.get_employee_id() and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management'))
     );
 $function$
 ;
@@ -27854,52 +34577,83 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_can_post()
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id
+                     and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'logistics', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers', 'commission_management', 'accreditation_approvers')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
+        )
+    ));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_can_read()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and not coalesce(e.is_deleted, false)
-      and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.has_logistics_flow, false)
-        or coalesce(e.is_super_admin, false)
-        or exists (
-          select 1 from ipas_signer_lists l
-           where l.employee_id = e.id
-             and l.list_key not in ('payers', 'request_approvers')
-             and l.list_key not like 'transmittal\_%' escape '\'
+begin
+  return (select exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id
+                     and (h.right_key in ('purchasing', 'finance')
+                          or (h.level = 'full' and h.right_key in ('logistics', 'super_admin'))))
+          or exists (
+            select 1 from ipas_signer_lists l
+             where l.employee_id = e.id
+               and l.list_key not in ('payers', 'request_approvers', 'commission_management', 'accreditation_approvers')
+               and l.list_key not like 'transmittal\_%' escape '\'
+          )
         )
-      )
-  );
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.ipas_can_read_bank_details()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select exists (
-    select 1 from employees e
-    where e.id = get_employee_id()
-      and not coalesce(e.is_deleted, false)
-      and (
-        coalesce(e.has_purchasing_flow, false)
-        or coalesce(e.has_finance_flow, false)
-        or coalesce(e.is_super_admin, false)
-        or exists (
-          select 1 from ipas_signer_lists l
-          where l.employee_id = e.id
-            and l.list_key in ('s1_approved', 's3_approved')
+begin
+  return (select public._is_service_role() or exists (
+      select 1 from employees e
+      where e.id = get_employee_id()
+        and not coalesce(e.is_deleted, false)
+        and (
+          exists (select 1 from _access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('purchasing', 'finance', 'super_admin'))
+          or exists (
+            select 1 from ipas_signer_lists l
+            where l.employee_id = e.id
+              and l.list_key in ('s1_approved', 's3_approved')
+          )
         )
-      )
-  );
+    ));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.ipas_can_set_markup()
@@ -28468,7 +35222,7 @@ CREATE OR REPLACE FUNCTION public.ipas_landed_cost(p_ipas_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  select case when coalesce(public.ipas_can_read(), false) then public._ipas_landed_cost(p_ipas_id) end
+  select case when public._is_service_role() or coalesce(public.ipas_can_read(), false) then public._ipas_landed_cost(p_ipas_id) end
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.ipas_lc_ask_changed()
@@ -29104,7 +35858,7 @@ begin
   if v_actor is null then
     raise exception 'ipas_record_odoo_copy: not signed in' using errcode = '42501';
   end if;
-  if not public.ipas_can_read() then
+  if not public.ipas_can_post() then
     raise exception 'ipas_record_odoo_copy: you can''t read IPAS' using errcode = '42501';
   end if;
 
@@ -30615,7 +37369,8 @@ begin
   end if;
   if p_list_key is null or p_list_key not in (
     's1_approved', 's3_approved', 's6_approved', 's7_received', 's7_noted', 's7_checked', 's7_approved', 'logistics_signed', 'payers', 'request_approvers',
-    'transmittal_warehouse', 'transmittal_technical', 'transmittal_logistics', 'transmittal_check_by'
+    'transmittal_warehouse', 'transmittal_technical', 'transmittal_logistics', 'transmittal_check_by',
+    'commission_management', 'accreditation_approvers'
   ) then
     raise exception 'ipas_set_signer_list: % isn''t a sign-off list', coalesce(p_list_key, 'null') using errcode = '22023';
   end if;
@@ -31141,11 +37896,13 @@ CREATE OR REPLACE FUNCTION public.ipas_sor_headers(p_ipas_ids uuid[] DEFAULT NUL
  SET search_path TO 'public'
 AS $function$
 begin
-  if public.get_employee_id() is null then
-    raise exception 'ipas_sor_headers: not signed in' using errcode = '42501';
-  end if;
-  if not public.ipas_can_read() then
-    return;
+  if not public._is_service_role() then
+    if public.get_employee_id() is null then
+      raise exception 'ipas_sor_headers: not signed in' using errcode = '42501';
+    end if;
+    if not public.ipas_can_read() then
+      return;
+    end if;
   end if;
   -- Ask for the IPAS you mean: no ids, no rows.
   if p_ipas_ids is null or cardinality(p_ipas_ids) = 0 then
@@ -31926,11 +38683,16 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.is_hr()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT is_hr FROM public.employees WHERE email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'hr')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.is_purchase_request_member(p_request_id uuid)
@@ -31966,11 +38728,16 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.is_super_admin()
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-  SELECT is_super_admin FROM public.employees WHERE email = auth.jwt() ->> 'email';
+begin
+  return (select exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full'
+                      and h.right_key = 'super_admin')
+      from public.employees e where e.email = auth.jwt() ->> 'email');
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.lock_sales_flow(p_flow_id uuid, p_actor_id uuid, p_snapshot_data jsonb, p_note text DEFAULT NULL::text)
@@ -32543,10 +39310,14 @@ CREATE OR REPLACE FUNCTION public.memo_clean_pictures(p_pictures jsonb)
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_clean jsonb;
+  v_clean jsonb := '[]'::jsonb;
+  v_picture jsonb;
+  v_edit jsonb;
+  v_crop jsonb;
+  v_one jsonb;
 begin
   if p_pictures is null then
-    return '[]'::jsonb;
+    return v_clean;
   end if;
   if jsonb_typeof(p_pictures) <> 'array' then
     raise exception 'The pictures must be a list.' using errcode = '22023';
@@ -32554,21 +39325,45 @@ begin
   if jsonb_array_length(p_pictures) > 20 then
     raise exception 'A Memo can have at most 20 pictures.' using errcode = '22023';
   end if;
-  if exists (
-    select 1 from jsonb_array_elements(p_pictures) as x(picture)
-     where jsonb_typeof(x.picture) <> 'object' or btrim(coalesce(x.picture ->> 'path', '')) = ''
-  ) then
-    raise exception 'A picture is missing its file.' using errcode = '22023';
-  end if;
-  select coalesce(
-           jsonb_agg(
-             jsonb_build_object(
-               'path', x.picture ->> 'path',
-               'name', coalesce(nullif(btrim(x.picture ->> 'name'), ''), 'Picture')
-             ) order by x.place
-           ), '[]'::jsonb)
-    into v_clean
-    from jsonb_array_elements(p_pictures) with ordinality as x(picture, place);
+
+  for v_picture in select x.picture from jsonb_array_elements(p_pictures) with ordinality as x(picture, place) order by x.place loop
+    if jsonb_typeof(v_picture) <> 'object' or btrim(coalesce(v_picture ->> 'path', '')) = '' then
+      raise exception 'A picture is missing its file.' using errcode = '22023';
+    end if;
+    v_one := jsonb_build_object(
+      'path', v_picture ->> 'path',
+      'name', coalesce(nullif(btrim(v_picture ->> 'name'), ''), 'Picture')
+    );
+
+    v_edit := nullif(v_picture -> 'edit', 'null'::jsonb);
+    if v_edit is not null or btrim(coalesce(v_picture ->> 'source', '')) <> '' then
+      v_crop := v_edit -> 'crop';
+      if btrim(coalesce(v_picture ->> 'source', '')) = ''
+         or jsonb_typeof(v_edit) is distinct from 'object'
+         or jsonb_typeof(v_crop) is distinct from 'object'
+         or coalesce(v_edit ->> 'rotate', '') not in ('0', '90', '180', '270')
+         or jsonb_typeof(v_edit -> 'flipH') is distinct from 'boolean'
+         or jsonb_typeof(v_edit -> 'flipV') is distinct from 'boolean'
+         or jsonb_typeof(v_crop -> 'x') is distinct from 'number'
+         or jsonb_typeof(v_crop -> 'y') is distinct from 'number'
+         or jsonb_typeof(v_crop -> 'w') is distinct from 'number'
+         or jsonb_typeof(v_crop -> 'h') is distinct from 'number'
+      then
+        raise exception 'A picture''s edit is not complete.' using errcode = '22023';
+      end if;
+      v_one := v_one || jsonb_build_object(
+        'source', v_picture ->> 'source',
+        'edit', jsonb_build_object(
+          'rotate', (v_edit ->> 'rotate')::integer,
+          'flipH', v_edit -> 'flipH',
+          'flipV', v_edit -> 'flipV',
+          'crop', jsonb_build_object('x', v_crop -> 'x', 'y', v_crop -> 'y', 'w', v_crop -> 'w', 'h', v_crop -> 'h')
+        )
+      );
+    end if;
+
+    v_clean := v_clean || jsonb_build_array(v_one);
+  end loop;
   return v_clean;
 end;
 $function$
@@ -32592,7 +39387,21 @@ AS $function$
     and exists (
       select 1 from public.memo_versions v
        where v.pdf_path = p_name
-          or v.pictures @> jsonb_build_array(jsonb_build_object('path', p_name))
+          or (public.memo_is_poster() and v.pictures @> jsonb_build_array(jsonb_build_object('source', p_name)))
+          or (
+            v.pictures @> jsonb_build_array(jsonb_build_object('path', p_name))
+            -- Shown whole in an earlier Version, cropped in the current one: the whole picture closes to readers.
+            and (
+              public.memo_is_poster()
+              or not exists (
+                select 1
+                  from public.memos m
+                  join public.memo_versions now_shown on now_shown.memo_id = m.id and now_shown.version = m.current_version
+                 where m.id = v.memo_id
+                   and now_shown.pictures @> jsonb_build_array(jsonb_build_object('source', p_name))
+              )
+            )
+          )
     );
 $function$
 ;
@@ -32743,6 +39552,22 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.my_access()
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select coalesce(jsonb_object_agg(x.right_key, x.level), '{}'::jsonb)
+    from (
+      select h.right_key,
+             case when bool_or(h.level = 'full') then 'full' else 'view' end as level
+        from public._access_held h
+       where h.employee_id = public.get_employee_id()
+       group by h.right_key
+    ) x;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.my_activities_today()
  RETURNS TABLE(request_id uuid, day_id uuid, activity_type text, purpose text, meeting_type text, meeting_link text, starts_at timestamp with time zone, ends_at timestamp with time zone)
  LANGUAGE sql
@@ -32818,6 +39643,54 @@ AS $function$
     (select count(*) from mine where chat_key is null and not coalesce(is_read, false))
     + (select count(distinct chat_key) from mine where chat_key is not null and not coalesce(is_read, false))
   )::integer;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.new_company_form_revision(p_form_id uuid, p_revision text DEFAULT NULL::text, p_file_path text DEFAULT NULL::text, p_file_name text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_form public.company_forms;
+  v_revision text := nullif(btrim(p_revision), '');
+  v_path text := nullif(btrim(p_file_path), '');
+  v_file text := nullif(btrim(p_file_name), '');
+begin
+  if v_actor is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  select * into v_form from public.company_forms where id = p_form_id for update;
+  if not found or v_form.retired_at is not null then
+    raise exception 'This form is no longer on the list.' using errcode = '22023';
+  end if;
+  if (v_path is null) <> (v_file is null) then
+    raise exception 'The file did not upload properly. Pick it again.' using errcode = '22023';
+  end if;
+  if v_path is null and v_revision is null then
+    raise exception 'A new revision needs its file or its revision number.' using errcode = '22023';
+  end if;
+
+  -- A form that had neither a file nor a revision has nothing to keep.
+  if v_form.file_path is not null or v_form.revision is not null then
+    insert into public.company_form_revisions (form_id, code, revision, file_path, file_name, used_from, used_until, replaced_by)
+    values (p_form_id, v_form.code, v_form.revision, v_form.file_path, v_form.file_name, v_form.revision_since, now(), v_actor);
+  end if;
+
+  update public.company_forms
+     set revision = v_revision, file_path = v_path, file_name = v_file, revision_since = now()
+   where id = p_form_id;
+
+  perform public.company_form_log(
+    p_form_id, 'NEW_REVISION',
+    format('put up a new revision of “%s”: revision “%s” → “%s”; file “%s” → “%s”.',
+           v_form.name, coalesce(v_form.revision, 'Not set'), coalesce(v_revision, 'Not set'),
+           coalesce(v_form.file_name, 'Not set'), coalesce(v_file, 'Not set')),
+    jsonb_build_object(
+      'revision', jsonb_build_object('from', v_form.revision, 'to', v_revision),
+      'file', jsonb_build_object('from', v_form.file_name, 'to', v_file)));
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.oid_dist(oid, oid)
@@ -33646,60 +40519,19 @@ CREATE OR REPLACE FUNCTION public.prevent_privileged_flags_on_insert()
  SET search_path TO 'public'
 AS $function$
 DECLARE
-  v_caller_id                UUID;
-  v_caller_is_super_admin    BOOLEAN;
-  v_caller_is_role_simulator BOOLEAN;
+  v_caller_id UUID;
 BEGIN
-  IF NEW.is_super_admin IS NOT TRUE
-     AND NEW.can_manage_leaves IS NOT TRUE
-     AND NEW.can_edit_sales_flows IS NOT TRUE
-     AND NEW.is_role_simulator IS NOT TRUE
-  THEN
+  IF NEW.is_role_simulator IS NOT TRUE THEN
     RETURN NEW;
   END IF;
 
   v_caller_id := public.get_employee_id();
 
   -- No employee row: the service role or a migration. Trusted.
-  IF v_caller_id IS NULL THEN
-    RETURN NEW;
-  END IF;
-
-  SELECT is_super_admin, is_role_simulator
-  INTO   v_caller_is_super_admin, v_caller_is_role_simulator
-  FROM   public.employees
-  WHERE  id = v_caller_id;
-
-  IF v_caller_is_super_admin IS TRUE THEN
-    RETURN NEW;
-  END IF;
-
   -- Role simulator access skips the update checks, so only a Super Admin may create it.
-  IF NEW.is_role_simulator IS TRUE THEN
+  IF v_caller_id IS NOT NULL AND NOT public._employee_has_access(v_caller_id, 'super_admin') THEN
     RAISE EXCEPTION
       'Insufficient privileges: only a super-admin can give role simulator access.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF v_caller_is_role_simulator IS TRUE THEN
-    RETURN NEW;
-  END IF;
-
-  IF NEW.is_super_admin IS TRUE THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can create a super-admin.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.can_manage_leaves IS TRUE THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can set leave-management access.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.can_edit_sales_flows IS TRUE THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can give Flow editor access.'
       USING ERRCODE = '42501';
   END IF;
 
@@ -33723,10 +40555,13 @@ DECLARE
 BEGIN
   v_caller_id := public.get_employee_id();
 
-  SELECT is_super_admin, is_hr, can_manage_leaves, is_role_simulator
-  INTO   v_caller_is_super_admin, v_caller_is_hr, v_caller_can_manage_leaves, v_caller_is_role_simulator
+  SELECT is_role_simulator INTO v_caller_is_role_simulator
   FROM   public.employees
   WHERE  id = v_caller_id;
+
+  v_caller_is_super_admin    := public._employee_has_access(v_caller_id, 'super_admin');
+  v_caller_is_hr             := public._employee_has_access(v_caller_id, 'hr');
+  v_caller_can_manage_leaves := public._employee_has_access(v_caller_id, 'leave_management');
 
   v_is_privileged := (v_caller_is_super_admin IS TRUE OR v_caller_is_hr IS TRUE);
 
@@ -33765,11 +40600,16 @@ BEGIN
 
   -- The sign-in email of a Super Admin or role simulator is theirs and a Super Admin's to change:
   -- HR moving it to an address they control, then issuing a password for it, signed HR in as them.
+  -- Asked of the groups, not of _employee_has_access: a deleted Super Admin holds nothing until they
+  -- are brought back, and then the new address would be the Super Admin's.
   IF v_caller_id IS NOT NULL
      AND NOT (v_caller_is_super_admin IS TRUE)
      AND OLD.id IS DISTINCT FROM v_caller_id
-     AND (OLD.is_super_admin IS TRUE OR OLD.is_role_simulator IS TRUE)
      AND NEW.email IS DISTINCT FROM OLD.email
+     AND (OLD.is_role_simulator IS TRUE OR EXISTS (
+           SELECT 1 FROM public.access_group_members m
+             JOIN public.access_group_rights r ON r.group_id = m.group_id
+            WHERE m.employee_id = OLD.id AND r.right_key = 'super_admin' AND r.level = 'full'))
   THEN
     RAISE EXCEPTION
       'Insufficient privileges: only a super-admin can change a super-admin''s email.'
@@ -33780,63 +40620,10 @@ BEGIN
     RETURN NEW;
   END IF;
 
-  -- The self-update allowlist lives in employees_self_update_allowlist() below.
+  -- The self-update allowlist lives in employees_self_update_allowlist().
 
-  IF NOT v_is_privileged THEN
-    IF NEW.is_super_admin IS DISTINCT FROM OLD.is_super_admin THEN
-      NEW.is_super_admin := OLD.is_super_admin;
-    END IF;
-    IF NEW.is_hr IS DISTINCT FROM OLD.is_hr THEN
-      NEW.is_hr := OLD.is_hr;
-    END IF;
-    IF NEW.is_head IS DISTINCT FROM OLD.is_head THEN
-      NEW.is_head := OLD.is_head;
-    END IF;
-  END IF;
-
-  IF NEW.is_super_admin = TRUE
-     AND OLD.is_super_admin = FALSE
-     AND NOT (v_caller_is_super_admin IS TRUE)
-  THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can grant super-admin status.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.can_manage_leaves IS DISTINCT FROM OLD.can_manage_leaves
-     AND NOT (v_caller_is_super_admin IS TRUE)
-  THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can change leave-management access.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  IF NEW.can_edit_sales_flows IS DISTINCT FROM OLD.can_edit_sales_flows
-     AND NOT (v_caller_is_super_admin IS TRUE)
-  THEN
-    RAISE EXCEPTION
-      'Insufficient privileges: only a super-admin can change Flow editor access.'
-      USING ERRCODE = '42501';
-  END IF;
-
-  -- Purchasing and Finance access (#242). Only a Super Admin or HR grants
-  -- them, and HR cannot grant themselves (a Super Admin may). A caller with no
-  -- employee row is the service role or a migration, and is trusted.
-  IF v_caller_id IS NOT NULL
-     AND (
-       NOT v_is_privileged
-       OR (OLD.id = v_caller_id AND NOT (v_caller_is_super_admin IS TRUE))
-     )
-  THEN
-    IF NEW.has_purchasing_flow IS DISTINCT FROM OLD.has_purchasing_flow THEN
-      NEW.has_purchasing_flow := OLD.has_purchasing_flow;
-    END IF;
-    IF NEW.has_finance_flow IS DISTINCT FROM OLD.has_finance_flow THEN
-      NEW.has_finance_flow := OLD.has_finance_flow;
-    END IF;
-    IF NEW.has_logistics_flow IS DISTINCT FROM OLD.has_logistics_flow THEN
-      NEW.has_logistics_flow := OLD.has_logistics_flow;
-    END IF;
+  IF NOT v_is_privileged AND NEW.is_head IS DISTINCT FROM OLD.is_head THEN
+    NEW.is_head := OLD.is_head;
   END IF;
 
   -- Call sign (#247). Only HR and Super Admins set one, their own included.
@@ -33923,7 +40710,9 @@ AS $function$
        or exists (
          with me as (
            select e.id,
-                  (coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)) as wide
+                  exists (select 1 from public._access_held h
+                   where h.employee_id = e.id and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin', 'leave_management')) as wide
              from public.employees e
             where e.id = public.get_employee_id()
          ),
@@ -33958,8 +40747,9 @@ CREATE OR REPLACE FUNCTION public.protect_task_verification()
 AS $function$BEGIN
   IF OLD.hr_verified IS DISTINCT FROM NEW.hr_verified THEN
     IF NOT EXISTS (
-      SELECT 1 FROM public.employees
-      WHERE email = (auth.jwt() ->> 'email') AND (is_hr = true OR is_super_admin = true)
+      SELECT 1 FROM public.employees e
+      JOIN public._access_held h ON h.employee_id = e.id
+      WHERE e.email = (auth.jwt() ->> 'email') AND h.level = 'full' AND h.right_key IN ('hr', 'super_admin')
     ) THEN
       RAISE EXCEPTION 'UNAUTHORIZED: Only HR or Super Administrators can modify the verification status of a task.';
     END IF;
@@ -36147,8 +42937,8 @@ CREATE OR REPLACE FUNCTION public.purchasing_dashboard_rows()
 AS $function$
   with gate as (
     select (
-      coalesce(public.has_purchasing_access(), false)
-      or coalesce(public.has_finance_access(), false)
+      coalesce(public.can_view_purchasing(), false)
+      or coalesce(public.can_view_finance(), false)
       or coalesce(public.is_super_admin(), false)
     ) as ok
   ),
@@ -38060,6 +44850,36 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.retire_company_form(p_form_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_form public.company_forms;
+begin
+  if v_actor is null or not public.company_form_is_keeper() then
+    raise exception 'Only HR and Super Admin can change the forms list.' using errcode = '42501';
+  end if;
+  select * into v_form from public.company_forms where id = p_form_id for update;
+  if not found or v_form.retired_at is not null then
+    raise exception 'This form is no longer on the list.' using errcode = '22023';
+  end if;
+  if v_form.print_key is not null then
+    raise exception 'The app prints this form, so it cannot be retired.' using errcode = '22023';
+  end if;
+
+  update public.company_forms set retired_at = now(), retired_by = v_actor where id = p_form_id;
+
+  perform public.company_form_log(
+    p_form_id, 'RETIRED',
+    format('retired the form “%s”.', v_form.name),
+    jsonb_build_object('code', v_form.code, 'revision', v_form.revision));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sales_opportunities_broadcast_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -38404,7 +45224,9 @@ begin
   end if;
   select * into v_me from public.employees where id = v_actor;
   if not (v_req.applicant_id = v_actor or v_req.facilitator_id = v_actor
-          or coalesce(v_me.is_hr, false) or coalesce(v_me.is_super_admin, false)
+          or exists (select 1 from public._access_held h
+                   where h.employee_id = v_actor and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin'))
           or exists (select 1 from public.meeting_request_participants mp
                       where mp.request_id = p_request_id and mp.employee_id = v_actor)) then
     raise exception 'Only the person who filed this Activity, its Lead, its Participants, HR or a Super Admin can set its Status.'
@@ -38507,7 +45329,9 @@ declare
   v_word public.activity_status_words%rowtype;
 begin
   select * into v_me from public.employees where id = v_actor;
-  if v_actor is null or not (coalesce(v_me.is_hr, false) or coalesce(v_me.is_super_admin, false)) then
+  if v_actor is null or not exists (select 1 from public._access_held h
+                   where h.employee_id = v_actor and h.level = 'full'
+                     and h.right_key in ('hr', 'super_admin')) then
     raise exception 'Only HR or a Super Admin can tidy the list of Activity Statuses.' using errcode = '42501';
   end if;
   select * into v_word from public.activity_status_words where id = p_word_id for update;
@@ -39058,7 +45882,7 @@ AS $function$
     from public.sales_opportunities o
    where o.id = any(p_opportunity_ids)
      and o.date_of_award is not null
-     and (coalesce(public.has_purchasing_access(), false) or coalesce(public.is_super_admin(), false));
+     and (coalesce(public.can_view_purchasing(), false) or coalesce(public.is_super_admin(), false));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_award_notice_recipients(p_opportunity_id uuid)
@@ -39102,10 +45926,12 @@ $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_can_edit_opportunity(p_opportunity_id uuid)
  RETURNS boolean
- LANGUAGE sql
+ LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+begin
+  return (
   select exists (
     select 1 from public.sales_opportunities o
     where o.id = p_opportunity_id
@@ -39118,7 +45944,8 @@ AS $function$
         or exists (
           select 1 from public.employees e
           where e.id = public.get_employee_id()
-            and (e.is_head or e.is_super_admin)
+            and (e.is_head or exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin'))
         )
         or (
           public.sor_always_edits(o, public.get_employee_id())
@@ -39129,6 +45956,8 @@ AS $function$
         )
       )
   )
+  );
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_can_view_journey(p_opportunity_id uuid)
@@ -39494,8 +46323,8 @@ AS $function$
        and o.id = any (coalesce(p_opportunity_ids, '{}'::uuid[]))
        and not o.is_deleted
        and (
-         coalesce(public.has_purchasing_access(), false)
-         or coalesce(public.has_finance_access(), false)
+         coalesce(public.can_view_purchasing(), false)
+         or coalesce(public.can_view_finance(), false)
          or coalesce(public.is_super_admin(), false)
          or coalesce(public.sor_access_level(o.id), 'none') <> 'none'
        )
@@ -40746,7 +47575,8 @@ AS $function$
     -- Only someone who could post here may ask who a Mention would open for.
     and public.sor_access_level(p_opportunity_id) in ('full', 'participant')
     and coalesce(e.is_deleted, false) = false
-    and not coalesce(e.is_super_admin, false)
+    and not exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin')
     -- Already reaches this Stage as Deal Team / Always sees. Someone on the
     -- Deal Team shut out of a Restricted Stage does not, so a Mention opens it.
     -- sor_is_deal_team is NULL, not false, when some Deal Team columns are empty.
@@ -41263,7 +48093,8 @@ begin
     return new;
   end if;
 
-  select (e.is_head or e.is_super_admin)
+  select (e.is_head or exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'super_admin'))
     into is_manager
     from public.employees e
    where e.id = actor;
@@ -42749,8 +49580,8 @@ AS $function$
   with allowed as (
     select public.sor_access_level(p_opportunity_id) in ('full', 'participant') as ok
   )
-  select e.id from public.employees e, allowed
-  where allowed.ok and e.is_super_admin
+  select h.employee_id from public._access_held h, allowed
+  where allowed.ok and h.level = 'full' and h.right_key = 'super_admin'
 
   union
 
@@ -42935,7 +49766,8 @@ begin
   select e.id, v_reporter, 'BUG_REPORT_SUBMITTED', 'New bug report',
          left(split_part(v_description, E'\n', 1), 140), v_id::text
   from employees e
-  where (e.is_super_admin or e.has_bug_report_access)
+  where exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'bug_reports'))
     and not coalesce(e.is_deleted, false)
     and e.id <> v_reporter;
 
@@ -43203,9 +50035,7 @@ begin
     return new;
   end if;
   v_me := public.get_employee_id();
-  select coalesce(e.is_hr, false) or coalesce(e.is_super_admin, false) or coalesce(e.can_manage_leaves, false)
-    into v_wide
-    from public.employees e where e.id = v_me;
+  v_wide := public.is_hr() or public.is_super_admin() or public.can_manage_leaves();
 
   -- The employee's copy: their own file, or (HR filing for them) the employee's file.
   if new.employee_signature_version is not null
@@ -43250,8 +50080,7 @@ begin
   if v_me is null or old.employee_id is distinct from v_me then
     return new;
   end if;
-  if exists (select 1 from public.employees e
-             where e.id = v_me and (e.is_hr or e.is_super_admin or e.can_manage_leaves)) then
+  if public.is_hr() or public.is_super_admin() or public.can_manage_leaves() then
     return new;
   end if;
   if old.leave_group_id is null then
@@ -43443,6 +50272,24 @@ begin
 
   return jsonb_build_object('id', v_id, 'transmittal_id', p_transmittal_id);
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_can_post(p_transmittal_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select public.ipas_can_post()
+    or public.transmittal_on_list('transmittal_warehouse')
+    or public.transmittal_on_list('transmittal_technical')
+    or public.transmittal_on_list('transmittal_logistics')
+    or public.transmittal_on_list('transmittal_check_by')
+    or exists (
+      select 1 from public.transmittals t
+       where t.id = p_transmittal_id
+         and t.prepared_by = public.get_employee_id()
+    );
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.transmittal_can_prepare()
@@ -43965,11 +50812,13 @@ CREATE OR REPLACE FUNCTION public.transmittal_line_refs(p_transmittal_id uuid)
  SET search_path TO 'public'
 AS $function$
 begin
-  if auth.uid() is null then
-    raise exception 'transmittal_line_refs: not signed in' using errcode = '42501';
-  end if;
-  if not public.transmittal_can_read(p_transmittal_id) then
-    return;
+  if not public._is_service_role() then
+    if auth.uid() is null then
+      raise exception 'transmittal_line_refs: not signed in' using errcode = '42501';
+    end if;
+    if not public.transmittal_can_read(p_transmittal_id) then
+      return;
+    end if;
   end if;
 
   return query
@@ -45342,7 +52191,8 @@ begin
     raise exception 'Not signed in.';
   end if;
   select * into v_actor_row from employees where id = v_actor;
-  v_is_super := coalesce(v_actor_row.is_super_admin, false);
+  v_is_super := exists (select 1 from public._access_held h
+                    where h.employee_id = v_actor and h.level = 'full' and h.right_key = 'super_admin');
 
   select * into v_target from flow_snapshots where id = p_target_snapshot_id;
   if not found then
@@ -45980,17 +52830,447 @@ BEGIN
 END;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.yearly_record_claim(p_run_id uuid)
+ RETURNS TABLE(file_id uuid, module text, year integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+declare
+  v_run public.yearly_record_runs;
+  v_file public.yearly_record_files;
+begin
+  select * into v_run from public.yearly_record_runs r where r.id = p_run_id and r.status = 'running' for update;
+  if v_run.id is null then return; end if;
+  if exists (select 1 from public.yearly_record_files f where f.run_id = p_run_id and f.status = 'working') then return; end if;
+  select * into v_file from public.yearly_record_files f
+   where f.run_id = p_run_id and f.status = 'pending' order by f.position limit 1;
+  if v_file.id is null then return; end if;
+  -- The path is recorded before the upload, so a run that stops meanwhile leaves no unlisted file.
+  update public.yearly_record_files f set status = 'working', path = p_run_id || '/' || v_file.module || '.xlsx'
+   where f.id = v_file.id;
+  update public.yearly_record_runs r set heartbeat_at = now() where r.id = p_run_id;
+  return query select v_file.id, v_file.module, v_run.year;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_download(p_run_id uuid, p_file_id uuid DEFAULT NULL::uuid)
+ RETURNS TABLE(file_id uuid, year integer, name text, path text)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+declare
+  v_run public.yearly_record_runs;
+  v_name text;
+begin
+  if public.is_super_admin() is not true then
+    raise exception 'Only Super Admins can download a yearly record.' using errcode = '42501';
+  end if;
+  select * into v_run from public.yearly_record_runs r where r.id = p_run_id and r.status = 'current';
+  if v_run.id is null then
+    raise exception 'These files were replaced. Reload the page.';
+  end if;
+  if p_file_id is not null then
+    select f.name into v_name from public.yearly_record_files f
+     where f.id = p_file_id and f.run_id = p_run_id and f.path is not null and f.removed_at is null;
+    if v_name is null then raise exception 'That file is not there. Reload the page.'; end if;
+  end if;
+  insert into public.yearly_record_events (run_id, year, actor_id, action, detail)
+  values (v_run.id, v_run.year, public.get_employee_id(), 'downloaded',
+          'Downloaded ' || coalesce('the ' || v_name || ' file', 'all files') || ' of the ' || v_run.year || ' record.');
+  return query
+    select f.id, v_run.year, f.name, f.path from public.yearly_record_files f
+     where f.run_id = p_run_id and f.path is not null and f.removed_at is null
+       and (p_file_id is null or f.id = p_file_id)
+     order by f.position;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_excel_done(p_run_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if exists (select 1 from public.yearly_record_files where run_id = p_run_id and status <> 'done') then
+    raise exception 'The record is not finished.';
+  end if;
+  update public.yearly_record_runs set stage = 'pdfs', heartbeat_at = now()
+   where id = p_run_id and status = 'running' and stage = 'excel';
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_fail(p_run_id uuid, p_file_id uuid, p_error text)
+ RETURNS SETOF text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  perform public._yearly_record_failed(
+    p_run_id, (select name from public.yearly_record_files where id = p_file_id and run_id = p_run_id), p_error);
+  return query
+    select f.path from public.yearly_record_files f
+      join public.yearly_record_runs r on r.id = f.run_id
+     where r.id = p_run_id and r.status = 'failed' and f.path is not null and f.removed_at is null;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_file_done(p_file_id uuid, p_path text, p_row_counts jsonb, p_bytes bigint)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_run_id uuid;
+begin
+  select r.id into v_run_id from public.yearly_record_runs r
+    join public.yearly_record_files f on f.run_id = r.id
+   where f.id = p_file_id and r.status = 'running' for update of r;
+  if v_run_id is null then return null; end if;
+  update public.yearly_record_files
+     set status = 'done', path = p_path, row_counts = p_row_counts, bytes = p_bytes, done_at = now()
+   where id = p_file_id;
+  update public.yearly_record_runs set heartbeat_at = now() where id = v_run_id;
+  return exists (select 1 from public.yearly_record_files where run_id = v_run_id and status <> 'done');
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_files_removed(p_paths text[])
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  update public.yearly_record_files set removed_at = now() where path = any(p_paths);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_overview()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if public.is_super_admin() is not true then
+    raise exception 'Only Super Admins can see yearly records.' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'runs', coalesce((
+      select jsonb_agg(jsonb_build_object(
+          'id', r.id, 'year', r.year, 'status', r.status,
+          'started_at', r.started_at, 'finished_at', r.finished_at,
+          'made_by', e.name,
+          'stage', r.stage,
+          'waiting', r.stage = 'pdfs' and r.pdf_job is null,
+          'stalled', public._yearly_record_stalled(r),
+          'failed_file', r.failed_file, 'error', r.error,
+          'files', (select coalesce(jsonb_agg(jsonb_build_object(
+                        'id', f.id, 'name', f.name, 'status', f.status, 'row_counts', f.row_counts, 'bytes', f.bytes)
+                      order by f.position), '[]'::jsonb)
+                      from public.yearly_record_files f where f.run_id = r.id),
+          'forms', (select coalesce(jsonb_agg(jsonb_build_object(
+                        'form', p.form, 'name', p.name, 'expected', p.expected, 'made', p.made, 'failed', to_jsonb(p.failed))
+                      order by p.position), '[]'::jsonb)
+                      from public.yearly_record_pdf_forms p where p.run_id = r.id))
+        order by r.year desc, r.started_at desc)
+        from public.yearly_record_runs r
+        left join public.employees e on e.id = r.started_by
+       where r.status <> 'replaced'), '[]'::jsonb),
+    'events', coalesce((
+      select jsonb_agg(to_jsonb(h) order by h.created_at desc)
+        from (select ev.id, ev.year, ev.action, ev.detail, ev.created_at, e.name as actor
+                from public.yearly_record_events ev
+                left join public.employees e on e.id = ev.actor_id
+               order by ev.created_at desc limit 100) h), '[]'::jsonb));
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_pdf_beat(p_run_id uuid, p_job uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_mine boolean;
+begin
+  update public.yearly_record_runs set heartbeat_at = now()
+   where id = p_run_id and pdf_job = p_job and status = 'running';
+  v_mine := found;
+  -- A run waiting behind this one is not stopped: the job is alive and will get to it.
+  if v_mine then
+    update public.yearly_record_runs set heartbeat_at = now()
+     where status = 'running' and stage = 'pdfs' and pdf_job is null;
+  end if;
+  return v_mine;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_pdf_claim(p_job uuid)
+ RETURNS TABLE(run_id uuid, year integer)
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+#variable_conflict use_column
+declare v_run public.yearly_record_runs;
+begin
+  select * into v_run from public.yearly_record_runs r
+   where r.status = 'running' and r.stage = 'pdfs' and r.pdf_job is null
+   order by r.started_at limit 1 for update skip locked;
+  if v_run.id is null then return; end if;
+  update public.yearly_record_runs r set pdf_job = p_job, heartbeat_at = now() where r.id = v_run.id;
+  return query select v_run.id, v_run.year;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_pdf_form(p_run_id uuid, p_job uuid, p_form text, p_name text, p_expected integer, p_made integer, p_failed text[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  perform public._yearly_record_job_run(p_run_id, p_job);
+  insert into public.yearly_record_pdf_forms (run_id, form, name, expected, made, failed)
+  values (p_run_id, p_form, p_name, p_expected, p_made, coalesce(p_failed, '{}'))
+  on conflict (run_id, form) do update
+    set name = excluded.name, expected = excluded.expected, made = excluded.made, failed = excluded.failed;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_pdf_part(p_run_id uuid, p_job uuid, p_module text, p_name text, p_position integer, p_path text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare v_id uuid;
+begin
+  perform public._yearly_record_job_run(p_run_id, p_job);
+  insert into public.yearly_record_files (run_id, module, name, position, status, path)
+  values (p_run_id, p_module, p_name, p_position, 'working', p_path)
+  returning id into v_id;
+  return v_id;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_pdf_part_done(p_file_id uuid, p_job uuid, p_count integer, p_bytes bigint)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  perform public._yearly_record_job_run((select run_id from public.yearly_record_files where id = p_file_id), p_job);
+  update public.yearly_record_files
+     set status = 'done', row_counts = jsonb_build_object('PDFs', p_count), bytes = p_bytes, done_at = now()
+   where id = p_file_id;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_pdf_records(p_form text, p_year integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_from timestamptz := make_timestamptz(p_year, 1, 1, 0, 0, 0, 'Asia/Manila');
+  v_to timestamptz := make_timestamptz(p_year + 1, 1, 1, 0, 0, 0, 'Asia/Manila');
+  v_list jsonb;
+begin
+  if p_form = 'ipas' then
+    select jsonb_agg(jsonb_build_object('id', i.id, 'number', i.number) order by i.created_at, i.id) into v_list
+      from public.ipas i
+     where i.state = 'filed' and i.created_at >= v_from and i.created_at < v_to;
+  elsif p_form = 's0_evaluations' then
+    -- A live final approval. SORs are left out as in the Excel file (deleted and test ones).
+    select jsonb_agg(jsonb_build_object(
+             'id', coalesce(m.opportunity_id, m.id),
+             'number', coalesce(nullif(o.sales_reference, ''), nullif(m.s0_number, ''), nullif(o.sor_code, ''), m.id::text))
+           order by m.created_at, m.id) into v_list
+      from public.costing_matrices m
+      left join public.sales_opportunities o on o.id = m.opportunity_id
+     where coalesce(o.is_deleted, false) = false and coalesce(o.is_scratch, false) = false
+       and m.created_at >= v_from and m.created_at < v_to
+       and exists (select 1 from public.costing_signoffs s
+                    where s.matrix_id = m.id and s.role = 'final_approved' and s.cleared_at is null);
+  elsif p_form = 'transmittals' then
+    select jsonb_agg(jsonb_build_object('id', t.id, 'number', t.number) order by t.created_at, t.id) into v_list
+      from public.transmittals t
+     where t.state = 'closed' and t.created_at >= v_from and t.created_at < v_to;
+  elsif p_form = 'tsr' then
+    select jsonb_agg(jsonb_build_object('id', t.id, 'number', t.number) order by t.created_at, t.id) into v_list
+      from public.transmittals t
+     where t.state <> 'cancelled' and t.created_at >= v_from and t.created_at < v_to
+       and exists (select 1 from public.transmittal_stages s
+                    where s.transmittal_id = t.id and s.stage = 'technical_inspection' and s.completed_at is not null);
+  elsif p_form in ('leave', 'overtime', 'undertime') then
+    -- One form per application: the days of one leave share a group. The number is the one the form prints.
+    with day_rows as (
+      select 'sil_leaves' as tbl, id, coalesce(leave_group_id, id) as grp, date, created_at, 'LV' as prefix
+        from public.sil_leaves where p_form = 'leave' and status = 'APPROVED'
+      union all
+      select 'offset_leaves', id, coalesce(leave_group_id, id), date, created_at, 'LV'
+        from public.offset_leaves where p_form = 'leave' and status = 'APPROVED'
+      union all
+      select 'lwop_leaves', id, coalesce(leave_group_id, id), date, created_at, 'LV'
+        from public.lwop_leaves where p_form = 'leave' and status = 'APPROVED'
+      union all
+      select 'overtime_requests', id, id, date, created_at, 'OT'
+        from public.overtime_requests where p_form = 'overtime' and status in ('APPROVED_PAID', 'APPROVED_OFFSET')
+      union all
+      select 'undertime_requests', id, id, date, created_at, 'UT'
+        from public.undertime_requests where p_form = 'undertime' and status = 'APPROVED'
+    ), forms as (
+      select tbl, grp, min(created_at) as made_at,
+             (array_agg(id order by date, id))[1] as first_id,
+             (array_agg(created_at order by date, id))[1] as first_made,
+             min(prefix) as prefix,
+             jsonb_agg(id order by date, id) as rows
+        from day_rows group by tbl, grp
+    )
+    select jsonb_agg(jsonb_build_object(
+             'id', grp,
+             'number', prefix || '-' || to_char(first_made at time zone 'UTC', 'YYYY') || '-' || upper(left(replace(first_id::text, '-', ''), 4)),
+             'table', tbl,
+             'rows', rows)
+           order by made_at, grp) into v_list
+      from forms where made_at >= v_from and made_at < v_to;
+  else
+    raise exception 'No such form.';
+  end if;
+  return coalesce(v_list, '[]'::jsonb);
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_pdf_waiting()
+ RETURNS integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select count(*)::integer from public.yearly_record_runs where status = 'running' and stage = 'pdfs' and pdf_job is null;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_publish(p_run_id uuid)
+ RETURNS SETOF text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_run public.yearly_record_runs;
+  v_failed integer;
+begin
+  select * into v_run from public.yearly_record_runs where id = p_run_id and status = 'running' for update;
+  if v_run.id is null then return; end if;
+  if v_run.stage <> 'pdfs'
+     or exists (select 1 from public.yearly_record_files where run_id = p_run_id and status <> 'done')
+     or (select count(*) from public.yearly_record_pdf_forms where run_id = p_run_id) < 7 then
+    raise exception 'The record is not finished.';
+  end if;
+  select coalesce(sum(cardinality(failed)), 0) into v_failed from public.yearly_record_pdf_forms where run_id = p_run_id;
+  perform pg_advisory_xact_lock(hashtext('yearly_record'), v_run.year);
+  -- A less complete run never replaces the record: more PDFs failed and fewer were made, for any form.
+  if exists (select 1 from public.yearly_record_pdf_forms n
+               join public.yearly_record_pdf_forms o on o.form = n.form
+               join public.yearly_record_runs c on c.id = o.run_id
+              where n.run_id = p_run_id and c.year = v_run.year and c.status = 'current'
+                and cardinality(n.failed) > cardinality(o.failed) and n.made < o.made) then
+    raise exception 'Some PDFs could not be made, so the last record was kept.';
+  end if;
+  update public.yearly_record_runs set status = 'replaced' where year = v_run.year and status = 'current';
+  update public.yearly_record_runs set status = 'current', finished_at = now() where id = p_run_id;
+  insert into public.yearly_record_events (run_id, year, actor_id, action, detail)
+  values (v_run.id, v_run.year, v_run.started_by, 'finished',
+          'The ' || v_run.year || ' record is ready.' || case
+            when v_failed = 0 then ''
+            when v_failed = 1 then ' 1 PDF could not be made.'
+            else ' ' || v_failed || ' PDFs could not be made.' end);
+  return query
+    select f.path from public.yearly_record_files f
+      join public.yearly_record_runs r on r.id = f.run_id
+     where r.year = v_run.year and r.status in ('replaced', 'failed') and f.path is not null and f.removed_at is null;
+end $function$
+;
+CREATE OR REPLACE FUNCTION public.yearly_record_start(p_year integer)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_run public.yearly_record_runs;
+  v_id uuid;
+  v_me uuid := public.get_employee_id();
+begin
+  if public.is_super_admin() is not true then
+    raise exception 'Only Super Admins can make a yearly record.' using errcode = '42501';
+  end if;
+  if p_year is null or p_year < 2000 or p_year > extract(year from now() at time zone 'Asia/Manila') then
+    raise exception 'Pick a year from 2000 to this year.';
+  end if;
+  perform pg_advisory_xact_lock(hashtext('yearly_record'), p_year);
+
+  select * into v_run from public.yearly_record_runs where year = p_year and status = 'running' for update;
+  if v_run.id is not null then
+    if not public._yearly_record_stalled(v_run) then
+      raise exception 'The % record is already being made.', p_year;
+    end if;
+    perform public._yearly_record_failed(
+      v_run.id,
+      (select name from public.yearly_record_files where run_id = v_run.id and status <> 'done' order by position limit 1),
+      'Stopped part way.');
+  end if;
+
+  insert into public.yearly_record_runs (year, started_by) values (p_year, v_me) returning id into v_id;
+  insert into public.yearly_record_files (run_id, module, name, position)
+  select v_id, m.module, m.name, m.position
+    from (values
+      (1, 'sors', 'SORs'),
+      (2, 's0_evaluations', 'S0 Evaluations'),
+      (3, 'purchase_requests', 'Purchase Requests'),
+      (4, 'canvasses', 'Canvasses'),
+      (5, 'ipas', 'IPAS'),
+      (6, 'transmittals', 'Transmittals'),
+      (7, 'tasks', 'Tasks'),
+      (8, 'group_tasks', 'Group Tasks'),
+      (9, 'time_off_overtime', 'Time off and overtime'),
+      (10, 'activities', 'Activities')
+    ) as m(position, module, name);
+  insert into public.yearly_record_events (run_id, year, actor_id, action, detail)
+  values (v_id, p_year, v_me, 'started', 'Started making the ' || p_year || ' record.');
+  return v_id;
+end $function$
+;
 
 -- ============================================================
 -- Triggers
 -- ============================================================
 
+CREATE TRIGGER access_group_members_changed AFTER INSERT OR DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_member_changed();
+CREATE TRIGGER access_group_members_stamp AFTER INSERT OR DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_member_stamp();
+CREATE TRIGGER access_group_members_super_admin_left AFTER DELETE ON public.access_group_members FOR EACH ROW EXECUTE FUNCTION _access_super_admin_guard();
+CREATE TRIGGER access_group_right_level BEFORE INSERT OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_right_level();
+CREATE TRIGGER access_group_rights_changed AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_changed();
+CREATE TRIGGER access_group_rights_stamp AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_stamp();
+CREATE TRIGGER access_group_rights_super_admin_left AFTER DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_super_admin_guard();
+CREATE TRIGGER accreditation_document_types_group_2_guard BEFORE UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_group_2_guard();
+CREATE TRIGGER accreditation_document_types_history AFTER INSERT OR UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_document_types_history();
+CREATE TRIGGER accreditation_events_queue_email AFTER INSERT ON public.accreditation_events FOR EACH ROW EXECUTE FUNCTION _accreditation_email_on_event();
+CREATE TRIGGER accreditation_group_access_history AFTER UPDATE ON public.accreditation_group_access FOR EACH ROW EXECUTE FUNCTION _accreditation_group_access_history();
+CREATE TRIGGER approval_observe_accreditation_cancel AFTER UPDATE OF cancelled_at ON public.accreditation_invites FOR EACH ROW EXECUTE FUNCTION _approval_observe_accreditation_cancel();
+CREATE TRIGGER accreditation_paper_files_cancelled BEFORE INSERT OR UPDATE OF verdict, verdict_note, expiry_date ON public.accreditation_paper_files FOR EACH ROW EXECUTE FUNCTION _accreditation_refuse_cancelled();
+CREATE TRIGGER accreditation_papers_cancelled BEFORE UPDATE OF flagged, result, result_note ON public.accreditation_papers FOR EACH ROW EXECUTE FUNCTION _accreditation_refuse_cancelled();
+CREATE TRIGGER approval_observe_accreditation AFTER UPDATE OF status ON public.accreditations FOR EACH ROW EXECUTE FUNCTION _approval_observe_accreditation();
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
 CREATE TRIGGER chat_read_receipts_one_name BEFORE INSERT OR UPDATE ON public.chat_read_receipts FOR EACH ROW EXECUTE FUNCTION chat_reads_one_name();
 CREATE TRIGGER chat_user_archives_one_name BEFORE INSERT OR UPDATE ON public.chat_user_archives FOR EACH ROW EXECUTE FUNCTION chat_reads_one_name();
+CREATE TRIGGER commission_position_removed BEFORE DELETE ON public.commission_positions FOR EACH ROW EXECUTE FUNCTION _commission_log_position_removed();
+CREATE TRIGGER commission_release_adjustments_locked BEFORE INSERT OR DELETE OR UPDATE ON public.commission_release_adjustments FOR EACH ROW EXECUTE FUNCTION _commission_release_adjustments_locked();
+CREATE TRIGGER commission_release_conditions_locked BEFORE DELETE OR UPDATE ON public.commission_release_conditions FOR EACH ROW EXECUTE FUNCTION _commission_release_conditions_locked();
+CREATE TRIGGER commission_release_adjustments_carry AFTER INSERT ON public.commission_release_lines FOR EACH ROW EXECUTE FUNCTION _commission_release_adjustments_carry();
+CREATE TRIGGER commission_release_line_approval AFTER INSERT OR UPDATE OF status, approved_at ON public.commission_release_lines FOR EACH ROW EXECUTE FUNCTION _approval_observe_commission_line();
+CREATE TRIGGER commission_release_line_leaving BEFORE UPDATE OF status ON public.commission_release_lines FOR EACH ROW EXECUTE FUNCTION _commission_release_line_leaving();
+CREATE TRIGGER commission_release_lines_locked BEFORE INSERT OR DELETE OR UPDATE ON public.commission_release_lines FOR EACH ROW EXECUTE FUNCTION _commission_release_lines_locked();
+CREATE TRIGGER commission_releases_locked BEFORE UPDATE ON public.commission_releases FOR EACH ROW EXECUTE FUNCTION _commission_releases_locked();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER committee_task_logs_approval_observe AFTER INSERT ON public.committee_task_logs FOR EACH ROW WHEN ((new.action = 'HR_REJECTED'::text)) EXECUTE FUNCTION _approval_observe_group_task_log();
 CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
@@ -46095,9 +53375,9 @@ CREATE TRIGGER costing_tender_line_product_guard BEFORE UPDATE OF odoo_product_i
 CREATE TRIGGER costing_tender_line_removal_guard BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_removal_guard();
 CREATE TRIGGER costing_tender_lines_bid_approval_observe AFTER INSERT OR DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_lines_cleanup();
+CREATE TRIGGER access_employee_deleted_super_admin_left AFTER UPDATE ON public.employees FOR EACH ROW WHEN (((new.is_deleted IS TRUE) AND (old.is_deleted IS NOT TRUE))) EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
-CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF has_purchasing_flow, is_deleted ON public.employees FOR EACH ROW WHEN (((old.has_purchasing_flow IS DISTINCT FROM new.has_purchasing_flow) OR (old.is_deleted IS DISTINCT FROM new.is_deleted))) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
-CREATE TRIGGER purchase_request_access_granted_on_insert AFTER INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
+CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF is_deleted ON public.employees FOR EACH ROW WHEN ((old.is_deleted IS DISTINCT FROM new.is_deleted)) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
 CREATE TRIGGER trg_employees_self_update_allowlist BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_self_update_allowlist();
 CREATE TRIGGER trg_prevent_privileged_flags_on_insert BEFORE INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_privileged_flags_on_insert();
 CREATE TRIGGER trg_prevent_role_escalation BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_role_escalation();
@@ -46256,6 +53536,7 @@ CREATE TRIGGER request_units_keep_one BEFORE UPDATE ON public.request_units FOR 
 CREATE TRIGGER request_units_touch BEFORE INSERT OR UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_touch();
 CREATE TRIGGER retail_orders_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION retail_orders_broadcast_change();
 CREATE TRIGGER trg_retail_orders_updated_at BEFORE UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION set_retail_orders_updated_at();
+CREATE TRIGGER commission_release_sor_changed AFTER UPDATE OF contract_date, expected_value, is_deleted, is_scratch, is_retail, status, flow_stage_id, flow_snapshot_id, sale_type_id ON public.sales_opportunities FOR EACH ROW WHEN ((((((((((old.contract_date IS DISTINCT FROM new.contract_date) OR (old.expected_value IS DISTINCT FROM new.expected_value)) OR (old.is_deleted IS DISTINCT FROM new.is_deleted)) OR (old.is_scratch IS DISTINCT FROM new.is_scratch)) OR (old.is_retail IS DISTINCT FROM new.is_retail)) OR (old.status IS DISTINCT FROM new.status)) OR (old.flow_stage_id IS DISTINCT FROM new.flow_stage_id)) OR (old.flow_snapshot_id IS DISTINCT FROM new.flow_snapshot_id)) OR (old.sale_type_id IS DISTINCT FROM new.sale_type_id))) EXECUTE FUNCTION _commission_release_sor_changed();
 CREATE TRIGGER purchase_request_sor_status_notify AFTER UPDATE OF is_deleted, flow_stage_id ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION _purchase_request_sor_status_notify();
 CREATE TRIGGER sales_opportunities_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sales_opportunities_broadcast_change();
 CREATE TRIGGER sor_award_notify AFTER UPDATE OF date_of_award ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_notify_on_date_of_award();
@@ -46319,3 +53600,11 @@ CREATE TRIGGER undertime_requests_time_off_guard BEFORE INSERT OR UPDATE ON publ
 -- Views
 -- ============================================================
 
+create or replace view public."_access_held" as
+SELECT m.employee_id,
+    r.right_key,
+    r.level
+   FROM ((access_group_members m
+     JOIN access_group_rights r ON ((r.group_id = m.group_id)))
+     JOIN employees e ON ((e.id = m.employee_id)))
+  WHERE (e.is_deleted IS NOT TRUE);

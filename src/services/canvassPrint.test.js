@@ -9,7 +9,7 @@ describe("prepareCanvassForPrint on a long request", () => {
   beforeEach(() => stubCanvassMoneyRpc({ money: true }))
 
   it("prints every line with the brand of its Component, for hundreds of Components", async () => {
-    const purchaser = makeEmployee({ name: "Marco Dizon", has_purchasing_flow: true })
+    const purchaser = makeEmployee({ name: "Marco Dizon", accessRights: { purchasing: "full" } })
     const deal = makeOpportunity({ registered_by: purchaser.id })
     const request = db.seed("purchase_requests", { opportunity_id: deal.id, created_by: purchaser.id, title: "Big supplies" })
     const matrix = db.seed("costing_matrices", { opportunity_id: deal.id })

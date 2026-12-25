@@ -18,6 +18,7 @@ export function resetFactories() {
   sequence = 0
 }
 
+/** `accessRights` says what they hold: `{ hr: "full" }`. With none, a new employee is in no Access Group. */
 export function makeEmployee(overrides = {}) {
   const n = next()
   return db.seed("employees", {
@@ -27,8 +28,6 @@ export function makeEmployee(overrides = {}) {
     role: "EMPLOYEE",
     is_deleted: false,
     is_head: false,
-    is_hr: false,
-    is_super_admin: false,
     employment_status: "Regular",
     offset_hours_balance: 0,
     sil_hours_balance: 0,
@@ -36,11 +35,11 @@ export function makeEmployee(overrides = {}) {
   })
 }
 
-export const makeHrEmployee = (overrides = {}) =>
-  makeEmployee({ is_hr: true, department: "HR", role: "HR", ...overrides })
+export const makeHrEmployee = ({ accessRights, ...overrides } = {}) =>
+  makeEmployee({ department: "HR", role: "HR", ...overrides, accessRights: { hr: "full", ...accessRights } })
 
-export const makeSuperAdmin = (overrides = {}) =>
-  makeEmployee({ is_super_admin: true, role: "SUPER_ADMIN", ...overrides })
+export const makeSuperAdmin = ({ accessRights, ...overrides } = {}) =>
+  makeEmployee({ role: "SUPER_ADMIN", ...overrides, accessRights: { super_admin: "full", ...accessRights } })
 
 export const makeHead = (overrides = {}) => makeEmployee({ is_head: true, ...overrides })
 

@@ -10,6 +10,7 @@ import { opportunityService } from "../../../../services/opportunityService";
 import { currentVisitTaskRows } from "../../../../constants/sorTasks";
 import { COMPLIANCE_REQUIREMENTS_ANSWER, COSTING_BAND, SUPPLIER_ANSWER } from "../../../../constants/costing";
 import { useCostingMatrix } from "../../../costing/useCostingMatrix";
+import { usePendingActionDecisions } from "../../usePendingActionDecisions";
 import { blockedLabels, formatPHP, itemsTotal, stageMoves, teamRows } from "./shared";
 
 const DAY = 86400000;
@@ -94,12 +95,7 @@ export function useDigest(p) {
   const stageCode = opportunity?.flow_stage_id || opportunity?.status;
   const actorId = ctx?.user?.id;
 
-  // Same key as PendingActionDecisions, so the Now tab's card and this row refresh together.
-  const { data: pendingDecisions = [] } = useQuery({
-    queryKey: ["pendingActionDecisions", opportunity?.id, actorId],
-    queryFn: () => opportunityService.getPendingActionsForActor(opportunity.id, actorId),
-    enabled: !!opportunity?.id && !!actorId,
-  });
+  const { data: pendingDecisions = [] } = usePendingActionDecisions(opportunity?.id, actorId);
   // Shared with the PMS tab (same key), so the Costing Matrix is not fetched twice.
   const { data: costingMatrix = null } = useCostingMatrix(id);
 

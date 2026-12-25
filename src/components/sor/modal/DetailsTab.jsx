@@ -8,6 +8,7 @@ import StatusBadge from "../../StatusBadge";
 import Dropdown from "../../ui/Dropdown";
 import { FilterOptionList } from "../../ui/FilterDropdown";
 import OpportunityCommissionFooter from "../OpportunityCommissionFooter";
+import ReleaseConditions from "../commission/ReleaseConditions";
 import {
   PROJECT_TYPE_LABELS,
   formatLeadSource,
@@ -21,6 +22,7 @@ import { useAuth } from "../../../context/AuthContext";
 import { Input } from "@/components/ui/input";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { formatSorDate } from "../../../utils/sorDate";
+import { getPermissionContext } from "../../../utils/permissions";
 
 function Detail({ label, children, isEditing, control, required = false, wrapperClass = "w-full" }) {
   if (isEditing) {
@@ -166,7 +168,7 @@ function formatLongDate(dateString) {
  */
 export default function DetailsTab({ ctx }) {
   const { user } = useAuth();
-  const isSuperAdmin = user?.is_super_admin === true || user?.isSuperAdmin === true;
+  const { isSuperAdmin } = getPermissionContext(user);
   const {
     opportunity,
     isEditing,
@@ -680,6 +682,8 @@ export default function DetailsTab({ ctx }) {
 
 
       {!isEditing && showMoney && <OpportunityCommissionFooter opportunity={opportunity} onClose={onClose} />}
+      {/* A Participant gets no commission footer, but whoever can open the SOR reads its Release Conditions (#1614). */}
+      {!isEditing && !showMoney && <ReleaseConditions opportunityId={opportunity.id} />}
     </div>
   );
 }

@@ -20,12 +20,14 @@
 // `odooRetries` and `odooRetryWaitMs` count Odoo's "try again" answers (HTTP 429)
 // during the read and the time spent waiting before retrying them.
 //
-// Only a signed-in employee with Finance access or Super Admin may read. Deploy with
+// Only a signed-in employee with Finance access (View only included) or Super Admin
+// may read; checking a P0 before adding it by hand needs Full. Deploy with
 // JWT verification ON. Odoo credentials stay in function secrets.
 
 import { callerEmail } from "../_shared/caller.ts";
 import { callOdoo, corsHeaders, odooRetryStats, isConfigured, jsonResponse, normalizePoNumber, normalizeReference } from "../_shared/odoo.ts";
 import { readOpexReport } from "../_shared/odooOpexRead.ts";
+import { opexAccess } from "../_shared/opexAccess.ts";
 import { createStepTimer, type StepTimer } from "../_shared/stepTimer.ts";
 
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.39.8";
@@ -78,16 +80,20 @@ Deno.serve(async (req) => {
   const { data: employee } = await timed("employee", async () =>
     await admin
       .from("employees")
-      .select("id, is_super_admin, has_finance_flow, is_deleted")
+      .select("id, is_deleted")
       .eq("email", email)
       .maybeSingle()
   );
-  if (!employee || employee.is_deleted || !(employee.is_super_admin || employee.has_finance_flow)) {
+  const access = !employee || employee.is_deleted ? null : await timed("access", () => opexAccess(admin, employee.id));
+  if (!access) {
     return jsonResponse({ success: false, refused: true, message: "OPEX Reports are for Finance access and Super Admins." });
   }
 
   // Does this P0 exist in Odoo? Finance asks before adding one by hand.
   if (typeof body?.checkP0 === "string") {
+    if (access !== "full") {
+      return jsonResponse({ success: false, refused: true, message: "Only Finance access and Super Admins add a P0." });
+    }
     if (!isConfigured()) return jsonResponse({ success: false, message: "Odoo is not set up here, so the P0 could not be checked." });
     try {
       const name = normalizePoNumber(body.checkP0);

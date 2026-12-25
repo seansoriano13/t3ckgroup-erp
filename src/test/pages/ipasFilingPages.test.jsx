@@ -106,7 +106,7 @@ describe("IPAS section 7 and Filing", () => {
   /** Signs in as someone: the page's identity and the stubbed database's. */
   const signIn = (person, opts = {}) => {
     mockUser.current = { ...person, isIpasApprover: true };
-    stubIpasRpcs({ actorId: person.id, purchasing: Boolean(person.has_purchasing_flow), ...opts });
+    stubIpasRpcs({ actorId: person.id, purchasing: person.accessRights?.purchasing === "full", ...opts });
   };
 
   /** Sections 1, 2 and 3 (stored 1, 3 and 6) prepared by the purchaser and approved by the boss. */
@@ -130,12 +130,12 @@ describe("IPAS section 7 and Filing", () => {
     counter = 48;
     tick = 0;
     toastError.mockClear();
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
     boss = makeEmployee({ name: "Boss Lito" });
     receiver = makeEmployee({ name: "Rita Receiver" });
     noter = makeEmployee({ name: "Nina Noter" });
     checker = makeEmployee({ name: "Carl Checker" });
-    superAdmin = makeEmployee({ name: "Super Admin", is_super_admin: true });
+    superAdmin = makeEmployee({ name: "Super Admin", accessRights: { super_admin: "full" } });
     options = seedIpasOptions((table, row) => db.seed(table, row));
     onList("s1_approved", boss);
     onList("s3_approved", boss);

@@ -18,6 +18,7 @@ import { readFileSync } from "fs"
 import { fileURLToPath } from "url"
 import { dirname, join } from "path"
 import { DEFAULT_LOCAL_DB_URL, NUMBER_SEQUENCES, loadDotEnvLocal, numberSequenceResyncSql } from "./lib/seedShared.mjs"
+import { rightsOfOldRow, setStartingGroups } from "./lib/accessGroups.mjs"
 
 const __dirname = dirname(fileURLToPath(import.meta.url))
 const repoRoot = join(__dirname, "..")
@@ -68,6 +69,12 @@ async function main() {
   await resyncSequences(client, tableNames)
 
   await client.query("SET session_replication_role = 'origin';")
+
+  // A dump from before the access engine (#1831) has the old switches but no
+  // Access Group members: put each person in the groups their switches meant.
+  if (!tableNames.includes("access_group_members")) {
+    for (const row of dump.tables.employees ?? []) await setStartingGroups(client, row.id, rightsOfOldRow(row))
+  }
   await client.end()
   console.log("\nDone. Log in locally with any restored account's email and VITE_TEST_PASSWORD.")
 }

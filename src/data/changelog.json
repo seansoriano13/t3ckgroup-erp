@@ -1,6 +1,104 @@
 [
     {
         "date": "2026-12-23",
+        "time": "19:30",
+        "title": "Access Groups are now the only place access comes from",
+        "version": "1.106.0",
+        "changes": [
+            "What you can open and change stays the same. It now comes from your Access Groups alone; the old access switches behind each employee are gone.",
+            "If a screen you had open looks different from usual, reload the page once."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "15:45",
+        "title": "Supplier Accreditation",
+        "version": "1.105.0",
+        "changes": [
+            "Purchasing can invite a supplier, one at a time or in a batch from IPAS records, with a private link. The supplier needs no account to fill in its details and send its papers.",
+            "Purchasing and Finance check each paper for the groups they handle, approve it or decline it with remarks, send an application back, or reject it with a reason.",
+            "Approvers set in Settings > Approvers approve or reject a fully checked application. Approving makes a numbered Certificate of Accreditation that can be printed.",
+            "An IPAS now shows whether its supplier is Accredited, Expired or Not accredited. It is a warning only: nothing is blocked.",
+            "An accreditation turns Expired when a required paper or the certificate runs out, and the supplier renews it through the same link.",
+            "Supplier emails (invites, status changes and reminders) start only once the email service is set up. Until then, copy the supplier link and send it yourself. It stays on the application, and the Accreditations list has a Copy link button."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "15:00",
+        "title": "Commission: work one out by hand, save it and print it",
+        "version": "1.104.0",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "Commission Dashboard in the menu is now called Commission.",
+            "Commission has a new Computation tab for Super Admins, the Commission Management list and Finance with full access. Type a contract value and the names, and see every department's and person's share to the centavo.",
+            "Save a computation, open it again, change it, duplicate it or delete it. It keeps the rates it was saved with, and a list of who changed what.",
+            "A dial shows how the Commission Pool splits, on the Computation and Pool tabs. Press a department to spread it over the full circle.",
+            "Print a computation as a Commission Computation Sheet on the TG form, formal or in colour with the dial, with lines for Prepared by, Checked by and Approved by."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "14:06",
+        "title": "Commission Releases, Position Holders and your own commission page",
+        "version": "1.103.0",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "Everyone now has a commission page: your share on each SOR, your released amounts, and a summary of your tasks. Open Commission Dashboard in the menu.",
+            "Your commission is private. You see only your own amounts and the percentages. Super Admin, the Commission Management list and Finance see everything.",
+            "A Super Admin can name who holds each commission Position, so shares outside Sales reach real people. One SOR can use its own split and holders.",
+            "Each SOR shows its Release Conditions: Full Collection, Finance Validation, Project Completion, HR Clearance and Management Approval, with who and when.",
+            "Management can draft the May, November and 2026 catch-up releases, adjust or hold back a line, approve each line, then approve the release.",
+            "Finance marks a release Released with a reference number and date. Each person then confirms Received, or says Not received with a note."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "13:57",
+        "title": "Yearly record: Excel files and signed forms",
+        "version": "1.102.0",
+        "modules": [
+            "admin.flowCanvas"
+        ],
+        "changes": [
+            "Settings has a new Yearly record section for Super Admins: pick a year and make one Excel file for each part of the app, then download them one by one or all together. Nothing is removed from the app.",
+            "The record also holds a PDF of each approved or signed form of that year: IPAS, Transmittals, S0 Evaluations, Technical Service Reports, and leave, overtime and undertime. The Excel files come first and the PDFs start within the hour. Any form that could not be made is listed by its number.",
+            "Each time a record is made or downloaded, a history line says who did it and when."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "13:01",
+        "title": "Access Groups: who can open what, on one page",
+        "version": "1.101.0",
+        "changes": [
+            "Settings has a new Access page for HR and Super Admins. Pick a person to see everything they can open and change it there, or pick an Access Group to see who is in it.",
+            "Access is now given by group. Everyone starts in the groups that match what they had, so you open the same pages as before.",
+            "Super Admins can make a new Access Group. Purchasing, Finance and Sales can be given as Full access or View only, for someone who follows the work without changing it.",
+            "When someone's access changes, their screen updates right away. They no longer have to sign out.",
+            "The Access page keeps a history of who changed what, and when.",
+            "The Super Admin department is now called Executive."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "10:20",
+        "title": "Due Dates on the Calendar, and one list of company forms",
+        "version": "1.100.0",
+        "changes": [
+            "The Calendar now shows the Due Date of every Group Task you are on, by itself. Click one to see its status and members and to open the task. An overdue one says so.",
+            "You can switch Due Dates off in the Calendar's Filters. If you can open Group Tasks you are not on, a switch there shows those too.",
+            "Files has a new Forms tab: every company form with its code, its revision and a blank copy to download.",
+            "HR can add a form, put up a new revision and retire a form there. Earlier revisions and the history are kept.",
+            "Printed forms now take their code and revision from that list, so HR can fill one in without waiting for an update."
+        ]
+    },
+    {
+        "date": "2026-12-23",
         "time": "08:53",
         "title": "Slips fill in what's left, and a clearer HR Dashboard",
         "version": "1.99.0",
@@ -106,6 +204,35 @@
             "The Accomplishment Report summary is one bar and one row of counts that add up to the total. Before, the bar left some tasks out, so its total did not match All tasks.",
             "Heads: HR verified now counts only tasks HR has verified. Before, it also counted tasks still waiting on HR.",
             "HR: unsubmitted tasks with an end time still ahead now count as Incomplete. Before, they were counted nowhere."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "14:25",
+        "title": "The Create button shows right after an SOR moves",
+        "version": "1.88.3",
+        "changes": [
+            "When an SOR moves to a stage whose task waits for a decision, such as S0 Evaluation, the Skip and Create buttons now show right away for the people who decide. Before, they stayed hidden until the page was reloaded."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "09:45",
+        "title": "Print a Memo with its signatures",
+        "version": "1.88.2",
+        "changes": [
+            "HR can print a Memo or save it as a PDF: open the Memo and press Print. The Memo's file and pictures come first, then who signed and who has not, with the date, time and signature.",
+            "It has the same header, footer and layout as the other company forms."
+        ]
+    },
+    {
+        "date": "2026-12-23",
+        "time": "09:07",
+        "title": "Crop and rotate Memo pictures",
+        "version": "1.88.1",
+        "changes": [
+            "HR can crop, rotate, flip and zoom a Memo picture, while adding it or later with Edit. Press Crop beside the picture.",
+            "The original is kept, so a crop can be changed or undone at any time. Only HR and Super Admin can open it."
         ]
     },
     {

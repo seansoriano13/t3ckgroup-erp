@@ -76,7 +76,6 @@ INSERT INTO public.employees (
     name,
     department,
     role,
-    is_super_admin,
     is_deleted
 )
 VALUES (
@@ -85,9 +84,11 @@ VALUES (
     'Local Solo Dev',
     'Engineering',
     'Super Admin',
-    true,
     false
 ) ON CONFLICT (id) DO UPDATE SET
     email = EXCLUDED.email,
-    is_super_admin = true,
     is_deleted = false;
+
+INSERT INTO public.access_group_members (group_id, employee_id)
+SELECT id, '00000000-0000-0000-0000-000000000000' FROM public.access_groups WHERE key = 'super_admin'
+ON CONFLICT DO NOTHING;

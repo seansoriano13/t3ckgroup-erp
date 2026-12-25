@@ -12,6 +12,7 @@
  * call, so ids and created_at ordering are identical on every run.
  */
 
+import { giveAccess } from "./access"
 import { getTable, pgrstError, schema } from "./schema"
 import { runAfterWrite, runBeforeInsert, runBeforeUpdate } from "./triggers"
 
@@ -269,6 +270,14 @@ export function deleteRows(tableName, targets) {
   return copies
 }
 
+/** An employee as a fixture describes them: `accessRights` is not a column, so it goes to the Access Groups. */
+function seedEmployee({ accessRights, ...row }) {
+  const employee = insertRow("employees", row)
+  if (!accessRights) return employee
+  giveAccess(employee.id, accessRights)
+  return { ...employee, accessRights }
+}
+
 export const db = {
   /**
    * Inserts rows for test setup. Same validation as a real write, so a fixture
@@ -277,7 +286,7 @@ export const db = {
    */
   seed(tableName, rows) {
     const list = Array.isArray(rows) ? rows : [rows]
-    const inserted = list.map((row) => insertRow(tableName, row))
+    const inserted = list.map((row) => (tableName === "employees" ? seedEmployee(row) : insertRow(tableName, row)))
     return Array.isArray(rows) ? inserted : inserted[0]
   },
 

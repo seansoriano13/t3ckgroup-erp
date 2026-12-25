@@ -34,7 +34,7 @@ import {
   opexTotals,
 } from "@/utils/opexList";
 import { NewOpexReportDialog } from "./OpexDialogs";
-import { opexKeys, useOpexSettings, usePrefetchOpexReport } from "./useOpexReport";
+import { opexKeys, useCanEditOpex, useOpexSettings, usePrefetchOpexReport } from "./useOpexReport";
 
 /**
  * The OPEX list (spec #1241, redesign 2026-11-26), built like the Purchasing lists: state pills
@@ -122,6 +122,7 @@ function OpexRow({ row, search, active, onOpen, onHover }) {
 export default function OpexList({ openS0 = null, children }) {
   const navigate = useNavigate();
   const prefetch = usePrefetchOpexReport();
+  const canEdit = useCanEditOpex();
   const [state, setState] = useState(OPEX_STATE_FILTER.ALL);
   const [search, setSearch] = useState("");
   const [readWhen, setReadWhen] = useState(null);
@@ -186,10 +187,12 @@ export default function OpexList({ openS0 = null, children }) {
       title="OPEX Report"
       description="What Odoo says each project really spent, one report per S0."
       action={
-        <Button onClick={() => setCreating(true)} className="gap-1.5">
-          <Plus size={14} />
-          New OPEX Report
-        </Button>
+        canEdit && (
+          <Button onClick={() => setCreating(true)} className="gap-1.5">
+            <Plus size={14} />
+            New OPEX Report
+          </Button>
+        )
       }
       toolbar={toolbar}
     >
@@ -200,7 +203,7 @@ export default function OpexList({ openS0 = null, children }) {
         <EmptyState
           icon={Banknote}
           title={rows.length === 0 ? "No OPEX Reports yet" : "No matching report"}
-          description={rows.length === 0 ? "Start one from an S0 number." : "Nothing in this slice. Try another pill or clear the filters."}
+          description={rows.length === 0 ? (canEdit ? "Start one from an S0 number." : "Finance starts one from an S0 number.") : "Nothing in this slice. Try another pill or clear the filters."}
         />
       )}
 
@@ -242,7 +245,7 @@ export default function OpexList({ openS0 = null, children }) {
         </div>
       )}
 
-      <NewOpexReportDialog open={creating} onOpenChange={setCreating} />
+      {canEdit && <NewOpexReportDialog open={creating} onOpenChange={setCreating} />}
       {children}
     </PageShell>
   );

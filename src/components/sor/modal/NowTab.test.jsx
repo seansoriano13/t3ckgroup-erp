@@ -54,7 +54,7 @@ describe("NowTab (#299)", () => {
     stubEdgeFunction("odoo-sor-lookup", { success: true, found: false, items: [] })
     seedPipeline()
     owner = makeEmployee({ name: "Ben Cruz" })
-    authUser = { id: owner.id, isSuperAdmin: true }
+    authUser = { id: owner.id, accessRights: { super_admin: "full" } }
     saleType = makeSaleType({ name: "Flow" })
     const flow = makeSalesFlow({ sale_type_id: saleType.id })
     lead = makeFlowStage({ flow_id: flow.id, name: "Lead", sort_order: 0 })

@@ -104,6 +104,12 @@ against prod or staging unless Sean asks for that recovery.
 - `scripts/restore.mjs database` fills a new, empty project; `table` adds `recovery.<table>` beside a live table.
 - `scripts/files-restore.mjs put-back` reads the target's file list and uploads files into its storage.
 
+The yearly record's PDF job (spec #1845, `.github/workflows/yearly-record-pdfs.yml`,
+`scripts/yearly-record/`) also reaches prod. It reads the signed records of a year, with their signatures
+and Packing List files, to print them. It writes only the yearly record's own rows and the
+`yearly-records` bucket. It uses the service role key, and its public log holds totals only
+(`docs/runbooks/yearly-record-pdfs.md`).
+
 When Sean asks to check live data, use `pnpm db:query <prod|staging> -e "<sql>"`
 (`--describe <table>` lists columns). It runs read-only and prints short tables;
 write no one-off `pg` script for this.

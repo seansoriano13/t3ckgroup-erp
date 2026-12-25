@@ -26,7 +26,7 @@ describe("a new evaluation from an S0 alone", () => {
   it("never asks a SOR to fill it, even before its header has loaded", async () => {
     stubRoomyScreen();
     const owner = makeEmployee();
-    authUser = { id: owner.id, isSuperAdmin: true };
+    authUser = { id: owner.id, accessRights: { super_admin: "full" } };
     const matrix = db.seed("costing_matrices", { opportunity_id: null, s0_number: "S08819", created_by: owner.id });
     const line = db.seed("costing_tender_lines", { matrix_id: matrix.id, position: 1, tender_specification: "Fire Hose Nozzle Pistol Grip", unit: "pc", quantity: 1, odoo_product_id: 4242, source: "typed" });
     db.seed("costing_components", { tender_line_id: line.id, position: 1, name: "Fire Hose Nozzle Pistol Grip", quantity: 1, unit: "pc", odoo_product_id: 4242 });

@@ -44,7 +44,7 @@ describe("SORS opens on My work", () => {
   });
 
   it("opens a first visit on My work, with the register's views one click away", async () => {
-    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), has_sales_flow: true };
+    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), accessRights: { sales: "full" } };
     renderRegister();
 
     expect(await screen.findByRole("tab", { name: /^My work/i, selected: true })).toBeInTheDocument();
@@ -53,7 +53,7 @@ describe("SORS opens on My work", () => {
   });
 
   it("remembers the List for someone who last used it", async () => {
-    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), has_sales_flow: true };
+    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), accessRights: { sales: "full" } };
     localStorage.setItem("opportunitiesView", "list");
     renderRegister();
 
@@ -62,7 +62,7 @@ describe("SORS opens on My work", () => {
 
   // Hotfix 2026-12-09: My work was read on every visit, whatever view was showing.
   it("does not read My work while another view is showing, and reads it once it is chosen", async () => {
-    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), has_sales_flow: true };
+    mockUser.current = { ...makeEmployee({ name: "Sales Sam" }), accessRights: { sales: "full" } };
     localStorage.setItem("opportunitiesView", "list");
     const getMySors = vi.spyOn(opportunityService, "getMySors");
     renderRegister();
@@ -89,7 +89,7 @@ describe("SORS opens on My work", () => {
 
 describe("SOR Register on PageShell", () => {
   beforeEach(() => {
-    mockUser.current = { ...makeEmployee({ name: "Reg Ister" }), has_sales_flow: true };
+    mockUser.current = { ...makeEmployee({ name: "Reg Ister" }), accessRights: { sales: "full" } };
     localStorage.clear();
     localStorage.setItem("opportunitiesView", "list");
   });
@@ -145,5 +145,52 @@ describe("SOR Register on PageShell", () => {
     const deletedToolbar = await screen.findByTestId("page-toolbar");
     expect(within(deletedToolbar).getByPlaceholderText(/search number/i)).toBeInTheDocument();
     expect(within(deletedToolbar).queryByText("Filters")).toBeNull();
+  });
+});
+
+describe("View only on Sales (#1850)", () => {
+  const viewer = () => ({ ...makeEmployee({ name: "Viewer Vic" }), accessRights: { sales: "view" } });
+  const full = () => ({ ...viewer(), accessRights: { sales: "full" } });
+  const registerButton = () => screen.queryByRole("button", { name: /register sor/i });
+  const page = () => (
+    <MemoryRouter initialEntries={["/sors"]}>
+      <OpportunitiesPage />
+    </MemoryRouter>
+  );
+
+  beforeEach(() => {
+    localStorage.clear();
+    localStorage.setItem("opportunitiesView", "list");
+    stubRpc("sor_my_deal_team_sor_ids", () => []);
+    stubRpc("sor_my_sors_facets", () => []);
+    vi.spyOn(opportunityService, "getOpportunities").mockResolvedValue([]);
+  });
+
+  it("opens List, Board and Overview with no Register SOR, and an empty state that offers none", async () => {
+    mockUser.current = viewer();
+    renderWithProviders(page());
+
+    expect(await screen.findByText("No SORs registered yet")).toBeInTheDocument();
+    for (const name of [/^List/i, /^Board/i, /^Overview/i]) {
+      expect(screen.getByRole("tab", { name })).toBeInTheDocument();
+    }
+    expect(registerButton()).toBeNull();
+    expect(screen.queryByText(/register a lead/i)).toBeNull();
+  });
+
+  it("follows a move between View only and Full access while the page is open", async () => {
+    mockUser.current = full();
+    const { rerender } = renderWithProviders(page());
+    await setupUser().click(registerButton());
+    expect(screen.getByRole("dialog")).toHaveTextContent("Register SOR form");
+
+    mockUser.current = viewer();
+    rerender(page());
+    expect(registerButton()).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+
+    mockUser.current = full();
+    rerender(page());
+    expect(registerButton()).toBeInTheDocument();
   });
 });

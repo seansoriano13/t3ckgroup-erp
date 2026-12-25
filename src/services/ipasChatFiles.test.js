@@ -33,7 +33,7 @@ describe("ipasChatService.listAttachments", () => {
 
 describe("ipasChatService.listPeople", () => {
   it("offers exactly the people who can open an IPAS, so a mention always reaches someone", async () => {
-    const logistics = makeEmployee({ name: "Ana Logistics", has_logistics_flow: true })
+    const logistics = makeEmployee({ name: "Ana Logistics", accessRights: { logistics: "full" } })
     const payer = makeEmployee({ name: "Ben Payer" })
     const approver = makeEmployee({ name: "Cy Approver" })
     const signer = makeEmployee({ name: "Di Signer" })

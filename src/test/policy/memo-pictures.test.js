@@ -143,3 +143,66 @@ describe("the picture files", () => {
         expect(await canOpen("ordinary", path)).toBe(false)
     })
 })
+
+describe("a cropped picture and its original", () => {
+    const EDIT = { rotate: 90, flipH: false, flipV: true, crop: { x: 0.1, y: 0, w: 0.5, h: 1 } }
+    const put = async () => {
+        const path = `${ids.hr}/${crypto.randomUUID()}.png`
+        expect((await upload("hr", path)).error).toBeNull()
+        return path
+    }
+    /** Every way a signed-in browser can ask the storage for a file. */
+    const routes = async (who, path) => {
+        const bucket = (await clientFor(who)).storage.from("memo-pdfs")
+        const folder = path.slice(0, path.lastIndexOf("/"))
+        const signed = await bucket.createSignedUrl(path, 60)
+        const many = await bucket.createSignedUrls([path], 60)
+        const direct = await bucket.download(path)
+        const copied = await bucket.copy(path, `${folder}/${crypto.randomUUID()}.png`)
+        const listed = await bucket.list(folder, { limit: 1000 })
+        const open = await fetch(bucket.getPublicUrl(path).data.publicUrl)
+        return {
+            signed: !signed.error,
+            many: !!many.data?.[0]?.signedUrl,
+            direct: !direct.error,
+            copied: !copied.error,
+            listed: (listed.data ?? []).some((f) => path.endsWith(f.name)),
+            open: open.ok,
+        }
+    }
+    const NONE = { signed: false, many: false, direct: false, copied: false, listed: false, open: false }
+
+    it("keeps the original and the edit, and nothing else that was sent", async () => {
+        const memo = await post({ p_pictures: [{ ...pic("cut.png"), source: "hr/a.png", edit: { ...EDIT, extra: 1 }, other: "x" }, pic("b.png")] })
+        expect((await versions(memo))[0].pictures).toEqual([{ ...pic("cut.png"), source: "hr/a.png", edit: EDIT }, pic("b.png")])
+    })
+
+    it("refuses half an edit", async () => {
+        for (const bad of [{ source: "hr/a.png" }, { edit: EDIT }, { source: "hr/a.png", edit: { ...EDIT, rotate: 45 } }, { source: "hr/a.png", edit: { ...EDIT, crop: { x: 0 } } }]) {
+            expect((await tryPost("hr", { p_pictures: [{ ...pic("cut.png"), ...bad }] })).error?.code, JSON.stringify(bad)).toBe("22023")
+        }
+    })
+
+    it("a reader opens the cropped picture but cannot get the original by any route; HR and Super Admin can", async () => {
+        const [cut, original] = [await put(), await put()]
+        await post({ p_pictures: [{ path: cut, name: "a.png", source: original, edit: EDIT }] })
+        expect(await canOpen("ordinary", cut)).toBe(true)
+        expect(await routes("ordinary", original)).toEqual(NONE)
+        for (const who of ["hr", "superAdmin"]) expect(await canOpen(who, original), who).toBe(true)
+    })
+
+    it("cropping a picture that was already posted whole closes the whole one to readers, by Small fix or New version", async () => {
+        for (const fn of ["edit_memo_small", "post_memo_version"]) {
+            const [cut, original] = [await put(), await put()]
+            const memo = await post({ p_pictures: [{ path: original, name: "a.png" }] })
+            expect(await canOpen("ordinary", original), fn).toBe(true)
+            expect((await edit("hr", fn, memo, { p_pictures: [{ path: cut, name: "a.png", source: original, edit: EDIT }] })).error).toBeNull()
+            expect(await routes("ordinary", original), fn).toEqual(NONE)
+            expect(await canOpen("ordinary", cut), fn).toBe(true)
+
+            // Back to the original: readers see it again.
+            expect((await edit("hr", fn, memo, { p_pictures: [{ path: original, name: "a.png" }] })).error).toBeNull()
+            expect(await canOpen("ordinary", original), fn).toBe(true)
+        }
+    })
+})

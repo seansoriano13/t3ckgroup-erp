@@ -28,10 +28,10 @@ describe("handleNotificationRoute", () => {
     })
   })
 
-  const employee = { isHr: false, isHead: false, isSuperAdmin: false }
+  const employee = { isHead: false }
   const head = { isHead: true }
-  const hr = { isHr: true }
-  const superAdmin = { isSuperAdmin: true }
+  const hr = { accessRights: { hr: "full" } }
+  const superAdmin = { accessRights: { super_admin: "full" } }
 
   describe("task notifications", () => {
     it("sends an ordinary employee to their own task list", () => {
@@ -86,7 +86,7 @@ describe("handleNotificationRoute", () => {
       // task opens there, at its HR step.
       handleNotificationRoute(
         { type: "TASK_APPROVED_BY_HEAD", reference_id: "task-5" },
-        { isHr: true, isHead: true },
+        { isHead: true, accessRights: { hr: "full" } },
         navigate,
         onClose,
       )

@@ -1,0 +1,37 @@
+import { stubRpc } from "@/test/msw/server"
+
+/**
+ * The commission functions (#1612, ADR 0065) on the fake database: the test says what the database
+ * answers, and gets back the arguments each call was made with. The figures and Privacy Masking are
+ * proven on real Postgres in the policy tier (1612-commission-*.test.js), not here.
+ */
+export function stubCommissionRpc({ dashboard = null, breakdown = null, conditions = null, readiness = null, releases = null, release = null, card = null, confirmations = null, followUp = [], person = null, taskSummary = null } = {}) {
+  const calls = []
+  const answer = (name, value) =>
+    stubRpc(name, (args) => {
+      calls.push({ name, args })
+      return value
+    })
+  answer("commission_dashboard", dashboard)
+  answer("commission_sor_breakdown", breakdown)
+  answer("commission_sor_conditions", conditions)
+  answer("commission_release_readiness", readiness)
+  answer("commission_tick_condition", null)
+  answer("commission_undo_condition", null)
+  answer("commission_releases", releases)
+  answer("commission_release", release)
+  answer("commission_create_release", release?.id ?? "release-new")
+  answer("commission_set_adjustment", null)
+  answer("commission_set_line_aside", null)
+  answer("commission_line_release", release?.id ?? null)
+  answer("commission_approve_release", null)
+  answer("commission_release_card", card)
+  answer("commission_release_confirmations", confirmations)
+  answer("commission_follow_up_releases", followUp)
+  answer("commission_mark_released", null)
+  answer("commission_confirm_receipt", null)
+  answer("commission_answer_dispute", null)
+  answer("commission_person", person)
+  answer("commission_task_summary", taskSummary)
+  return calls
+}

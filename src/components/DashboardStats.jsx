@@ -8,13 +8,15 @@ import { selectTasksWaitingOn } from "../utils/approvalQueue.js";
 import { useNavigate } from "react-router";
 import ReportFigure from "./ui/ReportFigure.jsx";
 import TaskStatusBreakdown from "./TaskStatusBreakdown.jsx";
+import { getPermissionContext } from "../utils/permissions";
+import { isSuperAdminRow } from "../utils/personAccess";
+import { inHeadsTeam } from "../utils/departmentReach";
 
 export default function DashboardStats({ selectedRange }) {
   const { user } = useAuth();
   const navigate = useNavigate();
 
-  const isHr = user?.is_hr || user?.isHr;
-  const isHead = user?.is_head || user?.isHead;
+  const { isHr, isHead } = getPermissionContext(user);
   const isManagement = isHr || isHead;
   const userSubDept = user?.sub_department || user?.subDepartment;
   const userDept = user?.department;
@@ -61,9 +63,8 @@ export default function DashboardStats({ selectedRange }) {
       const deptStr = (t.creator?.department || "").toLowerCase();
       if (
         t.status === TASK_STATUS.DELETED ||
-        t.creator?.isSuperAdmin ||
+        isSuperAdminRow(t.creator) ||
         roleStr.includes("admin") ||
-        deptStr.includes("super admin") ||
         deptStr.includes("management")
       ) {
         return false;
@@ -144,11 +145,10 @@ export default function DashboardStats({ selectedRange }) {
           t.creator?.sub_department ||
           t.employees?.sub_department;
         const taskDept = t.creator?.department || t.employees?.department;
-        if (userSubDept) {
-          return taskSubDept === userSubDept;
-        } else {
-          return taskDept === userDept;
-        }
+        return inHeadsTeam(
+          { department: userDept, subDepartment: userSubDept },
+          { department: taskDept, subDepartment: taskSubDept },
+        );
       });
 
       const teamOverdueTask = (t) =>

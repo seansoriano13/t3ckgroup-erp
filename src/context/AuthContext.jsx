@@ -1,7 +1,9 @@
 import { useEffect, useRef, createContext, useState, useContext } from "react";
+import { QueryClientContext } from "@tanstack/react-query";
 import { employeeService } from "../services/employeeService.js";
 import { storageService } from "../services/storageService.js";
 import toast from "react-hot-toast";
+import { useRowRealtime } from "../hooks/useTableRealtime.js";
 import { supabase } from "../lib/supabase.js";
 import { isRecoveryActive } from "../lib/recoveryFlag.js";
 import { isResetPasswordPath } from "../lib/recoveryLink.js";
@@ -158,7 +160,8 @@ export const AuthProvider = ({ children }) => {
       let cachedProfile = null;
       try {
         const parsed = JSON.parse(localStorage.getItem(PROFILE_CACHE_KEY) || "null");
-        if (parsed?.email === sessionUser.email) cachedProfile = parsed;
+        // A copy saved by a version before #1853 says nothing about access: no menu would show.
+        if (parsed?.email === sessionUser.email && parsed.accessRights) cachedProfile = parsed;
       } catch {
         /* storage blocked or a bad saved copy; treat as none */
       }
@@ -264,6 +267,20 @@ export const AuthProvider = ({ children }) => {
 
 
 
+
+  // Access given or taken while signed in (#1836): read the profile again. A read already
+  // running may have started before the change, so wait for it first. Signing out drops
+  // the subscription with the user.
+  const queryClient = useContext(QueryClientContext);
+  useRowRealtime("access_stamps", user?.id && `employee_id=eq.${user.id}`, async () => {
+    await inflightRef.current?.promise;
+    const sessionUser = sessionUserRef.current;
+    if (!sessionUser) return;
+    await resolveEmployee(sessionUser, mountedRef.current, { force: true });
+    // What was loaded under the old access: drop what no screen shows, read again what one does.
+    queryClient?.removeQueries({ type: "inactive" });
+    queryClient?.invalidateQueries();
+  });
 
   const handleLogin = async (googleEmail) => {
     // handleLogin no longer manually updates state. 

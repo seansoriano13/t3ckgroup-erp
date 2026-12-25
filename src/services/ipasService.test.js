@@ -52,7 +52,7 @@ describe("ipasService", () => {
   let buyer, salesperson
 
   beforeEach(() => {
-    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", has_purchasing_flow: true })
+    buyer = makeEmployee({ name: "Buyer", department: "OPERATIONS", accessRights: { purchasing: "full" } })
     salesperson = makeEmployee({ name: "Sales Person", department: "SALES" })
     stubIpasRpcs({ actorId: buyer.id })
   })
@@ -300,7 +300,7 @@ describe("ipasService", () => {
         makeOpportunity({ registered_by: salesperson.id, sales_reference: `S0800${n}`, sor_code: `SOR-800${n}`, project_title: `Pick ${n}` }),
       )
       const theirs = makeOpportunity({ registered_by: salesperson.id, sales_reference: "S08099", sor_code: "SOR-8099" })
-      const colleague = makeEmployee({ name: "Colleague", department: "OPERATIONS", has_purchasing_flow: true })
+      const colleague = makeEmployee({ name: "Colleague", department: "OPERATIONS", accessRights: { purchasing: "full" } })
       own.forEach((sor, i) => {
         const ipas = db.seed("ipas", { number: `TGIPAS_9${i}`, po_number: `P0900${i}`, created_by: buyer.id, state: "open", priority: "high", source: "local", purpose: "project", odoo_copy: {} })
         db.seed("ipas_sors", { ipas_id: ipas.id, opportunity_id: sor.id })

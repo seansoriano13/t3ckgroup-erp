@@ -33,30 +33,33 @@ export const PACKING_PAGES_CSS = `${TG_FOREIGN_PAGE_CSS}
 
 const isPdf = (f) => (f.mime_type ?? '').toLowerCase() === 'application/pdf' || /\.pdf$/i.test(f.file_name ?? '');
 
-function problemOf(error) {
+/** Why a file could not be printed, in words that follow its name. */
+export function problemOf(error) {
   const name = error?.name ?? '';
   if (name === 'PasswordException') return 'is password-protected';
   if (name === 'InvalidPDFException' || name === 'FormatError') return 'is damaged';
   return 'could not be found or opened';
 }
 
-/** Default PDF renderer: pdf.js, loaded only when a PDF needs it. Returns one JPEG data URL per page. */
-export async function renderPdfToImages(blob) {
+/**
+ * Draws every page of a PDF with pdf.js, loaded only when a PDF needs it: one `{ src, width, height }` per page, `src`
+ * a JPEG data URL. `turnLandscape` turns a landscape page to fill a portrait sheet, instead of shrinking to its width.
+ */
+export async function renderPdfPages(blob, { turnLandscape = false, maxScale = 2.5, maxSide = 2000, quality = 0.85 } = {}) {
   const [pdfjs, worker] = await Promise.all([
     import('pdfjs-dist'),
     import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
   ]);
   pdfjs.GlobalWorkerOptions.workerSrc = worker.default;
   const doc = await pdfjs.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }).promise;
-  const images = [];
+  const pages = [];
   try {
     for (let n = 1; n <= doc.numPages; n += 1) {
       const page = await doc.getPage(n);
-      // A landscape page is turned to fill the portrait sheet, instead of shrinking to its width.
       const upright = page.getViewport({ scale: 1 });
-      const rotation = upright.width > upright.height ? (page.rotate + 90) % 360 : page.rotate;
+      const rotation = turnLandscape && upright.width > upright.height ? (page.rotate + 90) % 360 : page.rotate;
       const base = page.getViewport({ scale: 1, rotation });
-      const scale = Math.min(2.5, 2000 / Math.max(base.width, base.height));
+      const scale = Math.min(maxScale, maxSide / Math.max(base.width, base.height));
       const viewport = page.getViewport({ scale, rotation });
       const canvas = document.createElement('canvas');
       canvas.width = Math.ceil(viewport.width);
@@ -64,13 +67,18 @@ export async function renderPdfToImages(blob) {
       const ctx = canvas.getContext('2d');
       ctx.fillStyle = '#fff';
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      await page.render({ canvasContext: ctx, viewport }).promise;
-      images.push(canvas.toDataURL('image/jpeg', 0.85));
+      await page.render({ canvasContext: ctx, viewport, intent: 'print' }).promise;
+      pages.push({ src: canvas.toDataURL('image/jpeg', quality), width: base.width, height: base.height });
     }
   } finally {
     doc.destroy();
   }
-  return images;
+  return pages;
+}
+
+/** Default PDF renderer of the Packing List: one JPEG data URL per page, landscape pages turned. */
+export async function renderPdfToImages(blob) {
+  return (await renderPdfPages(blob, { turnLandscape: true })).map((page) => page.src);
 }
 
 /** Every file, in order, as `{ fileName, src }` pages or `{ fileName, problem }` pages. Never throws for one bad file. */

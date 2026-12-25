@@ -85,7 +85,9 @@ export default function AppLayout() {
   if (
     location.pathname === "/login" ||
     isResetPasswordPath(location.pathname) ||
-    location.pathname.startsWith("/verify/")
+    location.pathname.startsWith("/verify/") ||
+    // The supplier's private accreditation page (#1548): no login.
+    location.pathname === "/accreditation"
   ) {
     return <Outlet />;
   }

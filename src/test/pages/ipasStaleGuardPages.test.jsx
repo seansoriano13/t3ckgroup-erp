@@ -56,8 +56,8 @@ describe("IPAS long form, two people at once", () => {
   let purchaser, other, handlers, removed;
 
   beforeEach(() => {
-    purchaser = makeEmployee({ name: "Buyer", has_purchasing_flow: true });
-    other = makeEmployee({ name: "Sam Reyes", has_purchasing_flow: true });
+    purchaser = makeEmployee({ name: "Buyer", accessRights: { purchasing: "full" } });
+    other = makeEmployee({ name: "Sam Reyes", accessRights: { purchasing: "full" } });
     mockUser.current = purchaser;
     stubIpasRpcs({ actorId: purchaser.id });
     handlers = [];
