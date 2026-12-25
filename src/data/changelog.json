@@ -1,12 +1,33 @@
 [
     {
         "date": "2026-12-25",
-        "time": "13:20",
+        "time": "14:22",
         "title": "Heads see every task that waits for their grade",
         "version": "1.108.0",
         "changes": [
             "Heads: Task Approvals, the Dashboard and the menu count now include tasks on SORs you can't open, when they wait for your grade. Before, only All approvals listed them, so the numbers disagreed and you graded them without reading them.",
             "You can read such a task while it waits for your grade. The SOR itself stays closed to you."
+        ]
+    },
+    {
+        "date": "2026-12-25",
+        "time": "13:22",
+        "title": "Supplier Accreditation, your own commission page and Access Groups",
+        "version": "1.107.0",
+        "changes": [
+            "New tabs carry a Beta tag: Commission, Accreditations, the Forms tab in Files, and Access and Yearly record in Settings. They work, but we are still improving them.",
+            "Commission: everyone now has a commission page with their own share on each SOR and what was released to them. You see only your own amounts. Super Admin, Finance and the Commission Management list see everything.",
+            "Dashboard: \"Needs me today\" shows what waits on you, such as tasks to grade, time off to approve and memos to sign, each one tap from its page.",
+            "Dashboard: \"Waiting on you\" counts every task waiting for your grade, from any month.",
+            "Calendar: the Due Date of every Group Task you are on now shows by itself. You can switch it off in Filters.",
+            "Files: a new Forms tab holds the company forms with their code and revision, and a blank copy to download once HR adds it.",
+            "Time off: heads and HR see the whole request before they approve it, and each approver gets one notice instead of several.",
+            "Purchasing: suppliers can send their accreditation papers through a private link, and an IPAS shows whether its supplier is accredited. It is a warning only.",
+            "Purchasing: when fewer items arrive than the slip says, the missing items stay open to deliver, and a new slip fills in only what is left.",
+            "Commission for Finance and management: work out a commission by hand and print it, name who holds each position, and draft, approve and release commissions.",
+            "Settings for HR and Super Admins: the Access page shows and changes who can open what. Everyone keeps the access they had, and a change reaches the person without signing out.",
+            "Settings for Super Admins: Yearly record makes Excel files of a year's records.",
+            "A slow server no longer signs you out or sends the same save twice."
         ]
     },
     {

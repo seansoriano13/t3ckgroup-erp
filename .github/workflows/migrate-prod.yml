@@ -43,6 +43,10 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      # Before the check and the push, so neither sees them: supabase/held-from-prod.list.
+      - name: Hold back the migrations that wait for a later release
+        run: node scripts/ci/hold-migrations.mjs "$RUNNER_TEMP/held"
+
       # Hard pre-flight gate (#332). Fails the job, before anything is pushed,
       # on any ledger orphan (push would refuse everything) or any pending
       # migration that sorts before the remote tip (push would skip it or apply
