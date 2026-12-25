@@ -179,6 +179,6 @@ as deleted, and the next merge of `staging` into `main` leaves it out without a 
 To release one: delete its line from the list, on `staging`, and release as usual. If prod has run a
 newer migration by then, the step needs `include_all`. Tick it off here once prod has it.
 
-- [ ] `20270130110000_1853_remove_switches.sql` drops the old access switches. It waits for a later
-  release than the one that carries the app of #1853 and `20270130100000`, so everyone has reloaded
-  first. That release also runs `20270130100000` before its app goes live. See ADR 0064.
+- [x] `20270130110000_1853_remove_switches.sql` dropped the old access switches. Prod had it on
+  2026-12-25, after the 1.107.0 release and outside the migration step, so it is off the list: a held
+  file that prod already ran makes `db push` refuse everything. See ADR 0064.
