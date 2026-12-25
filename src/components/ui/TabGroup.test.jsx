@@ -109,6 +109,17 @@ describe("TabGroup arrows", () => {
   });
 });
 
+describe("TabGroup Beta tag", () => {
+  it("tags only the tabs marked beta, and still switches from them", () => {
+    const onChange = vi.fn();
+    render(<TabGroup tabs={["Files", { value: "forms", label: "Forms", beta: true }]} activeTab="Files" onChange={onChange} />);
+    expect(screen.getAllByTestId("beta-tag")).toHaveLength(1);
+    expect(screen.getByRole("tab", { name: /^Forms/ })).toHaveTextContent("Beta");
+    fireEvent.click(screen.getByTestId("beta-tag"));
+    expect(onChange).toHaveBeenCalledWith("forms");
+  });
+});
+
 describe("TabGroup on phones", () => {
   const five = ["General", "Pay", "Docs", "Team", "Notes"];
   const stub = (matches) => {

@@ -96,7 +96,7 @@ function FileRow({ file, onOpenRecord }) {
 
 const TABS = [
   { value: "files", label: "Files" },
-  { value: "forms", label: "Forms" },
+  { value: "forms", label: "Forms", beta: true },
 ];
 
 /**

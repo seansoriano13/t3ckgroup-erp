@@ -46,7 +46,7 @@ describe("Settings > Yearly record", () => {
     mockUser.current = makeHrEmployee({ name: "Person H" })
     open()
     expect(await screen.findByText("App preferences")).toBeInTheDocument()
-    expect(screen.queryByRole("tab", { name: "Yearly record", hidden: true })).not.toBeInTheDocument()
+    expect(screen.queryByRole("tab", { name: /^Yearly record/, hidden: true })).not.toBeInTheDocument()
   })
 
   it("offers the years from 2026, the first one a record is made for", async () => {

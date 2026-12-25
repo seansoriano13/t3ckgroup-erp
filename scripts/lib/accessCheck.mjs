@@ -1,5 +1,6 @@
 // Pure helpers for scripts/access-check.mjs: where a run may point, how Postgres
 // combines a table's policies, and how two runs are compared (#1833).
+import { createHash } from "node:crypto"
 
 /** Right key -> plain name. */
 export const RIGHTS = {
@@ -128,4 +129,17 @@ export function summarize(differences) {
   return [...bySubject]
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([subject, people]) => `  ${subject}: ${people.size} ${people.size === 1 ? "person" : "people"}`)
+}
+
+/**
+ * One short code for everyone's rights. Two runs with the same code gave every person the same rights,
+ * so runs taken days apart can be compared without keeping a file that names people. "No access" is left
+ * out, because a database without the engine does not list the rights the engine added.
+ */
+export function fingerprint(run) {
+  const held = run.people.flatMap((p) =>
+    Object.entries(p.rights).filter(([, level]) => level !== "none").map(([key, level]) => `${p.id} ${key} ${level}`),
+  )
+  const people = run.people.map((p) => p.id)
+  return createHash("sha256").update([...people, ...held].sort().join("\n")).digest("hex").slice(0, 16)
 }
