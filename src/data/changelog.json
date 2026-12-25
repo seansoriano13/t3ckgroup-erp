@@ -1,6 +1,20 @@
 [
     {
         "date": "2026-12-26",
+        "time": "05:53",
+        "title": "Facilities: which areas are clean",
+        "version": "1.111.0",
+        "changes": [
+            "New page: Operations > Facilities. Everyone can see which areas of the office are clean today, who cleaned them and when, and look back at earlier days.",
+            "Anyone can report an area that needs cleaning, with a photo and a note if they want. Facilities staff are told, and you are told when it is done.",
+            "Facilities staff tick each area as they clean it, skip one that is in use, and log extra jobs such as an errand. The app writes their daily cleaning task from that and sends it to their head for grading.",
+            "Heads: a cleaning task now has a link that opens that day in Facilities, so you can check the exact work.",
+            "HR and Super Admins set up the areas, floors and schedules in Settings > Facilities. A 3D office map shows on the page once a Super Admin adds the layout."
+        ],
+        "link": "/facilities"
+    },
+    {
+        "date": "2026-12-26",
         "time": "05:42",
         "title": "Grading a task on an SOR you can't open",
         "version": "1.110.1",

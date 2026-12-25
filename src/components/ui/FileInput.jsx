@@ -11,6 +11,7 @@ import { Button } from "@/components/ui/button";
 function FileInput({
   accept,
   multiple = false,
+  capture,
   disabled = false,
   onFiles,
   onCancel,
@@ -52,6 +53,7 @@ function FileInput({
         type="file"
         accept={accept}
         multiple={multiple}
+        capture={capture}
         disabled={disabled}
         onChange={handleChange}
         className="hidden"

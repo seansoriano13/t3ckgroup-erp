@@ -29,6 +29,7 @@ import {
   Inbox,
   Megaphone,
   FolderOpen,
+  SprayCan,
 } from "lucide-react";
 import { canManageGroupTasks, getPermissionContext, isNavEntryVisible } from "@/utils/permissions";
 import { fileableActivityTypes, newActivityLabel } from "@/utils/activityFiling";
@@ -123,6 +124,16 @@ export const NAV_MODULES = {
         link: "/group-tasks/templates",
         icon: LayoutTemplate,
         isPermitted: (ctx) => ctx.isSuperAdmin || (ctx.canManage && ctx.hasTaskFlow),
+      },
+      // Facilities (spec #782): every employee sees which areas are clean; the Facilities right ticks them.
+      {
+        key: "operations.facilities",
+        beta: true,
+        betaHover: BETA_HOVER_PLAIN,
+        label: "Facilities",
+        link: "/facilities",
+        icon: SprayCan,
+        isPermitted: () => true,
       },
     ],
   },

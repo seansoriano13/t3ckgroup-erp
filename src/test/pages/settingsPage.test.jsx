@@ -62,12 +62,12 @@ describe("SettingsPage", () => {
     expect(screen.queryByText("Employee groups", { selector: "h2" })).not.toBeInTheDocument();
   });
 
-  it("shows an HR Officer General, HR & Schedule, Venues, Activities and Access, with no Working Week", async () => {
+  it("shows an HR Officer General, HR & Schedule, Venues, Facilities, Activities and Access, with no Working Week", async () => {
     mockUser.current = makeHrEmployee({ name: "Hr Officer" });
     renderAt("/settings?tab=hr");
 
     await screen.findByRole("tab", { name: "HR & Schedule", hidden: true });
-    expect(tabNames()).toEqual(["General", "HR & Schedule", "Venues", "Activities", "AccessBeta"]);
+    expect(tabNames()).toEqual(["General", "HR & Schedule", "Venues", "Facilities", "Activities", "AccessBeta"]);
     expect(screen.queryByText(/working week/i)).not.toBeInTheDocument();
     expect(await screen.findByText("Leave categories")).toBeInTheDocument();
   });
@@ -90,7 +90,7 @@ describe("SettingsPage", () => {
     expect(screen.queryByRole("tab", { name: "Sign-off lists", hidden: true })).not.toBeInTheDocument();
   });
 
-  it("shows a Super Admin all twelve tabs, each on its own key", async () => {
+  it("shows a Super Admin all fourteen tabs, each on its own key", async () => {
     mockUser.current = makeSuperAdmin({ name: "Root Access" });
     renderAt("/settings");
 
@@ -99,6 +99,7 @@ describe("SettingsPage", () => {
       "General",
       "HR & Schedule",
       "Venues",
+      "Facilities",
       "Activities",
       "Sales Configuration",
       "Purchasing",
