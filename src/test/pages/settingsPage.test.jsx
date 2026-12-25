@@ -149,8 +149,9 @@ describe("SettingsPage", () => {
     renderAt("/settings");
     await screen.findByText("App preferences");
 
-    for (const name of tabNames()) {
-      await user.click(screen.getByRole("tab", { name, hidden: true }));
+    // By position: a Beta tag makes a tab's text and its accessible name differ. The page's own tabs come first.
+    for (const [i, name] of tabNames().entries()) {
+      await user.click(screen.getAllByRole("tab", { hidden: true })[i]);
       expect(screen.getByRole("button", { name: "Help & FAQ", hidden: true })).toBeInTheDocument();
       // The test build is not a git SHA, so the fingerprint reads "dev".
       expect(screen.queryAllByText("dev", { exact: true })).toHaveLength(name === "General" ? 1 : 0);
