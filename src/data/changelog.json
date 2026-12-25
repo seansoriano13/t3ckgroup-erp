@@ -1,5 +1,16 @@
 [
     {
+        "date": "2026-12-25",
+        "time": "13:45",
+        "title": "The ERP opens faster, and the SOR list stays quick",
+        "version": "1.108.0",
+        "changes": [
+            "The ERP now downloads less when it first opens, so it starts faster, most of all on a slow connection.",
+            "Windows such as Chat, Log Task and task details now load the first time you open one. You may see the thin loading bar at the top for a moment the first time.",
+            "When someone else changes an SOR, your SOR list now updates just that SOR instead of downloading every SOR again."
+        ]
+    },
+    {
         "date": "2026-12-23",
         "time": "19:30",
         "title": "Access Groups are now the only place access comes from",
@@ -107,16 +118,6 @@
             "How much is left on a PO line is no longer cut off when the item name is long.",
             "Editing a slip that was already checked now counts what arrived, not what was sent, when it works out what is left.",
             "HR's Dashboard now says its figures are the whole company's. Before, it said \"Your own tasks and deals\" above company-wide counts."
-        ]
-    },
-    {
-        "date": "2026-12-23",
-        "time": "08:46",
-        "title": "The ERP opens faster",
-        "version": "1.98.0",
-        "changes": [
-            "The ERP now downloads less when it first opens, so it starts faster, most of all on a slow connection.",
-            "Windows such as Chat, Log Task and task details now load the first time you open one. You may see the thin loading bar at the top for a moment the first time."
         ]
     },
     {
