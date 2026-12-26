@@ -95,14 +95,16 @@ const tiedRooms = (areas) => new Set(areas.filter((a) => a.active && a.map_room)
 
 /**
  * `[{ area, floor, map_room }]`: each active area with no room, tied to the free room of its name
- * (case ignored). One with no floor takes the room's, when only one room has its name.
+ * (case ignored). One with no floor takes the room's, when only one room has its name. A room that
+ * a new layout no longer has does not hold its area.
  */
 export function planTies(areas, maps) {
   const taken = tiedRooms(areas);
   const rooms = maps.flatMap(({ floor, layout }) => layout.rooms.map((r) => ({ floor, key: r.key, name: r.name.trim().toLowerCase() })));
+  const drawn = new Set(rooms.map((r) => roomKey(r.floor, r.key)));
   const ties = [];
   for (const area of areas) {
-    if (!area.active || area.map_room) continue;
+    if (!area.active || (area.map_room && drawn.has(roomKey(area.floor, area.map_room)))) continue;
     const named = rooms.filter((r) => r.name === area.name.trim().toLowerCase() && (area.floor == null || r.floor === area.floor));
     if (named.length !== 1 || taken.has(roomKey(named[0].floor, named[0].key))) continue;
     taken.add(roomKey(named[0].floor, named[0].key));

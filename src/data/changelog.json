@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-26",
+        "time": "17:20",
+        "title": "Facilities says when the 3D map is still loading",
+        "version": "1.111.1",
+        "changes": [
+            "While the 3D office map loads, its place on the Facilities page now says so and that you can use the list for now. The list no longer moves when the map comes in.",
+            "Super Admins: when you load a new office map, areas whose old room is gone are matched to the new rooms by name again."
+        ],
+        "link": "/facilities"
+    },
+    {
+        "date": "2026-12-26",
         "time": "05:53",
         "title": "Facilities: which areas are clean",
         "version": "1.111.0",

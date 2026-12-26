@@ -11,6 +11,7 @@ import { db, insertRow } from "@/test/db/store"
 import { stubFacilitiesRpc } from "@/test/stubs/facilitiesRpc"
 import { makeEmployee } from "@/test/factories"
 import { manilaToday } from "@/lib/manilaDate"
+import { facilitiesService } from "@/services/facilitiesService"
 
 const mocks = vi.hoisted(() => ({ user: null, webgl: true, models: [] }))
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: mocks.user }) }))
@@ -157,6 +158,23 @@ describe("the office map", () => {
     await user.click(screen.getByRole("tab", { name: "Map" }))
     await findMap()
     expect(screen.queryByRole("button", { name: /^Room Loose/ })).not.toBeInTheDocument()
+  })
+
+  it("says the 3D map is still loading, with the list ready to use beside it", async () => {
+    let arrive
+    const listMaps = facilitiesService.listMaps
+    vi.spyOn(facilitiesService, "listMaps").mockImplementationOnce(async () => {
+      await new Promise((resolve) => { arrive = resolve })
+      return listMaps()
+    })
+    const user = await open()
+    expect((await findMap()).getByRole("status")).toHaveTextContent("The 3D map is still loading…You can use the list for now.")
+    await user.click(screen.getByRole("button", { name: "Undo clean for Room A" }))
+    expect(await screen.findByRole("button", { name: "Mark Room A clean" })).toBeInTheDocument()
+
+    arrive()
+    expect(await screen.findByRole("button", { name: "Room A, Not yet" })).toBeInTheDocument()
+    expect(screen.queryByText("The 3D map is still loading…")).not.toBeInTheDocument()
   })
 
   it.each([
