@@ -104,22 +104,20 @@ create policy release_reel_comments_read on public.release_reel_comments
   using (exists (select 1 from public.employees e
                   where e.id = (select public.get_employee_id()) and e.is_deleted is not true));
 
--- The signed-in active employee, or an error.
-create or replace function public._release_reel_me()
+-- The caller, when they are an active employee; an error otherwise. Each function passes in who is signed in.
+create or replace function public._release_reel_staff(p_caller uuid)
 returns uuid
 language plpgsql
 stable
 security definer
 set search_path = public, pg_temp
 as $function$
--- No caller check by design: this is the check. EXECUTE is revoked below (caller = the functions here).
-declare
-  v_me uuid := public.get_employee_id();
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the functions here).
 begin
-  if v_me is null or not exists (select 1 from public.employees where id = v_me and is_deleted is not true) then
+  if p_caller is null or not exists (select 1 from public.employees where id = p_caller and is_deleted is not true) then
     raise exception 'Sign in first.' using errcode = '42501';
   end if;
-  return v_me;
+  return p_caller;
 end;
 $function$;
 
@@ -133,7 +131,7 @@ security definer
 set search_path = public, pg_temp
 as $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
   v_text text := public.bug_report_trim(coalesce(p_content, ''));
   v_parent public.release_reel_comments;
   v_root uuid;
@@ -202,7 +200,7 @@ security definer
 set search_path = public, pg_temp
 as $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
   v_comment public.release_reel_comments;
 begin
   select * into v_comment from public.release_reel_comments where id = p_id for update;
@@ -232,7 +230,7 @@ security definer
 set search_path = public, pg_temp
 as $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
 begin
   if p_saved is null then
     raise exception 'Say whether to save the reel.' using errcode = '22023';
@@ -256,7 +254,7 @@ security definer
 set search_path = public, pg_temp
 as $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
   v_note text := nullif(public.bug_report_trim(coalesce(p_note, '')), '');
   v_title text := left(public.bug_report_trim(coalesce(p_title, '')), 120);
   v_name text;
@@ -298,7 +296,7 @@ security definer
 set search_path = public, pg_temp
 as $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
 begin
   return jsonb_build_object(
     'comments', (select coalesce(jsonb_object_agg(reel_id, n), '{}')
@@ -323,7 +321,7 @@ security definer
 set search_path = public, pg_temp
 as $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
   v_seconds integer := least(greatest(coalesce(p_seconds, 0), 0), 3600);
   v_parts integer := coalesce(p_parts, 0) & 1023;
 begin
@@ -353,7 +351,7 @@ security definer
 set search_path = public, pg_temp
 as $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
 begin
   if p_answer is null or p_answer not in ('shown', 'watch', 'later') then
     raise exception 'Unknown answer.' using errcode = '22023';
@@ -422,7 +420,7 @@ begin
 end;
 $function$;
 
-revoke all on function public._release_reel_me() from public, anon, authenticated;
+revoke all on function public._release_reel_staff(uuid) from public, anon, authenticated;
 revoke all on function public.add_release_reel_comment(text, text, uuid, uuid[]) from public, anon;
 revoke all on function public.remove_release_reel_comment(uuid) from public, anon;
 revoke all on function public.set_release_reel_saved(text, boolean) from public, anon;

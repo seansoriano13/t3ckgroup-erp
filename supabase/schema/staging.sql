@@ -19888,20 +19888,18 @@ AS $function$
   end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public._release_reel_me()
+CREATE OR REPLACE FUNCTION public._release_reel_staff(p_caller uuid)
  RETURNS uuid
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
--- No caller check by design: this is the check. EXECUTE is revoked below (caller = the functions here).
-declare
-  v_me uuid := public.get_employee_id();
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the functions here).
 begin
-  if v_me is null or not exists (select 1 from public.employees where id = v_me and is_deleted is not true) then
+  if p_caller is null or not exists (select 1 from public.employees where id = p_caller and is_deleted is not true) then
     raise exception 'Sign in first.' using errcode = '42501';
   end if;
-  return v_me;
+  return p_caller;
 end;
 $function$
 ;
@@ -23664,7 +23662,7 @@ CREATE OR REPLACE FUNCTION public.add_release_reel_comment(p_reel text, p_conten
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
   v_text text := public.bug_report_trim(coalesce(p_content, ''));
   v_parent public.release_reel_comments;
   v_root uuid;
@@ -41195,7 +41193,7 @@ CREATE OR REPLACE FUNCTION public.my_release_reels()
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
 begin
   return jsonb_build_object(
     'comments', (select coalesce(jsonb_object_agg(reel_id, n), '{}')
@@ -44906,7 +44904,7 @@ CREATE OR REPLACE FUNCTION public.record_release_reel_offer(p_reel text, p_place
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
 begin
   if p_answer is null or p_answer not in ('shown', 'watch', 'later') then
     raise exception 'Unknown answer.' using errcode = '22023';
@@ -44928,7 +44926,7 @@ CREATE OR REPLACE FUNCTION public.record_release_reel_view(p_view uuid, p_reel t
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
   v_seconds integer := least(greatest(coalesce(p_seconds, 0), 0), 3600);
   v_parts integer := coalesce(p_parts, 0) & 1023;
 begin
@@ -45192,7 +45190,7 @@ CREATE OR REPLACE FUNCTION public.remove_release_reel_comment(p_id uuid)
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
   v_comment public.release_reel_comments;
 begin
   select * into v_comment from public.release_reel_comments where id = p_id for update;
@@ -47282,7 +47280,7 @@ CREATE OR REPLACE FUNCTION public.set_release_reel_saved(p_reel text, p_saved bo
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
 begin
   if p_saved is null then
     raise exception 'Say whether to save the reel.' using errcode = '22023';
@@ -47478,7 +47476,7 @@ CREATE OR REPLACE FUNCTION public.share_release_reel(p_reel text, p_title text, 
  SET search_path TO 'public', 'pg_temp'
 AS $function$
 declare
-  v_me uuid := public._release_reel_me();
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
   v_note text := nullif(public.bug_report_trim(coalesce(p_note, '')), '');
   v_title text := left(public.bug_report_trim(coalesce(p_title, '')), 120);
   v_name text;
