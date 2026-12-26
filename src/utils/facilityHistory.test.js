@@ -11,7 +11,7 @@ describe("facility history", () => {
         kind: "area_changed",
         detail: { name: { from: "Room A", to: "Room B" }, floor: { from: null, to: 2 }, weekdays: { from: null, to: [1, 3] } },
       }),
-    ).toBe('renamed it from "Room A" to "Room B", changed the floor from none to 2nd floor, changed the schedule from Every day to Mon, Wed');
+    ).toBe('renamed it from "Room A" to "Room B", changed the floor from none to 2nd floor and changed the schedule from Every day to Mon, Wed');
   });
 
   it("still says something for a kind added later", () => {

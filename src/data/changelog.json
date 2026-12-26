@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-26",
+        "time": "17:44",
+        "title": "Facilities: a clearer map and simpler buttons",
+        "version": "1.111.2",
+        "changes": [
+            "The 3D office map fills more of its space, rooms that nobody cleans stand back in gray, and showing all floors together no longer puts one floor in the shadow of another.",
+            "When you write a report or skip an area, only the buttons you need are shown. If an area already has an open report, the button now reads Add to the report."
+        ],
+        "link": "/facilities"
+    },
+    {
+        "date": "2026-12-26",
         "time": "17:20",
         "title": "Facilities says when the 3D map is still loading",
         "version": "1.111.1",

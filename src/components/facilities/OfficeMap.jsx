@@ -30,7 +30,7 @@ function roomsOf(maps, entries) {
 }
 
 const FRAME =
-  "relative h-[70dvh] min-h-80 overflow-hidden rounded-xl border border-border bg-[radial-gradient(ellipse_at_45%_40%,var(--mauve-1),var(--mauve-3)_70%,var(--mauve-5))] lg:h-[calc(100dvh-16rem)] lg:min-h-[26rem]";
+  "relative h-[60dvh] min-h-80 overflow-hidden rounded-xl border border-border bg-[radial-gradient(ellipse_at_45%_40%,var(--mauve-1),var(--mauve-3)_70%,var(--mauve-5))] lg:h-[calc(100dvh-16rem)] lg:min-h-[26rem]";
 
 /** Says the 3D map is on its way and the list works meanwhile. Shown after a moment, so a fast load has no flash. */
 function MapLoading() {

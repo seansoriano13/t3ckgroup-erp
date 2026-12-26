@@ -94,7 +94,7 @@ export default function FacilitiesPage() {
     onUnskip: (a) => mark({ area: a, date, act: "unskip" }),
   });
 
-  const details = found && !loading && !failed && <AreaDetails {...entryOf(found)} {...actions(found)} />;
+  const details = found && !loading && !failed && <AreaDetails key={found.id} {...entryOf(found)} {...actions(found)} />;
   const areaList = loading ? (
     <PageLoading label="areas" />
   ) : failed ? (

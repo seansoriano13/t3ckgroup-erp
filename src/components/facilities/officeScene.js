@@ -9,13 +9,15 @@ const WALL_HEIGHT = 8.5;
 /** How far a floor is lifted above the one under it when they are shown together. */
 const FLOOR_GAP = 74;
 const LIFT_MS = 520;
+/** Space kept around the building in view, in layout units. */
+const MARGIN = 10;
 
 // Material colours of the model; `status` is the floor of a room.
 const COLOURS = {
   light: {
-    slab: 0xe3dfe6, wall: 0xffffff, cap: 0x4a4653, wood: 0xd9b48a, white: 0xfaf9fb, seat: 0x7c7a85, sofa: 0x9a94a8,
+    slab: 0xe3dfe6, wall: 0xffffff, cap: 0x4a4653, wood: 0xd9b48a, white: 0xf1eff4, seat: 0x7c7a85, sofa: 0x9a94a8,
     dark: 0x3c393f, plant: 0x5f9c74, pot: 0xc9bfae, glass: 0x8fa6b8, box: 0xc9a377, car: 0xd0cdd7,
-    status: { clean: 0xbfe3cd, not_yet: 0xeeebf1, needs_cleaning: 0xffd877, skipped: 0xcfc9da, not_due: 0xf6f4f8 },
+    status: { clean: 0xbfe3cd, not_yet: 0xf7f5f9, needs_cleaning: 0xffd877, skipped: 0xcfc9da, not_due: 0xe2dfe6 },
   },
   dark: {
     slab: 0x323035, wall: 0x6f6d78, cap: 0xeeeef0, wood: 0x9c7850, white: 0x8b8894, seat: 0x49474e, sofa: 0x625f69,
@@ -264,6 +266,10 @@ export function createOfficeModel(host, { floors, onPick, onFrame }) {
   let frame = 0;
   let timer = 0;
   let lift = 0;
+  let needW = 1;
+  let needH = 1;
+  // An open gate can stand past the building's edge.
+  const east = Math.max(width, ...floors.flatMap((f) => f.layout.doors.map(([, leaf]) => leaf[0])));
 
   const render = () => {
     frame = 0;
@@ -282,10 +288,10 @@ export function createOfficeModel(host, { floors, onPick, onFrame }) {
     const { dark, rooms, selectedId } = painted;
     const colours = dark ? COLOURS.dark : COLOURS.light;
     for (const name in materials) materials[name].color.setHex(colours[name]);
-    hemisphere.intensity = dark ? 1.5 : 2;
+    hemisphere.intensity = dark ? 1.5 : 1.75;
     hemisphere.groundColor.setHex(dark ? 0x2b292d : 0xd8d2de);
-    sun.intensity = dark ? 1.7 : 1.9;
-    shadow.opacity = (dark ? 0.45 : 0.16) * (view === "all" ? 0.45 : 1);
+    sun.intensity = dark ? 1.7 : 1.75;
+    shadow.opacity = dark ? 0.45 : 0.16;
     for (const [id, material] of roomMaterials) {
       const entry = rooms.get(id);
       material.color.setHex(colours.status[entry?.status ?? "not_due"]);
@@ -303,9 +309,6 @@ export function createOfficeModel(host, { floors, onPick, onFrame }) {
     if (!w || !h) return;
     renderer.setPixelRatio(Math.min(2, window.devicePixelRatio || 1));
     renderer.setSize(w, h);
-    const [needW, needH] = view === "all"
-      ? [width + 61, depth + 107 + (floors.length - 2) * FLOOR_GAP * 0.7]
-      : [width + 49, depth + 35];
     const scale = Math.max(needW / w, needH / h);
     Object.assign(camera, { left: (-w * scale) / 2, right: (w * scale) / 2, top: (h * scale) / 2, bottom: (-h * scale) / 2 });
     camera.updateProjectionMatrix();
@@ -314,7 +317,8 @@ export function createOfficeModel(host, { floors, onPick, onFrame }) {
 
   const home = () => {
     const all = view === "all";
-    controls.target.set(4, all ? (FLOOR_GAP * (floors.length - 1)) / 2 : 0, 0);
+    const top = WALL_HEIGHT + (all ? FLOOR_GAP * (floors.length - 1) : 0);
+    controls.target.set(east / 2 - cx, top / 2, 0);
     const turn = 0.42;
     const tilt = all ? 1.02 : 0.78;
     const distance = 260;
@@ -326,11 +330,17 @@ export function createOfficeModel(host, { floors, onPick, onFrame }) {
     camera.zoom = 1;
     camera.updateProjectionMatrix();
     controls.update();
+    // The building's box as the camera sees it, plus room for a label at the edge.
+    const [across, down] = [Math.sin(turn), Math.cos(turn)];
+    needW = east * down + depth * across + MARGIN;
+    needH = (east * across + depth * down) * Math.cos(tilt) + top * Math.sin(tilt) + MARGIN;
     fit();
   };
 
   const setView = (next, quick) => {
     view = next;
+    // A lifted floor would throw its shadow over the one below.
+    sun.castShadow = view !== "all";
     groups.forEach((group, i) => (group.visible = view === "all" || floors[i].floor === view));
     home();
     tint();

@@ -3,7 +3,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AttachmentList } from "@/components/ui/Attachments";
 import { useAuth } from "@/context/AuthContext";
-import { formatManilaDateTime, manilaToday } from "@/lib/manilaDate";
+import { formatManilaDateTime, formatManilaTime, isSameManilaDay, manilaToday } from "@/lib/manilaDate";
 import { cn } from "@/lib/utils";
 import { facilityReportsService, photoFiles } from "@/services/facilityReportsService";
 import PhotoPicker from "./PhotoPicker";
@@ -15,12 +15,15 @@ export function ReportPhotos({ photos, className }) {
   return <AttachmentList attachments={photoFiles(photos)} className={cn("[&_img]:size-16", className)} />;
 }
 
+/** The time alone for a report from today, like the ticks beside it. */
+const sentAt = (at) => (isSameManilaDay(at, new Date()) ? formatManilaTime(at) : formatManilaDateTime(at));
+
 /** Who reported, when, and what they said. `inRow` sits inside the list row's button, so it has no links. */
 export function ReportLines({ report, inRow }) {
   return report.people.map((p) => (
     <span key={p.employee_id} className="block w-full text-xs font-normal [overflow-wrap:anywhere]">
       <span className="block text-muted-foreground">
-        {p.person?.name ?? "Someone"} · {formatManilaDateTime(p.created_at)}
+        {p.person?.name ?? "Someone"} · {sentAt(p.created_at)}
       </span>
       {p.note && <span className="block whitespace-pre-line text-foreground">{p.note}</span>}
       {!inRow && <ReportPhotos photos={p.photos} className="mt-1" />}
@@ -81,9 +84,8 @@ function CloseReport({ report }) {
 }
 
 /** The report part of an area's details: today only. */
-export default function AreaReport({ area, report, past, canTick }) {
+export default function AreaReport({ area, report, past, canTick, writing, setWriting }) {
   const { user } = useAuth();
-  const [writing, setWriting] = useState(false);
   const takeBack = useReportAction(() => facilityReportsService.takeBack(report.id));
   if (past) return null;
   const mine = report?.people.some((p) => p.employee_id === user?.id);
@@ -95,16 +97,16 @@ export default function AreaReport({ area, report, past, canTick }) {
           <ReportLines report={report} />
         </section>
       )}
-      {report && canTick && <CloseReport key={report.id} report={report} />}
+      {report && canTick && !writing && <CloseReport key={report.id} report={report} />}
       {area.active &&
         (writing ? (
           <ReportForm area={area} onDone={() => setWriting(false)} />
         ) : (
           <Button type="button" variant="outline" className="h-12 w-full text-sm font-semibold" onClick={() => setWriting(true)}>
-            Needs cleaning
+            {report ? "Add to the report" : "Needs cleaning"}
           </Button>
         ))}
-      {mine && (
+      {mine && !writing && (
         <Button type="button" variant="ghost" className="h-12 w-full" onClick={() => takeBack.mutate()} disabled={takeBack.isPending}>
           Take back my report
         </Button>
