@@ -1,5 +1,5 @@
 import { Component, lazy, Suspense, useState } from "react";
-import PageLoading from "@/components/ui/PageLoading";
+import Spinner from "@/components/ui/Spinner";
 import TabGroup from "@/components/ui/TabGroup";
 import { floorLabel } from "@/utils/facilityStatus";
 import { areasByRoom } from "@/utils/officeMap";
@@ -29,6 +29,35 @@ function roomsOf(maps, entries) {
   });
 }
 
+const FRAME =
+  "relative h-[70dvh] min-h-80 overflow-hidden rounded-xl border border-border bg-[radial-gradient(ellipse_at_45%_40%,var(--mauve-1),var(--mauve-3)_70%,var(--mauve-5))] lg:h-[calc(100dvh-16rem)] lg:min-h-[26rem]";
+
+/** Says the 3D map is on its way and the list works meanwhile. Shown after a moment, so a fast load has no flash. */
+function MapLoading() {
+  return (
+    <div
+      role="status"
+      style={{ animationDelay: "200ms" }}
+      className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center animate-in fade-in duration-150 fill-mode-both"
+    >
+      <Spinner size="md" />
+      <div className="space-y-1 text-sm">
+        <p className="font-medium text-foreground">The 3D map is still loading…</p>
+        <p className="text-muted-foreground">You can use the list for now.</p>
+      </div>
+    </div>
+  );
+}
+
+/** The map's place while its floors are being fetched, so the list does not move when the map comes. */
+export function OfficeMapLoading() {
+  return (
+    <section aria-label="Office map" className={FRAME}>
+      <MapLoading />
+    </section>
+  );
+}
+
 /** The office as a scale model (#1816): a tab per drawn floor, and Both floors. */
 export default function OfficeMap({ maps, entries, past, selected, onPick, onUnavailable }) {
   const [view, setView] = useState(maps[0].floor);
@@ -48,9 +77,9 @@ export default function OfficeMap({ maps, entries, past, selected, onPick, onUna
   return (
     <section aria-label="Office map" className="space-y-2">
       <TabGroup label="Floor" tabs={tabs} activeTab={shown} onChange={setView} />
-      <div className="relative h-[70dvh] min-h-80 overflow-hidden rounded-xl border border-border bg-[radial-gradient(ellipse_at_45%_40%,var(--mauve-1),var(--mauve-3)_70%,var(--mauve-5))] lg:h-[calc(100dvh-16rem)] lg:min-h-[26rem]">
+      <div className={FRAME}>
         <Unless3D onUnavailable={onUnavailable}>
-          <Suspense fallback={<PageLoading label="map" />}>
+          <Suspense fallback={<MapLoading />}>
             <OfficeModel
               maps={maps}
               view={shown}

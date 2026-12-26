@@ -12,7 +12,7 @@ import AreaList from "@/components/facilities/AreaList";
 import DayNav from "@/components/facilities/DayNav";
 import ExtraJobs from "@/components/facilities/ExtraJobs";
 import FacilitiesLayout from "@/components/facilities/FacilitiesLayout";
-import OfficeMap from "@/components/facilities/OfficeMap";
+import OfficeMap, { OfficeMapLoading } from "@/components/facilities/OfficeMap";
 import { useAreaDay, useAreas, useMaps, useMark, useToday } from "@/components/facilities/useFacilities";
 import { useOpenReports, useReportTick } from "@/components/facilities/useFacilityReports";
 import { useAuth } from "@/context/AuthContext";
@@ -111,7 +111,8 @@ export default function FacilitiesPage() {
     </div>
   );
   // No 3D, or no floor drawn: there is simply no map and the list takes its place.
-  const map = canDraw && !loading && !failed && maps.data?.length > 0 && (
+  const mapReady = canDraw && !loading && !failed;
+  const map = mapReady && maps.isLoading ? <OfficeMapLoading /> : mapReady && maps.data?.length > 0 && (
     <OfficeMap
       maps={maps.data}
       entries={entries}

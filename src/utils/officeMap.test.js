@@ -108,6 +108,12 @@ describe("planTies", () => {
       area(3, "Stairs", { floor: 1 }),
     ], maps)).toEqual([])
   })
+
+  it("ties an area again when a new layout has not kept its room", () => {
+    expect(planTies([area(1, "Room A", { floor: 1, map_room: "old" })], maps)).toEqual([
+      { area: expect.objectContaining({ id: 1 }), floor: 1, map_room: "a" },
+    ])
+  })
 })
 
 describe("roomsWithoutArea", () => {
