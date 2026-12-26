@@ -11,6 +11,7 @@ import TaskStatusBreakdown from "./TaskStatusBreakdown.jsx";
 import { getPermissionContext } from "../utils/permissions";
 import { isSuperAdminRow } from "../utils/personAccess";
 import { inHeadsTeam } from "../utils/departmentReach";
+import { isTaskOverdue } from "@/utils/taskOverdue";
 
 export default function DashboardStats({ selectedRange }) {
   const { user } = useAuth();
@@ -115,8 +116,7 @@ export default function DashboardStats({ selectedRange }) {
       // Every task once, so the counts add up to All tasks. Overdue: still
       // INCOMPLETE with its end time passed (not submitted). Incomplete: every
       // other INCOMPLETE task, still being logged.
-      const overdue = (t) =>
-        t.status === TASK_STATUS.INCOMPLETE && t.endAt && new Date(t.endAt) < now;
+      const overdue = (t) => isTaskOverdue(t, now);
       hrInProgress = thisMonthTasks.filter(
         (t) => t.status === TASK_STATUS.INCOMPLETE && !overdue(t),
       ).length;
@@ -151,8 +151,7 @@ export default function DashboardStats({ selectedRange }) {
         );
       });
 
-      const teamOverdueTask = (t) =>
-        t.status === TASK_STATUS.INCOMPLETE && t.endAt && new Date(t.endAt) < now;
+      const teamOverdueTask = (t) => isTaskOverdue(t, now);
       teamOverdue = teamTasks.filter(teamOverdueTask).length;
       teamInProgress = teamTasks.filter(
         (t) => t.status === TASK_STATUS.INCOMPLETE && !teamOverdueTask(t),

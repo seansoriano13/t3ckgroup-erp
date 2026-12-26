@@ -314,6 +314,32 @@ _Avoid_: Attendee, Invitee
 HR sending an Activity that needs HR back to its applicant with a note to fix it. Only HR returns one. Sending it again puts it back in front of HR. Not a decline, which ends the Activity.
 _Avoid_: Reject, Send back
 
+### Facilities
+
+**Area**:
+A place that gets cleaned, such as a room, the comfort rooms or the railings. Each has a floor, a schedule (every day or chosen weekdays) and a place in the list. HR and Super Admins set them up in Settings > Facilities; one that is no longer cleaned is retired and keeps its history. It is not a Venue, which is a room that gets booked.
+_Avoid_: Room, Zone, Location, Venue
+
+**Facilities staff**:
+The people with the Facilities right, given by the Facilities Access Group. They tick areas clean; every employee can read the Facilities page. A Super Admin is not one unless in the group.
+_Avoid_: Janitor, Cleaner, Utility
+
+**Status** (of an Area):
+Where an Area stands on one Manila day: Clean, Not yet, Needs cleaning, Skipped or Not due today. A new day starts with nothing done. On a past day "Not yet" reads "Not cleaned".
+_Avoid_: Done, Dirty, Pending
+
+**Report** (of an Area):
+An employee's word that an Area needs cleaning, with an optional note and photos. An Area has one open Report at most; whoever reports while it is open joins it. It stays until Facilities staff mark it clean or everyone on it takes it back.
+_Avoid_: Ticket, Complaint, Request
+
+**Skip** (of an Area):
+Facilities staff setting an Area aside for one day, such as a room in use, with a reason if they give one. It counts as handled, so the day's list can finish, and the Area can still be marked clean that day.
+_Avoid_: Cancel, Ignore
+
+**Extra job**:
+Work of Facilities staff that is not an Area, such as an errand, logged by name on the day it is done. Only its own person changes it, until that day's cleaning task is graded.
+_Avoid_: Errand, Side task
+
 ### Commission
 
 Terms introduced by the Commission Pool feature (issue #10 and its tickets #11–#17). Commission Department/Position/Split are a standalone vocabulary scoped to this feature — deliberately not linked to an employee's Department or Role fields, which stay freeform text used throughout the rest of the app.

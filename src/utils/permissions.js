@@ -88,6 +88,8 @@ export function getPermissionContext(user) {
   // Named on, or started, a standalone S0 Evaluation (#966); derived by employeeService. Reaches the S0 Evaluation page for those.
   const isStandaloneReader = !!(user?.is_standalone_reader ?? user?.isStandaloneReader);
   const canOpenCostingPage = isBidDecider || isStandaloneReader;
+  // Ticks areas clean on the Facilities page (#1854): members of the Facilities Access Group only. A Super Admin is not one unless added.
+  const isFacilities = holds(user, "facilities");
   const hasRetailAccess = holds(user, "retail");
   const hasBugReportAccess = holds(user, "bug_reports");
   const canEditSalesFlows = holds(user, "flow_editor");
@@ -133,6 +135,7 @@ export function getPermissionContext(user) {
     isComplianceOfficer,
     isOnEvaluationList,
     canOpenTechnical,
+    isFacilities,
     hasRetailAccess,
     hasBugReportAccess,
     isRoleSimulator,
