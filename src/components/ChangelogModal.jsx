@@ -218,7 +218,7 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
                 onClick={handleOpenLink}
                 disabled={isUpdating}
               >
-                See everything in Release Notes
+                {/[?&]reel=/.test(link) ? "Watch what's new" : "See everything in Release Notes"}
               </Button>
               <Button variant="ghost" className="w-full h-10 font-medium text-muted-foreground" onClick={handleDismiss} disabled={isUpdating}>
                 {isUpdating ? "Saving..." : "Continue to App"}

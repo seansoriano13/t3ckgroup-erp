@@ -1,0 +1,43 @@
+/* A release reel's picture, in 1080 by 1920 units (stage.js). It is put inside the reel's shadow
+   root, so nothing here reaches the app. Colours are fixed: a reel looks the same in dark mode. */
+:host{display:block;position:absolute;inset:0;overflow:hidden}
+*{box-sizing:border-box}
+.stage{position:absolute;left:0;top:0;width:1080px;height:1920px;transform-origin:0 0;overflow:hidden;user-select:none;-webkit-user-select:none;font-family:"Plus Jakarta Sans",sans-serif}
+.stage>*{position:absolute}
+.bg{inset:0}
+.phone{left:0;top:0;width:390px;height:844px;transform-origin:0 0;border-radius:26px;overflow:hidden;background:#fdfcfd;box-shadow:0 24px 60px -10px #0007;opacity:0}
+.erp{position:absolute;inset:0;z-index:0;isolation:isolate}
+.marks{position:absolute;inset:0;pointer-events:none;z-index:1}
+.tap{position:absolute;width:44px;height:44px;margin:-22px;border-radius:50%;background:#17151a2e;border:3px solid #17151a;box-shadow:0 0 0 2px #fff;opacity:0}
+.ring{position:absolute;border:3px solid #c92a2f;border-radius:12px;opacity:0}
+.dim{position:absolute;inset:0;background:#17151a59;opacity:0}
+.top{left:0;right:0;top:0;height:452px}
+.chips{left:0;right:0;top:0}
+.caption{left:70px;right:70px;top:136px;height:210px;display:flex;align-items:center;justify-content:center;text-align:center;font-size:67px;line-height:1.14;font-weight:800;letter-spacing:-.035em;text-wrap:balance}
+.caption span{opacity:.42;transition:opacity .12s}
+.caption span.said{opacity:1}
+.art{position:absolute;left:0;top:452px;width:1080px;height:1130px;opacity:0;display:grid;place-items:center}
+.art>*{grid-area:1/1}
+.chip{position:absolute;left:0;right:0;top:350px;width:max-content;margin:auto;white-space:nowrap;display:flex;align-items:center;gap:20px;background:#17151a;color:#fff;border-radius:99px;padding:9px 34px 9px 10px;font-size:36px;font-weight:700;opacity:0;box-shadow:0 14px 30px #0005}
+.chip i{width:66px;height:66px;border-radius:50%;display:grid;place-items:center;font-style:normal;font-weight:800;background:#c92a2f}
+.card{background:#fff;border-radius:44px;width:900px;padding:48px;box-shadow:0 40px 80px -20px #0006;font-size:38px;font-weight:600;color:#65636d}
+.days{display:grid;grid-template-columns:repeat(4,1fr);gap:22px;margin-top:30px}
+.day{height:196px;border-radius:28px;background:#f1eff3;color:#17151a;display:grid;place-content:center;text-align:center;font-size:32px;position:relative;line-height:1.1}
+.day b{font-size:78px;letter-spacing:-.04em}
+.day u{position:absolute;inset:0;border-radius:28px;background:#ffd166;display:grid;place-content:center;text-decoration:none;opacity:0;color:#5b3d00}
+.day u b{font-size:70px}
+.day.r u{background:#cfcbd6;color:#4a4652}
+.nums{display:grid;grid-template-columns:auto auto auto;align-items:center;justify-content:center;gap:44px;font-weight:800;text-align:center}
+.nums b{display:block;font-size:430px;line-height:.86;letter-spacing:-.06em}
+.nums small{font-size:46px;display:block;margin-top:26px}
+.nums svg{width:120px}
+.photo{width:820px;background:#fff;padding:32px 32px 40px;border-radius:20px;box-shadow:0 40px 80px -20px #0006}
+.photo img{width:100%;height:850px;object-fit:cover;border-radius:10px;display:block}
+.stamp{width:330px;height:330px;border-radius:50%;background:#2f9e64;display:grid;place-items:center;box-shadow:0 20px 50px #0004;margin:520px 0 0 520px}
+.stamp svg{width:190px}
+.pile{display:grid;gap:34px;width:880px}
+.pile div{background:#fff;color:#17151a;border-radius:36px;padding:44px 50px;font-size:58px;font-weight:800;letter-spacing:-.03em;display:flex;justify-content:space-between;align-items:center}
+.pile b{background:#c92a2f;color:#fff;border-radius:99px;min-width:96px;height:96px;display:grid;place-items:center;font-size:52px}
+.steps{display:grid;gap:34px;width:880px}
+.steps div{display:flex;align-items:center;gap:36px;background:#fff;border-radius:36px;padding:44px 48px;font-size:54px;font-weight:800;letter-spacing:-.03em;color:#17151a}
+.steps i{width:92px;height:92px;border-radius:50%;background:#c92a2f;color:#fff;display:grid;place-items:center;font-style:normal;flex:none}

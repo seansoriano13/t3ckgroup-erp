@@ -1,5 +1,18 @@
 [
     {
+        "date": "2026-12-27",
+        "time": "00:06",
+        "title": "Release Notes: watch what's new",
+        "version": "1.111.4",
+        "changes": [
+            "Release Notes now opens with short reels. Each one shows one change from start to finish, with real screens and captions, in under a minute.",
+            "Tap for sound to hear it. Swipe or use the arrows for the next reel. Steps lists what to tap, Ask sends your question to IT, and Copy link shares the reel with a coworker.",
+            "The first three are holidays in your leave, reporting an area that needs cleaning, and what needs you today."
+        ],
+        "env": "staging",
+        "link": "/release-notes?reel=holidays-in-leave"
+    },
+    {
         "date": "2026-12-26",
         "time": "17:55",
         "title": "Facilities: the area window closes cleanly",

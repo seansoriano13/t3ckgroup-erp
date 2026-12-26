@@ -1,0 +1,65 @@
+{
+  "end": 47.22,
+  "lines": [
+    {
+      "text": "Spotted a mess in the office? You don't need to look for someone to tell.",
+      "pause": 0.6,
+      "at": 0.35,
+      "dur": 3.697
+    },
+    {
+      "text": "Facilities is a new page. It shows every area, and which ones are clean today.",
+      "pause": 0.7,
+      "at": 4.647,
+      "dur": 4.537
+    },
+    {
+      "text": "You can also see it as a map.",
+      "pause": 1.2,
+      "at": 9.884,
+      "dur": 1.571
+    },
+    {
+      "text": "Ana sees a coffee spill at Reception. She taps Reception, then Needs cleaning.",
+      "pause": 1,
+      "at": 12.655,
+      "dur": 4.619
+    },
+    {
+      "text": "She adds a photo and a short note. Both are optional. Then she taps Send report.",
+      "pause": 1,
+      "at": 18.274,
+      "dur": 4.778
+    },
+    {
+      "text": "That's it. Everyone can now see that it's already reported.",
+      "pause": 1,
+      "at": 24.052,
+      "dur": 3.053
+    },
+    {
+      "text": "The Facilities staff get a notice right away. Gina opens it, and sees the photo and the note.",
+      "pause": 1,
+      "at": 28.105,
+      "dur": 5.571
+    },
+    {
+      "text": "When she's done, she taps Mark clean.",
+      "pause": 1,
+      "at": 34.676,
+      "dur": 2.096
+    },
+    {
+      "text": "And Ana gets a notice back: your report is done.",
+      "pause": 1.2,
+      "at": 37.772,
+      "dur": 2.829
+    },
+    {
+      "text": "So if you see something, open Facilities, and tap the area.",
+      "pause": 2,
+      "at": 41.801,
+      "dur": 3.414
+    }
+  ]
+}
