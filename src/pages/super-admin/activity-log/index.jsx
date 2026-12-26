@@ -23,6 +23,7 @@ import {
 import { LOG_LOAD_ERROR_MESSAGE } from "../../../lib/activityLogSearch";
 import { DEFAULT_LOG_FILTERS, formatWhen, formatWhenShort, systemLogSubject } from "../../../lib/activityLog";
 import HrLogsPanel from "../../../components/hr/HrLogsPanel";
+import ReelsTab from "../../../components/usage/ReelsTab";
 import UsageTab from "../../../components/usage/UsageTab";
 import PageShell from "../../../components/ui/PageShell";
 import EmptyState from "../../../components/ui/EmptyState";
@@ -46,7 +47,10 @@ const TABS = [
   { value: "SYSTEM", label: "System Logs", saOnly: true },
   { value: "HR", label: "HR Logs" },
   { value: "USAGE", label: "Usage", saOnly: true },
+  { value: "REELS", label: "Reels", saOnly: true },
 ];
+// The tabs that are a log: rows, filters and pages. The others bring their own screen.
+const isLog = (tab) => !["HR", "USAGE", "REELS"].includes(tab);
 
 // A date-only filter value covers the whole day at either end.
 const startOfDayIso = (d) => (d ? new Date(`${d}T00:00:00`).toISOString() : null);
@@ -303,7 +307,7 @@ export default function SuperAdminActivityLogPage() {
         return systemAuditLogService.getRecentSystemActivity({ ...params, entityType: "OPPORTUNITY" });
       return taskActivityService.getRecentTaskActivity(params);
     },
-    enabled: activeTab !== "HR" && activeTab !== "USAGE",
+    enabled: isLog(activeTab),
     staleTime: 15_000,
     // A 400 is a request the database refused; asking again cannot fix it.
     retry: (failureCount, err) => err?.status !== 400 && failureCount < 2,
@@ -408,6 +412,8 @@ export default function SuperAdminActivityLogPage() {
     body = <HrLogsPanel />;
   } else if (activeTab === "USAGE") {
     body = isSA ? <UsageTab /> : null;
+  } else if (activeTab === "REELS") {
+    body = isSA ? <ReelsTab /> : null;
   } else if (isLoading) {
     body = (
       <PageLoading label="activity log" />
@@ -575,7 +581,7 @@ export default function SuperAdminActivityLogPage() {
           />
         }
         toolbar={
-          activeTab !== "HR" && activeTab !== "USAGE" && (
+          isLog(activeTab) && (
             <ActivityLogFilterBar
               filters={filters}
               setFilters={setFilters}

@@ -292,6 +292,16 @@ export const SEED_EXCLUDED_TABLES = {
     "Approval engine (#1508): an operator log of engine faults. Nothing to copy.",
   page_visits:
     "Usage tracker (#1609): page visits belong to real people and real days, are kept 90 days and deleted daily. A local stack records its own.",
+  release_reel_comments:
+    "Release reels: what real people wrote on a reel. A local stack makes its own.",
+  release_reel_saves:
+    "Release reels: reels real people saved. A local stack makes its own.",
+  release_reel_shares:
+    "Release reels: who sent a reel to whom. A local stack makes its own.",
+  release_reel_views:
+    "Release reels: how real people watched, for the Reels tab. A local stack records its own.",
+  release_reel_offers:
+    "Release reels: what real people did when the ERP offered a reel. A local stack records its own.",
   meal_break_settings:
     "The default meal-break windows (#759) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   calendar_venues:

@@ -113,3 +113,28 @@ reel does write: **Ask** sends the reader's own question to IT as a bug report.
 
 **Reviewed before published.** A reel is a draft, seen only on a developer's own computer, until the
 maintainer has watched it and said yes (the `release-reel` skill). How it is built: `docs/release-reels.md`.
+
+## Amendment (2026-12-27): People act on reels, and the ERP offers them
+
+The maintainer asked for saving, comments with replies, mentions and sharing on a reel, a way to see how
+staff use reels, and the best way to have staff watch one when they open the ERP.
+
+**The page now has records of its own**, but only these: what people do with a reel
+(`20270202090000_release_reel_people.sql`). A reel is still a file; a row names it by its id, so retiring
+a reel breaks nothing. The samples still read and write nothing.
+
+**Built from what was there.** The mention box, people picker, notices and permission rules are the
+app's own. The comments have their own table instead of a Chat, because Chats belong to a record and its
+members, and these are open to the whole company. A new comment tells the people who answer Bug Reports,
+so a question gets an answer. Taking a comment down keeps the row, with who and when (ADR 0061).
+
+**The reel is already playing in What's New.** A silent picture that moves, with captions, says what
+changed before anyone decides to press. It stops partway, so there is something left to see, and one
+press goes on from that moment. It is offered once per release. After that a one-row card on the
+Dashboard keeps the next unwatched reel, until it is watched or hidden. Turned down: opening the reel
+full screen by itself or making people watch before they work (they learn to close it), a notice to
+everyone (it buries the notices that need an answer), and asking again each day.
+
+**Use is counted to improve reels, and only Super Admin reads it**, like the Usage tab. A view keeps which
+tenths of the reel played, so the Reels tab shows where people stop. An offer keeps whether the person
+pressed Watch, so the choice above can be judged by its numbers.

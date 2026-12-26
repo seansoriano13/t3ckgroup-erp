@@ -20,7 +20,6 @@ import { format } from "date-fns";
 import { Tooltip } from "@/components/ui/Tooltip";
 import { parseManilaDate } from "@/lib/manilaDate";
 import { formatCount, formatOneDecimal, formatPercent } from "@/lib/usageStats";
-import { cn } from "@/lib/utils";
 
 const ACCENT = "var(--blue-9)";
 const ACCENT_TRACK = "var(--blue-3)";
@@ -64,14 +63,14 @@ function ChartFrame({ height = 240, label, children }) {
  * Daily active people (DAU) over the range, with the range's average as a dashed line. The tip names
  * who came that day (the first six, then how many more).
  */
-export function DailyActiveChart({ daily, average, nameOf, height = 240 }) {
+export function DailyActiveChart({ daily, average, nameOf, what = "active", height = 240 }) {
   const gradientId = useId().replace(/:/g, "");
   const renderTip = (d) => {
     const names = d.personIds.map(nameOf).sort((a, b) => a.localeCompare(b));
     return (
       <>
         <p className="font-semibold">{longDay(d.day)}</p>
-        <p className="mt-0.5 tabular-nums">{plural(d.people, "person", "people")} active</p>
+        <p className="mt-0.5 tabular-nums">{plural(d.people, "person", "people")} {what}</p>
         {names.length > 0 && (
           <p className="mt-1 text-muted-foreground">
             {names.slice(0, 6).join(", ")}
@@ -82,7 +81,7 @@ export function DailyActiveChart({ daily, average, nameOf, height = 240 }) {
     );
   };
   return (
-    <ChartFrame height={height} label={`Active people per day. Average ${formatOneDecimal(average)} a day.`}>
+    <ChartFrame height={height} label={`People ${what} per day.${average > 0 ? ` Average ${formatOneDecimal(average)} a day.` : ""}`}>
       <AreaChart data={daily} margin={{ ...CHART_MARGIN, right: average > 0 ? 84 : CHART_MARGIN.right }}>
         <defs>
           <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="1">
@@ -276,33 +275,72 @@ export function RankedBars({ rows, label, value, figure, tip, emptyText = "Nothi
   );
 }
 
-/** One row per department: its active share as a bar on a lighter track of the same blue, and "5 of 8". */
-export function AdoptionMeters({ rows }) {
-  if (rows.length === 0) return <p className="py-6 text-sm text-muted-foreground">No people to show.</p>;
+/** A share per row, as a bar on a lighter track of the same blue. Rows: `{ key, label, share, note, tip }`. */
+export function Meters({ rows }) {
   return (
     <ul className="space-y-3">
       {rows.map((r) => (
-        <li key={r.department}>
-          <Tooltip
-            content={`${r.department}: ${r.active} of ${plural(r.total, "person", "people")} opened the app (${formatPercent(r.share)}), ${plural(r.visits, "visit")}`}
-            side="top"
-            align="start"
-            delay={150}
-          >
+        <li key={r.key}>
+          <Tooltip content={r.tip} side="top" align="start" delay={150}>
             <div className="space-y-1.5">
               <div className="flex items-baseline justify-between gap-3 text-sm">
-                <span className="truncate font-medium text-foreground">{r.department}</span>
+                <span className="truncate font-medium text-foreground">{r.label}</span>
                 <span className="shrink-0 tabular-nums text-muted-foreground">
-                  <span className="font-semibold text-foreground">{formatPercent(r.share)}</span> · {r.active} of {r.total}
+                  <span className="font-semibold text-foreground">{formatPercent(r.share)}</span> · {r.note}
                 </span>
               </div>
               <div className="h-2 w-full overflow-hidden rounded-full" style={{ background: ACCENT_TRACK }} aria-hidden>
-                <div className={cn("h-full rounded-full")} style={{ width: `${r.share * 100}%`, background: ACCENT }} />
+                <div className="h-full rounded-full" style={{ width: `${r.share * 100}%`, background: ACCENT }} />
               </div>
             </div>
           </Tooltip>
         </li>
       ))}
     </ul>
+  );
+}
+
+/** One row per department: its active share, and "5 of 8". */
+export function AdoptionMeters({ rows }) {
+  if (rows.length === 0) return <p className="py-6 text-sm text-muted-foreground">No people to show.</p>;
+  return (
+    <Meters
+      rows={rows.map((r) => ({
+        key: r.department,
+        label: r.department,
+        share: r.share,
+        note: `${r.active} of ${r.total}`,
+        tip: `${r.department}: ${r.active} of ${plural(r.total, "person", "people")} opened the app (${formatPercent(r.share)}), ${plural(r.visits, "visit")}`,
+      }))}
+    />
+  );
+}
+
+/** Who was still watching at each tenth of a reel. Every column carries its share, so there is no y axis. */
+export function RetentionChart({ tenths, seconds, height = 220 }) {
+  const at = (tenth) => `${Math.round((tenth / tenths.length) * seconds)}s`;
+  const data = tenths.map((t) => ({ ...t, at: at(t.tenth), percent: Math.round(t.share * 100) }));
+  const renderTip = (t) => (
+    <>
+      <p className="font-semibold">
+        From {at(t.tenth)} to {at(t.tenth + 1)}
+      </p>
+      <p className="mt-0.5 tabular-nums">
+        {plural(t.people, "person", "people")} watching ({t.percent}%)
+      </p>
+    </>
+  );
+  return (
+    <ChartFrame height={height} label={`Still watching: ${data.map((t) => `${t.at} ${t.percent}%`).join(", ")}.`}>
+      <BarChart data={data} margin={{ ...CHART_MARGIN, top: 20 }} barCategoryGap="12%">
+        <CartesianGrid vertical={false} stroke={GRID} />
+        <XAxis dataKey="at" tickLine={false} axisLine={false} tick={AXIS_TEXT} interval={0} />
+        <YAxis hide domain={[0, 100]} />
+        <ChartTooltip content={<ChartTip render={renderTip} />} cursor={{ fill: "var(--color-muted)", opacity: 0.5 }} />
+        <Bar dataKey="percent" name="Still watching" fill={ACCENT} radius={[4, 4, 0, 0]} maxBarSize={56} isAnimationActive={false}>
+          <LabelList dataKey="percent" position="top" formatter={(n) => `${n}%`} fontSize={11} fontWeight={600} fill="var(--color-foreground)" />
+        </Bar>
+      </BarChart>
+    </ChartFrame>
   );
 }

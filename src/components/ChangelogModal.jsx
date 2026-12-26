@@ -1,6 +1,6 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { lazy, Suspense, useState, useEffect, useMemo, useRef } from "react";
 import { useNavigate } from "react-router";
-import { Dialog, DialogContent } from "@/components/ui/dialog";
+import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { Sparkles } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
@@ -16,6 +16,10 @@ import {
   unseenEntries,
 } from "@/utils/changelogAccess";
 import { formatManilaDate, formatManilaDateTime, parseManilaDate } from "@/lib/manilaDate";
+import { REELS } from "@/components/release-notes/reels";
+import { releaseReelService } from "@/services/releaseReelService";
+
+const ReelInvite = lazy(() => import("@/components/release-notes/reels/ReelInvite"));
 
 const changelog = visibleEntries(allChangelog, isStaging);
 
@@ -71,6 +75,8 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
   const [autoOpen, setAutoOpen] = useState(false);
   const [unseen, setUnseen] = useState({ entries: [], older: 0 });
   const [isUpdating, setIsUpdating] = useState(false);
+  const [reading, setReading] = useState(false);
+  const invite = useRef(null);
 
   const latestRelease = changelog[0];
 
@@ -147,13 +153,43 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
   // An entry with a `link` (the release's Release Notes page, ADR 0030)
   // offers it as the main button; dismissing still records the version seen.
   const link = entries.find((entry) => entry.link)?.link;
-  const handleOpenLink = async () => {
+  const reelId = link && new URLSearchParams(link.split("?")[1]).get("reel");
+  const linkedReel = REELS.find((r) => r.id === reelId);
+  const answerOffer = (answer) =>
+    linkedReel && !manualOpen && releaseReelService.recordOffer(linkedReel.id, "whats_new", answer).catch(() => {});
+  // `at`: how far into the reel the popup had already played.
+  const handleOpenLink = async (at) => {
+    answerOffer("watch");
     await handleDismiss();
-    navigate(link);
+    navigate(link, linkedReel && { state: { reelFrom: { source: "whats_new", at } } });
+  };
+  const handleLater = () => {
+    answerOffer("later");
+    handleDismiss();
   };
 
+  // A release with a reel shows it already playing (ADR 0030, amendment 2026-12-27); the list of
+  // changes is one press away.
+  const reel = !manualOpen && !reading && linkedReel;
+  if (reel) {
+    return (
+      <Dialog open={isOpen} onOpenChange={(open) => !open && handleLater()}>
+        <DialogContent
+          showCloseButton={false}
+          initialFocus={invite}
+          className="gap-0 overflow-hidden border-border/60 bg-background p-0 shadow-xl max-md:![&>*]:shrink sm:max-w-3xl"
+        >
+          <DialogTitle className="sr-only">What&apos;s New</DialogTitle>
+          <Suspense fallback={<div className="h-[38rem]" />}>
+            <ReelInvite ref={invite} reel={reel} reels={REELS} onWatch={handleOpenLink} onLater={handleLater} onRead={() => setReading(true)} busy={isUpdating} />
+          </Suspense>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && handleDismiss()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && handleLater()}>
       <DialogContent showCloseButton={false} className="sm:max-w-md gap-0 p-0 border-border/60 shadow-xl overflow-hidden bg-background max-h-[calc(100dvh-2rem)] flex flex-col">
         <div className="flex flex-col flex-1 min-h-0 p-6 sm:p-8">
 
@@ -215,12 +251,12 @@ export default function ChangelogModal({ manualOpen = false, onManualClose = nul
             <div className="flex shrink-0 flex-col gap-2">
               <Button
                 className="w-full font-medium h-11 shadow-sm rounded-lg"
-                onClick={handleOpenLink}
+                onClick={() => handleOpenLink(0)}
                 disabled={isUpdating}
               >
-                {/[?&]reel=/.test(link) ? "Watch what's new" : "See everything in Release Notes"}
+                {linkedReel ? "Watch what's new" : "See everything in Release Notes"}
               </Button>
-              <Button variant="ghost" className="w-full h-10 font-medium text-muted-foreground" onClick={handleDismiss} disabled={isUpdating}>
+              <Button variant="ghost" className="w-full h-10 font-medium text-muted-foreground" onClick={handleLater} disabled={isUpdating}>
                 {isUpdating ? "Saving..." : "Continue to App"}
               </Button>
             </div>

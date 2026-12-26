@@ -7,6 +7,8 @@ description: Make one release reel (a short portrait walkthrough of one ERP chan
 
 One run makes **one reel about one change**. The user reviews a video of it, you revise, and only their clear yes puts it on staging.
 
+It works inside the `t3ckgroup-erp` repository: the scripts, the reels and `docs/release-reels.md` are there. If this session does not have that repository, say so in one line, ask the user to add it (or open Claude Code in it), and stop.
+
 Talk to the user the way `CLAUDE.md` says: short, full sentences, everyday words. How the pieces work, and everything a reel can do, is in `docs/release-reels.md`. Read it first.
 
 ## 1. Pick the change
@@ -31,6 +33,8 @@ Make the folder `src/components/release-notes/reels/<reel id>/` and its `script.
 - **Then one person does it, start to finish.** Name them, tap by tap. If someone else has to act, show that person's phone too.
 - **Then what they get back**: the notice, the status, the number that changed.
 - **Last line: the one thing to do next time.**
+
+What's New plays the first two fifths by itself and then stops, so the best moment comes after that: show the problem and the first taps early, the payoff later.
 
 8 to 10 lines, 40 to 60 seconds, one idea to a line. Everyday words, no ticket numbers, no jargon. Leave a `pause` of about a second after a line that shows something to read.
 
@@ -74,7 +78,9 @@ Make every change they ask for, check it again (step 5), and give the new video 
 
 1. Remove `draft: true`. The test then insists on a voice.
 2. If old reels should go, ask which, and delete their folders and their lines in `reels/index.js`. Keep the page to about six.
-3. Add the changelog entry (`docs/release-notes-template.md`) with `"link": "/release-notes?reel=<reel id>"`. What's New then opens straight on the reel, with the button "Watch what's new".
+3. Add the changelog entry (`docs/release-notes-template.md`) with `"link": "/release-notes?reel=<reel id>"`. What's New then shows that reel already playing, and the Dashboard keeps a small card for whoever put it off.
 4. Put it on staging through the `pr-to-staging` skill, and give the user the link to try on their phone.
+
+Tell the user that once staff have it, **Activity Log > Reels** shows who watched and where they stopped. When you make the next reel, ask what that tab says about the last ones, and use it: a drop at one moment means that part was slow or unclear.
 
 It reaches production with the next release, on the user's word. This skill never touches `main`.

@@ -1,7 +1,7 @@
 import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({ user: null }));
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: auth.user }) }));
@@ -116,24 +116,51 @@ describe("What's New opens a release reel", () => {
     return <span data-testid="address">{pathname + search}</span>;
   }
 
-  it("offers to watch it, and goes straight to it", async () => {
-    const reel = { date: "2026-12-27", title: "Reels", version: "1.111.4", changes: ["Short reels."], link: "/release-notes?reel=holidays-in-leave" };
+  const reel = { date: "2026-12-27", title: "Reels", version: "1.111.4", changes: ["Short reels."], link: "/release-notes?reel=holidays-in-leave" };
+  const recordOffer = vi.fn(async () => {});
+  const open = async () => {
     changelog.unshift(reel);
-    try {
-      auth.user = { ...purchaser, lastSeenChangelogVersion: "1.10.6" };
-      // The modal reads the list once, when it is loaded.
-      vi.resetModules();
-      const { default: FreshModal } = await import("@/components/ChangelogModal");
-      render(
-        <MemoryRouter initialEntries={["/"]}>
-          <FreshModal />
-          <Address />
-        </MemoryRouter>,
-      );
-      await userEvent.click(await screen.findByRole("button", { name: "Watch what's new" }));
-      await waitFor(() => expect(screen.getByTestId("address")).toHaveTextContent(reel.link));
-    } finally {
-      changelog.shift();
-    }
+    auth.user = { ...purchaser, lastSeenChangelogVersion: "1.10.6" };
+    // The modal reads the list once, when it is loaded.
+    vi.resetModules();
+    vi.doMock("@/services/releaseReelService", () => ({ releaseReelService: { recordOffer } }));
+    vi.doMock("@/components/release-notes/reels/ReelPreview", () => ({ default: () => null }));
+    const { default: FreshModal } = await import("@/components/ChangelogModal");
+    render(
+      <MemoryRouter initialEntries={["/"]}>
+        <FreshModal />
+        <Address />
+      </MemoryRouter>,
+    );
+    return screen.findByRole("button", { name: "Watch the rest" });
+  };
+  beforeEach(() => recordOffer.mockClear());
+  afterEach(() => {
+    changelog.shift();
+    vi.doUnmock("@/services/releaseReelService");
+    vi.doUnmock("@/components/release-notes/reels/ReelPreview");
+  });
+
+  it("shows the reel, and goes straight to it", async () => {
+    const watch = await open();
+    expect(recordOffer).toHaveBeenCalledWith("holidays-in-leave", "whats_new", "shown");
+    await userEvent.click(watch);
+    await waitFor(() => expect(screen.getByTestId("address")).toHaveTextContent(reel.link));
+    expect(recordOffer).toHaveBeenCalledWith("holidays-in-leave", "whats_new", "watch");
+  });
+
+  it("closes on Later, and remembers it was put off", async () => {
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Later" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Watch the rest" })).toBeNull());
+    expect(recordOffer).toHaveBeenCalledWith("holidays-in-leave", "whats_new", "later");
+    expect(localStorage.getItem(`changelog_dismissed_${purchaser.id}`)).toBe("1.111.4");
+  });
+
+  it("still lists the changes for someone who would rather read", async () => {
+    await open();
+    await userEvent.click(screen.getByRole("button", { name: "Read instead" }));
+    expect(screen.getByText("Short reels.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Watch what's new" })).toBeInTheDocument();
   });
 });

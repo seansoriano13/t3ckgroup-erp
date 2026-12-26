@@ -1830,6 +1830,10 @@ _Avoid_: Helper text, Caption (when meaning this)
 A small "Beta" badge on a screen or nav item that is live but not finished, such as Purchasing in the 2026-11 release. The screen stays usable, never locked. The hover says why (a Hover detail), for example "Still being built. Keep using group tasks for purchasing."
 _Avoid_: Hidden module, Feature flag, Coming soon
 
+**Release Reel**:
+A portrait walkthrough of one change, under a minute, on Release Notes. Drawn by the app from recorded screens of made-up people, not a video file. People can save it, share it, and comment on it for the whole company to read.
+_Avoid_: Video, Story, Clip
+
 **Release Notes**:
 The page every employee can open to see what changed in the ERP over a window of time, grouped by screen. Each change is shown with the real screen fed Sample Data, never live records.
 _Avoid_: Presentation, Deck, Changelog, What's new

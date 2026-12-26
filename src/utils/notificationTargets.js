@@ -144,6 +144,13 @@ const facilityAreaTarget = ({ notif, navigate }) =>
 const bugReportTarget = ({ notif, navigate }) =>
   navigate(`/bug-reports?record=${encodeURIComponent(notif.reference_id)}`);
 
+/** A release reel, and the comment when the reference carries one (`<reel>~<comment id>`). */
+const reelTarget = ({ notif, navigate }) => {
+  const [reel, comment] = String(notif.reference_id).split("~");
+  const search = new URLSearchParams({ reel, ...(comment && { comment }) });
+  navigate(`/release-notes?${search}`, { state: { reelFrom: { source: "notification", key: notif.id } } });
+};
+
 const memoTarget = ({ notif, navigate }) => navigate(`/memos?record=${encodeURIComponent(notif.reference_id)}`);
 
 /** A new Activity goes to the approver, whose page reads `?record=`. */
@@ -358,6 +365,11 @@ export const NOTIFICATION_TARGETS = {
   // #1581: a new Memo (and its reminder, #1588) opens on the Memos page.
   MEMO_POSTED: { module: "other", icon: "Megaphone", target: memoTarget },
   MEMO_REMINDER: { module: "other", icon: "Megaphone", target: memoTarget },
+  // Release reels: comments, replies, mentions, and one a coworker shared.
+  REEL_MENTION: { module: "other", icon: "MessageCircle", target: reelTarget },
+  REEL_REPLY: { module: "other", icon: "MessageCircle", target: reelTarget },
+  REEL_COMMENT: { module: "other", icon: "MessageCircle", target: reelTarget },
+  REEL_SHARED: { module: "other", icon: "Clapperboard", target: reelTarget },
   BUG_REPORT_SUBMITTED: { module: "other", icon: "ShieldAlert", target: bugReportTarget },
   BUG_REPORT_NOTE: { module: "other", icon: "ShieldAlert", target: bugReportTarget },
   // Old rows still in people's bells from features that were replaced (spec #1013, A8).

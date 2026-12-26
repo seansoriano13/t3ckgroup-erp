@@ -1,12 +1,17 @@
 import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useLayoutEffect, useRef, useState } from "react"
 import { ChevronDown, ChevronUp, X } from "lucide-react"
+import { useMediaQuery } from "@/hooks/useMediaQuery"
+import { cn } from "@/lib/utils"
 import { Button } from "@/components/ui/button"
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog"
 import ReelPlayer from "./ReelPlayer"
 import { getSoundOn, setSoundOn } from "./reelPrefs"
+import { useReleaseReels } from "./useReleaseReels"
 import { createVoice } from "./voice"
 
 const reducedMotion = () => window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches
+// Room for the comments beside the reel, as on Facebook. Narrower, they slide up over it.
+const WIDE = "(min-width: 1024px)"
 const ROUND = "size-11 rounded-full bg-white/15 text-white hover:bg-white/25 hover:text-white md:size-12"
 
 /** Scrolls one reel at a time, and says which one is on show. */
@@ -58,28 +63,43 @@ function Feed({ ref, reels, index, onShown, renderReel }) {
 
 /**
  * The full-screen viewer of release reels: portrait on every screen, scrolled one reel at a time.
- * The reel on show is the page address's (`?reel=`), so Copy link and the phone's Back both work.
+ * The reel on show is the page address's (`?reel=`), so a copied link and the phone's Back both work.
+ *
+ * `from` says how it was opened (`source`, for the Reels tab) and, from What's New, how far that had
+ * already played (`at`, seconds). `commentId` opens the comments on one of them.
  */
-export default function ReelViewer({ reels, reelId, onReel, onClose, onWatched }) {
+export default function ReelViewer({ reels, reelId, from, commentId, onReel, onClose }) {
   const index = Math.max(0, reels.findIndex((reel) => reel.id === reelId))
   const feed = useRef(null)
   const player = useRef(null)
+  const mine = useReleaseReels()
+  const wide = useMediaQuery(WIDE)
   const [soundOn, setSound] = useState(getSoundOn)
   const [voice] = useState(createVoice)
+  const [first] = useState(() => ({ id: reels[index].id, at: from?.at ?? 0 }))
+  const openedFrom = useRef({ source: from?.source ?? "link", startAt: first.at })
+  const [talking, setTalking] = useState(Boolean(commentId))
 
   const onSound = useCallback((on, { remember = true } = {}) => {
     setSound(on)
     if (remember) setSoundOn(on)
   }, [])
+  const comments = { open: talking, markId: commentId, close: () => setTalking(false) }
 
+  const show = (id) => {
+    openedFrom.current = { source: "next", startAt: 0 }
+    if (!wide) setTalking(false)
+    onReel(id)
+  }
   const go = (to) => {
     if (!reels[to]) return
     feed.current?.scrollTo(to)
-    onReel(reels[to].id)
+    show(reels[to].id)
   }
 
   const onKeyDown = (event) => {
-    if (event.target.closest("textarea,input")) return
+    // Typing, a sheet over the reel, or a list or window opened from one, is not for the reel.
+    if (!event.currentTarget.contains(event.target) || event.target.closest("textarea,input,[data-sheet]")) return
     const onButton = event.key === " " && event.target.closest("button")
     const act = {
       ArrowDown: () => go(index + 1),
@@ -101,23 +121,29 @@ export default function ReelViewer({ reels, reelId, onReel, onClose, onWatched }
         showCloseButton={false}
         onKeyDown={onKeyDown}
         initialFocus={() => feed.current?.element ?? true}
-        className="inset-0 top-0 left-0 block h-dvh max-h-none w-full max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none bg-neutral-900 p-0 text-white ring-0 supports-[height:1dvh]:max-h-none sm:max-w-none"
+        className="inset-0 top-0 left-0 block h-dvh [--comments:25rem] max-h-none w-full max-w-none translate-x-0 translate-y-0 overflow-hidden rounded-none bg-neutral-900 p-0 text-white ring-0 supports-[height:1dvh]:max-h-none sm:max-w-none"
       >
         <Feed
           ref={feed}
           reels={reels}
           index={index}
-          onShown={onReel}
+          onShown={show}
           renderReel={(reel, i) => (
             <ReelPlayer
               ref={i === index ? player : undefined}
               reel={reel}
               active={i === index}
               near={Math.abs(i - index) <= 1}
+              startAt={reel.id === first.id ? first.at : 0}
+              openedFrom={openedFrom}
+              mine={mine}
+              comments={comments}
+              onComments={() => setTalking((open) => !open)}
+              wide={wide}
               soundOn={soundOn}
               voice={voice}
               onSound={onSound}
-              onWatched={onWatched}
+              onWatched={mine.markWatched}
               isLast={i === reels.length - 1}
               onNext={() => (i === reels.length - 1 ? onClose() : go(i + 1))}
             />
@@ -129,7 +155,7 @@ export default function ReelViewer({ reels, reelId, onReel, onClose, onWatched }
           </Button>
           <DialogTitle className="text-lg font-bold text-white max-md:drop-shadow-md">Reels</DialogTitle>
         </div>
-        <div className="absolute top-1/2 right-6 hidden -translate-y-1/2 flex-col gap-3 md:flex">
+        <div className={cn("absolute top-1/2 right-6 hidden -translate-y-1/2 flex-col gap-3 md:flex", talking && wide && "right-[calc(var(--comments)+1.5rem)]")}>
           <Button type="button" variant="ghost" size="icon" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous reel" className={ROUND}>
             <ChevronUp className="size-6" />
           </Button>
