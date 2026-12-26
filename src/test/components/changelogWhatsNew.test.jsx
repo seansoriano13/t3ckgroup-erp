@@ -1,6 +1,6 @@
 import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const auth = vi.hoisted(() => ({ user: null }));
@@ -107,5 +107,33 @@ describe("What's New lists every unseen entry", () => {
 
     await user.click(await screen.findByRole("button", { name: "Continue to App" }));
     expect(localStorage.getItem(`changelog_dismissed_${purchaser.id}`)).toBe(latest.version);
+  });
+});
+
+describe("What's New opens a release reel", () => {
+  function Address() {
+    const { pathname, search } = useLocation();
+    return <span data-testid="address">{pathname + search}</span>;
+  }
+
+  it("offers to watch it, and goes straight to it", async () => {
+    const reel = { date: "2026-12-27", title: "Reels", version: "1.111.4", changes: ["Short reels."], link: "/release-notes?reel=holidays-in-leave" };
+    changelog.unshift(reel);
+    try {
+      auth.user = { ...purchaser, lastSeenChangelogVersion: "1.10.6" };
+      // The modal reads the list once, when it is loaded.
+      vi.resetModules();
+      const { default: FreshModal } = await import("@/components/ChangelogModal");
+      render(
+        <MemoryRouter initialEntries={["/"]}>
+          <FreshModal />
+          <Address />
+        </MemoryRouter>,
+      );
+      await userEvent.click(await screen.findByRole("button", { name: "Watch what's new" }));
+      expect(screen.getByTestId("address")).toHaveTextContent(reel.link);
+    } finally {
+      changelog.shift();
+    }
   });
 });

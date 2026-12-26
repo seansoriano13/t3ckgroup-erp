@@ -1,0 +1,31 @@
+<!doctype html>
+<meta charset="utf-8" />
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" />
+<style>
+  body { margin: 0; font-family: "Plus Jakarta Sans", sans-serif; overflow: hidden; }
+  #reel { position: relative; width: 100vw; height: 100vh; overflow: hidden; }
+  #host { position: absolute; inset: 0; }
+  #shade { position: absolute; inset: auto 0 0; height: 33%; background: linear-gradient(#0000, #000000d9); }
+  #title { position: absolute; left: 20px; right: 20px; bottom: 28px; color: #fff; font-weight: 600; font-size: 17px; }
+  #title small { display: block; font-weight: 400; font-size: 14px; margin-top: 3px; }
+  .bare #shade, .bare #title { display: none; }
+</style>
+<div id="reel"><div id="host"></div><div id="shade"></div><div id="title"></div></div>
+<script type="module">
+  // The reel without the ERP around it, for preview.mjs: `window.draw(seconds)` shows any moment.
+  import { createStage } from "/src/components/release-notes/reels/stage.js"
+  const folders = import.meta.glob("/src/components/release-notes/reels/*/reel.js")
+  const id = new URLSearchParams(location.search).get("reel")
+  const { default: reel } = await folders[`/src/components/release-notes/reels/${id}/reel.js`]()
+  await Promise.all([400, 500, 600, 700, 800].map((w) => document.fonts.load(`${w} 20px "Plus Jakarta Sans"`)))
+  const box = document.querySelector("#reel")
+  box.style.background = reel.bg
+  const title = document.querySelector("#title")
+  title.textContent = reel.title
+  title.append(Object.assign(document.createElement("small"), { textContent: reel.who }))
+  const stage = await createStage(document.querySelector("#host"), reel, await (await fetch(reel.recording)).json())
+  stage.fit(box.clientWidth, box.clientHeight)
+  window.draw = (t) => stage.draw(t, { jumped: true })
+  window.bare = (on) => box.classList.toggle("bare", on)
+  window.end = reel.script.end
+</script>

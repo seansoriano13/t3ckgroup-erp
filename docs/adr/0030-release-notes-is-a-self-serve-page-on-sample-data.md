@@ -94,3 +94,22 @@ which buried the list of changes under the samples.
 
 **Coming next is dropped while its items ship as Beta.** Purchasing has its own
 Purchasing (Beta) tab instead, which says it is still being built.
+
+## Amendment (2026-12-26): Release reels, drawn from recorded screens
+
+Staff do not read the page. The biggest changes of a release now also get a **release reel**: a portrait
+walkthrough of one change, about 45 seconds, laid out like the reels people already watch. They sit above
+the Overview, and `?reel=` opens one, so What's New can start it straight away.
+
+**No video files.** The app draws the reel with code, so a change of words is a change of text, and the
+page stays light. The voice is the only media file, and it loads only when someone turns the sound on.
+
+**Recorded screens, not live components.** A reel plays a recording: the HTML of real screens and the CSS
+they used, taken from an empty local database with made-up people. This differs from the samples above,
+which render the live component. A sample invites the reader to try the screen as it is now; a reel is a
+dated record of a release, must show a dozen states of a screen in order, and must not break when that
+screen changes. A recording has no script in it and cannot read or write a live record. One button on a
+reel does write: **Ask** sends the reader's own question to IT as a bug report.
+
+**Reviewed before published.** A reel is a draft, seen only on a developer's own computer, until the
+maintainer has watched it and said yes (the `release-reel` skill). How it is built: `docs/release-reels.md`.

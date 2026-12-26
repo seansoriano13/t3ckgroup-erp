@@ -1,0 +1,53 @@
+{
+  "end": 42.32,
+  "lines": [
+    {
+      "text": "Tasks to grade. Leave to approve. Memos to sign. It's easy to miss one.",
+      "pause": 0.6,
+      "at": 0.35,
+      "dur": 4.8
+    },
+    {
+      "text": "Your Dashboard now opens with Needs me today. It counts everything that waits on you.",
+      "pause": 0.9,
+      "at": 5.75,
+      "dur": 4.885
+    },
+    {
+      "text": "Each box is one kind of work. Hugo is a department head, so he sees tasks to grade, and time off to approve.",
+      "pause": 0.8,
+      "at": 11.535,
+      "dur": 6.773
+    },
+    {
+      "text": "Tap a box, and it takes you straight to that list.",
+      "pause": 1,
+      "at": 19.108,
+      "dur": 2.513
+    },
+    {
+      "text": "Open a task, and the whole of it is there. He can read it, and grade it, in one place.",
+      "pause": 1.4,
+      "at": 22.621,
+      "dur": 4.778
+    },
+    {
+      "text": "If you're not a head, you see your own boxes, like a memo to sign.",
+      "pause": 1.1,
+      "at": 28.799,
+      "dur": 3.534
+    },
+    {
+      "text": "And when nothing is waiting on you, it says so.",
+      "pause": 1.2,
+      "at": 33.433,
+      "dur": 2.378
+    },
+    {
+      "text": "So start your day on the Dashboard, and clear the boxes first.",
+      "pause": 2,
+      "at": 37.011,
+      "dur": 3.304
+    }
+  ]
+}
