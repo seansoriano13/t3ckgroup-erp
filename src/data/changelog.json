@@ -1,6 +1,21 @@
 [
     {
         "date": "2026-12-27",
+        "time": "06:40",
+        "title": "Reels: save, comment, share, and see who watches",
+        "version": "1.112.0",
+        "changes": [
+            "What's New now shows a new reel already playing, without sound. Press Watch the rest to go on from there, Later to close it, or Read instead for the list of changes.",
+            "On a reel, Comment opens the comments, where you can also ask IT privately. You can reply, and type @ to mention a coworker, who gets a notice. Everyone in the company can read comments, and you can remove your own.",
+            "Save keeps a reel under Saved on Release Notes. Share sends it to coworkers, a team or a department in the ERP, or copies its link.",
+            "The Dashboard shows a small card with the next new reel until you have watched it. Press the X to hide it.",
+            "Super Admins: Activity Log has a new Reels tab. It shows who watched each reel, how far they got, where they stopped, and how they opened it."
+        ],
+        "env": "staging",
+        "link": "/release-notes?reel=holidays-in-leave"
+    },
+    {
+        "date": "2026-12-27",
         "time": "00:06",
         "title": "Release Notes: watch what's new",
         "version": "1.111.4",

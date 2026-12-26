@@ -2120,6 +2120,58 @@ create table if not exists public."push_subscriptions" (
   "created_at" timestamp with time zone not null default timezone('utc'::text, now())
 );
 
+create table if not exists public."release_reel_comments" (
+  "id" uuid not null default gen_random_uuid(),
+  "reel_id" text not null,
+  "parent_id" uuid,
+  "author_id" uuid not null,
+  "content" text not null,
+  "mentions" jsonb not null default '[]'::jsonb,
+  "created_at" timestamp with time zone not null default clock_timestamp(),
+  "removed_at" timestamp with time zone,
+  "removed_by" uuid
+);
+
+create table if not exists public."release_reel_offers" (
+  "employee_id" uuid not null,
+  "reel_id" text not null,
+  "place" text not null,
+  "first_shown_at" timestamp with time zone not null default now(),
+  "last_shown_at" timestamp with time zone not null default now(),
+  "watched_at" timestamp with time zone,
+  "put_off_at" timestamp with time zone
+);
+
+create table if not exists public."release_reel_saves" (
+  "employee_id" uuid not null,
+  "reel_id" text not null,
+  "saved_at" timestamp with time zone not null default now(),
+  "taken_back_at" timestamp with time zone
+);
+
+create table if not exists public."release_reel_shares" (
+  "id" uuid not null default gen_random_uuid(),
+  "reel_id" text not null,
+  "sender_id" uuid not null,
+  "recipient_id" uuid not null,
+  "note" text,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."release_reel_views" (
+  "id" uuid not null,
+  "employee_id" uuid not null,
+  "reel_id" text not null,
+  "source" text not null,
+  "started_at" timestamp with time zone not null default now(),
+  "last_at" timestamp with time zone not null default now(),
+  "seconds" integer not null default 0,
+  "parts" integer not null default 0,
+  "finished" boolean not null default false,
+  "sound" boolean not null default false,
+  "opened_page" boolean not null default false
+);
+
 create table if not exists public."request_canvass_line_unlocks" (
   "id" uuid not null default gen_random_uuid(),
   "item_id" uuid not null,
@@ -3068,6 +3120,11 @@ alter table purchase_request_messages add constraint "purchase_request_messages_
 alter table purchase_request_types add constraint "purchase_request_types_pkey" PRIMARY KEY (id);
 alter table purchase_requests add constraint "purchase_requests_pkey" PRIMARY KEY (id);
 alter table push_subscriptions add constraint "push_subscriptions_pkey" PRIMARY KEY (id);
+alter table release_reel_comments add constraint "release_reel_comments_pkey" PRIMARY KEY (id);
+alter table release_reel_offers add constraint "release_reel_offers_pkey" PRIMARY KEY (employee_id, reel_id, place);
+alter table release_reel_saves add constraint "release_reel_saves_pkey" PRIMARY KEY (employee_id, reel_id);
+alter table release_reel_shares add constraint "release_reel_shares_pkey" PRIMARY KEY (id);
+alter table release_reel_views add constraint "release_reel_views_pkey" PRIMARY KEY (id);
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_pkey" PRIMARY KEY (id);
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_pkey" PRIMARY KEY (canvass_id);
 alter table request_canvass_quote_prices add constraint "request_canvass_quote_prices_pkey" PRIMARY KEY (quote_id);
@@ -3537,6 +3594,17 @@ alter table purchase_requests add constraint "purchase_requests_access_until_chk
 alter table purchase_requests add constraint "purchase_requests_approval_state_chk" CHECK (((approval_state IS NULL) OR (approval_state = ANY (ARRAY['waiting'::text, 'approved'::text, 'declined'::text]))));
 alter table purchase_requests add constraint "purchase_requests_for_opportunity_chk" CHECK (((for_opportunity_id IS NULL) OR (opportunity_id IS NULL)));
 alter table purchase_requests add constraint "purchase_requests_title_chk" CHECK ((((title IS NULL) OR ((char_length(title) >= 1) AND (char_length(title) <= 120))) AND ((opportunity_id IS NOT NULL) OR (NULLIF(btrim(title), ''::text) IS NOT NULL))));
+alter table release_reel_comments add constraint "release_reel_comments_content_check" CHECK ((char_length(content) <= 1000));
+alter table release_reel_comments add constraint "release_reel_comments_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
+alter table release_reel_offers add constraint "release_reel_offers_place_check" CHECK ((place = ANY (ARRAY['whats_new'::text, 'dashboard'::text])));
+alter table release_reel_offers add constraint "release_reel_offers_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
+alter table release_reel_saves add constraint "release_reel_saves_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
+alter table release_reel_shares add constraint "release_reel_shares_note_check" CHECK ((char_length(note) <= 300));
+alter table release_reel_shares add constraint "release_reel_shares_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
+alter table release_reel_views add constraint "release_reel_views_parts_check" CHECK (((parts >= 0) AND (parts <= 1023)));
+alter table release_reel_views add constraint "release_reel_views_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
+alter table release_reel_views add constraint "release_reel_views_seconds_check" CHECK ((seconds >= 0));
+alter table release_reel_views add constraint "release_reel_views_source_check" CHECK ((source = ANY (ARRAY['whats_new'::text, 'dashboard'::text, 'release_notes'::text, 'next'::text, 'notification'::text, 'link'::text])));
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table request_canvass_quote_prices add constraint "request_canvass_quote_prices_price_chk" CHECK (((unit_price IS NULL) OR (unit_price >= (0)::numeric)));
@@ -3917,6 +3985,14 @@ alter table purchase_requests add constraint "purchase_requests_opened_visit_id_
 alter table purchase_requests add constraint "purchase_requests_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
 alter table purchase_requests add constraint "purchase_requests_type_id_fkey" FOREIGN KEY (type_id) REFERENCES purchase_request_types(id);
 alter table push_subscriptions add constraint "push_subscriptions_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
+alter table release_reel_comments add constraint "release_reel_comments_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
+alter table release_reel_comments add constraint "release_reel_comments_parent_id_fkey" FOREIGN KEY (parent_id) REFERENCES release_reel_comments(id) ON DELETE CASCADE;
+alter table release_reel_comments add constraint "release_reel_comments_removed_by_fkey" FOREIGN KEY (removed_by) REFERENCES employees(id);
+alter table release_reel_offers add constraint "release_reel_offers_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table release_reel_saves add constraint "release_reel_saves_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table release_reel_shares add constraint "release_reel_shares_recipient_id_fkey" FOREIGN KEY (recipient_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table release_reel_shares add constraint "release_reel_shares_sender_id_fkey" FOREIGN KEY (sender_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table release_reel_views add constraint "release_reel_views_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_item_id_fkey" FOREIGN KEY (item_id) REFERENCES purchase_request_items(id) ON DELETE CASCADE;
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
@@ -4305,6 +4381,14 @@ CREATE UNIQUE INDEX purchase_requests_pr_number_key ON public.purchase_requests 
 CREATE INDEX purchase_requests_type_id_idx ON public.purchase_requests USING btree (type_id);
 CREATE INDEX purchase_requests_unassigned_idx ON public.purchase_requests USING btree (created_at) WHERE (buyer_id IS NULL);
 CREATE INDEX push_subscriptions_employee_id_idx ON public.push_subscriptions USING btree (employee_id);
+CREATE INDEX release_reel_comments_author_idx ON public.release_reel_comments USING btree (author_id);
+CREATE INDEX release_reel_comments_parent_idx ON public.release_reel_comments USING btree (parent_id);
+CREATE INDEX release_reel_comments_reel_idx ON public.release_reel_comments USING btree (reel_id, created_at);
+CREATE INDEX release_reel_shares_recipient_idx ON public.release_reel_shares USING btree (recipient_id);
+CREATE INDEX release_reel_shares_reel_idx ON public.release_reel_shares USING btree (reel_id, created_at);
+CREATE INDEX release_reel_shares_sender_idx ON public.release_reel_shares USING btree (sender_id);
+CREATE INDEX release_reel_views_person_idx ON public.release_reel_views USING btree (employee_id, reel_id);
+CREATE INDEX release_reel_views_started_idx ON public.release_reel_views USING btree (started_at);
 CREATE INDEX request_canvass_line_unlocks_item_idx ON public.request_canvass_line_unlocks USING btree (item_id, created_at DESC);
 CREATE INDEX request_canvass_quotes_canvass_idx ON public.request_canvass_quotes USING btree (canvass_id);
 CREATE INDEX request_canvass_quotes_item_idx ON public.request_canvass_quotes USING btree (item_id);
@@ -4565,6 +4649,11 @@ alter table public."purchase_request_messages" enable row level security;
 alter table public."purchase_request_types" enable row level security;
 alter table public."purchase_requests" enable row level security;
 alter table public."push_subscriptions" enable row level security;
+alter table public."release_reel_comments" enable row level security;
+alter table public."release_reel_offers" enable row level security;
+alter table public."release_reel_saves" enable row level security;
+alter table public."release_reel_shares" enable row level security;
+alter table public."release_reel_views" enable row level security;
 alter table public."request_canvass_line_unlocks" enable row level security;
 alter table public."request_canvass_no_other_supplier" enable row level security;
 alter table public."request_canvass_quote_prices" enable row level security;
@@ -6266,6 +6355,13 @@ create policy "Users can view own push subscriptions" on public."push_subscripti
   for select
   to authenticated
   using ((employee_id = get_employee_id()));
+create policy "release_reel_comments_read" on public."release_reel_comments"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
 create policy "request_canvass_line_unlocks_read" on public."request_canvass_line_unlocks"
   as permissive
   for select
@@ -19792,6 +19888,23 @@ AS $function$
   end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._release_reel_me()
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+-- No caller check by design: this is the check. EXECUTE is revoked below (caller = the functions here).
+declare
+  v_me uuid := public.get_employee_id();
+begin
+  if v_me is null or not exists (select 1 from public.employees where id = v_me and is_deleted is not true) then
+    raise exception 'Sign in first.' using errcode = '42501';
+  end if;
+  return v_me;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._seed_request_approvers()
  RETURNS integer
  LANGUAGE plpgsql
@@ -23542,6 +23655,73 @@ BEGIN
   
   RETURN v_result;
 END;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.add_release_reel_comment(p_reel text, p_content text, p_parent uuid DEFAULT NULL::uuid, p_mentions uuid[] DEFAULT '{}'::uuid[])
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_me();
+  v_text text := public.bug_report_trim(coalesce(p_content, ''));
+  v_parent public.release_reel_comments;
+  v_root uuid;
+  v_mentions jsonb;
+  v_told uuid[];
+  v_id uuid;
+  v_name text;
+  v_ref text;
+begin
+  if length(v_text) = 0 then
+    raise exception 'Write something before sending.' using errcode = '22023';
+  end if;
+  if length(v_text) > 1000 then
+    raise exception 'Keep a comment under 1000 characters.' using errcode = '22023';
+  end if;
+  if p_parent is not null then
+    select * into v_parent from public.release_reel_comments where id = p_parent;
+    if v_parent.id is null or v_parent.reel_id <> p_reel then
+      raise exception 'The comment you are replying to is not there any more.' using errcode = '22023';
+    end if;
+    v_root := coalesce(v_parent.parent_id, v_parent.id);
+  end if;
+
+  -- Only people whose name is really in the words are mentioned.
+  select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'name', e.name) order by e.name), '[]'), coalesce(array_agg(e.id), '{}')
+    into v_mentions, v_told
+    from public.employees e
+   where e.id = any (p_mentions) and e.is_deleted is not true and strpos(v_text, '@' || e.name) > 0;
+
+  insert into public.release_reel_comments (reel_id, parent_id, author_id, content, mentions)
+  values (p_reel, v_root, v_me, v_text, v_mentions)
+  returning id into v_id;
+
+  select name into v_name from public.employees where id = v_me;
+  v_ref := p_reel || '~' || v_id;
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select p, v_me, 'REEL_MENTION', coalesce(v_name, 'Someone') || ' mentioned you on a reel', left(v_text, 280), v_ref
+    from unnest(v_told) p where p <> v_me;
+
+  if v_root is not null then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select distinct c.author_id, v_me, 'REEL_REPLY', coalesce(v_name, 'Someone') || ' replied on a reel', left(v_text, 280), v_ref
+      from public.release_reel_comments c
+      join public.employees e on e.id = c.author_id and e.is_deleted is not true
+     where (c.id = v_root or c.parent_id = v_root) and c.removed_at is null
+       and c.author_id <> v_me and not (c.author_id = any (v_told));
+  else
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select e.id, v_me, 'REEL_COMMENT', coalesce(v_name, 'Someone') || ' commented on a reel', left(v_text, 280), v_ref
+      from public.employees e
+     where e.is_deleted is not true and e.id <> v_me and not (e.id = any (v_told))
+       and exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'bug_reports'));
+  end if;
+  return v_id;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.approval_answer(p_type text, p_record uuid, p_step text, p_answer text, p_reason text DEFAULT NULL::text, p_detail jsonb DEFAULT '{}'::jsonb, p_seen_state text DEFAULT NULL::text)
@@ -41008,6 +41188,28 @@ AS $function$
    where ctm.employee_id = public.get_employee_id()
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.my_release_reels()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_me();
+begin
+  return jsonb_build_object(
+    'comments', (select coalesce(jsonb_object_agg(reel_id, n), '{}')
+                   from (select reel_id, count(*) as n from public.release_reel_comments where removed_at is null group by reel_id) c),
+    'saved', (select coalesce(jsonb_agg(reel_id order by saved_at desc), '[]')
+                from public.release_reel_saves where employee_id = v_me and taken_back_at is null),
+    'watched', (select coalesce(jsonb_agg(distinct reel_id), '[]')
+                  from public.release_reel_views where employee_id = v_me and finished),
+    'put_off', (select coalesce(jsonb_agg(reel_id), '[]')
+                  from public.release_reel_offers where employee_id = v_me and place = 'dashboard' and put_off_at is not null)
+  );
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.my_unread_notification_count()
  RETURNS integer
  LANGUAGE sql
@@ -44697,6 +44899,57 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.record_release_reel_offer(p_reel text, p_place text, p_answer text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_me();
+begin
+  if p_answer is null or p_answer not in ('shown', 'watch', 'later') then
+    raise exception 'Unknown answer.' using errcode = '22023';
+  end if;
+  insert into public.release_reel_offers as o (employee_id, reel_id, place, watched_at, put_off_at)
+  values (v_me, p_reel, p_place,
+          case when p_answer = 'watch' then now() end, case when p_answer = 'later' then now() end)
+  on conflict (employee_id, reel_id, place) do update
+     set last_shown_at = now(),
+         watched_at = coalesce(o.watched_at, excluded.watched_at),
+         put_off_at = coalesce(o.put_off_at, excluded.put_off_at);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.record_release_reel_view(p_view uuid, p_reel text, p_source text, p_seconds integer, p_parts integer, p_finished boolean DEFAULT false, p_sound boolean DEFAULT false, p_opened_page boolean DEFAULT false)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_me();
+  v_seconds integer := least(greatest(coalesce(p_seconds, 0), 0), 3600);
+  v_parts integer := coalesce(p_parts, 0) & 1023;
+begin
+  if p_view is null then
+    raise exception 'A view needs its id.' using errcode = '22023';
+  end if;
+  -- A person cannot fill the table: past 200 views in a day, new ones are not kept.
+  if not exists (select 1 from public.release_reel_views where id = p_view)
+     and (select count(*) from public.release_reel_views where employee_id = v_me and started_at > now() - interval '1 day') >= 200 then
+    return;
+  end if;
+  insert into public.release_reel_views as v (id, employee_id, reel_id, source, seconds, parts, finished, sound, opened_page)
+  values (p_view, v_me, p_reel, p_source, v_seconds, v_parts, coalesce(p_finished, false), coalesce(p_sound, false), coalesce(p_opened_page, false))
+  on conflict (id) do update
+     set seconds = greatest(v.seconds, excluded.seconds), parts = v.parts | excluded.parts,
+         finished = v.finished or excluded.finished, sound = v.sound or excluded.sound,
+         opened_page = v.opened_page or excluded.opened_page, last_at = now()
+   where v.employee_id = v_me and v.reel_id = excluded.reel_id;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.record_stage_visit()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -44799,6 +45052,52 @@ AS $function$
   limit 1;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.release_reel_report(p_from date DEFAULT NULL::date, p_to date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_from timestamptz := coalesce(p_from::timestamp at time zone 'Asia/Manila', '-infinity');
+  v_to timestamptz := coalesce((p_to + 1)::timestamp at time zone 'Asia/Manila', 'infinity');
+begin
+  if not coalesce(public.is_super_admin(), false) then
+    raise exception 'Only Super Admin can read how reels are used.' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'people', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'department', department) order by name), '[]')
+                 from public.employees where is_deleted is not true and is_role_simulator is not true),
+    'watches', (select coalesce(jsonb_agg(to_jsonb(w)), '[]') from (
+        select v.employee_id as person, v.reel_id as reel, count(*) as views, sum(v.seconds) as seconds,
+               bit_or(v.parts) as parts, bool_or(v.finished) as finished, bool_or(v.sound) as sound,
+               bool_or(v.opened_page) as opened_page, max(v.last_at) as last_at
+          from public.release_reel_views v join public.employees e on e.id = v.employee_id
+         where v.started_at >= v_from and v.started_at < v_to and e.is_role_simulator is not true
+         group by v.employee_id, v.reel_id) w),
+    'sources', (select coalesce(jsonb_agg(to_jsonb(s)), '[]') from (
+        select reel_id as reel, source, count(*) as views, count(distinct employee_id) as people
+          from public.release_reel_views where started_at >= v_from and started_at < v_to group by reel_id, source) s),
+    'offers', (select coalesce(jsonb_agg(jsonb_build_object('person', employee_id, 'reel', reel_id, 'place', place,
+                                                            'watched', watched_at is not null, 'put_off', put_off_at is not null)), '[]')
+                 from public.release_reel_offers where last_shown_at >= v_from and first_shown_at < v_to),
+    'counts', (select coalesce(jsonb_agg(to_jsonb(c)), '[]') from (
+        select reel, sum(comments) as comments, sum(saves) as saves, sum(shares) as shares from (
+          select reel_id as reel, 1 as comments, 0 as saves, 0 as shares from public.release_reel_comments
+           where removed_at is null and created_at >= v_from and created_at < v_to
+          union all
+          select reel_id, 0, 1, 0 from public.release_reel_saves
+           where taken_back_at is null and saved_at >= v_from and saved_at < v_to
+          union all
+          select reel_id, 0, 0, 1 from public.release_reel_shares where created_at >= v_from and created_at < v_to
+        ) x group by reel) c),
+    'days', (select coalesce(jsonb_agg(jsonb_build_object('day', day, 'person_ids', ids) order by day), '[]') from (
+        select (started_at at time zone 'Asia/Manila')::date as day, jsonb_agg(distinct employee_id) as ids
+          from public.release_reel_views where started_at >= v_from and started_at < v_to group by 1) d)
+  );
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.remind_memo(p_memo_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -44883,6 +45182,36 @@ begin
   insert into public.committee_task_activity (task_id, author_id, type, content, metadata)
   values (v_ref.committee_task_id, null, 'SYSTEM', v_noun || ' Reference removed.',
           jsonb_build_object('event', 'REFERENCE_REMOVED', 'kind', v_ref.kind));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.remove_release_reel_comment(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_me();
+  v_comment public.release_reel_comments;
+begin
+  select * into v_comment from public.release_reel_comments where id = p_id for update;
+  if v_comment.id is null then
+    raise exception 'Comment not found.' using errcode = '22023';
+  end if;
+  if v_comment.author_id <> v_me and not coalesce(public.is_super_admin(), false) then
+    raise exception 'You can only remove your own comments.' using errcode = '42501';
+  end if;
+  if v_comment.removed_at is not null then
+    return;
+  end if;
+  update public.release_reel_comments
+     set content = '', mentions = '[]', removed_at = now(), removed_by = v_me
+   where id = p_id;
+  update public.notifications
+     set message = 'Comment removed'
+   where reference_id = v_comment.reel_id || '~' || p_id
+     and type in ('REEL_MENTION', 'REEL_REPLY', 'REEL_COMMENT');
 end;
 $function$
 ;
@@ -46946,6 +47275,29 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.set_release_reel_saved(p_reel text, p_saved boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_me();
+begin
+  if p_saved is null then
+    raise exception 'Say whether to save the reel.' using errcode = '22023';
+  end if;
+  if p_saved then
+    insert into public.release_reel_saves (employee_id, reel_id) values (v_me, p_reel)
+    on conflict (employee_id, reel_id) do update set saved_at = now(), taken_back_at = null
+      where release_reel_saves.taken_back_at is not null;
+  else
+    update public.release_reel_saves set taken_back_at = now()
+     where employee_id = v_me and reel_id = p_reel and taken_back_at is null;
+  end if;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.set_retail_orders_updated_at()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -47116,6 +47468,45 @@ begin
   values (v_actor, 'OPPORTUNITY', v_opp.id::text, v_content, 'SYSTEM', v_meta);
 
   return jsonb_build_object('sales_reference', v_new, 'odoo_state', v_state, 'checked_at', v_checked);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.share_release_reel(p_reel text, p_title text, p_people uuid[], p_note text DEFAULT NULL::text)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_me();
+  v_note text := nullif(public.bug_report_trim(coalesce(p_note, '')), '');
+  v_title text := left(public.bug_report_trim(coalesce(p_title, '')), 120);
+  v_name text;
+  v_n integer;
+begin
+  if coalesce(cardinality(p_people), 0) > 300 then
+    raise exception 'Share with up to 300 people at a time.' using errcode = '22023';
+  end if;
+  if length(v_note) > 300 then
+    raise exception 'Keep the note under 300 characters.' using errcode = '22023';
+  end if;
+  select name into v_name from public.employees where id = v_me;
+  with told as (
+    insert into public.release_reel_shares (reel_id, sender_id, recipient_id, note)
+    select p_reel, v_me, e.id, v_note
+      from public.employees e
+     where e.id = any (p_people) and e.id <> v_me and e.is_deleted is not true
+    returning recipient_id
+  )
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select recipient_id, v_me, 'REEL_SHARED', coalesce(v_name, 'Someone') || ' shared a reel with you',
+         left(v_title || coalesce(': ' || v_note, ''), 420), p_reel
+    from told;
+  get diagnostics v_n = row_count;
+  if v_n = 0 then
+    raise exception 'Pick at least one coworker.' using errcode = '22023';
+  end if;
+  return v_n;
 end;
 $function$
 ;

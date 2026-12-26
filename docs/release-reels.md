@@ -100,3 +100,13 @@ Pictures and videos go to `.scratch/reels/`, which git ignores. In the app itsel
 `what` is a CSS selector, or the words on the thing as `/^Mark clean$/`. When two match, the last one on the page wins.
 
 `src/components/release-notes/reels/reels.test.jsx` fails when a reel names a screen or words that are not in its recording, runs past 75 seconds, or holds an email, a link or a peso amount.
+
+## What people can do with a reel
+
+Save, comment (with replies and `@` mentions), share with coworkers, and ask IT privately. The code is beside the reels; the data is in `20270202090000_release_reel_people.sql`, and every write goes through its functions.
+
+- **What's New** shows the reel named in the changelog entry's `link`, already playing without sound. It stops before the line that comes after two fifths of the reel, so put the payoff after that.
+- **The Dashboard card** shows the next reel a person has not finished, until they watch it or press the X.
+- **Activity Log > Reels** (Super Admin) shows who watched, how far, where they stopped, and how they got there. A reel that is taken down keeps its numbers.
+
+A reel's id is its address, and what its comments and numbers hang on. Never rename one that staff have seen.

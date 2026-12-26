@@ -60,3 +60,8 @@ export function captionsFor(lines) {
     return parts
   })
 }
+
+/** Where a preview stops: before the line that comes after two fifths of the reel, mid-story. */
+export function previewEnd({ lines, end }) {
+  return (lines.find((line) => line.at > end * 0.4)?.at ?? end) - 0.25
+}
