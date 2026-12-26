@@ -1,4 +1,4 @@
-import { render, screen } from "@testing-library/react";
+import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { MemoryRouter, useLocation } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -131,7 +131,7 @@ describe("What's New opens a release reel", () => {
         </MemoryRouter>,
       );
       await userEvent.click(await screen.findByRole("button", { name: "Watch what's new" }));
-      expect(screen.getByTestId("address")).toHaveTextContent(reel.link);
+      await waitFor(() => expect(screen.getByTestId("address")).toHaveTextContent(reel.link));
     } finally {
       changelog.shift();
     }
