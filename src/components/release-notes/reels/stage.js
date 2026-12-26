@@ -39,7 +39,9 @@ const shadowOf = (host) => host.shadowRoot ?? host.attachShadow({ mode: "open" }
 export async function createStage(host, reel, recording) {
   const animations = []
   const screenOrder = [] // [seconds, screen, z]
-  const root = shadowOf(host)
+  // A box of its own, so taking down a stage that finished late never clears the one that replaced it.
+  const root = make("div")
+  shadowOf(host).append(root)
   root.innerHTML =
     `<style>${stageCss}</style><div class="stage" style="color:${reel.ink}"><div class="bg" style="background:${reel.bg}"></div>` +
     `<div class="arts"></div><div class="phone"><div class="erp"></div><div class="marks"></div></div>` +
@@ -259,7 +261,7 @@ export async function createStage(host, reel, recording) {
     fit,
     destroy() {
       animations.forEach((a) => a.cancel())
-      root.innerHTML = ""
+      root.remove()
     },
   }
 }

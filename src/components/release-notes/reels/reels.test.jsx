@@ -77,6 +77,13 @@ describe("each release reel", () => {
     })
   }
 
+  it("leaves the newer stage alone when an older one is taken down late", async () => {
+    const host = document.createElement("div")
+    const [older] = [await createStage(host, REELS[0], recordingOf(REELS[0])), await createStage(host, REELS[0], recordingOf(REELS[0]))]
+    older.destroy()
+    expect(host.shadowRoot.querySelectorAll(".stage")).toHaveLength(1)
+  })
+
   it("keeps a draft away from staff", () => {
     const reels = [{ id: "a" }, { id: "b", draft: true }]
     expect(visibleReels(reels, false).map((r) => r.id)).toEqual(["a"])
