@@ -145,6 +145,11 @@ describe("Facilities page", () => {
     const lines = within(await within(window_).findByRole("list", { name: "History" })).getAllByRole("listitem")
     expect(lines.map((l) => l.firstChild.textContent)).toEqual(["Ana Cruz undid the clean mark", "Ana Cruz marked it clean"])
     expect(address.search).toBe(`?area=${roomA.id}`)
+
+    await user.click(within(window_).getByRole("button", { name: "Close" }))
+    await waitFor(() => expect(screen.queryByRole("dialog")).not.toBeInTheDocument())
+    await user.click(screen.getByRole("button", { name: /^Room B/ }))
+    expect(within(await screen.findByRole("dialog")).getAllByRole("heading", { name: "Room B" })).not.toHaveLength(0)
   })
 
   it("swaps the details into a panel on a wide screen, where staff can mark it clean", async () => {

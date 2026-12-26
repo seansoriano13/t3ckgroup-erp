@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-26",
+        "time": "17:55",
+        "title": "Facilities: the area window closes cleanly",
+        "version": "1.111.3",
+        "changes": [
+            "On phones and tablets, closing an area no longer shows an empty window for a moment."
+        ],
+        "link": "/facilities"
+    },
+    {
+        "date": "2026-12-26",
         "time": "17:44",
         "title": "Facilities: a clearer map and simpler buttons",
         "version": "1.111.2",
