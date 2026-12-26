@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-26",
+        "time": "17:55",
+        "title": "Facilities: the area window closes cleanly",
+        "version": "1.111.3",
+        "changes": [
+            "On phones and tablets, closing an area no longer shows an empty window for a moment."
+        ],
+        "env": "staging",
+        "link": "/facilities"
+    },
+    {
+        "date": "2026-12-26",
         "time": "17:44",
         "title": "Facilities: a clearer map and simpler buttons",
         "version": "1.111.2",
@@ -9,6 +20,7 @@
             "When you write a report or skip an area, only the buttons you need are shown. If an area already has an open report, the button now reads Add to the report.",
             "Facilities staff: today's cleaning task no longer says Overdue while you are still ticking areas."
         ],
+        "env": "staging",
         "link": "/facilities"
     },
     {
@@ -20,6 +32,7 @@
             "While the 3D office map loads, its place on the Facilities page now says so and that you can use the list for now. The list no longer moves when the map comes in.",
             "Super Admins: when you load a new office map, areas whose old room is gone are matched to the new rooms by name again."
         ],
+        "env": "staging",
         "link": "/facilities"
     },
     {

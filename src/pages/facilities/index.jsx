@@ -63,6 +63,9 @@ export default function FacilitiesPage() {
   };
   const entries = (areas.data ?? []).filter((a) => areaOnDay(a, date, rows.get(a.id))).map(entryOf);
   const found = (areas.data ?? []).find((a) => String(a.id) === recordId);
+  // The window keeps its area while it closes, so it does not empty first.
+  const [lastFound, setLastFound] = useState(found);
+  if (found && found !== lastFound) setLastFound(found);
   const loading = areas.isLoading || day.isLoading || reports.isLoading;
   const failed = areas.isError || day.isError || reports.isError;
 
@@ -94,7 +97,9 @@ export default function FacilitiesPage() {
     onUnskip: (a) => mark({ area: a, date, act: "unskip" }),
   });
 
-  const details = found && !loading && !failed && <AreaDetails key={found.id} {...entryOf(found)} {...actions(found)} />;
+  const detailsOf = (area) =>
+    area && !loading && !failed && <AreaDetails key={area.id} {...entryOf(area)} {...actions(area)} />;
+  const details = detailsOf(found);
   const areaList = loading ? (
     <PageLoading label="areas" />
   ) : failed ? (
@@ -150,11 +155,11 @@ export default function FacilitiesPage() {
         open={!wide && !!details}
         onOpenChange={(next) => !next && close()}
         badge={<SprayCan size={11} />}
-        crumbs={["Facilities", found?.name ?? ""]}
+        crumbs={["Facilities", lastFound?.name ?? ""]}
         escLabel="to close"
         cancelLabel="Close"
       >
-        {details}
+        {!wide && detailsOf(lastFound)}
       </ModalShell>
     </PageShell>
   );
