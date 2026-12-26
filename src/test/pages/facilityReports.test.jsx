@@ -106,7 +106,7 @@ describe("Facilities reports", () => {
     const panel = await details()
     expect(panel.queryByRole("button", { name: "Take back my report" })).not.toBeInTheDocument()
     expect(panel.queryByRole("button", { name: "Mark clean" })).not.toBeInTheDocument()
-    await user.click(panel.getByRole("button", { name: "Needs cleaning" }))
+    await user.click(panel.getByRole("button", { name: "Add to the report" }))
     await user.click(panel.getByRole("button", { name: "Send report" }))
 
     await waitFor(() => expect(db.rows("facility_report_people")).toHaveLength(2))

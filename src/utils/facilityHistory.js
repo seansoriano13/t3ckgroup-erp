@@ -7,6 +7,8 @@ const switched = {
   map_room: () => "changed its room on the map",
 };
 
+const AND = new Intl.ListFormat("en-GB");
+
 /**
  * One facility_events row in plain words, without the person: "marked it clean".
  * Later tickets add kinds; one with no words here still reads as its kind.
@@ -35,10 +37,7 @@ export function facilityEventText(event) {
     case "area_added":
       return "added the area";
     case "area_changed":
-      return Object.entries(detail)
-        .map(([field, change]) => switched[field]?.(change))
-        .filter(Boolean)
-        .join(", ") || "changed the area";
+      return AND.format(Object.entries(detail).map(([field, change]) => switched[field]?.(change)).filter(Boolean)) || "changed the area";
     case "map_saved":
       return "saved the office map";
     case "area_retired":

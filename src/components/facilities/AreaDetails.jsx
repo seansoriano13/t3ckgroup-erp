@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
@@ -33,6 +34,8 @@ function AreaHistory({ areaId }) {
 /** One area: where it stands on the day, the action, and its history. The same in the panel and in the window. */
 export default function AreaDetails({ area, row, report, status, past, canTick, onTick, onSkip, onUnskip }) {
   const done = row?.status === "clean";
+  // One main button at a time: writing a report puts the others away.
+  const [writing, setWriting] = useState(false);
   return (
     <div data-testid="area-details" className="space-y-4">
       <div className="space-y-1.5">
@@ -49,7 +52,7 @@ export default function AreaDetails({ area, row, report, status, past, canTick, 
           </p>
         )}
       </div>
-      {canTick && !report && (
+      {canTick && !report && !writing && (
         <div className="space-y-2">
           <Button
             type="button"
@@ -64,7 +67,7 @@ export default function AreaDetails({ area, row, report, status, past, canTick, 
           )}
         </div>
       )}
-      <AreaReport key={area.id} area={area} report={report} past={past} canTick={canTick} />
+      <AreaReport key={area.id} area={area} report={report} past={past} canTick={canTick} writing={writing} setWriting={setWriting} />
       <div className="space-y-1">
         <h3 className="text-sm font-semibold text-foreground">History</h3>
         <AreaHistory areaId={area.id} />

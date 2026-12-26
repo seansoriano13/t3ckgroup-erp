@@ -44,10 +44,10 @@ export default function OfficeMapUpload() {
         {missing.length > 0 && (
           <div className="space-y-1">
             <h3 className="text-sm font-semibold text-foreground">Rooms with no area</h3>
-            <ul aria-label="Rooms with no area" className="text-sm text-muted-foreground">
-              {missing.flatMap(({ floor, names }) =>
-                names.map((name) => <li key={`${floor}/${name}`}>{floorLabel(floor)}: {name}</li>),
-              )}
+            <ul aria-label="Rooms with no area" className="space-y-1 text-sm text-muted-foreground">
+              {missing.map(({ floor, names }) => (
+                <li key={floor}><span className="font-medium text-foreground">{floorLabel(floor)}:</span> {names.join(", ")}</li>
+              ))}
             </ul>
           </div>
         )}

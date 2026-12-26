@@ -36,7 +36,7 @@ export default function AreaSkip({ area, skipped, onSkip, onUnskip }) {
         <Button type="button" variant="ghost" className="h-12" onClick={() => setAsking(false)}>
           Cancel
         </Button>
-        <Button type="submit" className="h-12 flex-1">
+        <Button type="submit" variant="outline" className="h-12 flex-1">
           Skip
         </Button>
       </div>
