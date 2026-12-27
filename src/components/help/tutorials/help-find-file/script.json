@@ -30,12 +30,9 @@
       "text": "Open Files. It lists the files from every record that you can open.",
       "do": [
         {
-          "ring": [
-            "Booth plan.pdf",
-            "Client list.pdf"
-          ],
+          "ring": "css:main table",
           "on": "files",
-          "pad": 12
+          "pad": 4
         }
       ],
       "pause": 0.8,

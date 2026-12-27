@@ -34,7 +34,7 @@ export default {
       ],
       lines: [
         { text: "Someone attached a file last week, and you don't remember where.", pause: 0.5, do: [{ show: "files" }] },
-        { text: "Open Files. It lists the files from every record that you can open.", do: [{ ring: ["Booth plan.pdf", "Client list.pdf"], on: "files", pad: 12 }] },
+        { text: "Open Files. It lists the files from every record that you can open.", do: [{ ring: "css:main table", on: "files", pad: 4 }] },
         { text: "Type part of its name.", do: [{ show: "found", on: "Type", look: "css:main input" }] },
         { text: "Or pick a module, to see only the files from there.", do: [{ show: "files", on: "Or" }, { ring: "All modules", on: "module", up: 1, pad: 5 }] },
         { text: "Tap the file to open it. You can also go to the task that it came from.", pause: 1, do: [{ tap: "Booth plan.pdf", on: "Tap" }, { ring: "Prepare the client day", on: "task", pad: 6 }] },
@@ -55,15 +55,16 @@ export default {
       steps: [
         "Open Files, then press Forms.",
         "Search by the form's name, code or department.",
-        "Press Download. You get the current version, with its code and revision.",
-        "Some forms have no file, because the ERP prints them for you, already filled in.",
+        "Press Download. You always get the current version.",
+        "Not set means HR hasn't added a blank file yet. The ERP prints some of these for you, already filled in, like a leave request.",
       ],
       lines: [
         { text: "Need a blank form to print or fill in? Don't use an old copy.", pause: 0.5, do: [{ show: "files" }] },
         { text: "Open Files, then tap Forms.", do: [{ tap: "Forms", then: "forms", on: "tap" }] },
-        { text: "Every company form is listed, with its code and revision.", do: [{ look: "Commission Computation Sheet", on: "Every" }] },
+        { text: "The company's forms are all listed here.", do: [{ look: "Commission Computation Sheet", on: "all" }] },
         { text: "Type what you're looking for, like overtime.", do: [{ show: "found", on: "Type", look: "Overtime Request" }] },
-        { text: "Tap Download. It's always the current version.", pause: 1, do: [{ tap: "Download", on: "Tap" }, { ring: ["TG-12", "01"], on: "current", pad: 8 }] },
+        { text: "Tap Download. It's always the current version.", do: [{ tap: "Download", on: "Tap" }, { ring: ["TG-12", "01"], on: "current", pad: 8 }] },
+        { text: "Does it say Not set? Then HR hasn't added a blank file for that form yet.", pause: 1, do: [{ show: "forms", on: "Does" }, { ring: "css:main tbody tr:first-child [data-phone=badge]", on: "Not", pad: 6 }] },
       ],
       async record({ open, shot }) {
         const page = await open("ana", "/files", "Booth plan.pdf")

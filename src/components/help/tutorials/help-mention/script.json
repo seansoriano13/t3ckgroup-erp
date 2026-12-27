@@ -9,7 +9,7 @@
   },
   "steps": [
     "In a chat or a comment, type @ and the first letters of the name.",
-    "Pick the person from the list. Only people who can open the record are there.",
+    "Pick the person from the list.",
     "Write the rest, and press Send.",
     "They get a notice that opens this chat."
   ],
@@ -50,7 +50,8 @@
         {
           "tap": "Ben Demo",
           "then": "picked",
-          "on": "Pick"
+          "on": "Pick",
+          "look": "@Ben Demo*"
         }
       ],
       "pause": 0.8,

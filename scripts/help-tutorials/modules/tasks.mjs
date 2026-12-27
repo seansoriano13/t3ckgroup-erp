@@ -31,7 +31,7 @@ export default {
         { text: "Give it a short title. Then write what you did, or what you will do.", do: [{ show: "title", on: "title" }, { show: "words", on: "write" }] },
         { text: "Pick a category. You see the ones for your department.", do: [{ tap: "Category*", then: "categories", on: "Pick", look: "S-QUOTE*" }, { tap: "S-VISIT*", then: "category", on: "ones" }] },
         { text: "Report To is the head who will grade it. Yours is already filled in.", do: [{ ring: "Report to*", on: "Report", up: 1, pad: 8 }] },
-        { text: "Tap Log Task, and it's saved. It starts as Incomplete, so you can still change it.", do: [{ tap: "Log Task", then: "logged", on: "Tap" }, { ring: "first:Incomplete", on: "Incomplete" }] },
+        { text: "Tap Log Task, and it's saved. It starts as Incomplete, so you can still change it.", do: [{ tap: "Log Task", then: "logged", on: "Tap" }, { ring: "Incomplete", on: "Incomplete" }] },
         { text: "So: tap the plus, type a title, pick a category, and tap Log Task.", recap: true, pause: 1 },
       ],
       async record({ open, shot }) {

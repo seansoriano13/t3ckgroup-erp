@@ -8,10 +8,10 @@
     "to": "/profile"
   },
   "steps": [
-    "Open My Profile: tap your name at the top of the side menu.",
+    "Open My Profile: tap your name at the top of the side menu, then Profile.",
     "Tap Change Password. The ERP emails you a link.",
     "Open the email and tap the link. It works once, and it expires.",
-    "Type your new password twice, then press Save."
+    "Type your new password twice, then press Save Password."
   ],
   "recap": [
     "Open My Profile",

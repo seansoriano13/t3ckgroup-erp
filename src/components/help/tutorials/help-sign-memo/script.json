@@ -11,7 +11,7 @@
     "When HR posts a memo for you, a bar stays at the top of the ERP.",
     "Press Read and sign.",
     "Read the memo to the end. If it has a file or pictures, scroll through those too.",
-    "Press Sign. The ERP uses the signature from your profile.",
+    "Press Sign. The ERP uses the signature from your profile. If you have none yet, it asks you to make one right there.",
     "The bar goes away, and HR sees that you signed."
   ],
   "recap": [
@@ -19,10 +19,13 @@
     "Read it to the end",
     "Tap Sign"
   ],
-  "end": 24.72,
+  "end": 25.7,
   "lines": [
     {
       "text": "HR posted a memo for you. A bar stays at the top until you sign it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.29,
       "do": [
         {
           "show": "home"
@@ -33,13 +36,13 @@
           "up": 1,
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.29
+      ]
     },
     {
       "text": "Tap Read and sign, and read it to the end.",
+      "pause": 0.8,
+      "at": 5.44,
+      "dur": 2.304,
       "do": [
         {
           "tap": "Read and sign",
@@ -51,39 +54,39 @@
           "look": "The office closes*",
           "on": "read"
         }
-      ],
-      "pause": 0.8,
-      "at": 5.44,
-      "dur": 2.304
+      ]
     },
     {
       "text": "Below it, you can see who has signed, and who hasn't yet.",
+      "pause": 0.8,
+      "at": 8.544,
+      "dur": 2.976,
       "do": [
         {
           "show": "list",
           "on": "signed",
           "look": "Signatures"
         }
-      ],
-      "pause": 0.8,
-      "at": 8.544,
-      "dur": 2.976
+      ]
     },
     {
       "text": "Then tap Sign. The ERP puts your saved signature on it.",
+      "pause": 0.8,
+      "at": 12.32,
+      "dur": 3.775,
       "do": [
         {
           "tap": "Sign",
           "then": "signed",
           "on": "Sign"
         }
-      ],
-      "pause": 0.8,
-      "at": 12.32,
-      "dur": 3.775
+      ]
     },
     {
       "text": "It says Signed now, and the bar is gone. That's all.",
+      "pause": 0.8,
+      "at": 16.895,
+      "dur": 2.933,
       "do": [
         {
           "ring": "first:Signed Dec*",
@@ -96,22 +99,21 @@
           "how": "down",
           "on": "gone"
         }
-      ],
-      "pause": 0.8,
-      "at": 16.895,
-      "dur": 2.933
+      ]
     },
     {
-      "text": "No signature yet? Make one first, in My Profile.",
+      "text": "No signature yet? Tap Sign anyway. You make one right there, once.",
       "pause": 1,
+      "at": 20.628,
+      "dur": 4.074,
       "do": [
         {
-          "look": "Dashboard",
-          "on": "Make"
+          "show": "pad",
+          "how": "up",
+          "on": "Sign",
+          "look": "Your Signature"
         }
-      ],
-      "at": 20.628,
-      "dur": 3.091
+      ]
     }
   ]
 }

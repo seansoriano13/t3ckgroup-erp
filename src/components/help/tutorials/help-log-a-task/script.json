@@ -111,7 +111,7 @@
           "on": "Tap"
         },
         {
-          "ring": "first:Incomplete",
+          "ring": "Incomplete",
           "on": "Incomplete"
         }
       ],

@@ -11,24 +11,27 @@
     "Clean: it was cleaned today.",
     "Not yet: nobody has cleaned it today.",
     "Needs cleaning: someone reported it, and nobody has fixed it yet.",
-    "Skipped: Facilities could not clean it, and said why.",
+    "Skipped: Facilities didn't clean it today. If they gave a reason, it's shown too.",
     "Not due today: it isn't cleaned on this day of the week. Press the line at the bottom to see which ones."
   ],
-  "end": 23.46,
+  "end": 24.51,
   "lines": [
     {
       "text": "Facilities has five statuses. Here is what each one means.",
       "pause": 0.5,
+      "at": 0.35,
+      "dur": 3.413,
       "do": [
         {
           "show": "list"
         }
-      ],
-      "at": 0.35,
-      "dur": 3.413
+      ]
     },
     {
       "text": "Clean means it's done for today. Not yet means nobody has cleaned it today.",
+      "pause": 0.8,
+      "at": 4.263,
+      "dur": 4.329,
       "do": [
         {
           "ring": "Reception",
@@ -42,13 +45,13 @@
           "up": 2,
           "pad": 4
         }
-      ],
-      "pause": 0.8,
-      "at": 4.263,
-      "dur": 4.329
+      ]
     },
     {
       "text": "Needs cleaning means someone reported it, and it isn't fixed yet.",
+      "pause": 0.8,
+      "at": 9.392,
+      "dur": 3.486,
       "do": [
         {
           "ring": "Comfort rooms",
@@ -56,13 +59,13 @@
           "up": 2,
           "pad": 4
         }
-      ],
-      "pause": 0.8,
-      "at": 9.392,
-      "dur": 3.486
+      ]
     },
     {
-      "text": "Skipped means they couldn't clean it. The reason is there too.",
+      "text": "Skipped means they didn't clean it today. If they gave a reason, it's there too.",
+      "pause": 0.8,
+      "at": 13.678,
+      "dur": 4.227,
       "do": [
         {
           "show": "lower",
@@ -72,18 +75,17 @@
         },
         {
           "ring": "Stock room",
-          "on": "couldn't",
+          "on": "didn't",
           "up": 2,
           "pad": 4
         }
-      ],
-      "pause": 0.8,
-      "at": 13.678,
-      "dur": 3.179
+      ]
     },
     {
       "text": "Not due today is a short list at the bottom. Those areas are cleaned on other days.",
       "pause": 1,
+      "at": 18.705,
+      "dur": 4.802,
       "do": [
         {
           "ring": [
@@ -94,9 +96,7 @@
           "up": 1,
           "pad": 6
         }
-      ],
-      "at": 17.657,
-      "dur": 4.802
+      ]
     }
   ]
 }

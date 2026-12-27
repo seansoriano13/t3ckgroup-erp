@@ -76,7 +76,7 @@ export default {
       action: { label: "Open Group Tasks", to: "/group-tasks" },
       steps: [
         "This is for department heads, HR and Super Admins.",
-        "In Group Tasks, press the red +.",
+        "In Group Tasks, press the red +. On a PC, it says Create Group Task.",
         "Type a title, and what the group should finish.",
         "Set the Target Due Date and the Start Date.",
         "Under Members, choose a person, then type what their part is. Press Add for each next person.",

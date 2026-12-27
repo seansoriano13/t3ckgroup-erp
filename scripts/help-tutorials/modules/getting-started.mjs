@@ -19,7 +19,7 @@ export default {
         "Open the ERP on your phone or computer.",
         "With a Google work account, press Sign in with Google and choose that account.",
         "With a password, type your email and password, then press Sign in.",
-        "Your Dashboard opens. You stay signed in on that device until you sign out in Settings.",
+        "Your Dashboard opens, and you stay signed in on that device. Sign out in Settings signs you out on every device.",
       ],
       lines: [
         { text: "There are two ways to sign in to the ERP.", pause: 0.5, do: [{ show: "login" }, { look: "Email address*" }] },
@@ -47,10 +47,10 @@ export default {
       level: "basic",
       action: { label: "Open My Profile", to: "/profile" },
       steps: [
-        "Open My Profile: tap your name at the top of the side menu.",
+        "Open My Profile: tap your name at the top of the side menu, then Profile.",
         "Tap Change Password. The ERP emails you a link.",
         "Open the email and tap the link. It works once, and it expires.",
-        "Type your new password twice, then press Save.",
+        "Type your new password twice, then press Save Password.",
       ],
       recap: ["Open My Profile", "Tap Change Password", "Open the link in your email", "Type the new one twice"],
       lines: [
@@ -122,7 +122,7 @@ export default {
       action: { label: "Open your Dashboard", to: "/" },
       steps: [
         "Press the + at the top of any page.",
-        "Choose what you want to make, like Log Task or File Time Off / Overtime.",
+        "Choose what you want to make, like Log Task or File Time Off / Overtime. The list depends on your job.",
         "Its window opens over the page you are on. Fill it in and save, and you are back where you were.",
       ],
       lines: [

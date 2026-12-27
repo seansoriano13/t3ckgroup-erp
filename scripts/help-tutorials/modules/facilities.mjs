@@ -43,7 +43,7 @@ export default {
         { text: "Open Facilities. The numbers at the top count today's areas.", do: [{ ring: ["3 Clean", "1 Skipped", "1 Not due today"], on: "numbers", pad: 8 }] },
         { text: "Below, each area has its own status, floor by floor.", do: [{ look: "Reception", on: "Below" }, { ring: "Reception", on: "status", up: 2, pad: 4 }] },
         { text: "A clean one says who cleaned it, and when.", do: [{ ring: "first:Gina Demo*", on: "who", pad: 6 }] },
-        { text: "The arrows take you to an earlier day.", pause: 1, do: [{ show: "yesterday", how: "down", on: "arrows" }, { ring: "Today", on: "earlier", pad: 5 }] },
+        { text: "The arrows take you to an earlier day.", pause: 1, do: [{ show: "yesterday", how: "down", on: "arrows" }, { ring: "css:main button:has(.lucide-chevron-left)", on: "earlier", pad: 5 }] },
       ],
       async record({ open, shot }) {
         const page = await open("ana", "/facilities", "Reception")
@@ -63,14 +63,14 @@ export default {
         "Clean: it was cleaned today.",
         "Not yet: nobody has cleaned it today.",
         "Needs cleaning: someone reported it, and nobody has fixed it yet.",
-        "Skipped: Facilities could not clean it, and said why.",
+        "Skipped: Facilities didn't clean it today. If they gave a reason, it's shown too.",
         "Not due today: it isn't cleaned on this day of the week. Press the line at the bottom to see which ones.",
       ],
       lines: [
         { text: "Facilities has five statuses. Here is what each one means.", pause: 0.5, do: [{ show: "list" }] },
         { text: "Clean means it's done for today. Not yet means nobody has cleaned it today.", do: [{ ring: "Reception", on: "Clean", up: 2, pad: 4 }, { ring: "Conference Room", on: "Not", up: 2, pad: 4 }] },
         { text: "Needs cleaning means someone reported it, and it isn't fixed yet.", do: [{ ring: "Comfort rooms", on: "Needs", up: 2, pad: 4 }] },
-        { text: "Skipped means they couldn't clean it. The reason is there too.", do: [{ show: "lower", how: "side", on: "Skipped", look: "Stock room" }, { ring: "Stock room", on: "couldn't", up: 2, pad: 4 }] },
+        { text: "Skipped means they didn't clean it today. If they gave a reason, it's there too.", do: [{ show: "lower", how: "side", on: "Skipped", look: "Stock room" }, { ring: "Stock room", on: "didn't", up: 2, pad: 4 }] },
         { text: "Not due today is a short list at the bottom. Those areas are cleaned on other days.", pause: 1, do: [{ ring: ["Not due today (*", "Studio"], on: "due", up: 1, pad: 6 }] },
       ],
       async record({ open, shot }) {

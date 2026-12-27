@@ -85,7 +85,7 @@
           "on": "arrows"
         },
         {
-          "ring": "Today",
+          "ring": "css:main button:has(.lucide-chevron-left)",
           "on": "earlier",
           "pad": 5
         }

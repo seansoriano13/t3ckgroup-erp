@@ -10,7 +10,7 @@ export default {
       level: "basic",
       action: { label: "Open My Profile", to: "/profile" },
       steps: [
-        "Open My Profile and go down to Profile photo.",
+        "Open My Profile: tap your name at the top of the side menu, then Profile. Go down to Profile photo.",
         "Press Upload, pick a picture, move it inside the circle, then press Apply.",
         "For the banner of your Dashboard, press Upload or Random.",
         "Type a short quote if you like, up to 100 characters.",
@@ -67,7 +67,7 @@ export default {
       cover: 3,
       action: { label: "Open My Profile", to: "/profile" },
       steps: [
-        "Open My Profile and go to Signature.",
+        "Open My Profile: tap your name at the top of the side menu, then Profile. Go to Signature.",
         "Press Add Signature.",
         "Draw it with your finger or your mouse. Press Clear to try again.",
         "Or press Upload a Photo, and use a picture of your signature on white paper.",

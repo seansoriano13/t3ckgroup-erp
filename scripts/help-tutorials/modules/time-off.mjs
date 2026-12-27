@@ -65,7 +65,7 @@ export default {
       steps: [
         "In My Requests, press File Time Off / Overtime, then Leave.",
         "Choose With pay or Without pay. Available shows the paid hours you have left.",
-        "Pick a category, the date, and the start and end time. The lunch hour is taken out for you.",
+        "Pick a category, the date, and the start and end time. On a day of five hours or more, your lunch hour is taken out for you.",
         "Check the Department Head, and type your reason.",
         "Press File leave. It goes to your head first, then HR.",
       ],

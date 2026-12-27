@@ -72,7 +72,7 @@ export default {
       action: { label: "Open Group Tasks", to: "/group-tasks" },
       steps: [
         "In a chat or a comment, type @ and the first letters of the name.",
-        "Pick the person from the list. Only people who can open the record are there.",
+        "Pick the person from the list.",
         "Write the rest, and press Send.",
         "They get a notice that opens this chat.",
       ],
@@ -80,7 +80,7 @@ export default {
       lines: [
         { text: "Need an answer from one person? Mention them, so they get a notice.", pause: 0.5, do: [{ show: "chat" }] },
         { text: "Type the at sign, then the first letters of the name.", do: [{ show: "typing", on: "at", look: "@Be" }] },
-        { text: "Pick the person from the list.", do: [{ tap: "Ben Demo", then: "picked", on: "Pick" }] },
+        { text: "Pick the person from the list.", do: [{ tap: "Ben Demo", then: "picked", on: "Pick", look: "@Ben Demo*" }] },
         { text: "Write your message, and tap Send.", do: [{ show: "written", on: "Write", look: "@Ben Demo*" }, { tap: "Send", then: "sent", on: "tap" }] },
         { text: "Ben gets a notice. One tap opens this chat.", do: [{ person: "Ben, operations", show: "notice", how: "side", on: "Ben", look: "You were mentioned*" }] },
         { text: "So: the at sign, pick the name, and send.", recap: true, pause: 1 },
