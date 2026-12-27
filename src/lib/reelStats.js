@@ -9,6 +9,8 @@ export const SOURCE_LABELS = {
   whats_new: "What's New",
   dashboard: "Dashboard card",
   release_notes: "Release Notes page",
+  help: "Help page",
+  page_help: "The ? on a page",
   next: "Another reel",
   notification: "A notice",
   link: "A copied link",

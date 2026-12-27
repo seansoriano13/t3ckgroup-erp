@@ -1,0 +1,88 @@
+{
+  "module": "release-notes",
+  "number": "11.2",
+  "title": "Can I save a reel, share it, or ask about it?",
+  "level": "basic",
+  "action": {
+    "label": "Open Release Notes",
+    "to": "/release-notes"
+  },
+  "steps": [
+    "Save keeps the reel for later. Saved reels have their own tab on Release Notes.",
+    "Comment lets you ask a question everyone can see. Type @ to mention someone.",
+    "Share sends the reel to coworkers, or copies its link.",
+    "Steps shows the same thing in writing."
+  ],
+  "end": 20.87,
+  "lines": [
+    {
+      "text": "The buttons beside a reel do more than you'd think.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "reel"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.602
+    },
+    {
+      "text": "Save keeps it for later. Find it again on Release Notes, under Saved.",
+      "do": [
+        {
+          "ring": "Save",
+          "on": "Save",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.452,
+      "dur": 4.025
+    },
+    {
+      "text": "Comment is where everyone talks about the change. Type the at sign to mention someone.",
+      "do": [
+        {
+          "tap": "Comment",
+          "then": "comments",
+          "on": "Comment"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.277,
+      "dur": 4.755
+    },
+    {
+      "text": "Share sends it to a coworker, inside the ERP.",
+      "do": [
+        {
+          "show": "reel",
+          "how": "down",
+          "on": "Share"
+        },
+        {
+          "ring": "Share",
+          "on": "sends",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.832,
+      "dur": 2.977
+    },
+    {
+      "text": "And Steps gives you the same thing in writing.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Steps",
+          "then": "steps",
+          "on": "Steps",
+          "look": "The steps"
+        }
+      ],
+      "at": 17.609,
+      "dur": 2.258
+    }
+  ]
+}

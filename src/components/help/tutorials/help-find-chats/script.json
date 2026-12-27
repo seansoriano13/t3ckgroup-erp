@@ -1,0 +1,96 @@
+{
+  "module": "chat",
+  "number": "9.1",
+  "title": "Where are my chats?",
+  "level": "basic",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "Open the side menu, and press the chat icon at the top.",
+    "Every chat you're part of is listed, the newest first. A red dot means something is unread.",
+    "Each chat belongs to a record: a task, a deal, or a request.",
+    "Press Details at the top of a chat to open its record."
+  ],
+  "end": 23.39,
+  "lines": [
+    {
+      "text": "Someone sent you a message in the ERP. Where do you read it?",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "menu"
+        }
+      ],
+      "at": 0.35,
+      "dur": 3.658
+    },
+    {
+      "text": "Open the side menu, and tap the chat icon. The number counts what's unread.",
+      "do": [
+        {
+          "tap": "css:button:has(.lucide-message-circle)",
+          "then": "list",
+          "how": "up",
+          "on": "chat"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.508,
+      "dur": 4.512
+    },
+    {
+      "text": "Here are all your chats, with the newest on top.",
+      "do": [
+        {
+          "look": "Prepare the client day",
+          "on": "chats"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.82,
+      "dur": 2.534
+    },
+    {
+      "text": "Every chat belongs to something: a task, a deal, or a request.",
+      "do": [
+        {
+          "ring": "Prepare the client day",
+          "on": "belongs",
+          "up": 2,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.154,
+      "dur": 4.103
+    },
+    {
+      "text": "Tap one to read it and answer.",
+      "do": [
+        {
+          "tap": "Prepare the client day",
+          "then": "chat",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.057,
+      "dur": 1.626
+    },
+    {
+      "text": "Details opens the task itself.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Details",
+          "on": "Details",
+          "pad": 6
+        }
+      ],
+      "at": 20.483,
+      "dur": 1.903
+    }
+  ]
+}

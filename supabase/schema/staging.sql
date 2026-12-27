@@ -3604,7 +3604,7 @@ alter table release_reel_shares add constraint "release_reel_shares_reel_id_chec
 alter table release_reel_views add constraint "release_reel_views_parts_check" CHECK (((parts >= 0) AND (parts <= 1023)));
 alter table release_reel_views add constraint "release_reel_views_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
 alter table release_reel_views add constraint "release_reel_views_seconds_check" CHECK ((seconds >= 0));
-alter table release_reel_views add constraint "release_reel_views_source_check" CHECK ((source = ANY (ARRAY['whats_new'::text, 'dashboard'::text, 'release_notes'::text, 'next'::text, 'notification'::text, 'link'::text])));
+alter table release_reel_views add constraint "release_reel_views_source_check" CHECK ((source = ANY (ARRAY['whats_new'::text, 'dashboard'::text, 'release_notes'::text, 'next'::text, 'notification'::text, 'link'::text, 'help'::text, 'page_help'::text])));
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table request_canvass_quote_prices add constraint "request_canvass_quote_prices_price_chk" CHECK (((unit_price IS NULL) OR (unit_price >= (0)::numeric)));
@@ -23700,19 +23700,19 @@ begin
   v_ref := p_reel || '~' || v_id;
 
   insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
-  select p, v_me, 'REEL_MENTION', coalesce(v_name, 'Someone') || ' mentioned you on a reel', left(v_text, 280), v_ref
+  select p, v_me, 'REEL_MENTION', coalesce(v_name, 'Someone') || ' mentioned you on ' || case when p_reel like 'help-%' then 'a help video' else 'a reel' end, left(v_text, 280), v_ref
     from unnest(v_told) p where p <> v_me;
 
   if v_root is not null then
     insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
-    select distinct c.author_id, v_me, 'REEL_REPLY', coalesce(v_name, 'Someone') || ' replied on a reel', left(v_text, 280), v_ref
+    select distinct c.author_id, v_me, 'REEL_REPLY', coalesce(v_name, 'Someone') || ' replied on ' || case when p_reel like 'help-%' then 'a help video' else 'a reel' end, left(v_text, 280), v_ref
       from public.release_reel_comments c
       join public.employees e on e.id = c.author_id and e.is_deleted is not true
      where (c.id = v_root or c.parent_id = v_root) and c.removed_at is null
        and c.author_id <> v_me and not (c.author_id = any (v_told));
   else
     insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
-    select e.id, v_me, 'REEL_COMMENT', coalesce(v_name, 'Someone') || ' commented on a reel', left(v_text, 280), v_ref
+    select e.id, v_me, 'REEL_COMMENT', coalesce(v_name, 'Someone') || ' commented on ' || case when p_reel like 'help-%' then 'a help video' else 'a reel' end, left(v_text, 280), v_ref
       from public.employees e
      where e.is_deleted is not true and e.id <> v_me and not (e.id = any (v_told))
        and exists (select 1 from public._access_held h
@@ -45050,7 +45050,7 @@ AS $function$
   limit 1;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.release_reel_report(p_from date DEFAULT NULL::date, p_to date DEFAULT NULL::date)
+CREATE OR REPLACE FUNCTION public.release_reel_report(p_from date DEFAULT NULL::date, p_to date DEFAULT NULL::date, p_kind text DEFAULT 'release'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
  STABLE SECURITY DEFINER
@@ -45058,10 +45058,14 @@ CREATE OR REPLACE FUNCTION public.release_reel_report(p_from date DEFAULT NULL::
 AS $function$
 declare
   v_from timestamptz := coalesce(p_from::timestamp at time zone 'Asia/Manila', '-infinity');
+  v_help boolean := p_kind = 'help';
   v_to timestamptz := coalesce((p_to + 1)::timestamp at time zone 'Asia/Manila', 'infinity');
 begin
   if not coalesce(public.is_super_admin(), false) then
     raise exception 'Only Super Admin can read how reels are used.' using errcode = '42501';
+  end if;
+  if p_kind is null or p_kind not in ('release', 'help') then
+    raise exception 'The report counts release reels or help tutorials.' using errcode = '22023';
   end if;
   return jsonb_build_object(
     'people', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'department', department) order by name), '[]')
@@ -45071,14 +45075,14 @@ begin
                bit_or(v.parts) as parts, bool_or(v.finished) as finished, bool_or(v.sound) as sound,
                bool_or(v.opened_page) as opened_page, max(v.last_at) as last_at
           from public.release_reel_views v join public.employees e on e.id = v.employee_id
-         where v.started_at >= v_from and v.started_at < v_to and e.is_role_simulator is not true
+         where v.started_at >= v_from and v.started_at < v_to and (v.reel_id like 'help-%') = v_help and e.is_role_simulator is not true
          group by v.employee_id, v.reel_id) w),
     'sources', (select coalesce(jsonb_agg(to_jsonb(s)), '[]') from (
         select reel_id as reel, source, count(*) as views, count(distinct employee_id) as people
-          from public.release_reel_views where started_at >= v_from and started_at < v_to group by reel_id, source) s),
+          from public.release_reel_views where started_at >= v_from and started_at < v_to and (reel_id like 'help-%') = v_help group by reel_id, source) s),
     'offers', (select coalesce(jsonb_agg(jsonb_build_object('person', employee_id, 'reel', reel_id, 'place', place,
                                                             'watched', watched_at is not null, 'put_off', put_off_at is not null)), '[]')
-                 from public.release_reel_offers where last_shown_at >= v_from and first_shown_at < v_to),
+                 from public.release_reel_offers where last_shown_at >= v_from and first_shown_at < v_to and (reel_id like 'help-%') = v_help),
     'counts', (select coalesce(jsonb_agg(to_jsonb(c)), '[]') from (
         select reel, sum(comments) as comments, sum(saves) as saves, sum(shares) as shares from (
           select reel_id as reel, 1 as comments, 0 as saves, 0 as shares from public.release_reel_comments
@@ -45088,10 +45092,10 @@ begin
            where taken_back_at is null and saved_at >= v_from and saved_at < v_to
           union all
           select reel_id, 0, 0, 1 from public.release_reel_shares where created_at >= v_from and created_at < v_to
-        ) x group by reel) c),
+        ) x where (reel like 'help-%') = v_help group by reel) c),
     'days', (select coalesce(jsonb_agg(jsonb_build_object('day', day, 'person_ids', ids) order by day), '[]') from (
         select (started_at at time zone 'Asia/Manila')::date as day, jsonb_agg(distinct employee_id) as ids
-          from public.release_reel_views where started_at >= v_from and started_at < v_to group by 1) d)
+          from public.release_reel_views where started_at >= v_from and started_at < v_to and (reel_id like 'help-%') = v_help group by 1) d)
   );
 end;
 $function$
@@ -47497,7 +47501,7 @@ begin
     returning recipient_id
   )
   insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
-  select recipient_id, v_me, 'REEL_SHARED', coalesce(v_name, 'Someone') || ' shared a reel with you',
+  select recipient_id, v_me, 'REEL_SHARED', coalesce(v_name, 'Someone') || ' shared ' || case when p_reel like 'help-%' then 'a help video' else 'a reel' end || ' with you',
          left(v_title || coalesce(': ' || v_note, ''), 420), p_reel
     from told;
   get diagnostics v_n = row_count;

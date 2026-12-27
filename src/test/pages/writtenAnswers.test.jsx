@@ -10,32 +10,32 @@ vi.mock("@/context/AuthContext", () => ({
   useAuth: () => ({ user: { role: "employee" } }),
 }))
 
-import FAQModal from "@/pages/settings/_components/FAQModal"
+import WrittenAnswers from "@/components/help/WrittenAnswers"
 
 const renderModal = (props) =>
   render(
     <MemoryRouter>
-      <FAQModal isOpen onClose={() => {}} {...props} />
+      <WrittenAnswers isOpen onClose={() => {}} {...props} />
     </MemoryRouter>
   )
 
-describe("FAQModal", () => {
-  it("shows the Help & FAQ panel when open and nothing when closed", () => {
+describe("WrittenAnswers", () => {
+  it("shows the Written answers panel when open and nothing when closed", () => {
     const { rerender } = renderModal({ isOpen: false })
-    expect(screen.queryByText("Help & FAQ")).not.toBeInTheDocument()
+    expect(screen.queryByText("Written answers")).not.toBeInTheDocument()
     rerender(
       <MemoryRouter>
-        <FAQModal isOpen onClose={() => {}} />
+        <WrittenAnswers isOpen onClose={() => {}} />
       </MemoryRouter>
     )
-    expect(screen.getByText("Help & FAQ")).toBeInTheDocument()
+    expect(screen.getByText("Written answers")).toBeInTheDocument()
   })
 
   it("closes on Escape", async () => {
     const user = setupUser()
     const onClose = vi.fn()
     renderModal({ onClose })
-    expect(screen.getByText("Help & FAQ")).toBeInTheDocument()
+    expect(screen.getByText("Written answers")).toBeInTheDocument()
     await user.keyboard("{Escape}")
     expect(onClose).toHaveBeenCalled()
   })
@@ -44,7 +44,7 @@ describe("FAQModal", () => {
     const user = setupUser()
     const onClose = vi.fn()
     renderModal({ onClose })
-    await user.click(screen.getByText("Help & FAQ"))
+    await user.click(screen.getByText("Written answers"))
     expect(onClose).not.toHaveBeenCalled()
     expect(screen.getByRole("dialog")).toBeInTheDocument()
   })

@@ -8,11 +8,12 @@ import PeoplePicker from "@/components/ui/PeoplePicker"
 import { Textarea } from "@/components/ui/textarea"
 import { useAuth } from "@/context/AuthContext"
 import { useEmployees } from "@/hooks/useEmployees"
-import { copyCurrentLink } from "@/lib/copyCurrentLink"
+import { copyLink } from "@/lib/copyCurrentLink"
 import { employeeGroupService } from "@/services/employeeGroupService"
 import { releaseReelService } from "@/services/releaseReelService"
 import { refusal } from "@/utils/refusal"
 import { resolvePeople } from "@/utils/resolvePeople"
+import { reelPath } from "./reelPath"
 
 /** Sends the reel to coworkers inside the ERP, or its link anywhere else. */
 export default function ReelShare({ reel, onSent }) {
@@ -37,7 +38,8 @@ export default function ReelShare({ reel, onSent }) {
     },
     onError: (error) => toast.error(refusal(error)),
   })
-  const shareElsewhere = () => navigator.share({ title: reel.title, url: window.location.href }).catch(() => {})
+  const url = new URL(reelPath(reel.id), window.location.origin).href
+  const shareElsewhere = () => navigator.share({ title: reel.title, url }).catch(() => {})
 
   return (
     <div className="space-y-3">
@@ -51,7 +53,7 @@ export default function ReelShare({ reel, onSent }) {
         {share.isPending ? "Sending…" : people.length > 0 ? `Send to ${people.length} ${people.length === 1 ? "person" : "people"}` : "Send"}
       </Button>
       <div className="flex gap-2">
-        <Button type="button" variant="outline" onClick={copyCurrentLink} className="h-11 flex-1">
+        <Button type="button" variant="outline" onClick={() => copyLink(url)} className="h-11 flex-1">
           <Link2 aria-hidden="true" /> Copy link
         </Button>
         {typeof navigator.share === "function" && (

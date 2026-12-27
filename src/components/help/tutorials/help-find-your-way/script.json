@@ -1,0 +1,114 @@
+{
+  "module": "getting-started",
+  "number": "1.3",
+  "title": "Where is everything?",
+  "level": "basic",
+  "action": {
+    "label": "Open your Dashboard",
+    "to": "/"
+  },
+  "steps": [
+    "On a phone, tap the button at the top left to open the side menu. On a PC, it is always on the left.",
+    "Pages are in groups, like Workspace and Operations. Press a group's name to fold it.",
+    "A red number means something is waiting for you there.",
+    "Beta means the page works, but it is still being built.",
+    "You see only the pages you can open. If a coworker has one that you need, ask your head or IT.",
+    "Help is at the bottom of the menu. The ? beside a page's title opens the videos about that page."
+  ],
+  "end": 31.44,
+  "lines": [
+    {
+      "text": "Every page of the ERP is in one menu.",
+      "pause": 0.4,
+      "do": [
+        {
+          "show": "home"
+        }
+      ],
+      "at": 0.35,
+      "dur": 3.016
+    },
+    {
+      "text": "On a phone, tap the button at the top left. On a PC, the menu is always there.",
+      "do": [
+        {
+          "tap": "css:header button",
+          "then": "menu",
+          "how": "side",
+          "on": "tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.766,
+      "dur": 4.772
+    },
+    {
+      "text": "The pages are in groups. Workspace has your own things: your tasks, your requests, and the Calendar.",
+      "do": [
+        {
+          "ring": [
+            "Workspace",
+            "Release Notes"
+          ],
+          "on": "Workspace"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.338,
+      "dur": 5.807
+    },
+    {
+      "text": "Tap a group's name to fold it, so your list is shorter.",
+      "do": [
+        {
+          "tap": "Operations",
+          "then": "folded",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.945,
+      "dur": 2.828
+    },
+    {
+      "text": "A red number means that something is waiting for you there.",
+      "do": [
+        {
+          "ring": "Memos",
+          "on": "number",
+          "up": 1
+        }
+      ],
+      "pause": 0.8,
+      "at": 19.573,
+      "dur": 2.848
+    },
+    {
+      "text": "Beta means that the page works, but it's still being built.",
+      "do": [
+        {
+          "ring": "Commission",
+          "on": "Beta",
+          "up": 1
+        }
+      ],
+      "pause": 0.8,
+      "at": 23.221,
+      "dur": 3.091
+    },
+    {
+      "text": "Stuck? Help is at the bottom, with short videos like this one.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Help",
+          "on": "Help",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "at": 27.112,
+      "dur": 3.328
+    }
+  ]
+}

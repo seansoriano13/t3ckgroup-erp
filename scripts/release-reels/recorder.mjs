@@ -20,12 +20,15 @@ import { findPrivate } from "../lib/publicText.mjs"
 import { DEMO_PASSWORD, assertOnlyDemoPeople, demoEmail } from "./cast.mjs"
 
 export const REELS_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../src/components/release-notes/reels")
+export const TUTORIALS_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../src/components/help/tutorials")
+/** Help tutorials are drawn like reels, but live beside the help page. */
+export const folderOf = (id) => join(id.startsWith("help-") ? TUTORIALS_DIR : REELS_DIR, id)
 const PHONE = { width: 390, height: 844 }
 const LOCAL = /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/
 
 /** `REEL_CHROMIUM` names a Chromium to use when Playwright's own is not installed. */
 export const launch = (options = {}) =>
-  chromium.launch({ executablePath: process.env.REEL_CHROMIUM || undefined, args: ["--hide-scrollbars"], ...options })
+  chromium.launch({ executablePath: process.env.REEL_CHROMIUM || undefined, args: ["--hide-scrollbars", "--disable-dev-shm-usage"], ...options })
 
 /* c8 ignore start -- runs inside the page */
 /** The page as it stands: its HTML with what was typed, scrolled and drawn, and every CSS rule that applies at phone size. */
@@ -121,8 +124,20 @@ function phoneInPage(css) {
     view.querySelectorAll("[data-st]").forEach((el) => (el.scrollTop = Number(el.dataset.st)))
     await Promise.all([...view.querySelectorAll("img")].map((img) => img.decode().catch(() => {})))
   }
-  // What a screen never shows: the insides of icons off the screen, and (when `hidden`) anything not displayed.
-  globalThis.trim = (hidden) => {
+  // What a screen never shows: rows scrolled out of view (`away`), the insides of icons off the screen, and anything not displayed (`hidden`).
+  globalThis.trim = ({ away, hidden }) => {
+    if (away) {
+      const out = [...view.querySelectorAll("div,li,tr,section,article,button,ul")].filter((el) => {
+        const box = el.getBoundingClientRect()
+        return el.childNodes.length && box.height > 0 && (box.bottom < -4 || box.top > 848)
+      })
+      for (const el of out) {
+        if (!el.isConnected) continue
+        const { width, height } = el.getBoundingClientRect()
+        el.style.cssText += `;width:${width}px;height:${height}px;flex:none;box-sizing:border-box`
+        el.replaceChildren()
+      }
+    }
     for (const svg of view.querySelectorAll("svg")) {
       const box = svg.getBoundingClientRect()
       if (!box.width || box.right < 0 || box.left > 390 || box.bottom < 0 || box.top > 844) svg.replaceChildren()
@@ -180,10 +195,25 @@ export function cssForReel(rules) {
     .join("\n")
 }
 
+/** The picture of something drawn, with its own background and without what lies over it, and without moving the page. Nothing for one that is off the screen. */
+async function pictureOf(page, target) {
+  const box = await target.evaluate((el) => {
+    const { x, y, width, height } = el.getBoundingClientRect()
+    return x + width > 0 && y + height > 0 && x < globalThis.innerWidth && y < globalThis.innerHeight && { x, y, width, height }
+  })
+  if (!box || !(await target.isVisible())) return null
+  await target.evaluate((el) => el.setAttribute("data-shown", ""))
+  const alone = await page.addStyleTag({ content: "body *{visibility:hidden!important}[data-shown],:has(>[data-shown]){visibility:visible!important}" })
+  const picture = await page.screenshot({ type: "jpeg", quality: 80, clip: box })
+  await alone.evaluate((el) => el.remove())
+  await target.evaluate((el) => el.removeAttribute("data-shown"))
+  return [box, picture.toString("base64")]
+}
+
 /** Trims the screens, checks each still looks the same, and writes the reel's recording.json. */
 export async function pack(browser, reelId, screens, css) {
   const words = Object.values(screens).join(" ").replace(/<[^>]+>/g, " ")
-  const leaks = [...findPrivate(words).map((hit) => hit.value).filter((amount) => /[1-9]/.test(amount)), ...(words.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/gi) ?? [])]
+  const leaks = [...findPrivate(words).map((hit) => hit.value).filter((amount) => /[1-9]/.test(amount)), ...(words.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/gi) ?? []).filter((email) => !email.endsWith("@demo.local"))]
   if (leaks.length) throw new Error(`These must not be in a recording, the repo is public: ${[...new Set(leaks)].join(", ")}`)
 
   const page = await browser.newPage({ viewport: PHONE })
@@ -197,9 +227,9 @@ export async function pack(browser, reelId, screens, css) {
   for (const [name, html] of Object.entries(screens)) {
     const wanted = await picture(html)
     kept[name] = html
-    for (const hidden of [true, false]) {
+    for (const what of [{ away: true, hidden: true }, { hidden: true }, {}]) {
       await picture(html)
-      const smaller = await page.evaluate((h) => globalThis.trim(h), hidden)
+      const smaller = await page.evaluate((w) => globalThis.trim(w), what)
       if ((await picture(smaller)).equals(wanted)) {
         kept[name] = smaller
         break
@@ -210,7 +240,7 @@ export async function pack(browser, reelId, screens, css) {
   const used = await page.evaluate(() => globalThis.usedCss())
   await page.close()
 
-  const folder = join(REELS_DIR, reelId)
+  const folder = folderOf(reelId)
   mkdirSync(folder, { recursive: true })
   const json = JSON.stringify({ css: used, screens: kept })
   writeFileSync(join(folder, "recording.json"), json)
@@ -222,9 +252,23 @@ export async function openRecorder({ url = "http://localhost:5173", apiUrl = "ht
   await assertOnlyDemoPeople()
   const browser = await launch()
   const seen = new Set()
-  const rules = []
+  let rules = []
   const properties = new Map()
-  const screens = {}
+  let screens = {}
+
+  async function newPhone(session) {
+    const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: "Asia/Manila", locale: "en-PH" })
+    if (session) await context.addInitScript((s) => localStorage.setItem("t3ckgroup-auth-session", JSON.stringify(s)), session)
+    // A Chromium without a screen crashes when a page asks it about dictation; the microphone button still shows.
+    await context.addInitScript(() => ["SpeechRecognition", "webkitSpeechRecognition"].forEach((name) => window[name] && (window[name].available = undefined)))
+    // Odoo, push and mail are not part of a recording: their functions answer yes and do nothing.
+    const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }
+    await context.route(/\/functions\/v1\//, (route) => route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: '{"success":true}' }))
+    await context.route(/\/auth\/v1\/recover/, (route) => route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: "{}" }))
+    const page = await context.newPage()
+    page.setDefaultTimeout(10_000)
+    return page
+  }
 
   return {
     url,
@@ -238,21 +282,21 @@ export async function openRecorder({ url = "http://localhost:5173", apiUrl = "ht
       })
       const session = await response.json()
       if (!session.access_token) throw new Error(`Could not sign in as ${who}: ${session.msg ?? session.error_description ?? response.status}`)
-      const context = await browser.newContext({ viewport: PHONE, deviceScaleFactor: 2, hasTouch: true, isMobile: true, timezoneId: "Asia/Manila", locale: "en-PH" })
-      await context.addInitScript((s) => localStorage.setItem("t3ckgroup-auth-session", JSON.stringify(s)), session)
-      const page = await context.newPage()
-      page.setDefaultTimeout(10_000)
-      return page
+      return newPhone(session)
     },
+    /** A phone nobody is signed in on. */
+    visitor: () => newPhone(),
     /** Records the screen as it stands now, under a name `play` uses. */
     async shot(page, name) {
       await page.waitForTimeout(600)
-      // A 3D or drawn canvas has no HTML to keep, so its picture is taken instead.
-      const drawn = await Promise.all((await page.locator("canvas").all()).map(async (c) => [await c.boundingBox(), (await c.screenshot({ type: "jpeg", quality: 80 })).toString("base64")]))
+      // A 3D or drawn canvas has no HTML to keep, and nor has a reel, so its picture is taken instead.
+      await page.evaluate(() => document.querySelectorAll("div").forEach((el) => el.shadowRoot && el.setAttribute("data-drawn", "")))
+      const drawn = []
+      for (const c of await page.locator("canvas, [data-drawn]").all()) drawn.push(await pictureOf(page, c))
       const read = await page.evaluate(readPage)
       let i = 0
-      const html = read.html.replace(/<canvas[^>]*>[\s\S]*?<\/canvas>/g, () => {
-        const [box, data] = drawn[i++] ?? []
+      const html = read.html.replace(/<canvas[^>]*>[\s\S]*?<\/canvas>|<div[^>]*data-drawn[^>]*><\/div>/g, () => {
+        const [box, data] = drawn[i++] || []
         return box ? `<img alt="" src="data:image/jpeg;base64,${data}" style="display:block;width:${box.width}px;height:${box.height}px">` : ""
       })
       for (const rule of read.rules) {
@@ -265,10 +309,18 @@ export async function openRecorder({ url = "http://localhost:5173", apiUrl = "ht
       screens[name] = html
       console.log(`recorded ${name}`)
     },
-    async save(reelId) {
+    /** Writes what was recorded. `more` keeps the browser open and starts on the next one. */
+    async save(reelId, { more = false } = {}) {
       const css = cssForReel(rules)
       await pack(browser, reelId, screens, startingValues([...properties], css) + css)
-      await browser.close()
+      if (!more) return browser.close()
+      this.forget()
     },
+    forget() {
+      seen.clear()
+      rules = []
+      screens = {}
+    },
+    close: () => browser.close(),
   }
 }

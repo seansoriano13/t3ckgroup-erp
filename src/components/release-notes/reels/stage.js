@@ -12,6 +12,8 @@ import stageCss from "./stage.css?inline"
  * How to write a reel's `play`: docs/release-reels.md.
  */
 
+// A hair under 1: a phone that is fully opaque lets Chrome skip what is behind it, which leaves black corners.
+const SEEN = 0.999
 export const EASE = {
   out: "cubic-bezier(.16,1,.3,1)",
   move: "cubic-bezier(.55,.05,.15,1)",
@@ -82,8 +84,14 @@ export async function createStage(host, reel, recording) {
     animations.push(animation)
   }
 
-  /** The box of a thing on a screen, by CSS selector (":nth(1)" allowed) or by its text. */
+  /** The box of a thing on a screen, by CSS selector (":nth(1)" allowed) or by its text. A list gives the box around them all. */
   const find = (name, what, up = 0) => {
+    if (Array.isArray(what)) {
+      const boxes = what.map((one) => find(name, one, up))
+      const x = Math.min(...boxes.map((b) => b.x))
+      const y = Math.min(...boxes.map((b) => b.y))
+      return { x, y, w: Math.max(...boxes.map((b) => b.x + b.w)) - x, h: Math.max(...boxes.map((b) => b.y + b.h)) - y }
+    }
     const screen = screenNamed[name]
     const visible = (el) => el.getBoundingClientRect().width > 0
     let el
@@ -92,7 +100,7 @@ export async function createStage(host, reel, recording) {
       el = [...(screen?.querySelectorAll(nth ? nth[1] : what) ?? [])].filter(visible)[nth ? Number(nth[2]) : 0]
     } else {
       const says = (e) => what.test((e.textContent || "").trim()) && visible(e)
-      el = [...(screen?.querySelectorAll("*") ?? [])].filter((e) => says(e) && ![...e.children].some(says)).pop()
+      el = [...(screen?.querySelectorAll("*") ?? [])].filter((e) => says(e) && ![...e.children].some(says)).at(what.first ? 0 : -1)
     }
     if (!el) {
       console.warn(`Reel ${reel.id}: nothing on screen ${name} matches ${what}`)
@@ -131,10 +139,10 @@ export async function createStage(host, reel, recording) {
   const phone = ({ enter, out, back }) => {
     if (enter !== undefined) {
       animate(phoneEl, [{ transform: "translate(121px,2000px) scale(2.150)" }, { transform: where }], enter, 0.75, EASE.out)
-      animate(phoneEl, [{ opacity: 0 }, { opacity: 1 }], enter, 0.15)
+      animate(phoneEl, [{ opacity: 0 }, { opacity: SEEN }], enter, 0.15)
     }
-    if (out !== undefined) animate(phoneEl, [{ opacity: 1 }, { opacity: 0 }], out, 0.25)
-    if (back !== undefined) animate(phoneEl, [{ opacity: 0 }, { opacity: 1 }], back, 0.25)
+    if (out !== undefined) animate(phoneEl, [{ opacity: SEEN }, { opacity: 0 }], out, 0.25)
+    if (back !== undefined) animate(phoneEl, [{ opacity: 0 }, { opacity: SEEN }], back, 0.25)
   }
 
   const art = (html, enter, out) => {

@@ -214,8 +214,8 @@ describe("EmployeeManagement", () => {
       </MemoryRouter>
     );
 
-    const header = (await screen.findByRole("heading", { name: /hr\s*management/i })).closest("div").parentElement;
-    expect(header).toContainElement(screen.getByRole("button", { name: /add employee/i }));
+    await screen.findByRole("heading", { name: /hr\s*management/i });
+    expect(screen.getByRole("button", { name: /add employee/i }).closest("[data-page-actions]")).not.toBeNull();
 
     const employeesTab = screen.getByRole("tab", { name: "Employees" });
     expect(employeesTab).toHaveAttribute("aria-selected", "true");

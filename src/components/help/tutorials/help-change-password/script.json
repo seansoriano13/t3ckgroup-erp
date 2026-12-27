@@ -1,0 +1,120 @@
+{
+  "module": "getting-started",
+  "number": "1.2",
+  "title": "How do I change my password?",
+  "level": "basic",
+  "action": {
+    "label": "Open My Profile",
+    "to": "/profile"
+  },
+  "steps": [
+    "Open My Profile: tap your name at the top of the side menu, then Profile.",
+    "Tap Change Password. The ERP emails you a link.",
+    "Open the email and tap the link. It works once, and it expires.",
+    "Type your new password twice, then press Save Password."
+  ],
+  "recap": [
+    "Open My Profile",
+    "Tap Change Password",
+    "Open the link in your email",
+    "Type the new one twice"
+  ],
+  "end": 27.31,
+  "lines": [
+    {
+      "text": "The first password you get was made for you. Change it to one that only you know.",
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "ring": "You're signed in with a password issued*",
+          "on": "password",
+          "up": 1
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.291
+    },
+    {
+      "text": "Go to My Profile, and tap Change Password.",
+      "do": [
+        {
+          "show": "profile",
+          "how": "side",
+          "on": "My",
+          "look": "Change Password"
+        },
+        {
+          "tap": "Change Password",
+          "then": "sent",
+          "on": "Change"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.441,
+      "dur": 2.496
+    },
+    {
+      "text": "The ERP sends a link to your email. Open it soon. It works only once.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Check your email",
+              "Look for the password message from the ERP"
+            ],
+            [
+              "Open the link",
+              "It works once, and it expires"
+            ]
+          ],
+          "says": [
+            "email",
+            "Open"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.737,
+      "dur": 5.005
+    },
+    {
+      "text": "The link brings you here. Type your new password, then type it again.",
+      "do": [
+        {
+          "show": "reset",
+          "on": "here",
+          "look": "css:input:nth(0)"
+        },
+        {
+          "show": "typed",
+          "on": "again"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.542,
+      "dur": 3.532
+    },
+    {
+      "text": "Save it, and sign in with it next time.",
+      "do": [
+        {
+          "tap": "css:button[type=submit]",
+          "on": "Save"
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.874,
+      "dur": 2.059
+    },
+    {
+      "text": "So: My Profile, Change Password, the link in your email, then your new password.",
+      "recap": true,
+      "pause": 1,
+      "at": 21.733,
+      "dur": 4.582
+    }
+  ]
+}

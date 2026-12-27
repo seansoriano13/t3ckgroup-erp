@@ -3,6 +3,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import toast from "react-hot-toast"
 import { releaseReelService } from "@/services/releaseReelService"
 import { refusal } from "@/utils/refusal"
+import { isTutorial } from "./reelPath"
 
 const KEY = ["releaseReels"]
 export const reelCommentsKey = (reelId) => ["releaseReelComments", reelId]
@@ -17,7 +18,7 @@ export function useReleaseReels() {
   const { mutate: setSaved } = useMutation({
     mutationFn: ({ id, saved }) => releaseReelService.setSaved(id, saved),
     onMutate: ({ id, saved }) => patch((old) => ({ saved: saved ? [id, ...old.saved] : old.saved.filter((x) => x !== id) })),
-    onSuccess: (_, { saved }) => toast.success(saved ? "Saved. Find it on Release Notes, under Saved." : "Removed from Saved."),
+    onSuccess: (_, { id, saved }) => toast.success(saved ? `Saved. Find it ${isTutorial(id) ? "in Help" : "on Release Notes"}, under Saved.` : "Removed from Saved."),
     onError: (error) => toast.error(refusal(error)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: KEY }),
   })

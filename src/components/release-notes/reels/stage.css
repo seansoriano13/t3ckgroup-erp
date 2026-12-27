@@ -41,3 +41,8 @@
 .steps{display:grid;gap:34px;width:880px}
 .steps div{display:flex;align-items:center;gap:36px;background:#fff;border-radius:36px;padding:44px 48px;font-size:54px;font-weight:800;letter-spacing:-.03em;color:#17151a}
 .steps i{width:92px;height:92px;border-radius:50%;background:#c92a2f;color:#fff;display:grid;place-items:center;font-style:normal;flex:none}
+.rows{display:grid;gap:26px;width:920px}
+.rows>div{display:flex;align-items:center;gap:34px;background:#fff;border-radius:32px;padding:32px 42px;color:#17151a}
+.rows p{margin:0;display:grid;gap:8px;font-size:40px;line-height:1.25;font-weight:500;color:#5b5760}
+.rows b{font-size:52px;letter-spacing:-.03em;font-weight:800;color:#17151a;line-height:1.1}
+.rows i{width:44px;height:44px;border-radius:50%;flex:none;background:var(--dot)}

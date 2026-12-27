@@ -1,0 +1,116 @@
+{
+  "module": "facilities",
+  "number": "10.3",
+  "title": "How do I report an area that needs cleaning?",
+  "level": "basic",
+  "cover": 3,
+  "action": {
+    "label": "Open Facilities",
+    "to": "/facilities"
+  },
+  "steps": [
+    "Open Facilities, and press the area.",
+    "Press Needs cleaning.",
+    "Add a photo and a note if they help. Both are optional.",
+    "Press Send report. Facilities gets a notice right away.",
+    "You get a notice when it's clean. Reported by mistake? Press Take back my report."
+  ],
+  "recap": [
+    "Tap the area",
+    "Tap Needs cleaning",
+    "Add a photo or a note",
+    "Send report"
+  ],
+  "end": 23.6,
+  "lines": [
+    {
+      "text": "Saw a spill? Tell Facilities from your phone.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.563
+    },
+    {
+      "text": "Open Facilities, and tap the area.",
+      "do": [
+        {
+          "tap": "Conference Room",
+          "then": "area",
+          "how": "up",
+          "on": "tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.413,
+      "dur": 2.152
+    },
+    {
+      "text": "Tap Needs cleaning.",
+      "do": [
+        {
+          "tap": "Needs cleaning",
+          "then": "form",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.365,
+      "dur": 1.159
+    },
+    {
+      "text": "Add a photo, or a short note. You can skip both.",
+      "do": [
+        {
+          "show": "filled",
+          "on": "photo"
+        },
+        {
+          "ring": "css:[role=dialog] textarea",
+          "on": "note",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.324,
+      "dur": 2.666
+    },
+    {
+      "text": "Tap Send report. Facilities gets a notice right away.",
+      "do": [
+        {
+          "tap": "Send report",
+          "then": "sent",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.79,
+      "dur": 3.303
+    },
+    {
+      "text": "When it's clean, you get a notice too.",
+      "do": [
+        {
+          "ring": "Needs cleaning*",
+          "on": "clean",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.893,
+      "dur": 1.881
+    },
+    {
+      "text": "Again: tap the area, Needs cleaning, add a photo or a note, and send.",
+      "recap": true,
+      "pause": 1,
+      "at": 18.574,
+      "dur": 4.027
+    }
+  ]
+}

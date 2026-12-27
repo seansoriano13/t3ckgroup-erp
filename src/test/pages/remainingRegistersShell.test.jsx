@@ -90,8 +90,8 @@ describe("Task Templates on PageShell", () => {
     expect(within(table).getByText(/Used 3 times/)).toBeInTheDocument()
     expect(within(table).getByText("Never used")).toBeInTheDocument()
 
-    const header = screen.getByRole("heading", { name: /^task\s*templates$/i }).closest("div").parentElement
-    expect(header).toContainElement(await inPage(/new template/i))
+    expect(screen.getByRole("heading", { name: /^task\s*templates$/i })).toBeInTheDocument()
+    expect((await inPage(/new template/i)).closest("[data-page-actions]")).not.toBeNull()
   })
 
   it("switches Active / Archived on underlined tabs", async () => {

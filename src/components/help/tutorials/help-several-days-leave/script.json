@@ -1,0 +1,107 @@
+{
+  "module": "time-off",
+  "number": "5.3",
+  "title": "How do I file several days of leave?",
+  "level": "basic",
+  "cover": 3,
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "In File Time Off, press Leave, then Date range.",
+    "Pick the first day and the last day.",
+    "Weekends and company holidays are skipped for you. Each skipped day shows why.",
+    "Check the number of days. Only those use your paid leave.",
+    "Type your reason and press File leave. It's one request for all the days."
+  ],
+  "end": 25.34,
+  "lines": [
+    {
+      "text": "Going away for a week? You don't have to file each day.",
+      "do": [
+        {
+          "show": "leave"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.916
+    },
+    {
+      "text": "In the Leave form, tap Date range.",
+      "do": [
+        {
+          "tap": "Date range",
+          "then": "range",
+          "on": "Date"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.066,
+      "dur": 1.915
+    },
+    {
+      "text": "Pick the first day, and the last day.",
+      "do": [
+        {
+          "show": "dates",
+          "on": "first",
+          "look": "From*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.781,
+      "dur": 2.038
+    },
+    {
+      "text": "The ERP lists every day in between. Weekends and holidays are skipped for you.",
+      "do": [
+        {
+          "show": "days",
+          "on": "lists",
+          "look": "first:Skipped*"
+        },
+        {
+          "ring": "first:Skipped*",
+          "on": "skipped",
+          "up": 1,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.619,
+      "dur": 5.389
+    },
+    {
+      "text": "Then it counts the days left. Only those use your paid leave.",
+      "do": [
+        {
+          "ring": "4 days*",
+          "on": "counts",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.808,
+      "dur": 3.387
+    },
+    {
+      "text": "Type your reason, and file it. It's one request, so your head answers once.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "reason",
+          "on": "reason",
+          "look": "Reason*"
+        },
+        {
+          "tap": "File leave",
+          "on": "file"
+        }
+      ],
+      "at": 19.995,
+      "dur": 4.346
+    }
+  ]
+}

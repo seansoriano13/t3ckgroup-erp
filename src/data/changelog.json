@@ -1,5 +1,21 @@
 [
     {
+    "date": "2026-12-27",
+    "time": "11:30",
+    "title": "Help is now short videos",
+    "version": "1.113.0",
+    "changes": [
+      "Help has 36 short videos that show how to do the basics: signing in, tasks, Group Tasks, time off, the Calendar, memos, files, chat, Facilities and more. Each is under a minute, with captions, a voice you can turn on, and the steps in writing.",
+      "Open Help from the bottom of the side menu. The ? beside a page's title goes straight to the videos about that page.",
+      "Search by what you want to do, like \"file leave\". A tick shows the ones you have watched.",
+      "You can save a help video, comment on it, or share it with a coworker, the same as a reel.",
+      "The older written questions are still there: press Written answers in Help.",
+      "Super Admins: the Reels tab in the Activity Log can now show Help videos too."
+    ],
+    "env": "staging",
+    "link": "/help"
+  },
+  {
         "date": "2026-12-27",
         "time": "06:40",
         "title": "Reels: save, comment, share, and see who watches",

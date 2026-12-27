@@ -58,5 +58,5 @@ export const releaseReelService = {
   recordOffer: (reelId, place, answer) => call("record_release_reel_offer", { p_reel: reelId, p_place: place, p_answer: answer }),
 
   /** Super Admin only. `from` and `to` are Manila days, or null for all time. */
-  report: ({ from = null, to = null } = {}) => call("release_reel_report", { p_from: from, p_to: to }),
+  report: ({ from = null, to = null } = {}, kind = "release") => call("release_reel_report", { p_from: from, p_to: to, p_kind: kind }),
 };

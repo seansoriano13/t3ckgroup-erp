@@ -1,4 +1,5 @@
 import React from "react";
+import PageHelp from "@/components/help/PageHelp";
 
 /**
  * The Page header: title, description, and the Page's actions on the right.
@@ -26,14 +27,17 @@ const PageHeader = ({
       {/* The title column takes what the actions leave, so the description
           wraps before the actions do. */}
       <div className="min-w-0 md:min-w-64 md:flex-1">
-        <h1 className="flex flex-wrap items-center gap-x-2 text-xl font-black tracking-tight text-foreground md:text-2xl">
-          {firstPart && <span>{firstPart}</span>}
-          {lastWord && showGradient ? (
-            <span className="text-primary pr-1">{lastWord}</span>
-          ) : lastWord ? (
-            <span className={`${lastWordColor}`}>{lastWord}</span>
-          ) : null}
-        </h1>
+        <div className="flex items-center gap-x-1">
+          <h1 className="flex min-w-0 flex-wrap items-center gap-x-2 text-xl font-black tracking-tight text-foreground md:text-2xl">
+            {firstPart && <span>{firstPart}</span>}
+            {lastWord && showGradient ? (
+              <span className="text-primary pr-1">{lastWord}</span>
+            ) : lastWord ? (
+              <span className={`${lastWordColor}`}>{lastWord}</span>
+            ) : null}
+          </h1>
+          <PageHelp />
+        </div>
         {description && (
           <p className="max-w-2xl text-xs font-medium text-muted-foreground">
             {description}
@@ -45,7 +49,10 @@ const PageHeader = ({
           so a new Page gets a red New button with nothing extra. Outline,
           ghost and pill controls beside it keep their own look. */}
       {children && (
-        <div data-page-actions className="flex min-w-0 flex-wrap items-center gap-3">
+        <div
+          data-page-actions
+          className="flex min-w-0 flex-wrap items-center gap-3"
+        >
           {children}
         </div>
       )}

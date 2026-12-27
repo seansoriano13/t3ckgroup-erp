@@ -153,7 +153,7 @@ export default function ReelViewer({ reels, reelId, from, commentId, onReel, onC
           <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Close" className={`pointer-events-auto ${ROUND} max-md:bg-black/60`}>
             <X className="size-5" />
           </Button>
-          <DialogTitle className="text-lg font-bold text-white max-md:drop-shadow-md">Reels</DialogTitle>
+          <DialogTitle className="text-lg font-bold text-white max-md:drop-shadow-md">{reels[index].tutorial ? "Help" : "Reels"}</DialogTitle>
         </div>
         <div className={cn("absolute top-1/2 right-6 hidden -translate-y-1/2 flex-col gap-3 md:flex", talking && wide && "right-[calc(var(--comments)+1.5rem)]")}>
           <Button type="button" variant="ghost" size="icon" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Previous reel" className={ROUND}>

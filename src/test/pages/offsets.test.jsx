@@ -187,8 +187,8 @@ describe('EmployeeLeavesPage ("My Requests")', () => {
   it('sits on PageShell: File Time Off / Overtime in the header, underlined tabs', async () => {
     renderWithProviders(<MemoryRouter><EmployeeLeavesPage /></MemoryRouter>);
 
-    const header = screen.getByRole('heading', { level: 1 }).closest('div').parentElement;
-    expect(header).toContainElement(screen.getByRole('button', { name: /file time off/i }));
+    expect(screen.getByRole('heading', { level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /file time off/i }).closest('[data-page-actions]')).not.toBeNull();
 
     const requestsTab = await screen.findByRole('tab', { name: /^Requests/ });
     expect(requestsTab).toHaveAttribute('aria-selected', 'true');

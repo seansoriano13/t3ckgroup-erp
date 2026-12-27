@@ -1,0 +1,118 @@
+{
+  "module": "profile",
+  "number": "2.2",
+  "title": "How do I make my e-signature?",
+  "level": "basic",
+  "cover": 3,
+  "action": {
+    "label": "Open My Profile",
+    "to": "/profile"
+  },
+  "steps": [
+    "Open My Profile: tap your name at the top of the side menu, then Profile. Go to Signature.",
+    "Press Add Signature.",
+    "Draw it with your finger or your mouse. Press Clear to try again.",
+    "Or press Upload a Photo, and use a picture of your signature on white paper.",
+    "Press Save Signature. The ERP puts it on the memos and forms that you sign."
+  ],
+  "recap": [
+    "My Profile, Signature",
+    "Draw it, or upload a photo",
+    "Save Signature"
+  ],
+  "end": 30.64,
+  "lines": [
+    {
+      "text": "You need a signature to sign memos and forms. You make it once.",
+      "do": [
+        {
+          "show": "profile"
+        },
+        {
+          "look": "Signature",
+          "on": "make"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.66
+    },
+    {
+      "text": "In My Profile, find Signature, and tap Add Signature.",
+      "do": [
+        {
+          "tap": "Add Signature",
+          "then": "pad",
+          "how": "up",
+          "on": "Add"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.81,
+      "dur": 3.297
+    },
+    {
+      "text": "Draw it with your finger. On a PC, use your mouse.",
+      "do": [
+        {
+          "show": "drawn",
+          "on": "finger"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.907,
+      "dur": 2.83
+    },
+    {
+      "text": "Not happy with it? Tap Clear, and try again.",
+      "do": [
+        {
+          "ring": "Clear",
+          "on": "Clear"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.537,
+      "dur": 2.524
+    },
+    {
+      "text": "You can also tap Upload a Photo, and use a picture of your signature on white paper.",
+      "do": [
+        {
+          "tap": "Upload a Photo",
+          "then": "upload",
+          "on": "Upload"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.861,
+      "dur": 4.78
+    },
+    {
+      "text": "Then tap Save Signature. From now on, the ERP adds it when you sign.",
+      "do": [
+        {
+          "show": "drawn",
+          "on": "Then",
+          "look": "Save Signature"
+        },
+        {
+          "tap": "Save Signature",
+          "then": "done",
+          "on": "Save",
+          "look": "Signature"
+        }
+      ],
+      "pause": 0.8,
+      "at": 21.441,
+      "dur": 4.501
+    },
+    {
+      "text": "So: My Profile, draw your signature, and save it.",
+      "recap": true,
+      "pause": 1,
+      "at": 26.742,
+      "dur": 2.899
+    }
+  ]
+}

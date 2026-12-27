@@ -1,0 +1,92 @@
+{
+  "module": "getting-started",
+  "number": "1.5",
+  "title": "What is waiting for me today?",
+  "level": "basic",
+  "action": {
+    "label": "Open your Dashboard",
+    "to": "/"
+  },
+  "steps": [
+    "Open the Dashboard. It is the first page after you sign in.",
+    "Needs me today counts everything that waits for you.",
+    "Press a box to go straight to that list.",
+    "Under it, one bar shows how your own tasks for the month stand."
+  ],
+  "end": 21.11,
+  "lines": [
+    {
+      "text": "Your Dashboard tells you what is waiting for you.",
+      "pause": 0.4,
+      "do": [
+        {
+          "show": "home"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.313
+    },
+    {
+      "text": "Look at Needs me today. Each box counts one kind of work.",
+      "do": [
+        {
+          "ring": [
+            "Needs me today",
+            "Memos to sign"
+          ],
+          "on": "Needs",
+          "pad": 12
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.063,
+      "dur": 3.375
+    },
+    {
+      "text": "Ana has one memo to sign. She taps the box, and that list opens.",
+      "do": [
+        {
+          "tap": "Memos to sign",
+          "then": "memos",
+          "how": "side",
+          "on": "taps"
+        },
+        {
+          "ring": "Year-end office schedule",
+          "on": "list",
+          "up": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.238,
+      "dur": 4.066
+    },
+    {
+      "text": "If nothing waits for you, it says so.",
+      "do": [
+        {
+          "show": "clear",
+          "on": "nothing",
+          "look": "Nothing is waiting on you right now."
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.104,
+      "dur": 2.011
+    },
+    {
+      "text": "Below it, the bar shows your own tasks this month, from Incomplete to HR verified.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Tasks by status*",
+          "on": "bar",
+          "up": 1,
+          "pad": 10
+        }
+      ],
+      "at": 14.915,
+      "dur": 5.195
+    }
+  ]
+}

@@ -21,6 +21,7 @@ const TITLES = [
   ["/files", "Files"],
   ["/finance/opex", "OPEX"],
   ["/flow-versions", "Flow Snapshot"],
+  ["/help", "Help"],
   ["/memos", "Memos"],
   ["/group-tasks/templates", "Task Templates"],
   ["/group-tasks", "Group Tasks"],

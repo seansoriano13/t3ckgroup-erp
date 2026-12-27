@@ -1,0 +1,101 @@
+{
+  "module": "tasks",
+  "number": "3.3",
+  "title": "How do I submit my task?",
+  "level": "basic",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "Open the task from My Tasks.",
+    "Check that it says what you did, and that its pictures are there.",
+    "Press Submit for Review.",
+    "It goes to the head under Reported To. Its status becomes Awaiting Approval."
+  ],
+  "end": 21.79,
+  "lines": [
+    {
+      "text": "Finished your task? Send it to your head.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.055
+    },
+    {
+      "text": "Open it from My Tasks. Check that it says what you did.",
+      "do": [
+        {
+          "tap": "Quotation for Sample Harbor",
+          "then": "task",
+          "how": "up",
+          "on": "Open"
+        }
+      ],
+      "pause": 0.8,
+      "at": 2.905,
+      "dur": 3.115
+    },
+    {
+      "text": "Reported To shows who gets it. For Ana, that's Hugo, her department head.",
+      "do": [
+        {
+          "ring": [
+            "Reported to",
+            "Hugo Demo"
+          ],
+          "on": "Reported",
+          "pad": 10
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.82,
+      "dur": 4.354
+    },
+    {
+      "text": "Tap Submit for Review.",
+      "do": [
+        {
+          "tap": "Submit for Review",
+          "then": "sent",
+          "how": "down",
+          "on": "Submit",
+          "look": "Quotation for Sample*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.974,
+      "dur": 1.374
+    },
+    {
+      "text": "Its status is now Awaiting Approval. Hugo gets it in his approvals.",
+      "do": [
+        {
+          "ring": "first:Awaiting Approval",
+          "on": "Awaiting"
+        },
+        {
+          "person": "Hugo, department head",
+          "show": "hugo",
+          "how": "side",
+          "on": "Hugo",
+          "look": "Quotation for Sample*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.148,
+      "dur": 4.175
+    },
+    {
+      "text": "You'll get a notice when he answers.",
+      "pause": 1,
+      "do": [],
+      "at": 19.123,
+      "dur": 1.663
+    }
+  ]
+}

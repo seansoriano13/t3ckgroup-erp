@@ -1,0 +1,131 @@
+{
+  "module": "group-tasks",
+  "number": "4.1",
+  "title": "How do I do my part in a Group Task?",
+  "level": "basic",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "Open Group Tasks, and press the task.",
+    "Your part is under your name, marked You.",
+    "Tick each item on your checklist when it's done.",
+    "Add a file if there is something to show.",
+    "Press Submit for Review. When everyone is done, the Evaluator rates the work."
+  ],
+  "recap": [
+    "Open the Group Task",
+    "Tick your checklist",
+    "Submit for Review"
+  ],
+  "end": 32.88,
+  "lines": [
+    {
+      "text": "A Group Task is one job that several people share. Each person has a part.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "look": "Prepare the client day",
+          "on": "Each"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.622
+    },
+    {
+      "text": "Open Group Tasks, and tap the one you're in.",
+      "do": [
+        {
+          "tap": "Prepare the client day",
+          "then": "task",
+          "how": "up",
+          "on": "tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.772,
+      "dur": 2.267
+    },
+    {
+      "text": "Your part is under your name. Ana's part is to invite the clients.",
+      "do": [
+        {
+          "ring": [
+            "Specific task",
+            "Invite the clients"
+          ],
+          "on": "part",
+          "pad": 12
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.839,
+      "dur": 3.887
+    },
+    {
+      "text": "Tick each item as you finish it. Everyone in the task can see how far you are.",
+      "do": [
+        {
+          "show": "one",
+          "on": "Tick",
+          "look": "Checklist"
+        },
+        {
+          "show": "two",
+          "on": "item"
+        },
+        {
+          "show": "three",
+          "on": "finish"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.526,
+      "dur": 4.492
+    },
+    {
+      "text": "All done? Tap Submit for Review. It stays gray until every item is ticked.",
+      "do": [
+        {
+          "show": "bottom",
+          "on": "All"
+        },
+        {
+          "tap": "Submit for Review",
+          "on": "Submit"
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.818,
+      "dur": 4.511
+    },
+    {
+      "text": "Your part now says Done. When everyone is done, the work gets rated.",
+      "do": [
+        {
+          "show": "done",
+          "on": "Your",
+          "look": "first:Done"
+        },
+        {
+          "ring": "first:Done",
+          "on": "Done"
+        }
+      ],
+      "pause": 0.8,
+      "at": 24.129,
+      "dur": 3.967
+    },
+    {
+      "text": "So: open it, tick your checklist, and submit your part.",
+      "recap": true,
+      "pause": 1,
+      "at": 28.896,
+      "dur": 2.985
+    }
+  ]
+}
