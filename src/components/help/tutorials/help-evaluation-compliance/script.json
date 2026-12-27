@@ -1,0 +1,120 @@
+{
+  "module": "evaluation",
+  "number": "14.7",
+  "title": "What are Compliance Requirements, and who answers them?",
+  "level": "everyday",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "They say which government clearances a product needs, like FDA or NTC.",
+    "Sales or Purchasing names the Compliance Officer: open the evaluation and press People.",
+    "The Compliance Officer opens the deal on the Technical page, presses a product, then Answer.",
+    "Choose None needed, or Needs kinds and tick each one. Press Save.",
+    "For a product that needs one, Purchasing opens the item in the S0 Evaluation and answers for the supplier: Checking, Supplier has it, or Supplier doesn't have it."
+  ],
+  "end": 25.38,
+  "lines": [
+    {
+      "text": "Some products need a government clearance, like FDA or NTC. The Compliance Officer says which ones.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 6.535,
+      "do": [
+        {
+          "show": "products"
+        },
+        {
+          "person": "Gina, compliance officer",
+          "on": "Officer"
+        }
+      ]
+    },
+    {
+      "text": "On the Technical page, tap the product, then tap Answer.",
+      "pause": 0.8,
+      "at": 7.685,
+      "dur": 3.122,
+      "do": [
+        {
+          "tap": "css:.product-row",
+          "then": "opened",
+          "on": "tap"
+        },
+        {
+          "tap": "css:.answer",
+          "then": "editor",
+          "on": "Answer",
+          "look": "css:.requirements"
+        }
+      ]
+    },
+    {
+      "text": "Pick None needed. Or pick Needs kinds, and tick the ones it needs.",
+      "pause": 0.8,
+      "at": 11.607,
+      "dur": 3.882,
+      "do": [
+        {
+          "ring": "None needed",
+          "on": "None",
+          "pad": 6
+        },
+        {
+          "show": "ticked",
+          "on": "Needs",
+          "look": "css:.requirements"
+        },
+        {
+          "ring": "Needs kinds",
+          "on": "kinds",
+          "pad": 6
+        },
+        {
+          "ring": "css:.the-kind",
+          "on": "tick",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Tap Save.",
+      "pause": 0.8,
+      "at": 16.289,
+      "dur": 0.8,
+      "do": [
+        {
+          "tap": "Save",
+          "then": "saved",
+          "on": "Save",
+          "look": "css:.requirements"
+        }
+      ]
+    },
+    {
+      "text": "Then Purchasing opens the item in the S0 Evaluation, and says if the supplier has the paper.",
+      "pause": 1.2,
+      "at": 17.889,
+      "dur": 6.288,
+      "do": [
+        {
+          "show": "buyer",
+          "how": "side",
+          "on": "Purchasing",
+          "look": "css:.supplier"
+        },
+        {
+          "person": "Dan, purchasing",
+          "on": "Purchasing"
+        },
+        {
+          "ring": "css:.supplier",
+          "on": "says",
+          "pad": 8
+        }
+      ],
+      "say": "Then Purchasing opens the item in the S zero Evaluation, and says if the supplier has the paper."
+    }
+  ]
+}

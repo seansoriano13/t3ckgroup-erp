@@ -93,7 +93,7 @@
         },
         {
           "tap": "File leave",
-          "then": "history",
+          "then": "filed",
           "how": "down",
           "on": "File"
         }
@@ -107,9 +107,16 @@
       "pause": 1,
       "do": [
         {
-          "ring": "css:.absent",
+          "show": "record",
+          "how": "side",
           "on": "History",
-          "pad": 5
+          "look": "Ben Demo"
+        },
+        {
+          "show": "bell",
+          "how": "side",
+          "on": "notice",
+          "look": "LWOP Recorded"
         }
       ],
       "at": 22.1,

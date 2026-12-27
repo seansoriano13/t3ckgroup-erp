@@ -1,0 +1,95 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.7",
+  "title": "How do I add the supplier's packing list, and print it with the slip?",
+  "level": "everyday",
+  "steps": [
+    "Open the slip and find Packing List, under its lines.",
+    "Press Add files and pick the supplier's list: a PDF, JPG or PNG, up to 50 MB each.",
+    "Is it on the IPAS already? Press Use this file instead, if you can see the IPAS.",
+    "To print, press More at the top, then Print. The packing list comes after the slip, in the same print.",
+    "The person who made the slip, Purchasing and the Warehouse can add or remove files, until the slip is closed or cancelled.",
+    "You can print once the slip is submitted. A draft or a cancelled slip can't be printed."
+  ],
+  "lines": [
+    {
+      "text": "Did the supplier send a packing list? Keep it on the slip.",
+      "do": [
+        {
+          "show": "slip",
+          "look": "css:.packing"
+        },
+        {
+          "ring": "css:.packing",
+          "on": "Keep",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Under the lines, tap Add files, and pick the PDF or the picture.",
+      "do": [
+        {
+          "tap": "Add files",
+          "then": "added",
+          "on": "Add",
+          "look": "css:.packing"
+        },
+        {
+          "ring": "css:.file",
+          "on": "PDF",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "To print, tap More at the top, then Print.",
+      "do": [
+        {
+          "show": "top",
+          "on": "To"
+        },
+        {
+          "tap": "More",
+          "then": "menu",
+          "on": "More"
+        },
+        {
+          "ring": "Print",
+          "on": "Print",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "The slip comes first.",
+      "do": [
+        {
+          "show": "paper",
+          "how": "up",
+          "on": "slip"
+        }
+      ]
+    },
+    {
+      "text": "The packing list comes right after it, in the same print.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "second",
+          "how": "up",
+          "on": "packing"
+        },
+        {
+          "ring": "css:.title",
+          "on": "after",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

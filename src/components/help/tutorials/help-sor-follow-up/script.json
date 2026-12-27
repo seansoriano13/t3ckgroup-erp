@@ -14,13 +14,13 @@
     "Press Choose file and add your proof, like a picture of the chat. Most stages ask for one.",
     "Press Log follow-up. The next reminder counts from now, and the note is in Notes."
   ],
-  "end": 20.78,
+  "end": 22.6,
   "lines": [
     {
-      "text": "You called the client. Now log it, so the reminder stops.",
+      "text": "You called the client. Now log it, so the ERP stops reminding you for now.",
       "pause": 0.8,
       "at": 0.35,
-      "dur": 3.245,
+      "dur": 5.073,
       "do": [
         {
           "show": "stage",
@@ -31,7 +31,7 @@
     {
       "text": "In This stage, go down to Follow-up. Here's when it's due.",
       "pause": 0.8,
-      "at": 4.395,
+      "at": 6.223,
       "dur": 3.116,
       "do": [
         {
@@ -44,29 +44,32 @@
     {
       "text": "Tap Log follow-up. Type what happened.",
       "pause": 0.8,
-      "at": 8.311,
+      "at": 10.139,
       "dur": 2.307,
       "do": [
         {
           "tap": "Log follow-up",
           "then": "form",
-          "on": "Tap"
+          "on": "Tap",
+          "look": "css:textarea"
         },
         {
           "show": "typed",
-          "on": "Type"
+          "on": "Type",
+          "look": "css:textarea"
         }
       ]
     },
     {
       "text": "Then add a file as proof, like a screenshot of your chat.",
       "pause": 0.8,
-      "at": 11.418,
+      "at": 13.246,
       "dur": 3.116,
       "do": [
         {
           "show": "proof",
-          "on": "file"
+          "on": "file",
+          "look": "css:textarea"
         },
         {
           "ring": "Client reply.pdf",
@@ -78,7 +81,7 @@
     {
       "text": "Tap Log follow-up again.",
       "pause": 0.8,
-      "at": 15.334,
+      "at": 17.162,
       "dur": 1.463,
       "do": [
         {
@@ -92,7 +95,7 @@
     {
       "text": "The next reminder now counts from today.",
       "pause": 1,
-      "at": 17.597,
+      "at": 19.425,
       "dur": 2.18,
       "do": [
         {

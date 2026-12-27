@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Asked for the wrong number? Tap the item to open it.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.861,
       "do": [
         {
           "show": "page"
@@ -31,13 +28,13 @@
           "on": "Tap",
           "look": "css:.x-buttons"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.861
     },
     {
       "text": "Tap Edit, change it, and tap Save.",
-      "pause": 0.8,
-      "at": 4.011,
-      "dur": 2.069,
       "do": [
         {
           "tap": "css:.x-edit",
@@ -53,31 +50,32 @@
           "on": "Save",
           "look": "css:.x-item"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.011,
+      "dur": 2.069
     },
     {
       "text": "Don't need the boxes anymore? Open that item the same way.",
-      "pause": 0.8,
-      "at": 6.88,
-      "dur": 3.445,
       "do": [
         {
           "show": "second",
           "on": "Open",
           "look": "css:.x-buttons"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.88,
+      "dur": 3.445
     },
     {
       "text": "Tap Remove. The ERP asks if you're sure, so tap Remove once more.",
-      "pause": 0.8,
-      "at": 11.125,
-      "dur": 4.672,
       "do": [
         {
           "tap": "css:.x-remove",
           "then": "sure",
-          "on": "Remove"
+          "on": "Remove",
+          "look": "css:.x-yes"
         },
         {
           "tap": "css:.x-yes",
@@ -85,13 +83,14 @@
           "on": "once",
           "look": "css:.x-list"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.125,
+      "dur": 4.672
     },
     {
       "text": "The Buyer gets a notice, and the chat says what changed.",
       "pause": 1,
-      "at": 16.597,
-      "dur": 3.05,
       "do": [
         {
           "show": "chat",
@@ -104,7 +103,9 @@
           "on": "changed",
           "pad": 4
         }
-      ]
+      ],
+      "at": 16.597,
+      "dur": 3.05
     }
   ]
 }

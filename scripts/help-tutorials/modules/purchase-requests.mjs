@@ -20,6 +20,7 @@ const officeHours = () =>
         `with o as (select id, row_number() over (order by created_at, id) n from ${t}) update ${t} x set created_at = $1::timestamptz + o.n * interval '1 second' from o where o.id = x.id`,
         [at(-LAST, 9, 20)],
       )
+    await c.query("update purchase_requests set approval_at = $1 where approval_at is not null", [at(-LAST, 10, 15)])
     await c.query(
       "with o as (select id, row_number() over (order by created_at, coalesce(metadata->>'event', '') <> 'opened', id) n from purchase_request_messages) update purchase_request_messages x set created_at = $1::timestamptz + o.n * interval '4 minutes' from o where o.id = x.id",
       [at(-LAST, 9, 20)],
@@ -384,7 +385,7 @@ export default {
         { text: "Asked for the wrong number? Tap the item to open it.", do: [{ show: "page" }, { tap: "Packing tape", then: "item", on: "Tap", look: "css:.x-buttons" }] },
         { text: "Tap Edit, change it, and tap Save.", do: [{ tap: "css:.x-edit", then: "edit", how: "up", on: "Edit", look: "css:.x-qty" }, { tap: "Save", then: "saved", how: "down", on: "Save", look: "css:.x-item" }] },
         { text: "Don't need the boxes anymore? Open that item the same way.", do: [{ show: "second", on: "Open", look: "css:.x-buttons" }] },
-        { text: "Tap Remove. The ERP asks if you're sure, so tap Remove once more.", do: [{ tap: "css:.x-remove", then: "sure", on: "Remove" }, { tap: "css:.x-yes", then: "gone", on: "once", look: "css:.x-list" }] },
+        { text: "Tap Remove. The ERP asks if you're sure, so tap Remove once more.", do: [{ tap: "css:.x-remove", then: "sure", on: "Remove", look: "css:.x-yes" }, { tap: "css:.x-yes", then: "gone", on: "once", look: "css:.x-list" }] },
         { text: "The Buyer gets a notice, and the chat says what changed.", pause: 1, do: [{ show: "chat", how: "up", on: "chat", look: "css:.x-last" }, { ring: "css:.x-last", on: "changed", pad: 4 }] },
       ],
       async record({ open, shot }) {
@@ -461,53 +462,59 @@ export default {
         { text: "Someone wants to buy something, and it needs your yes. Read what they need first.", do: [{ show: "page" }, { ring: "css:.x-list", on: "Read", pad: 2 }] },
         { text: "Then tap Your move, at the bottom.", do: [{ tap: "css:.x-move", then: "move", how: "up", on: "Your", look: "Approve or decline this request." }] },
         { text: "Tap Approve, then Approve again. Your yes covers every item, even ones added later.", do: [{ tap: "css:.x-approve", then: "sure", on: "Approve" }, { tap: "css:.x-yes", then: "yes", on: "again", look: "css:.x-step" }] },
-        { text: "Is it a no? Tap Decline instead, and type your reason.", do: [{ show: "move", on: "no", look: "Decline" }, { tap: "Decline", then: "decline", how: "up", on: "Decline" }, { show: "reason", on: "type" }] },
+        { text: "Is it a no? Tap Decline instead, and type your reason.", do: [{ show: "move", on: "no", look: "Decline" }, { tap: "Decline", then: "decline", how: "up", on: "Decline", look: "css:textarea" }, { show: "reason", on: "type", look: "css:textarea" }] },
         { text: "The person who asked, and the Buyer, are told your answer and why.", do: [{ tap: "css:.x-no", then: "no", how: "down", on: "told", look: "css:.x-step" }] },
         { text: "Changed your mind? You can still change your answer here.", pause: 1, do: [{ ring: "css:.x-other", on: "change", pad: 8 }] },
       ],
       async record({ open, shot }) {
         await clean()
-        const id = await ask("ben", "Tape and boxes for the warehouse", TAPE, { buyer: true })
+        const requests = [await ask("ben", "Tape and boxes for the warehouse", TAPE, { buyer: true }), await ask("ben", "Tape and boxes for the warehouse", TAPE, { buyer: true })]
         await officeHours()
-        const view = async () => {
+        const view = async (id) => {
           const page = await openRequest(open, "cara", id)
           await toTop(page)
           await mark(inWindow(page).locator("[data-testid=requested-section-other]"), "x-list")
           await mark(page.getByText(/^(Your|Next) move ·/).last(), "x-move")
           return page
         }
-        const step = async (page) => {
+        const move = async (page) => {
+          await page.getByText(/^(Your|Next) move ·/).last().click()
+          await page.waitForTimeout(900)
           await mark(page.getByText("Request approval", { exact: true }).last().locator("xpath=ancestor::button[1]"), "x-step")
-          await mark(page.getByRole("button", { name: /^(Approve|Decline)$/ }).last(), "x-other")
         }
-        const page = await view()
-        await shot(page, "page")
-        await page.getByText(/^Your move ·/).last().click()
-        await page.waitForTimeout(900)
-        await step(page)
-        await mark(page.getByRole("button", { name: "Approve", exact: true }).last(), "x-approve")
-        await shot(page, "move")
-        await page.getByRole("button", { name: "Decline", exact: true }).last().click()
-        await page.waitForTimeout(900)
-        await shot(page, "decline")
-        await page.locator("textarea").last().fill("We still have two boxes of tape in the stockroom.")
-        await mark(page.getByRole("button", { name: "Decline", exact: true }).last(), "x-no")
-        await shot(page, "reason")
-        await page.getByRole("button", { name: "Decline", exact: true }).last().click()
-        await page.getByText(/You declined it/).last().waitFor()
-        await page.waitForTimeout(1500)
-        await officeHours()
-        await step(page)
-        await shot(page, "no")
-        await page.getByRole("button", { name: "Approve", exact: true }).last().click()
-        await page.waitForTimeout(800)
-        await mark(page.getByRole("button", { name: "Approve", exact: true }).last(), "x-yes")
-        await shot(page, "sure")
-        await page.getByRole("button", { name: "Approve", exact: true }).last().click()
-        await page.getByText(/Nothing else is needed/).last().waitFor()
-        await page.waitForTimeout(1500)
-        await step(page)
-        await shot(page, "yes")
+        const button = (page, name) => page.getByRole("button", { name, exact: true }).last()
+        const answered = async (page, words) => {
+          await page.getByText(words).last().waitFor()
+          await page.waitForTimeout(1200)
+          await officeHours()
+          await again(page)
+          await toTop(page)
+          await move(page)
+        }
+        const yes = await view(requests[0])
+        await shot(yes, "page")
+        await move(yes)
+        await mark(button(yes, "Approve"), "x-approve")
+        await shot(yes, "move")
+        await button(yes, "Approve").click()
+        await yes.waitForTimeout(800)
+        await mark(button(yes, "Approve"), "x-yes")
+        await shot(yes, "sure")
+        await button(yes, "Approve").click()
+        await answered(yes, /Nothing else is needed/)
+        await shot(yes, "yes")
+        const no = await view(requests[1])
+        await move(no)
+        await button(no, "Decline").click()
+        await no.waitForTimeout(900)
+        await shot(no, "decline")
+        await no.locator("textarea").last().fill("We still have two boxes of tape in the stockroom.")
+        await mark(button(no, "Decline"), "x-no")
+        await shot(no, "reason")
+        await button(no, "Decline").click()
+        await answered(no, /You declined it/)
+        await mark(button(no, "Approve"), "x-other")
+        await shot(no, "no")
       },
     },
     "help-take-purchase": {
@@ -525,7 +532,7 @@ export default {
       lines: [
         { text: "You buy for the company. Requests with a Take button have no Buyer yet.", do: [{ show: "page" }, { ring: "Take", on: "Take", pad: 6 }] },
         { text: "Tap Take, and it's yours. Then open it.", do: [{ tap: "Take", then: "taken", on: "Take", look: "css:.x-row" }, { tap: "Tape and boxes for the warehouse", then: "open", how: "up", on: "open" }] },
-        { text: "Check each item. Tap its status to change it.", do: [{ tap: "css:.x-tape", then: "menu", on: "Tap" }] },
+        { text: "Check each item. Tap its status to change it.", do: [{ tap: "css:.x-tape", then: "menu", on: "Tap", look: "css:.x-menu" }] },
         { text: "Is it in the warehouse? Pick Available. Do we have to buy it? Pick To purchase.", do: [{ ring: "Available", on: "Available", pad: 2 }, { tap: "To purchase", then: "status", on: "purchase", look: "css:.x-tape" }] },
         { text: "Purchased and Received are not here. They follow the P0 you attach later.", do: [{ show: "menu2", on: "Purchased", look: "css:.x-menu" }] },
         { text: "Can't find it anywhere? Pick Cannot source.", pause: 1, do: [{ ring: "Cannot source", on: "Cannot", pad: 2 }] },
@@ -554,6 +561,7 @@ export default {
         await shot(page, "open")
         await tape.click()
         await page.waitForTimeout(600)
+        await mark(page.getByRole("menu"), "x-menu")
         await shot(page, "menu")
         await page.getByRole("menu").getByRole("button", { name: "To purchase" }).click()
         await inWindow(page).getByText(/1 needs buying/).waitFor()

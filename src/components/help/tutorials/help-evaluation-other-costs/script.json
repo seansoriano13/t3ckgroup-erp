@@ -1,0 +1,119 @@
+{
+  "module": "evaluation",
+  "number": "14.6",
+  "title": "How do I add labor, delivery and other costs?",
+  "level": "everyday",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "Open the evaluation and press the Other costs step.",
+    "Type the amount, or type the percent of the ABC, which is the client's budget. The ERP fills in the other one.",
+    "An amount from a percent changes by itself when the ABC changes.",
+    "Purchasing can type both. Sales can type only the percent.",
+    "The Range shows what is usual. It turns orange when your cost is below or above it.",
+    "For one more cost, press Add a cost under, then pick the kind."
+  ],
+  "end": 25.13,
+  "lines": [
+    {
+      "text": "Labor, delivery and permits cost money too. They go in the Other costs step.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.297,
+      "do": [
+        {
+          "show": "blank"
+        },
+        {
+          "person": "Dan, purchasing",
+          "on": "Labor"
+        },
+        {
+          "ring": "css:.step-other",
+          "on": "Other",
+          "pad": 3
+        }
+      ]
+    },
+    {
+      "text": "Do you know the amount? Type it, and the ERP works out the percent.",
+      "pause": 0.8,
+      "at": 5.447,
+      "dur": 4.022,
+      "do": [
+        {
+          "ring": "css:.amount-box",
+          "on": "amount",
+          "pad": 8
+        },
+        {
+          "show": "amount",
+          "on": "works"
+        },
+        {
+          "ring": "css:.amount-percent",
+          "on": "percent",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Or type a percent of the client's budget, and the ERP works out the amount.",
+      "pause": 0.8,
+      "at": 10.269,
+      "dur": 4.642,
+      "do": [
+        {
+          "ring": "css:.percent-box",
+          "on": "percent",
+          "pad": 8
+        },
+        {
+          "show": "percent",
+          "on": "works"
+        },
+        {
+          "ring": "css:.percent-amount",
+          "on": "amount",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "The range shows what's usual. It turns orange when your cost is outside it.",
+      "pause": 0.8,
+      "at": 15.711,
+      "dur": 4.369,
+      "do": [
+        {
+          "show": "above",
+          "on": "orange"
+        },
+        {
+          "ring": "css:.range-off",
+          "on": "orange",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Need one more? Go to the bottom, and tap Add a cost under.",
+      "pause": 1,
+      "at": 20.88,
+      "dur": 3.245,
+      "do": [
+        {
+          "show": "bottom",
+          "on": "bottom"
+        },
+        {
+          "ring": "css:.add-cost",
+          "on": "tap",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

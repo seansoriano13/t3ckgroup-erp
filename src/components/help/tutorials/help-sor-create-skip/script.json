@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "This sale is now Awarded, and it's waiting for you.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.768,
       "do": [
         {
           "show": "summary"
@@ -30,39 +27,40 @@
           "on": "waiting",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.768
     },
     {
       "text": "Tap Go.",
-      "pause": 0.8,
-      "at": 3.918,
-      "dur": 0.728,
       "do": [
         {
           "tap": "Go",
           "then": "stage",
-          "on": "Go"
+          "on": "Go",
+          "look": "css:.offer"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 3.918,
+      "dur": 0.728
     },
     {
       "text": "The ERP can make the next task for you. Here, it's a Group Task to prepare the delivery.",
-      "pause": 0.8,
-      "at": 5.446,
-      "dur": 5.603,
       "do": [
         {
           "ring": "css:.offer",
           "on": "Here",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.446,
+      "dur": 5.603
     },
     {
       "text": "Tap Create, and it's made. The people in it get their parts right away.",
-      "pause": 0.8,
-      "at": 11.849,
-      "dur": 3.718,
       "do": [
         {
           "tap": "Create",
@@ -75,24 +73,28 @@
           "on": "people",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.849,
+      "dur": 3.718
     },
     {
       "text": "Don't need it this time? Tap Skip, and nothing is made.",
       "pause": 1,
-      "at": 16.367,
-      "dur": 3.013,
       "do": [
         {
           "show": "stage",
-          "on": "Don't"
+          "on": "Don't",
+          "look": "css:.offer"
         },
         {
           "ring": "Skip",
           "on": "Skip",
           "pad": 6
         }
-      ]
+      ],
+      "at": 16.367,
+      "dur": 3.013
     }
   ]
 }

@@ -57,6 +57,18 @@ const openRow = async (phone, words) => {
   await phone.getByText(words).first().click()
   await phone.waitForTimeout(1500)
 }
+/** A recording starts a row of tabs at its left end, so the scroll of these becomes a place of its own. */
+const stillTabs = (phone) =>
+  phone.evaluate(() => {
+    for (const box of document.querySelectorAll("main *, [role=tablist]"))
+      if (box.scrollLeft > 0 && box.firstElementChild) {
+        const by = box.scrollLeft
+        box.scrollLeft = 0
+        box.style.scrollBehavior = "auto"
+        box.firstElementChild.style.marginLeft = `${-by}px`
+        box.scrollLeft = 0
+      }
+  })
 /** Names something for the finger or the ring. */
 const mark = (target, name) => target.evaluate((el, as) => el.classList.add(as), name)
 /** The row that holds these words. */
@@ -284,7 +296,7 @@ export default {
         await scrollTo(phone.getByText("Request", { exact: true }).first(), 0.08)
         await phone.waitForTimeout(400)
         await shot(phone, "open")
-        await scrollTo(phone.getByText("Reason", { exact: true }).first(), 0.08)
+        await scrollTo(phone.getByText("Reason", { exact: true }).first(), 0.02)
         await phone.waitForTimeout(400)
         await shot(phone, "lower")
       },
@@ -304,7 +316,7 @@ export default {
       lines: [
         { text: "Do many tasks wait for the same grade? Don't open them one by one.", do: [{ show: "list" }, { person: "Hugo, department head", on: "many" }] },
         { text: "Tick the box of each one.", do: [{ tap: "css:.box", then: "ticked", on: "Tick", look: "css:.box" }] },
-        { text: "At the bottom, pick one grade for all of them. Then tap Approve.", do: [{ tap: "css:.four", then: "graded", on: "grade" }, { tap: "Approve 3", then: "done", how: "down", on: "Approve", look: "Success" }] },
+        { text: "At the bottom, pick one grade for all of them. Then tap Approve.", do: [{ tap: "css:.four", then: "graded", on: "grade", look: "css:.four" }, { tap: "Approve 3", then: "done", how: "down", on: "Approve", look: "Success" }] },
         { text: "Was it a mistake? Tap Undo right away.", do: [{ ring: "Undo", on: "Undo", pad: 6 }] },
         { text: "Too late for that? Open Recently Approved, tick the task, and tap Undo there.", do: [{ show: "recent", how: "side", on: "Recently" }, { ring: "Recently Approved*", on: "Approved", pad: 6 }, { tap: "css:.undo-box", then: "picked", on: "tick" }, { ring: "Undo", on: "Undo", pad: 6 }] },
         { text: "You can undo it until HR has verified the task.", pause: 1, do: [] },
@@ -334,6 +346,7 @@ export default {
         const later = await page(open, "hugo", "/approvals/tasks", "Queue is clear")
         await later.getByText("Recently Approved").first().click()
         await later.waitForTimeout(900)
+        await stillTabs(later)
         await mark(later.locator("tbody [role=checkbox]").first(), "undo-box")
         await shot(later, "recent")
         await later.locator("tbody [role=checkbox]").first().click()

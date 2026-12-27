@@ -22,9 +22,10 @@ export const fresh = async () => {
     await c.query("insert into public.crm_pipeline_stages (code, label, sort_order, is_system) values ('LEAD', 'Lead', 5, true) on conflict do nothing")
     await c.query("set session_replication_role = replica")
     await c.query("update public.sales_opportunities set status = 'LEAD'")
+    const { ana } = await people(c)
     const { rows } = await c.query("select id, opportunity_id, left_at, sequence, max(sequence) over (partition by opportunity_id) as last from public.sor_stage_visits order by opportunity_id, sequence")
     for (const { id, left_at, sequence, last } of rows)
-      await c.query("update public.sor_stage_visits set entered_at = $2, left_at = $3 where id = $1", [id, at(-3 - 5 * (last - sequence), 10), left_at && at(-3 - 5 * (last - sequence - 1), 10)])
+      await c.query("update public.sor_stage_visits set entered_at = $2, left_at = $3::timestamptz, entered_by = $4, left_by = case when $3::timestamptz is null then null else $4::uuid end where id = $1", [id, at(-3 - 5 * (last - sequence), 10), left_at && at(-3 - 5 * (last - sequence - 1), 10), ana])
   })
   return deals
 }
@@ -46,12 +47,40 @@ export const asks = (stage, { conditions = [], fields = [], followUp } = {}) =>
       [JSON.stringify(cadence)],
     )
   })
+/** What happened on one SOR today, as if it was in the morning: a video may be made at night. Opens it again to show it. */
+const inTheMorning = async (open, id, on) => {
+  await db(async (c) => {
+    await c.query("set session_replication_role = replica")
+    await c.query("update public.sales_opportunity_logs set created_at = $2, metadata = case when metadata::text ~ 'uploadedAt' then regexp_replace(metadata::text, '\"uploadedAt\": *\"[^\"]*\"', format('\"uploadedAt\": \"%s\"', $2::text), 'g')::jsonb else metadata end where opportunity_id = $1 and created_at > now() - interval '1 hour'", [id, at(0, 10, 15)])
+    await c.query("update public.sor_condition_status set satisfied_at = $2 where opportunity_id = $1 and satisfied_at > now() - interval '1 hour'", [id, at(0, 10, 20)])
+  })
+  return openSor(open, "ana", id, on)
+}
 /** Moves the open SOR through its own Stage button. */
 const move = async (page, to) => {
   await page.getByRole("button", { name: /^Stage:/ }).click()
   await page.waitForTimeout(900)
   await page.locator("li").filter({ hasText: new RegExp(`^${to}$`) }).click()
   await page.waitForTimeout(6000)
+}
+/** Opens the form of an SOR, as the pencil does, and brings `words` of it into sight. */
+const edit = async (page, words, place = 0.3) => {
+  const pencil = page.getByRole("button", { name: "Edit SOR" })
+  await pencil.click()
+  await page.waitForTimeout(1800)
+  await scrollTo(page.getByText(words).last(), place)
+  await page.waitForTimeout(300)
+}
+/** Picks a day in one of the form's date boxes. `open` runs while the little calendar is up. */
+const pickDay = async (page, label, days, open) => {
+  await page.getByText(label).last().locator("xpath=ancestor::*[contains(., 'Select date')][1]").getByText("Select date").first().click()
+  await page.waitForTimeout(600)
+  const day = at(days)
+  if (day.slice(5, 7) !== at(0).slice(5, 7)) await page.getByRole("button", { name: "Next Month" }).click()
+  await page.waitForTimeout(400)
+  await open?.()
+  await page.locator(`.react-datepicker__day--0${day.slice(8, 10)}:not(.react-datepicker__day--outside-month)`).last().click()
+  await page.waitForTimeout(600)
 }
 /** One SOR's window, on one of its tabs. */
 export const openSor = async (open, who, id, tab) => {
@@ -121,6 +150,11 @@ async function withoutAmounts(page, work) {
       const width = `${el.getBoundingClientRect().width}px`
       back.push([el.style, "width", el.style.width])
       el.style.width = width
+    }
+    // The edge of an open menu comes from colours a recording does not keep
+    for (const menu of document.querySelectorAll(".popover-enter")) {
+      back.push([menu.style, "boxShadow", menu.style.boxShadow])
+      menu.style.boxShadow = "0 0 0 1px rgba(0,0,0,.14), 0 14px 34px rgba(0,0,0,.28)"
     }
     for (const strip of document.querySelectorAll("*")) {
       const by = strip.scrollLeft
@@ -443,7 +477,7 @@ export default {
       ],
       lines: [
         { text: "This sale says Blocked. So what's still missing?", do: [{ show: "blocked" }, { ring: "Blocked: 4", on: "Blocked", pad: 6 }] },
-        { text: "Open This stage. For a file, tap Attach File.", do: [{ tap: "This stage", then: "stage", on: "Open" }, { tap: "Attach File", then: "filed", on: "Attach", look: "Signed quotation" }] },
+        { text: "Open This stage. For a file, tap Attach File.", do: [{ tap: "This stage*", then: "stage", on: "Open" }, { tap: "Attach File", then: "filed", on: "Attach", look: "Signed quotation" }] },
         { text: "For a box, tap it only when it's done. It asks you to certify, and saves your name.", do: [{ tap: "css:.tick", then: "certify", on: "tap", look: "Certify*" }, { ring: "Certify", on: "certify", pad: 6 }] },
         { text: "For a person, pick a name, and tap Assign.", do: [{ show: "person", on: "person", look: "css:.assign" }, { ring: "css:.assign", on: "Assign", pad: 6 }] },
         { text: "For a field, type the answer, and tap Save.", do: [{ show: "field", on: "field", look: "css:.save-field" }, { ring: "css:.save-field", on: "Save", pad: 6 }] },
@@ -452,16 +486,16 @@ export default {
       async record({ open, shot }) {
         const deals = await fresh()
         await asks(deals.S.bid, {
-          conditions: [["attachment", "Signed quotation", { accepts: [] }], ["tickbox", "Prices checked with the supplier"], ["assignment", "Who will visit the site"]],
+          conditions: [["attachment", "Signed quotation", { accepts: [] }], ["tickbox", "Prices checked with the supplier"], ["assignment", "Who will visit the site", { who: [{ type: "team", team: "TECHNICAL" }] }]],
           fields: [["Bid number of the client", "text"]],
         })
-        const page = await openSor(open, "ana", deals.clinic)
+        let page = await openSor(open, "ana", deals.clinic)
         await shot(page, "blocked")
         await goTab(page, "This stage")
         await shot(page, "stage")
         await page.locator("[role=dialog] input[type=file]").first().setInputFiles({ name: "Signed quotation.pdf", mimeType: "application/pdf", buffer: pdf("Signed quotation", "Sample Clinic") })
         await page.getByText(/Satisfied by/).first().waitFor()
-        await page.waitForTimeout(6000)
+        page = await inTheMorning(open, deals.clinic, "This stage")
         const tick = page.getByRole("button", { name: /^Certify Prices/ })
         await mark(tick, "tick")
         await shot(page, "filed")
@@ -471,7 +505,8 @@ export default {
         await shot(page, "certify")
         await page.getByRole("button", { name: "Certify", exact: true }).last().click()
         await page.waitForTimeout(3500)
-        await page.getByText(/^Assign Member/).click()
+        page = await inTheMorning(open, deals.clinic, "This stage")
+        await page.getByText(/^Assign\.\.\./).click()
         await page.waitForTimeout(500)
         await page.getByText("Leo Demo", { exact: true }).last().click()
         await page.waitForTimeout(500)
@@ -481,7 +516,8 @@ export default {
         await page.waitForTimeout(300)
         await shot(page, "person")
         await assign.click()
-        await page.waitForTimeout(3000)
+        await page.waitForTimeout(3500)
+        page = await inTheMorning(open, deals.clinic, "This stage")
         await page.getByPlaceholder(/^Enter bid number/).fill("SB-2026-14")
         const save = inWindow(page).getByRole("button", { name: "Save", exact: true }).last()
         await mark(save, "save-field")
@@ -489,6 +525,7 @@ export default {
         await page.waitForTimeout(300)
         await shot(page, "field")
         await save.click()
+        await page.getByText("Clear to move").first().waitFor()
         await page.waitForTimeout(6500)
         await scrollTo(page.getByText(/^What blocks this stage$/i), 0.02)
         await page.waitForTimeout(300)
@@ -509,10 +546,10 @@ export default {
       ],
       lines: [
         { text: "This sale is now Awarded, and it's waiting for you.", do: [{ show: "summary" }, { ring: "css:.waits", on: "waiting", pad: 6 }] },
-        { text: "Tap Go.", do: [{ tap: "Go", then: "stage", on: "Go" }] },
+        { text: "Tap Go.", do: [{ tap: "Go", then: "stage", on: "Go", look: "css:.offer" }] },
         { text: "The ERP can make the next task for you. Here, it's a Group Task to prepare the delivery.", do: [{ ring: "css:.offer", on: "Here", pad: 6 }] },
         { text: "Tap Create, and it's made. The people in it get their parts right away.", do: [{ tap: "Create", then: "made", on: "Create", look: "css:.made" }, { ring: "css:.made", on: "people", pad: 6 }] },
-        { text: "Don't need it this time? Tap Skip, and nothing is made.", pause: 1, do: [{ show: "stage", on: "Don't" }, { ring: "Skip", on: "Skip", pad: 6 }] },
+        { text: "Don't need it this time? Tap Skip, and nothing is made.", pause: 1, do: [{ show: "stage", on: "Don't", look: "css:.offer" }, { ring: "Skip", on: "Skip", pad: 6 }] },
       ],
       async record({ open, shot }) {
         const deals = await fresh()
@@ -550,10 +587,10 @@ export default {
         "Press Log follow-up. The next reminder counts from now, and the note is in Notes.",
       ],
       lines: [
-        { text: "You called the client. Now log it, so the reminder stops.", do: [{ show: "stage", look: "css:.due" }] },
+        { text: "You called the client. Now log it, so the ERP stops reminding you for now.", do: [{ show: "stage", look: "css:.due" }] },
         { text: "In This stage, go down to Follow-up. Here's when it's due.", do: [{ ring: "css:.due", on: "due", pad: 6 }] },
-        { text: "Tap Log follow-up. Type what happened.", do: [{ tap: "Log follow-up", then: "form", on: "Tap" }, { show: "typed", on: "Type" }] },
-        { text: "Then add a file as proof, like a screenshot of your chat.", do: [{ show: "proof", on: "file" }, { ring: "Client reply.pdf", on: "proof", pad: 8 }] },
+        { text: "Tap Log follow-up. Type what happened.", do: [{ tap: "Log follow-up", then: "form", on: "Tap", look: "css:textarea" }, { show: "typed", on: "Type", look: "css:textarea" }] },
+        { text: "Then add a file as proof, like a screenshot of your chat.", do: [{ show: "proof", on: "file", look: "css:textarea" }, { ring: "Client reply.pdf", on: "proof", pad: 8 }] },
         { text: "Tap Log follow-up again.", do: [{ tap: "Log follow-up", then: "done", on: "Tap", look: "css:.due" }] },
         { text: "The next reminder now counts from today.", pause: 1, do: [{ ring: "css:.due", on: "reminder", pad: 6 }] },
       ],
@@ -580,11 +617,227 @@ export default {
         await shot(page, "proof")
         await form.getByRole("button", { name: "Log follow-up" }).click()
         await page.getByText(/Follow-up logged/).first().waitFor()
-        // As if it was logged in the morning
-        await put("sales_opportunity_logs set created_at = $2 where opportunity_id = $1 and metadata->>'event' = 'FOLLOW_UP_LOGGED'", [deals.clinic, at(0, 10, 15)])
-        const after = await openSor(open, "ana", deals.clinic, "This stage")
+        const after = await inTheMorning(open, deals.clinic, "This stage")
         await due(after)
         await shot(after, "done")
+      },
+    },
+    "help-sor-key-dates": {
+      number: "13.10",
+      title: "Where do I put the award and delivery dates?",
+      level: "everyday",
+      action,
+      steps: [
+        "Date of Award fills itself in when the SOR reaches its award stage. You can also type it earlier.",
+        "For the others, press the pencil at the top, and go down to Deal Details.",
+        "Date of PDI is the day of the client's inspection before delivery. Date of Delivery is the day the contract asks for.",
+        "Pick the days and press Save at the top.",
+        "The dates show on the Calendar for people who can open this SOR.",
+        "Once Date of Award is filled in, only a Super Admin can change it.",
+      ],
+      lines: [
+        { text: "You won the sale. Now three dates matter.", do: [{ show: "facts", look: "Date of award" }, { ring: ["Date of award", "Date of PDI", "Date of delivery"], on: "three", up: 1, pad: 6 }] },
+        { text: "The Date of Award fills itself in, when the sale reaches its award stage.", do: [{ ring: "Date of award", on: "Award", up: 1, pad: 6 }] },
+        { text: "For the others, tap the pencil at the top.", do: [{ show: "top", how: "down", on: "others", look: "css:.edit-sor" }, { tap: "css:.edit-sor", then: "form", how: "up", on: "pencil", look: "Date of PDI" }] },
+        { text: "PDI is the client's inspection before delivery. Pick the day.", do: [{ show: "calendar", on: "Pick", look: "css:.react-datepicker" }] },
+        { text: "Date of Delivery is the day the contract asks for.", do: [{ show: "both", on: "Delivery", look: "Date of delivery" }] },
+        { text: "Tap Save, and both dates show on the Calendar too.", pause: 1, do: [{ show: "both-top", how: "down", on: "Tap", look: "Save" }, { tap: "Save", then: "saved", on: "Save", look: "Date of delivery" }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        await put("sales_opportunities set date_of_delivery = null where id = $1", [deals.tower])
+        const page = await openSor(open, "ana", deals.tower)
+        await mark(page.getByRole("button", { name: "Edit SOR" }), "edit-sor")
+        await shot(page, "top")
+        await scrollTo(page.getByText(/^date of award$/i).last(), 0.5)
+        await page.waitForTimeout(300)
+        await shot(page, "facts")
+        await edit(page, /^date of pdi$/i, 0.35)
+        await shot(page, "form")
+        await pickDay(page, /^date of pdi$/i, 8, () => shot(page, "calendar"))
+        await pickDay(page, /^date of delivery$/i, 11)
+        await shot(page, "both")
+        await shot(page, "both-top")
+        await inWindow(page).getByRole("button", { name: "Save", exact: true }).first().click()
+        await page.waitForTimeout(6500)
+        await scrollTo(page.getByText(/^date of award$/i).last(), 0.5)
+        await page.waitForTimeout(300)
+        await shot(page, "saved")
+      },
+    },
+    "help-sor-deal-team": {
+      number: "13.11",
+      title: "Who can see an SOR?",
+      level: "everyday",
+      action,
+      steps: [
+        "The Deal Team sees the whole SOR: the person who registered it, the Deal Owner, Support Sales and the Sales Director.",
+        "Find them under Deal team, in the Summary tab.",
+        "People who are given a task, assigned or mentioned are called in. They see only the stage they were called into, and no prices.",
+        "To change the team, press the pencil, pick another name under Team & Assignees, and press Save.",
+        "Super Admins see every SOR. Some Sales Flows also let certain people see all of theirs.",
+      ],
+      lines: [
+        { text: "Who's working on this sale? Look for Deal team, in the Summary.", do: [{ show: "team", look: "css:.team" }, { ring: "css:.team", on: "team", pad: 8 }] },
+        { text: "The Deal Owner runs the sale. The others support it.", do: [{ rows: [["Deal Owner", "Runs the sale"], ["Support Sales", "Up to two people who help"], ["Sales Director", "Heads the sales team"]], on: ["Owner", "others", "support"] }] },
+        { text: "They all see the whole SOR, with the prices.", do: [{ show: "products", on: "all", look: "Unit price" }] },
+        { text: "Leo was only called in to help. He sees his stage, but no prices.", do: [{ person: "Leo, technical team", show: "leo", on: "Leo" }, { show: "leo-products", how: "side", on: "prices", look: "Quantity" }] },
+        { text: "To change the team, tap the pencil, and pick a name.", pause: 1, do: [{ person: "Ana, Deal Owner", show: "top", on: "change", look: "css:.edit-sor" }, { tap: "css:.edit-sor", then: "form", how: "up", on: "pencil", look: "Support Sales 1" }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        await db(async (c) => {
+          const id = await people(c)
+          await c.query("set session_replication_role = replica")
+          const visit = (await c.query("select id from public.sor_stage_visits where opportunity_id = $1 and left_at is null", [deals.clinic])).rows[0].id
+          await c.query("insert into public.sor_stage_participants (opportunity_id, employee_id, source, opened_visit_id, until_rule) values ($1, $2, 'assignment', $3, 'stage_left')", [deals.clinic, id.leo, visit])
+        })
+        const page = await openSor(open, "ana", deals.clinic)
+        await mark(page.getByRole("button", { name: "Edit SOR" }), "edit-sor")
+        await shot(page, "top")
+        const team = page.getByText(/^deal team$/i).last()
+        await team.evaluate((el) => el.closest("section, div").classList.add("team"))
+        await scrollTo(team, 0.35)
+        await page.waitForTimeout(300)
+        await shot(page, "team")
+        await goTab(page, "Products")
+        await shot(page, "products")
+        const leo = await openSor(open, "leo", deals.clinic, "This stage")
+        await shot(leo, "leo")
+        await goTab(leo, "Products")
+        await shot(leo, "leo-products")
+        const again = await openSor(open, "ana", deals.clinic)
+        await edit(again, /^support sales 1$/i, 0.4)
+        await shot(again, "form")
+      },
+    },
+    "help-sor-quotation": {
+      number: "13.12",
+      title: "How do I send the client a quotation?",
+      level: "everyday",
+      action,
+      steps: [
+        "The quotation itself is made in Odoo. The SOR needs its S0 first.",
+        "Open the SOR and go down the Summary to Preview quote. It opens the page your client will see.",
+        "Press the link button beside it, then paste the link in your message to the client. The brochures are on that page too.",
+        "The link always shows what Odoo has now. If you change a price in Odoo, the client sees the new price.",
+        "Does the client want a file? Press Full PDF. It holds the quotation, with the brochures after it.",
+      ],
+      lines: [
+        { text: "You make the quotation in Odoo, but you can send it from here.", do: [{ show: "quote", look: "Preview quote" }] },
+        { text: "First, tap Preview quote, to see what your client will see.", do: [{ ring: "Preview quote", on: "Preview", pad: 6 }] },
+        { text: "Then tap the link button beside it. The link is copied.", do: [{ tap: "css:.copy-link", then: "copied", on: "tap", look: "Customer link copied*" }] },
+        { text: "Paste it in your message. It always shows what's in Odoo now, even a changed price.", do: [] },
+        { text: "Does the client want a file? Tap Full PDF. The brochures come after the quotation.", pause: 1, do: [{ show: "quote", on: "file", look: "Full PDF" }, { ring: "Full PDF", on: "Full", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        functions["odoo-quotation-link"] = () => ({ success: true, url: "https://example.com/quotation" })
+        const page = await openSor(open, "ana", deals.harbor)
+        await page.evaluate(() => Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => {} }, configurable: true }))
+        const copy = page.getByRole("button", { name: "Copy customer quotation link" }).first()
+        await mark(copy, "copy-link")
+        await scrollTo(copy, 0.5)
+        await page.waitForTimeout(300)
+        await shot(page, "quote")
+        await copy.click()
+        await page.getByText("Customer link copied.").waitFor()
+        await page.waitForTimeout(600)
+        await withNotice(page)
+        await shot(page, "copied")
+        delete functions["odoo-quotation-link"]
+      },
+    },
+    "help-sor-history": {
+      number: "13.13",
+      title: "How do I see what happened on an SOR?",
+      level: "everyday",
+      action,
+      steps: [
+        "Open the SOR and press History. The current stage is on top, and the earlier ones are below.",
+        "Each one shows when it started, when it ended, and how many tasks it had.",
+        "Press a stage to see its conditions, files, fields and tasks, and who did them.",
+        "Other changes, like a new S0 or a changed date, are written in Notes with the name of the person.",
+      ],
+      lines: [
+        { text: "A client asks what happened months ago. The SOR remembers.", do: [{ show: "summary" }] },
+        { text: "Go to the History tab. The stage it's in now is on top.", do: [{ show: "history", how: "side", on: "History", look: "Now" }] },
+        { text: "Below are the earlier stages, with the day each one started and ended.", do: [{ ring: "css:.past", on: "earlier", pad: 5 }] },
+        { text: "Tap one to open it. You see its answers, its files, and who added them.", do: [{ tap: "css:.past", then: "open", on: "Tap", look: "css:.past" }, { ring: "css:.inside", on: "answers", pad: 5 }] },
+        { text: "Other changes are in Notes, with the name of who made them.", pause: 1, do: [{ show: "notes", how: "up", on: "Notes" }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        await asks(deals.S.bid, { fields: [["Bid number of the client", "text"]] })
+        await db(async (c) => {
+          const id = await people(c)
+          await c.query("set session_replication_role = replica")
+          await c.query("delete from public.sales_opportunity_logs where opportunity_id = $1", [deals.tower])
+          const visit = (await c.query("select id, flow_stage_id from public.sor_stage_visits where opportunity_id = $1 and flow_stage_id = $2", [deals.tower, deals.S.bid])).rows[0]
+          const field = (await c.query("select id from public.flow_stage_fields where stage_id = $1", [deals.S.bid])).rows[0].id
+          await c.query("insert into public.sor_stage_field_values (opportunity_id, stage_visit_id, field_id, value, updated_by, updated_at) values ($1, $2, $3, $4, $5, $6)", [deals.tower, visit.id, field, JSON.stringify("SB-2026-09"), id.ana, at(-6, 13)])
+          await c.query("insert into public.sales_opportunity_logs (opportunity_id, author_id, type, content, metadata, created_at) values ($1, $2, 'COMMENT', 'Signed bid papers', $3, $4)", [
+            deals.tower,
+            id.ana,
+            JSON.stringify({ attachments: [{ url: "https://example.com/bid.pdf", name: "Signed bid papers.pdf", type: "application/pdf", stageVisitId: visit.id }], stageVisitId: visit.id }),
+            at(-6, 14, 5),
+          ])
+          await c.query("insert into public.sales_opportunity_logs (opportunity_id, author_id, type, content, created_at) values ($1, $2, 'SYSTEM', 'S0 changed from S90113 to S90103', $3)", [deals.tower, id.hugo, at(-12, 11, 20)])
+        })
+        const page = await openSor(open, "ana", deals.tower)
+        await shot(page, "summary")
+        await goTab(page, "History")
+        const past = inWindow(page).getByRole("button", { name: /^Bid Submitted/ }).last()
+        await mark(past, "past")
+        await shot(page, "history")
+        await past.click()
+        await page.waitForTimeout(800)
+        await past.evaluate((el) => el.nextElementSibling.classList.add("inside"))
+        await scrollTo(past, 0.15)
+        await page.waitForTimeout(300)
+        await shot(page, "open")
+        await inWindow(page).locator("button").filter({ hasText: /^Notes/ }).first().click()
+        await page.waitForTimeout(1500)
+        await shot(page, "notes")
+      },
+    },
+    "help-sor-archive-delete": {
+      number: "13.14",
+      title: "Do I archive an SOR, or delete it?",
+      level: "everyday",
+      action,
+      steps: [
+        "Did the client say no, or stop answering? Do neither. Press the three dots, then Mark as Lost, so it stays in the reports.",
+        "Delete is for a mistake, like an SOR registered twice. Anyone who may edit the SOR can delete it.",
+        "A deleted SOR moves to the Deleted view. Its Deal Owner or a Super Admin can press Restore.",
+        "Archive puts an SOR out of the way: it leaves My work, the List and the Board, but it still counts and still opens. Only a Super Admin can archive.",
+      ],
+      lines: [
+        { text: "You want an SOR out of your list. Which one do you use?", do: [{ show: "sor" }] },
+        { text: "Tap the three dots at the top.", do: [{ tap: "css:.dots", then: "menu", on: "dots", look: "Archive SOR" }, { person: "Ivy, Super Admin", on: "top" }] },
+        { text: "If the client said no, tap Mark as Lost. Then it stays in the reports.", do: [{ ring: "Mark as Lost", on: "Mark", pad: 4 }] },
+        { text: "Archive only puts it out of the way. It still counts, and only a Super Admin can do it.", do: [{ ring: "Archive SOR", on: "Archive", pad: 4 }] },
+        { text: "Delete is for a mistake, like one sale registered twice.", do: [{ ring: "Delete SOR", on: "Delete", pad: 4 }] },
+        { text: "Deleted the wrong one? Look in the Deleted view, and tap Restore.", pause: 1, do: [{ person: "Ana, Deal Owner", show: "deleted", on: "Look" }, { ring: "Restore", on: "Restore", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        const page = await openSor(open, "ivy", deals.resort)
+        const dots = page.getByRole("button", { name: "More actions" })
+        await mark(dots, "dots")
+        await shot(page, "sor")
+        await dots.click()
+        await page.waitForTimeout(600)
+        await shot(page, "menu")
+        const id = await db(people)
+        await put("sales_opportunities set is_deleted = true, deleted_at = $2, deleted_by = $3 where id = $1", [deals.resort, at(-1, 15), id.ana])
+        const list = await open("ana", "/sors", "Register SOR")
+        await list.locator("[aria-label=View]").first().click()
+        await list.waitForTimeout(400)
+        await list.getByText("Deleted", { exact: true }).last().click()
+        await list.getByText("Sample Resort").first().waitFor()
+        await list.waitForTimeout(900)
+        await shot(list, "deleted")
       },
     },
   }),

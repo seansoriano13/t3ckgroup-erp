@@ -19,20 +19,17 @@
   "lines": [
     {
       "text": "Someone can't file their own leave? HR can file it for them.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.604,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.604
     },
     {
       "text": "Tap File, then choose Leave.",
-      "pause": 0.8,
-      "at": 4.754,
-      "dur": 1.575,
       "do": [
         {
           "tap": "css:.file",
@@ -45,26 +42,26 @@
           "on": "Leave",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.754,
+      "dur": 1.575
     },
     {
       "text": "Choose the employee.",
-      "pause": 0.8,
-      "at": 7.129,
-      "dur": 1.157,
       "do": [
         {
           "tap": "Select employee...",
           "then": "names",
           "on": "Choose"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.129,
+      "dur": 1.157
     },
     {
       "text": "The ERP shows the hours they have left, and picks their department head.",
-      "pause": 0.8,
-      "at": 9.086,
-      "dur": 4.451,
       "do": [
         {
           "show": "chosen"
@@ -82,13 +79,13 @@
           "on": "head",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.086,
+      "dur": 4.451
     },
     {
       "text": "Fill in the rest: the category, the date, and the reason.",
-      "pause": 0.8,
-      "at": 14.337,
-      "dur": 2.948,
       "do": [
         {
           "show": "filled",
@@ -99,16 +96,20 @@
           ]
         },
         {
-          "look": "Reason*",
+          "look": [
+            "Leave date*",
+            "Reason*"
+          ],
           "on": "reason"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.337,
+      "dur": 2.948
     },
     {
       "text": "Tap File leave. The department head answers first, then HR.",
       "pause": 1,
-      "at": 18.085,
-      "dur": 3.643,
       "do": [
         {
           "tap": "File leave",
@@ -116,7 +117,9 @@
           "how": "down",
           "on": "File"
         }
-      ]
+      ],
+      "at": 18.085,
+      "dur": 3.643
     }
   ]
 }

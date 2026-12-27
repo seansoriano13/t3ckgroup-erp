@@ -1,0 +1,89 @@
+{
+  "module": "sors",
+  "number": "13.13",
+  "title": "How do I see what happened on an SOR?",
+  "level": "everyday",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "Open the SOR and press History. The current stage is on top, and the earlier ones are below.",
+    "Each one shows when it started, when it ended, and how many tasks it had.",
+    "Press a stage to see its conditions, files, fields and tasks, and who did them.",
+    "Other changes, like a new S0 or a changed date, are written in Notes with the name of the person."
+  ],
+  "end": 23.16,
+  "lines": [
+    {
+      "text": "A client asks what happened months ago. The SOR remembers.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.303,
+      "do": [
+        {
+          "show": "summary"
+        }
+      ]
+    },
+    {
+      "text": "Go to the History tab. The stage it's in now is on top.",
+      "pause": 0.8,
+      "at": 5.453,
+      "dur": 3.345,
+      "do": [
+        {
+          "show": "history",
+          "how": "side",
+          "on": "History",
+          "look": "Now"
+        }
+      ]
+    },
+    {
+      "text": "Below are the earlier stages, with the day each one started and ended.",
+      "pause": 0.8,
+      "at": 9.598,
+      "dur": 3.933,
+      "do": [
+        {
+          "ring": "css:.past",
+          "on": "earlier",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Tap one to open it. You see what was finished, the files, and who did it.",
+      "pause": 0.8,
+      "at": 14.331,
+      "dur": 3.884,
+      "do": [
+        {
+          "tap": "css:.past",
+          "then": "open",
+          "on": "Tap",
+          "look": "css:.past"
+        },
+        {
+          "ring": "css:.inside",
+          "on": "finished",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Other changes are in Notes, with the name of who made them.",
+      "pause": 1,
+      "at": 19.015,
+      "dur": 3.146,
+      "do": [
+        {
+          "show": "notes",
+          "how": "up",
+          "on": "Notes"
+        }
+      ]
+    }
+  ]
+}

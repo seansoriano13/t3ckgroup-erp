@@ -1,0 +1,111 @@
+{
+  "module": "evaluation",
+  "number": "14.4",
+  "title": "How do I type the client's budget and our offer?",
+  "level": "everyday",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "Open the evaluation and press the Offers step. Only Sales, meaning the deal's team, can type here.",
+    "ABC / unit is the client's budget for one piece. Offer / unit is our price for one piece.",
+    "If the client gave one total only, press One total beside Client ABC and type it once. Final Offer has the same choice.",
+    "It saves when you leave the box.",
+    "Look at The deal. The dot, our offer, should stay under the ABC."
+  ],
+  "end": 23.89,
+  "lines": [
+    {
+      "text": "You're in Sales, and the costs are ready. Tap the Offers step.",
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "person": "Ana, sales",
+          "on": "Sales"
+        },
+        {
+          "tap": "css:.step-offers",
+          "then": "blank",
+          "on": "Offers",
+          "look": "css:.abc-box"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.41
+    },
+    {
+      "text": "Under ABC per unit, type the client's budget for one piece.",
+      "do": [
+        {
+          "ring": "css:.abc-box",
+          "on": "ABC",
+          "pad": 8
+        },
+        {
+          "show": "abc",
+          "on": "type"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.56,
+      "dur": 3.749
+    },
+    {
+      "text": "Under Offer per unit, type our price for one piece.",
+      "do": [
+        {
+          "ring": "css:.offer-box",
+          "on": "Offer",
+          "pad": 8
+        },
+        {
+          "show": "offer",
+          "on": "type"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.109,
+      "dur": 2.96
+    },
+    {
+      "text": "Did the client give only one total? Tap One total, and type it once.",
+      "do": [
+        {
+          "show": "modes",
+          "on": "client",
+          "look": "css:.abc-total"
+        },
+        {
+          "ring": "css:.abc-total",
+          "on": "One",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.869,
+      "dur": 4.205
+    },
+    {
+      "text": "It saves by itself. Then check the deal. Our dot should stay under the client's budget.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "deal",
+          "how": "up",
+          "on": "check"
+        },
+        {
+          "ring": "css:.the-bar",
+          "on": "dot",
+          "pad": 12
+        }
+      ],
+      "at": 17.874,
+      "dur": 5.012
+    }
+  ]
+}

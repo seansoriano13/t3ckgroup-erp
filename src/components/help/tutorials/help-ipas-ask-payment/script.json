@@ -19,20 +19,17 @@
   "lines": [
     {
       "text": "Does the supplier need to be paid? Ask for it in the IPAS.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.245,
       "do": [
         {
           "show": "payments"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.245
     },
     {
       "text": "In Payments, tap Add payment.",
-      "pause": 0.8,
-      "at": 4.395,
-      "dur": 1.829,
       "do": [
         {
           "tap": "css:.add",
@@ -40,13 +37,13 @@
           "on": "Add",
           "look": "css:.choice"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.395,
+      "dur": 1.829
     },
     {
       "text": "Tap For payment, because it isn't paid yet.",
-      "pause": 0.8,
-      "at": 7.024,
-      "dur": 2.346,
       "do": [
         {
           "tap": "css:.choice",
@@ -54,13 +51,13 @@
           "on": "For",
           "look": "css:.choice"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.024,
+      "dur": 2.346
     },
     {
       "text": "Pick what it's for, and type the amount or the percent.",
-      "pause": 0.8,
-      "at": 10.17,
-      "dur": 2.816,
       "do": [
         {
           "show": "typed",
@@ -77,13 +74,13 @@
           "on": "percent",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.17,
+      "dur": 2.816
     },
     {
       "text": "Say how urgent it is, and tap Save all.",
-      "pause": 0.8,
-      "at": 13.786,
-      "dur": 2.337,
       "do": [
         {
           "show": "urgent",
@@ -101,20 +98,23 @@
           "on": "Save",
           "look": "css:.ask"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.786,
+      "dur": 2.337
     },
     {
       "text": "Now it's in the list to pay. You can still change it, or take it back.",
       "pause": 1,
-      "at": 16.923,
-      "dur": 3.838,
       "do": [
         {
           "ring": "css:.ask",
           "on": "list",
           "pad": 4
         }
-      ]
+      ],
+      "at": 16.923,
+      "dur": 3.838
     }
   ]
 }

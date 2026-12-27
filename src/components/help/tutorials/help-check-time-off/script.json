@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "Before you approve time off, read the whole request. It's all on one page.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.169,
       "do": [
         {
           "show": "open"
@@ -30,39 +27,39 @@
           "person": "Hugo, department head",
           "on": "read"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.169
     },
     {
       "text": "First, the days. Each one has its times and its hours.",
-      "pause": 0.8,
-      "at": 5.319,
-      "dur": 3.328,
       "do": [
         {
           "ring": "css:.days",
           "on": "days",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.319,
+      "dur": 3.328
     },
     {
       "text": "Is there a file? Tap it to read it.",
-      "pause": 0.8,
-      "at": 9.447,
-      "dur": 1.999,
       "do": [
         {
           "ring": "Medical certificate*",
           "on": "file",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.447,
+      "dur": 1.999
     },
     {
       "text": "Then read the reason.",
-      "pause": 0.8,
-      "at": 12.246,
-      "dur": 1.117,
       "do": [
         {
           "show": "lower",
@@ -73,13 +70,13 @@
           "on": "reason",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.246,
+      "dur": 1.117
     },
     {
       "text": "Look at the balance, too. This is what the person has, and what's left if you approve.",
-      "pause": 0.8,
-      "at": 14.163,
-      "dur": 4.694,
       "do": [
         {
           "ring": "Available",
@@ -93,20 +90,23 @@
           "on": "left",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.163,
+      "dur": 4.694
     },
     {
       "text": "Now you know enough. Tap Approve, or type a reason and decline.",
       "pause": 1,
-      "at": 19.657,
-      "dur": 3.808,
       "do": [
         {
           "ring": "Approve",
           "on": "Approve",
           "pad": 6
         }
-      ]
+      ],
+      "at": 19.657,
+      "dur": 3.808
     }
   ]
 }

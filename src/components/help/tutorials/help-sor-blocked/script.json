@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "This sale says Blocked. So what's still missing?",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.387,
       "do": [
         {
           "show": "blocked"
@@ -31,16 +28,16 @@
           "on": "Blocked",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.387
     },
     {
       "text": "Open This stage. For a file, tap Attach File.",
-      "pause": 0.8,
-      "at": 3.537,
-      "dur": 3.026,
       "do": [
         {
-          "tap": "This stage",
+          "tap": "This stage*",
           "then": "stage",
           "on": "Open"
         },
@@ -50,13 +47,13 @@
           "on": "Attach",
           "look": "Signed quotation"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 3.537,
+      "dur": 3.026
     },
     {
       "text": "For a box, tap it only when it's done. It asks you to certify, and saves your name.",
-      "pause": 0.8,
-      "at": 7.363,
-      "dur": 4.818,
       "do": [
         {
           "tap": "css:.tick",
@@ -69,13 +66,13 @@
           "on": "certify",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.363,
+      "dur": 4.818
     },
     {
       "text": "For a person, pick a name, and tap Assign.",
-      "pause": 0.8,
-      "at": 12.981,
-      "dur": 2.397,
       "do": [
         {
           "show": "person",
@@ -87,13 +84,13 @@
           "on": "Assign",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.981,
+      "dur": 2.397
     },
     {
       "text": "For a field, type the answer, and tap Save.",
-      "pause": 0.8,
-      "at": 16.178,
-      "dur": 2.492,
       "do": [
         {
           "show": "field",
@@ -105,13 +102,14 @@
           "on": "Save",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.178,
+      "dur": 2.492
     },
     {
       "text": "Now it's clear to move.",
       "pause": 1,
-      "at": 19.47,
-      "dur": 1.275,
       "do": [
         {
           "show": "clear",
@@ -123,7 +121,9 @@
           "on": "clear",
           "pad": 6
         }
-      ]
+      ],
+      "at": 19.47,
+      "dur": 1.275
     }
   ]
 }

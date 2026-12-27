@@ -1,7 +1,7 @@
 import { functions } from "../../release-reels/recorder.mjs"
 import { buying, date } from "../business.mjs"
 import { inWindow, scrollTo } from "../screen.mjs"
-import { at, db, pdf, people, put, remove, rpc } from "../seed.mjs"
+import { at, db, pdf, people, put, remove, rpc, upload } from "../seed.mjs"
 
 const action = { label: "Open IPAS", to: "/purchasing/ipas" }
 
@@ -67,6 +67,26 @@ const withoutAmounts = (tutorials) =>
   Object.fromEntries(
     Object.entries(tutorials).map(([key, { record, ...rest }]) => [key, { ...rest, record: ({ shot, ...tools }) => record({ ...tools, shot: async (page, name) => (await hideAmounts(page), await keepHeights(page), shot(page, name)) }) }]),
   )
+/** Attaches a sample file to every required document of an order that has none, and ticks both boxes. */
+export const files = async (order, only = () => true) => {
+  const documents = await db(async (c) => (await c.query("select d.id, coalesce(o.label, d.label) as name, o.required_before from ipas_documents d left join ipas_options o on o.id = d.kind_id where d.ipas_id = $1 and o.required_before is not null", [order.id])).rows)
+  for (const { id: document, name } of documents.filter(only)) {
+    const { url } = await upload("dan", "attachments", `${name.replace(/\W+/g, " ")}.pdf`, "application/pdf", pdf(name, "Sample only"))
+    await rpc("dan", "ipas_add_document_file", { p_document_id: document, p_url: url, p_file_name: `${name}.pdf` })
+  }
+}
+/** Brings the helmets' order (from here, in pesos) to where only the signing is left: paid, received, and its Landed Cost final. */
+export const ready = async ({ b: order }) => {
+  await remove("ipas_charges where ipas_id = $1", [order.id])
+  await files(order)
+  const option = (list, label) => db(async (c) => (await c.query("select id from ipas_options where list = $1 and label = $2", [list, label])).rows[0].id)
+  const proof = await upload("ella", "attachments", "Bank slip.pdf", "application/pdf", pdf("Bank slip", "Sample only"))
+  await rpc("ella", "ipas_add_payment", { p_ipas_id: order.id, p_kind: "full_payment", p_paid_on: date(-2), p_amount: 64500, p_php_debited: 64500, p_charge_fee_php: null, p_method_id: await option("payment_method", "Bank Deposit"), p_check_no: null, p_proof_url: proof.url })
+  await rpc("dan", "ipas_set_item_location", { p_ipas_id: order.id, p_option_id: await option("item_location", "BM Office") })
+  await rpc("dan", "ipas_set_compliance", { p_ipas_id: order.id, p_needed: false })
+  await rpc("ben", "ipas_sign", { p_ipas_id: order.id, p_section: 8, p_role: "approved", p_decline_signature: true })
+  for (const status of ["encoded", "lc_gs_done", "lc_odoo_done"]) await rpc("dan", "ipas_set_header", { p_ipas_id: order.id, p_fields: { computation_status: status } })
+}
 /** Gives something a class of its own, so a move can point at it with `css:.name`. */
 export const mark = (target, name) => target.evaluate((el, c) => el.classList.add(c), name)
 /** Every section closed, the list of them on the screen. */
@@ -341,16 +361,16 @@ export default {
         await page.waitForTimeout(700)
         await scrollTo(choice, 0.35)
         await shot(page, "chosen")
-        const box = (label) => inWindow(page).getByText(label, { exact: true }).last().locator("xpath=ancestor::div[.//input or .//button][1]")
-        await inWindow(page).getByLabel(/^% of order/i).last().fill("50")
+        const box = (name) => page.locator(`[id^=pay-new][id$=-${name}]`).last().locator("xpath=ancestor::div[.//label][1]")
+        await page.locator("[id^=pay-new][id$=-percentOfOrder]").last().fill("50")
         await page.waitForTimeout(500)
-        await mark(box("What for"), "what")
-        await mark(inWindow(page).getByLabel(/^% of order/i).last().locator("xpath=ancestor::div[2]"), "percent")
-        await scrollTo(box("What for"), 0.12)
+        await mark(box("askPurpose"), "what")
+        await mark(box("percentOfOrder"), "percent")
+        await scrollTo(box("askPurpose"), 0.12)
         await shot(page, "typed")
-        await mark(box("Priority"), "priority")
+        await mark(box("askPriority"), "priority")
         await mark(inWindow(page).getByRole("button", { name: /^Save all/ }), "save")
-        await scrollTo(box("Priority"), 0.35)
+        await scrollTo(box("askPriority"), 0.35)
         await shot(page, "urgent")
         await inWindow(page).getByRole("button", { name: /^Save all/ }).click()
         await page.waitForTimeout(7000)
@@ -417,9 +437,182 @@ export default {
         await officeHours()
         const after = await record(open, "ella")
         await openSection(after, 3)
-        await mark(inWindow(after).getByText(/^Down payment/).last().locator("xpath=ancestor::*[self::li or self::tr or self::div][2]"), "paid")
+        await mark(after.getByTestId("ipas-payment-row").last(), "paid")
         await scrollTo(head(after, 3), 0.03)
         await shot(after, "costs")
+      },
+    },
+    "help-ipas-charges": {
+      number: "21.7",
+      title: "How do I add freight and other charges?",
+      level: "everyday",
+      action,
+      steps: [
+        "Open the IPAS, then 2 · Payments, and open Not asked yet. The usual charges wait there.",
+        "Press Ask for payment beside a charge, or Record as paid if the money has gone out.",
+        "Press Not needed if this order doesn't have that charge.",
+        "For freight, or a charge that isn't there, press Add charge. Say if it's paid, pick the kind, fill the rest and press Save all.",
+        "All charges count in the Landed Cost.",
+      ],
+      lines: [
+        { text: "An order has other costs too, like the broker, or the truck.", do: [{ show: "payments" }, { ring: "css:.usual", on: "broker", pad: 4 }] },
+        { text: "Tap Not asked yet, to see the usual ones.", do: [{ tap: "css:.usual", then: "open", on: "Not", look: "css:.usual" }] },
+        { text: "Ask for the payment, or record it if it's already paid.", do: [{ ring: "css:.askrow", on: "Ask", pad: 4 }, { ring: "css:.paidrow", on: "record", pad: 4 }] },
+        { text: "Does this order not have that charge? Tap Not needed.", do: [{ tap: "css:.drop", then: "dropped", on: "Tap", look: "css:.usual" }] },
+        { text: "For freight, tap Add charge. Say if it's paid, and pick Freight.", do: [{ show: "top", on: "freight", look: "css:.add" }, { tap: "css:.add", then: "form", on: "Add", look: "css:.choices" }, { show: "freight", on: "pick", look: "css:.kind" }, { ring: "css:.kind", on: "Freight", pad: 6 }] },
+        { text: "Type the amount, and tap Save all. It counts in what the goods cost you.", pause: 1, do: [{ show: "typed", on: "amount", look: "css:.amount" }, { tap: "css:.save", then: "saved", on: "Save", look: "css:.freight" }, { ring: "css:.freight", on: "counts", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        await orders()
+        const page = await record(open, "dan")
+        await openSection(page, 2)
+        const usual = () => inWindow(page).getByRole("button", { name: /^Not asked yet/ })
+        await mark(usual(), "usual")
+        await scrollTo(usual(), 0.5)
+        await shot(page, "payments")
+        await usual().click()
+        await page.waitForTimeout(800)
+        await scrollTo(usual(), 0.12)
+        await mark(inWindow(page).getByRole("button", { name: "Ask for payment: Brokerage Fee" }), "askrow")
+        await mark(inWindow(page).getByRole("button", { name: "Record as paid: Brokerage Fee" }), "paidrow")
+        await mark(inWindow(page).getByRole("button", { name: "Not needed: Destination Charges" }), "drop")
+        await shot(page, "open")
+        await inWindow(page).getByRole("button", { name: "Not needed: Destination Charges" }).click()
+        await page.waitForTimeout(1500)
+        const sure = page.getByRole("button", { name: /^(Remove|Not needed|Yes)/ }).last()
+        if (await page.getByRole("alertdialog").count()) await sure.click()
+        await page.waitForTimeout(5000)
+        await scrollTo(usual(), 0.12)
+        await shot(page, "dropped")
+        const add = inWindow(page).getByRole("button", { name: "Add charge" }).first()
+        await mark(add, "add")
+        await openSection(page, 2)
+        await shot(page, "top")
+        await add.click()
+        await page.waitForTimeout(1300)
+        const choice = inWindow(page).getByText("For payment (not paid yet)").last()
+        await mark(choice.locator("xpath=ancestor::*[.//*[text()='Paid already']][1]"), "choices")
+        await scrollTo(choice, 0.35)
+        await shot(page, "form")
+        await choice.click()
+        await page.waitForTimeout(600)
+        const kind = page.locator("button[id^=chg-new][id*=ind]").first()
+        await kind.click()
+        await page.getByRole("option", { name: "Freight", exact: true }).click()
+        await page.waitForTimeout(500)
+        await mark(kind.locator("xpath=ancestor::div[.//label][1]"), "kind")
+        await scrollTo(kind, 0.3)
+        await shot(page, "freight")
+        const amount = page.locator("input[id^=chg-new][id*=amount]").first()
+        await amount.fill("9000")
+        await page.evaluate(() => document.activeElement?.blur())
+        await mark(amount.locator("xpath=ancestor::div[.//label][1]"), "amount")
+        await mark(inWindow(page).getByRole("button", { name: /^Save all/ }), "save")
+        await scrollTo(amount, 0.4)
+        await shot(page, "typed")
+        await inWindow(page).getByRole("button", { name: /^Save all/ }).click()
+        await page.waitForTimeout(6000)
+        await officeHours()
+        const after = await record(open, "dan")
+        await openSection(after, 2)
+        const row = after.getByTestId("payment-queue-row").filter({ hasText: "Freight" })
+        await mark(row, "freight")
+        await scrollTo(row, 0.4)
+        await shot(after, "saved")
+      },
+    },
+    "help-ipas-documents": {
+      number: "21.8",
+      title: "How do I attach the documents of an order?",
+      level: "everyday",
+      action,
+      steps: [
+        "Open the IPAS, press Your move, then Attach in 5 · Documents. Or open 5 · Documents and press Edit section.",
+        "The documents under Needed before signing have a red star. The signing can't start without them.",
+        "Press Attach beside a document and pick the file. You can pick more than one.",
+        "For a paper that isn't in the list, press Add document.",
+        "Press Save all.",
+        "On a computer, each document in 5 · Documents also has two boxes: Purchasing has it, and Finance has it. Each department ticks its own.",
+      ],
+      lines: [
+        { text: "An order needs its papers before anyone can sign it.", do: [{ show: "record" }] },
+        { text: "Tap Your move, then the button to attach the files.", do: [{ tap: "css:.bar", then: "move", how: "up", on: "Tap" }, { tap: "css:.attach", then: "documents", how: "up", on: "button", look: "css:.first" }] },
+        { text: "The ones with a red star are needed.", do: [{ ring: "css:.first", on: "star", pad: 2 }] },
+        { text: "Tap Attach beside one, and pick the file.", do: [{ tap: "css:.pick", then: "attached", on: "Attach", look: "css:.first" }, { ring: "css:.first", on: "file", pad: 2 }] },
+        { text: "Then tap Save all.", do: [{ tap: "css:.save", then: "saved", on: "Save", look: "css:.five" }] },
+        { text: "On a computer, each document also has two boxes, to tick who has the paper.", pause: 1, do: [{ rows: [["Purchasing has it", "Purchasing ticks this one"], ["Finance has it", "Finance ticks this one"]], on: "boxes" }] },
+      ],
+      async record({ open, shot }) {
+        await orders()
+        const page = await record(open, "dan")
+        await mark(page.getByText(/^Your move ·/).last().locator("xpath=ancestor-or-self::button[1]"), "bar")
+        await scrollTo(inWindow(page).getByText("Dan Demo").first(), 0.5)
+        await shot(page, "record")
+        await yourMove(page)
+        const attach = page.getByRole("button", { name: "Attach in 5 · Documents" }).last()
+        await mark(attach, "attach")
+        await shot(page, "move")
+        await attach.click()
+        await page.waitForTimeout(1500)
+        const row = page.getByRole("group", { name: "Proforma Invoice" })
+        await mark(row, "first")
+        await mark(row.getByText("Attach", { exact: true }).last(), "pick")
+        await scrollTo(row, 0.35)
+        await shot(page, "documents")
+        await row.locator("input[type=file]").setInputFiles({ name: "Supplier invoice.pdf", mimeType: "application/pdf", buffer: pdf("Proforma Invoice", "Sample only") })
+        await page.waitForTimeout(3000)
+        await mark(inWindow(page).getByRole("button", { name: /^Save all/ }), "save")
+        await scrollTo(row, 0.35)
+        await shot(page, "attached")
+        await inWindow(page).getByRole("button", { name: /^Save all/ }).click()
+        await page.waitForTimeout(6500)
+        await officeHours()
+        const after = await record(open, "dan")
+        await closed(after)
+        await mark(head(after, 5), "five")
+        await scrollTo(head(after, 5), 0.6)
+        await shot(after, "saved")
+      },
+    },
+    "help-ipas-remark": {
+      number: "21.13",
+      title: "How do I note where an order really is?",
+      level: "everyday",
+      action,
+      steps: [
+        "Open the IPAS and press Add remark, near the top. If there is one already, press Edit.",
+        "Type one short line, such as: Waiting for the forwarder's booking.",
+        "Press Save remark.",
+        "Everyone who opens the IPAS sees it. Change it when things move, or empty it to take it away.",
+      ],
+      lines: [
+        { text: "Sometimes the Status alone doesn't tell the whole story.", do: [{ show: "record" }, { ring: "css:.status", on: "Status", pad: 4 }] },
+        { text: "So leave a short remark. Near the top, tap Add remark.", do: [{ tap: "css:.add", then: "form", on: "Add", look: "css:.form" }] },
+        { text: "Type where the order really is, and tap Save remark.", do: [{ show: "typed", on: "Type", look: "css:.form" }, { tap: "css:.save", then: "saved", on: "Save", look: "css:.remark" }] },
+        { text: "Now anyone who opens this order sees it.", do: [{ ring: "css:.remark", on: "sees", pad: 6 }] },
+        { text: "When things change, tap Edit and write the new one.", pause: 1, do: [{ ring: "css:.edit", on: "Edit", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        const { a } = await orders()
+        await rpc("dan", "ipas_set_status", { p_ipas_id: a.id, p_step: "in_transit", p_reached_on: date(-1) })
+        const page = await record(open, "dan")
+        const status = inWindow(page).getByRole("button", { name: /Status/ }).filter({ hasText: /Status/ }).first()
+        await mark(status, "status")
+        await mark(inWindow(page).getByRole("button", { name: "Add remark" }), "add")
+        await shot(page, "record")
+        await inWindow(page).getByRole("button", { name: "Add remark" }).click()
+        await page.waitForTimeout(600)
+        const form = page.getByTestId("ipas-status-remark-form").last()
+        await mark(form, "form")
+        await shot(page, "form")
+        await form.locator("textarea").fill("On the ship. The forwarder expects it on Friday.")
+        await mark(form.getByRole("button", { name: "Save remark" }), "save")
+        await shot(page, "typed")
+        await form.getByRole("button", { name: "Save remark" }).click()
+        await page.waitForTimeout(3000)
+        await mark(page.getByTestId("ipas-status-remark").last(), "remark")
+        await mark(page.getByTestId("ipas-status-remark").last().getByRole("button", { name: "Edit" }), "edit")
+        await shot(page, "saved")
       },
     },
   }),

@@ -1,0 +1,77 @@
+{
+  "module": "hr",
+  "number": "25.9",
+  "title": "How do I set work hours and meal breaks?",
+  "level": "everyday",
+  "cover": 2,
+  "action": {
+    "label": "Open HR & Schedule",
+    "to": "/settings?tab=hr"
+  },
+  "steps": [
+    "Go to Settings, then HR & Schedule.",
+    "Under Meal Break, switch a meal on or off, and set its hour. HR and Super Admins can change this.",
+    "Working week is just below it. Only a Super Admin sees it.",
+    "Type a day's start and end time, or switch off a day nobody works. It saves by itself.",
+    "Leave forms fill in these hours. Requests that are already filed don't change."
+  ],
+  "lines": [
+    {
+      "text": "Leave forms fill in your normal work hours. They come from Settings, under HR and Schedule.",
+      "do": [
+        {
+          "show": "week"
+        }
+      ]
+    },
+    {
+      "text": "Working week has the start and end of each day. Only a Super Admin can see it.",
+      "do": [
+        {
+          "ring": "css:.monday",
+          "on": "start",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Type a new time, and it saves by itself.",
+      "do": [
+        {
+          "show": "changed",
+          "on": "saves"
+        },
+        {
+          "ring": "css:.monday",
+          "on": "saves",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Above it is Meal Break. When it's on, one hour comes off a leave that covers the whole meal hour.",
+      "do": [
+        {
+          "show": "meal",
+          "on": "Above",
+          "look": "Meal Break"
+        },
+        {
+          "ring": "css:.lunch",
+          "on": "one",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Your change counts from now on. Requests that are already filed stay the same.",
+      "pause": 1,
+      "do": [
+        {
+          "wide": true,
+          "on": "Requests"
+        }
+      ]
+    }
+  ]
+}

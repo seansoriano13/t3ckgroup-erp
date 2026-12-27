@@ -87,7 +87,8 @@
       "do": [
         {
           "show": "sor",
-          "on": "colored"
+          "on": "colored",
+          "look": "css:.stage-chip"
         },
         {
           "ring": "css:.stage-chip",

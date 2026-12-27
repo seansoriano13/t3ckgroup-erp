@@ -297,8 +297,8 @@ export default {
         { text: "Tap File, then Leave, and choose the employee.", do: [{ tap: "css:.file", then: "chosen", how: "up", on: "File" }, { ring: "Ben Demo", on: "employee", pad: 6 }] },
         { text: "Tap Without pay, and pick the day they were absent.", do: [{ tap: "Without pay (LWOP)", then: "without", on: "Without" }, { show: "day", on: "day", look: "Leave date*" }] },
         { text: "Now tick Record as absent. It's approved right away, and no head has to answer.", do: [{ tap: "Record as absent*", then: "ticked", on: "Record" }, { ring: "Record as absent*", on: "approved", pad: 8 }] },
-        { text: "Type the reason, and tap File leave.", do: [{ show: "ready", on: "reason", look: "Reason*" }, { tap: "File leave", then: "history", how: "down", on: "File" }] },
-        { text: "It's now in Request History, and the employee gets a notice.", pause: 1, do: [{ ring: "css:.absent", on: "History", pad: 5 }] },
+        { text: "Type the reason, and tap File leave.", do: [{ show: "ready", on: "reason", look: "Reason*" }, { tap: "File leave", then: "filed", how: "down", on: "File" }] },
+        { text: "It's now in Request History, and the employee gets a notice.", pause: 1, do: [{ show: "record", how: "side", on: "History", look: "Ben Demo" }, { show: "bell", how: "side", on: "notice", look: "LWOP Recorded" }] },
       ],
       async record({ open, shot }) {
         await noRequests()
@@ -314,7 +314,7 @@ export default {
         await inWindow(page).locator("input[type=date]").first().fill(at(-before(4)).slice(0, 10))
         await pickCategory(page, /Emergency/)
         await page.waitForTimeout(400)
-        await scrollTo(inWindow(page).getByText(/^Category/).first(), 0.1)
+        await scrollTo(inWindow(page).getByText(/^Leave date/i).first(), 0.13)
         await shot(page, "day")
         await page.getByText("Record as absent (already approved)").click()
         await page.waitForTimeout(500)
@@ -324,10 +324,19 @@ export default {
         await shot(page, "ready")
         await page.getByRole("button", { name: "File leave" }).click()
         await page.getByText(/recorded as approved/).waitFor()
-        await page.waitForTimeout(800)
+        await page.waitForTimeout(500)
+        await withNotice(page)
+        await shot(page, "filed")
+        await page.waitForTimeout(1500)
         await views(page, "Request History")
-        await mark(page.getByText("Ben Demo").first().locator("xpath=ancestor::li"), "absent")
-        await shot(page, "history")
+        await page.getByText("Recorded by HR").first().click()
+        await page.waitForTimeout(1200)
+        await shot(page, "record")
+        const ben = await open("ben", "/offsets", "File Time Off")
+        await ben.locator("header").getByRole("button", { name: /notification/i }).first().click()
+        await ben.getByText("LWOP Recorded").first().waitFor()
+        await ben.waitForTimeout(700)
+        await shot(ben, "bell")
       },
     },
     "help-print-many-forms": {
@@ -377,7 +386,7 @@ export default {
         await mark(page.getByText("Set the order"), "order")
         await shot(page, "order")
         await mark(page.getByText("Check and print"), "check")
-        await scrollTo(page.getByText("Check and print"), 0.12)
+        await scrollTo(page.getByText("Check and print"), 0.25)
         await previewShown(page)
         await shot(page, "check")
         await page.getByRole("button", { name: "Print", exact: true }).click()
@@ -387,6 +396,166 @@ export default {
         await page.getByText("Already printed").first().waitFor()
         await page.waitForTimeout(500)
         await shot(page, "printed")
+      },
+    },
+    "help-hr-categories": {
+      number: "25.7",
+      title: "How do I add a task or leave category?",
+      level: "everyday",
+      cover: 2,
+      action: employees,
+      steps: [
+        "For tasks: in HR Management, open Categories Config and press Add Category.",
+        "Type a short Category ID and a description, and set the department. You can't change the ID later.",
+        "For leave: go to Settings, then HR & Schedule. Type the name under Leave categories and press Add.",
+        "A leave category you don't need? Press Deactivate. People can't choose it for new leave, and you can press Reactivate later.",
+        "A task category can be deleted only when no task uses it.",
+      ],
+      lines: [
+        { text: "People pick a category when they log a task or file a leave. HR keeps both lists.", do: [{ show: "page" }] },
+        { text: "For tasks, open this list, and choose Categories Config.", do: [{ tap: "css:.views", then: "menu", on: "Open", look: "Employees" }, { tap: "Categories Config", then: "tasks", on: "Categories" }] },
+        { text: "Tap Add Category. Give it a short ID, a description, and a department.", do: [{ tap: "Add Category", then: "new", how: "up", on: "Add" }, { show: "typed", on: "ID" }] },
+        { text: "For leave, go to Settings, then HR and Schedule.", do: [{ show: "settings", how: "side", on: "Settings" }, { ring: "css:.views", on: "HR", pad: 5 }] },
+        { text: "Type the name of the new category, and tap Add.", do: [{ show: "name", on: "name", look: "css:.leavename" }, { tap: "css:.addleave", then: "added", on: "Add", look: "Study Leave" }] },
+        { text: "Don't need one anymore? Tap Deactivate, and no one can choose it.", pause: 1, do: [{ ring: "css:.off", on: "Deactivate", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        const clean = () => remove("hr_leave_categories where label = 'Study Leave'").then(() => remove("categories where category_id = 'S-SITE'"))
+        await clean()
+        const page = await open("finn", "/hr/management", "Ana Demo")
+        await page.waitForTimeout(800)
+        await mark(page.getByRole("combobox").first(), "views")
+        await shot(page, "page")
+        await views(page)
+        await shot(page, "menu")
+        await page.getByRole("option", { name: "Categories Config" }).click()
+        await page.getByText("S-VISIT").waitFor()
+        await page.waitForTimeout(700)
+        await shot(page, "tasks")
+        await page.getByRole("button", { name: /Add Category/ }).first().click()
+        await page.waitForTimeout(900)
+        await shot(page, "new")
+        const form = inWindow(page)
+        await form.locator("input").nth(0).fill("S-SITE")
+        await form.locator("input").nth(1).fill("Site inspection")
+        await form.getByText("Set Department").click()
+        await page.getByRole("button", { name: "OPERATIONS", exact: true }).last().click()
+        await page.waitForTimeout(500)
+        await shot(page, "typed")
+        await form.getByRole("button", { name: "Add Category" }).last().click()
+        await page.waitForTimeout(1500)
+        const settings = await open("finn", "/settings?tab=hr", "Sick Leave")
+        await settings.waitForTimeout(900)
+        await mark(settings.getByRole("combobox").first(), "views")
+        await shot(settings, "settings")
+        const name = settings.getByPlaceholder("New category name...")
+        await mark(name, "leavename")
+        await name.fill("Study Leave")
+        await mark(settings.locator("form").getByRole("button", { name: /Add/ }).first(), "addleave")
+        await settings.waitForTimeout(300)
+        await shot(settings, "name")
+        await settings.locator("form").getByRole("button", { name: /Add/ }).first().click()
+        await settings.getByText("Study Leave").waitFor()
+        await settings.waitForTimeout(900)
+        await scrollTo(settings.getByText("Study Leave"), 0.55)
+        await mark(settings.getByText("Study Leave").locator("xpath=following::button[contains(., 'Deactivate')][1]"), "off")
+        await shot(settings, "added")
+        await clean()
+      },
+    },
+    "help-holiday-list": {
+      number: "25.8",
+      title: "How do I add a company holiday?",
+      level: "everyday",
+      cover: 2,
+      action: { label: "Open HR & Schedule", to: "/settings?tab=hr" },
+      steps: [
+        "Go to Settings, then HR & Schedule, and find Holidays. Choose the year at the top of the list.",
+        "Type the date and the name, and choose the kind.",
+        "Is it for one city or province only? Type it under Place.",
+        "Press Add. It shows on everyone's Calendar.",
+        "Leave filed over several days skips it. A special working day, or one with a place, is shown but not skipped.",
+      ],
+      lines: [
+        { text: "The company's holiday list is in Settings, under HR and Schedule.", do: [{ show: "list" }, { ring: "Holidays", on: "holiday", pad: 8 }] },
+        { text: "When someone files a week of leave, the ERP skips these days, so no hours are used.", do: [{ show: "days", on: "skips", look: ["Fri, Jan 1", "Christmas*"] }] },
+        { text: "To add one, type the date and the name.", do: [{ show: "typed", on: "type", look: ["css:.date", "css:.name"] }] },
+        { text: "Choose the kind. If it's only for one place, type the place, too.", do: [{ ring: "css:.kind", on: "kind", pad: 5 }, { ring: "css:.place", on: "place", pad: 5 }] },
+        { text: "Tap Add. It's now on the list, and on everyone's Calendar.", do: [{ tap: "css:.add", then: "added", on: "Tap", look: "Sample Company Day" }, { ring: "css:.new", on: "list", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        const clean = () => remove("company_holidays where name = 'Sample Company Day'")
+        await clean()
+        const page = await open("finn", "/settings?tab=hr", "Sick Leave")
+        await page.getByPlaceholder("Holiday name").waitFor()
+        await page.waitForTimeout(700)
+        const title = page.getByText("Holidays", { exact: true }).last()
+        await scrollTo(title, 0.15)
+        await shot(page, "list")
+        await scrollTo(page.getByText("New Year's Day"), 0.2)
+        await shot(page, "days")
+        await scrollTo(title, 0.1)
+        const date = page.getByLabel("Holiday date")
+        await date.fill(`${Number(at(0).slice(0, 4)) + 1}-01-11`)
+        await page.getByPlaceholder("Holiday name").fill("Sample Company Day")
+        await mark(date, "date")
+        await mark(page.getByPlaceholder("Holiday name"), "name")
+        await mark(page.getByLabel("Kind of holiday"), "kind")
+        await mark(page.getByPlaceholder("Place (optional)"), "place")
+        const add = page.locator("form").last().getByRole("button", { name: /Add/ })
+        await mark(add, "add")
+        await page.waitForTimeout(300)
+        await shot(page, "typed")
+        await add.click()
+        await page.getByText("Sample Company Day").waitFor()
+        await page.waitForTimeout(900)
+        await mark(page.getByText("Sample Company Day").locator("xpath=ancestor::li"), "new")
+        await shot(page, "added")
+        await clean()
+      },
+    },
+    "help-work-week": {
+      number: "25.9",
+      title: "How do I set work hours and meal breaks?",
+      level: "everyday",
+      cover: 2,
+      action: { label: "Open HR & Schedule", to: "/settings?tab=hr" },
+      steps: [
+        "Go to Settings, then HR & Schedule.",
+        "Under Meal Break, switch a meal on or off, and set its hour. HR and Super Admins can change this.",
+        "Working week is just below it. Only a Super Admin sees it.",
+        "Type a day's start and end time, or switch off a day nobody works. It saves by itself.",
+        "Leave forms fill in these hours. Requests that are already filed don't change.",
+      ],
+      lines: [
+        { text: "Leave forms fill in your normal work hours. They come from Settings, under HR and Schedule.", do: [{ show: "week" }] },
+        { text: "Working week has the start and end of each day. Only a Super Admin can see it.", do: [{ ring: "css:.monday", on: "start", pad: 2 }] },
+        { text: "Type a new time, and it saves by itself.", do: [{ show: "changed", on: "saves" }, { ring: "css:.monday", on: "saves", pad: 2 }] },
+        { text: "Above it is Meal Break. When it's on, one hour comes off a leave that covers the whole meal hour.", do: [{ show: "meal", on: "Above", look: "Meal Break" }, { ring: "css:.lunch", on: "one", pad: 2 }] },
+        { text: "Your change counts from now on. Requests that are already filed stay the same.", pause: 1, do: [{ wide: true, on: "Requests" }] },
+      ],
+      async record({ open, shot }) {
+        const hours = (await db((client) => client.query("select * from public.hr_day_shift_config where weekday = 1"))).rows[0]
+        try {
+          const page = await open("ivy", "/settings?tab=hr", "Working week")
+          await page.getByText("Monday").waitFor()
+          await page.waitForTimeout(900)
+          const row = page.getByText("Monday", { exact: true }).locator("xpath=../..")
+          await mark(row, "monday")
+          await scrollTo(page.getByText("Working week", { exact: true }).first(), 0.2)
+          await shot(page, "week")
+          await page.getByLabel("Monday end time").fill("17:30")
+          await page.getByLabel("Monday end time").blur()
+          await page.getByText("Working week updated.").waitFor()
+          await page.waitForTimeout(700)
+          await mark(page.getByText("Monday", { exact: true }).locator("xpath=../.."), "monday")
+          await shot(page, "changed")
+          await mark(page.getByText("Lunch", { exact: true }).locator("xpath=ancestor::li"), "lunch")
+          await scrollTo(page.getByText("Meal Break", { exact: true }).first(), 0.2)
+          await shot(page, "meal")
+        } finally {
+          await put("hr_day_shift_config set end_time = $1 where weekday = 1", [hours.end_time])
+        }
       },
     },
   },

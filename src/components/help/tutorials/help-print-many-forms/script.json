@@ -92,10 +92,7 @@
         },
         {
           "tap": "Print",
-          "then": "paper",
-          "how": "up",
-          "on": "Print",
-          "look": "css:.forms"
+          "on": "Print"
         }
       ],
       "pause": 0.8,
