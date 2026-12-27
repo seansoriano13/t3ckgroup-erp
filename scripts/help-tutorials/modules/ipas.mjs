@@ -70,7 +70,7 @@ const keepHeights = (page) =>
   })
 /** What was just done gets an office hour, on the page and in the ERP. */
 export const officeHours = async () => {
-  for (const [table, column] of [["ipas_events", "created_at"], ["ipas_messages", "created_at"], ["ipas_payment_asks", "asked_at"], ["ipas_payment_asks", "closed_at"], ["ipas_signoffs", "signed_at"]])
+  for (const [table, column] of [["ipas_events", "created_at"], ["ipas_messages", "created_at"], ["ipas_payment_asks", "asked_at"], ["ipas_payment_asks", "closed_at"], ["ipas_signoffs", "signed_at"], ["ipas", "filed_at"]])
     await put(`${table} set ${column} = $1 where ${column} > now() - interval '15 minutes' and ${column} < now() + interval '1 minute'`, [at(0, 10, 5)])
 }
 /** The same tutorials, with every screen's amounts hidden before it is kept. */
@@ -78,13 +78,15 @@ const withoutAmounts = (tutorials) =>
   Object.fromEntries(
     Object.entries(tutorials).map(([key, { record, ...rest }]) => [key, { ...rest, record: ({ shot, ...tools }) => record({ ...tools, shot: async (page, name) => (await hideAmounts(page), await keepHeights(page), shot(page, name)) }) }]),
   )
-/** Attaches a sample file to every required document of an order that has none, and ticks both boxes. */
-export const files = async (order, only = () => true) => {
+/** Attaches a sample file to every required document of an order, and ticks both boxes of every document. */
+export const files = async (order) => {
   const documents = await db(async (c) => (await c.query("select d.id, coalesce(o.label, d.label) as name, o.required_before from ipas_documents d left join ipas_options o on o.id = d.kind_id where d.ipas_id = $1 and o.required_before is not null", [order.id])).rows)
-  for (const { id: document, name } of documents.filter(only)) {
+  for (const { id: document, name } of documents) {
     const { url } = await upload("dan", "attachments", `${name.replace(/\W+/g, " ")}.pdf`, "application/pdf", pdf(name, "Sample only"))
     await rpc("dan", "ipas_add_document_file", { p_document_id: document, p_url: url, p_file_name: `${name}.pdf` })
   }
+  const all = await db(async (c) => (await c.query("select id from ipas_documents where ipas_id = $1", [order.id])).rows)
+  for (const { id: document } of all) for (const [who, side] of [["dan", "purchasing"], ["ella", "finance"]]) await rpc(who, "ipas_tick_document", { p_document_id: document, p_side: side, p_value: true })
 }
 /** Brings the helmets' order (from here, in pesos) to where only the signing is left: paid, received, and its Landed Cost final. */
 export const ready = async ({ b: order }, { final = true } = {}) => {
@@ -404,6 +406,7 @@ export default {
         await shot(page, "form")
         await choice.click()
         await page.waitForTimeout(700)
+        await mark(choice.locator("xpath=ancestor::*[self::label or self::button][1]"), "choice")
         await scrollTo(choice, 0.35)
         await shot(page, "chosen")
         const box = (name) => page.locator(`[id^=pay-new][id$=-${name}]`).last().locator("xpath=ancestor::div[.//label][1]")
@@ -482,8 +485,11 @@ export default {
         await officeHours()
         const after = await record(open, "ella")
         await openSection(after, 3)
-        await mark(after.getByTestId("ipas-payment-row").last(), "paid")
         await scrollTo(head(after, 3), 0.03)
+        await after.waitForTimeout(1500)
+        const row = inWindow(after).getByTestId("ipas-payment-row")
+        console.log("paid rows", await row.count(), await row.first().evaluate((el) => el.outerHTML.slice(0, 200)))
+        await mark(row.first(), "paid")
         await shot(after, "costs")
       },
     },
@@ -577,7 +583,7 @@ export default {
         "Press Attach beside a document and pick the file. You can pick more than one.",
         "For a paper that isn't in the list, press Add document.",
         "Press Save all.",
-        "On a computer, each document in 5 · Documents also has two boxes: Purchasing has it, and Finance has it. Each department ticks its own.",
+        "On a computer, each document in 5 · Documents also has two boxes: Purchasing has it, and Finance has it. Each department ticks its own. The ERP warns about empty boxes when the IPAS is filed.",
       ],
       lines: [
         { text: "An order needs its papers before it goes for signing.", do: [{ show: "record" }] },
@@ -813,9 +819,9 @@ export default {
         await keep("open")
         await block().locator("input[type=file]").first().setInputFiles({ name: "FDA paper.pdf", mimeType: "application/pdf", buffer: pdf("Sample paper", "Sample only") })
         await page.waitForTimeout(7000)
-        await mark(block().getByRole("button", { name: /^Mark done/ }).first(), "mark")
+        await mark(block().getByRole("button", { name: "Mark FDA done" }), "mark")
         await keep("attached")
-        await block().getByRole("button", { name: /^Mark done/ }).first().click()
+        await block().getByRole("button", { name: "Mark FDA done" }).click()
         await page.waitForTimeout(700)
         await mark(block().locator("input[type=date]").locator("xpath=ancestor::div[2]"), "day")
         const again = block().getByRole("button", { name: /^(Mark done|Save)/ }).last()
@@ -840,8 +846,9 @@ export default {
       ],
       lines: [
         { text: "The order is paid, received and approved. Two sign-offs are left.", do: [{ show: "check" }] },
-        { text: "First, Finance checks it. Tap Sign, read the form, and tap Check.", do: [{ person: "Ella, Finance", on: "Finance" }, { tap: "css:.sign", then: "form", how: "up", on: "Sign" }, { tap: "css:.press", then: "checked", how: "down", on: "Check", look: "css:.six" }] },
-        { text: "Then someone else files it, in the same place.", do: [{ show: "file", on: "someone", look: "css:.row" }, { person: "Cara, filing approver", on: "else" }, { tap: "css:.sign", then: "last", how: "up", on: "place" }] },
+        { text: "First, Finance checks it. Tap Sign, and read the form.", do: [{ person: "Ella, Finance", on: "Finance" }, { tap: "css:.sign", then: "form", how: "up", on: "Sign" }] },
+        { text: "Then tap Check.", pause: 1, do: [{ tap: "css:.press", then: "checked", how: "down", on: "Check", look: "css:.six" }] },
+        { text: "Now someone else files it, in the same place.", do: [{ show: "file", on: "someone", look: "css:.row" }, { person: "Cara, filing approver", on: "else" }, { tap: "css:.sign", then: "last", how: "up", on: "place" }] },
         { text: "Tap Approve and file.", do: [{ tap: "css:.press", then: "filed", how: "down", on: "file" }] },
         { text: "It's filed now, so nobody can change it. You find it under Filed.", pause: 1, do: [{ show: "list", how: "down", on: "find" }, { ring: "css:.tab", on: "Filed", pad: 4 }] },
       ],

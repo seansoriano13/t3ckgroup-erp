@@ -1,0 +1,88 @@
+{
+  "module": "purchase-requests",
+  "number": "18.14",
+  "title": "I attached the P0. Why is it still To purchase?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Because in Odoo it is still an RFQ: you asked the supplier for a price, but the order isn't confirmed.",
+    "The window tells you before you attach it: RFQ: the line stays To purchase.",
+    "Confirm the order in Odoo.",
+    "Then open the request again. The ERP reads Odoo and the item becomes Purchased. You don't attach it a second time."
+  ],
+  "end": 20.99,
+  "lines": [
+    {
+      "text": "You attached a P0, but the item still says To purchase. Why?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.102,
+      "do": [
+        {
+          "show": "rfq"
+        },
+        {
+          "ring": "css:.x-status",
+          "on": "To",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Look below it. This one is still an RFQ in Odoo.",
+      "pause": 0.8,
+      "at": 5.252,
+      "dur": 3.232,
+      "do": [
+        {
+          "ring": "RFQ P90515",
+          "on": "RFQ",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "You asked for a price, but the order isn't confirmed yet.",
+      "pause": 0.8,
+      "at": 9.284,
+      "dur": 3.128,
+      "do": [
+        {
+          "ring": "css:.x-p0",
+          "on": "confirmed",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Confirm it in Odoo. Then open this request again.",
+      "pause": 0.8,
+      "at": 13.212,
+      "dur": 3.193,
+      "do": [
+        {
+          "show": "bought",
+          "how": "up",
+          "on": "open",
+          "look": "css:.x-status"
+        }
+      ]
+    },
+    {
+      "text": "It's Purchased now. You don't have to attach it again.",
+      "pause": 1,
+      "at": 17.205,
+      "dur": 2.79,
+      "do": [
+        {
+          "ring": "css:.x-status",
+          "on": "Purchased",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "Should a coworker follow this request too? Add them to it.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.092,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.092
     },
     {
       "text": "Tap the button with the two people, then tap Add member.",
-      "pause": 0.8,
-      "at": 4.242,
-      "dur": 2.837,
       "do": [
         {
           "tap": "css:.x-members",
@@ -46,13 +43,13 @@
           "on": "Add",
           "look": "css:.x-people"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.242,
+      "dur": 2.837
     },
     {
       "text": "Pick their name. Now they can see the request and use its chat.",
-      "pause": 0.8,
-      "at": 7.879,
-      "dur": 3.476,
       "do": [
         {
           "show": "names",
@@ -65,46 +62,55 @@
           "on": "name",
           "look": "css:.x-people"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.879,
+      "dur": 3.476
     },
     {
       "text": "They don't get a notice, so tell them.",
-      "pause": 0.8,
-      "at": 12.155,
-      "dur": 1.802,
       "do": [
         {
           "ring": "css:.x-gina",
           "on": "They",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.155,
+      "dur": 1.802
     },
     {
       "text": "To take someone off, tap the X beside the name.",
-      "pause": 0.8,
-      "at": 14.757,
-      "dur": 2.614,
       "do": [
         {
           "tap": "css:.x-off",
           "then": "sure",
-          "on": "X"
+          "on": "X",
+          "look": "css:.x-yes"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.757,
+      "dur": 2.614
     },
     {
       "text": "Only Purchasing on this request, or the Super Admin, can do this.",
       "pause": 1,
-      "at": 18.171,
-      "dur": 3.834,
       "do": [
         {
-          "ring": "css:.x-yes",
-          "on": "do",
-          "pad": 4
+          "show": "added",
+          "on": "Purchasing",
+          "look": "css:.x-people"
+        },
+        {
+          "ring": "css:.x-people",
+          "on": "Super",
+          "pad": 6
         }
-      ]
+      ],
+      "at": 18.171,
+      "dur": 3.834
     }
   ]
 }

@@ -13,9 +13,13 @@
     "The form shows what's left, like 10 of 30 left, and fills in that number for you.",
     "Found out during the check? The person who made the slip, or Purchasing, presses Edit, changes the number, and presses Save changes."
   ],
+  "end": 19.49,
   "lines": [
     {
       "text": "You ordered thirty, but only twenty came.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.297,
       "do": [
         {
           "show": "form",
@@ -30,6 +34,9 @@
     },
     {
       "text": "Type twenty on the slip, and submit it. Put only what really came.",
+      "pause": 0.8,
+      "at": 3.447,
+      "dur": 3.54,
       "do": [
         {
           "show": "less",
@@ -44,6 +51,9 @@
     },
     {
       "text": "The other ten aren't lost. They stay open on the order.",
+      "pause": 0.8,
+      "at": 7.787,
+      "dur": 3.078,
       "do": [
         {
           "show": "left",
@@ -60,6 +70,9 @@
     },
     {
       "text": "When they arrive, raise a new slip, and add the item again.",
+      "pause": 0.8,
+      "at": 11.665,
+      "dur": 3.242,
       "do": [
         {
           "tap": "css:.pick",
@@ -72,6 +85,8 @@
     {
       "text": "The ERP fills in the ten that are left.",
       "pause": 1,
+      "at": 15.707,
+      "dur": 2.787,
       "do": [
         {
           "show": "rest",

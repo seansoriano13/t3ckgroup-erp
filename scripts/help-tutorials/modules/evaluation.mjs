@@ -93,7 +93,7 @@ export const bought = async () =>
   })
 /** The evaluation on one person's phone. */
 export const openSheet = async (open, who, id) => {
-  const page = await open(who, `/costing-matrix/${id}`, /^The deal$|^Technical verdict$/)
+  const page = await open(who, `/costing-matrix/${id}`, /^The deal$|^Lines (come|were)/)
   await page.waitForTimeout(1500)
   return page
 }
@@ -169,11 +169,11 @@ const toTop = async (page) => {
 }
 /** Removes the evaluations that were started from an S0 alone. */
 const forget = () => remove("costing_matrices where opportunity_id is null")
-/** An evaluation started from an S0 alone, by Ana with Dan, with its figures in. Gives its id. */
-export async function alone() {
+/** An evaluation started from an S0 alone, with Ana and Dan in charge, and its figures in. Gives its id. */
+export async function alone(by = "ana") {
   await forget()
   const id = await db(people)
-  const made = await rpc("ana", "costing_standalone_open", { p_s0_number: "S090205", p_sales_incharge: id.ana, p_pms_incharge: id.dan, p_lines: [{ name: "Life jacket", quantity: 20, unit: "pc" }, { name: "Throw bag 20 m", quantity: 8, unit: "pc" }] })
+  const made = await rpc(by, "costing_standalone_open", { p_s0_number: "S090205", p_sales_incharge: id.ana, p_pms_incharge: id.dan, p_lines: [{ name: "Life jacket", quantity: 20, unit: "pc" }, { name: "Throw bag 20 m", quantity: 8, unit: "pc" }] })
   const matrix = (made.data ?? made).matrix_id
   await db(async (client) => {
     await client.query("begin")
@@ -769,7 +769,7 @@ export default {
       action,
       steps: [
         "A decision is for the numbers it was made on.",
-        "When a Final Offer, a quantity or a Final Acquire changes after a Revise or No-go, the decision is cleared.",
+        "When a line's Final Offer, its quantity or a Final Acquire changes after a Revise or No-go, the decision is cleared.",
         "Bid decision then says No decision yet, and names what changed.",
         "A decider looks at the new numbers and decides again.",
         "A Go can't be cleared like this: the sheet is locked until a decider unlocks it.",
@@ -887,7 +887,7 @@ export default {
         await page.waitForTimeout(800)
         const names = async () => {
           await mark(lose, "lose")
-          await mark(page.getByRole("button", { name: "Lost to competitor" }).locator(".."), "reasons")
+          await mark(page.getByRole("radiogroup"), "reasons")
           await mark(inWindow(page).locator("textarea"), "the-note")
         }
         await names()
@@ -908,22 +908,23 @@ export default {
       steps: [
         "This is for an evaluation marked No SOR, started from an S0 alone.",
         "Open it and press Link to a SOR. The person who started it, its Sales in-charge or a decider can do this.",
-        "Search by SOR number, SO number or project, and pick the SOR.",
+        "Search by SOR number, SO number or project, then press Add beside the SOR.",
         "The SOR must have no evaluation yet, and it must be on the same S0, or have no S0 number.",
+        "If it says SORs couldn't be searched, ask a Super Admin to link it for you.",
         "Press Link to this SOR. From then on, the SOR's own team can open it. The two people named before no longer get in just by being named.",
       ],
       lines: [
-        { text: "You started this evaluation from an S0 alone. Now the deal has its own SOR, so link the two.", do: [{ show: "alone" }, { person: "Ana, sales", on: "started" }, { ring: "css:.no-sor", on: "alone", pad: 8 }] },
+        { text: "You started this evaluation from an S0 alone. Now the deal has its own SOR, so link the two.", do: [{ show: "alone" }, { person: "Dan, purchasing", on: "started" }, { ring: "css:.no-sor", on: "alone", pad: 8 }] },
         { text: "Tap Link to a SOR.", do: [{ tap: "Link to a SOR", then: "blank", how: "up", on: "Link", look: "css:.find" }] },
-        { text: "Look for the SOR by its number or project, and pick it.", do: [{ show: "found", on: "project", look: "css:.find" }, { show: "picked", on: "pick" }] },
+        { text: "Look for the SOR by its number or project, and tap Add beside it.", do: [{ show: "found", on: "project", look: "css:.find" }, { tap: "css:.add", then: "picked", on: "Add" }] },
         { text: "It must be for the same S0, and have no evaluation of its own.", do: [] },
         { text: "Tap Link to this SOR. From now on, the SOR's own team can open it.", pause: 1.2, do: [{ tap: "Link to this SOR", then: "linked", how: "down", on: "Link" }] },
       ],
       async record({ open, shot }) {
         const { resort } = await sheet()
         await remove("sales_opportunity_items where opportunity_id = $1", [resort])
-        const matrix = await alone()
-        const page = await openSheet(open, "ana", matrix)
+        const matrix = await alone("dan")
+        const page = await openSheet(open, "dan", matrix)
         await mark(page.getByTestId("standalone-bar").getByText("No SOR", { exact: true }), "no-sor")
         await shot(page, "alone")
         await page.getByTestId("standalone-link-open").click()
@@ -933,8 +934,9 @@ export default {
         await mark(find, "find")
         await shot(page, "blank")
         await find.fill("Pool")
-        const hit = page.getByRole("button", { name: /Pool rescue tubes/ }).first()
+        const hit = page.getByRole("button", { name: "Add", exact: true }).first()
         await hit.waitFor()
+        await mark(hit, "add")
         await page.waitForTimeout(700)
         await shot(page, "found")
         await hit.click()

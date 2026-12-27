@@ -600,17 +600,17 @@ export default {
       action: { label: "Open Activity Log", to: "/super-admin/activity-log" },
       steps: [
         "Open Activity Log from the menu. HR sees HR Logs there.",
-        "Each line says what changed, when, who did it, and whose record it is.",
+        "Each line says what changed, when, who did it, and whose record it is. A phone cuts long lines, so use a computer to read them whole.",
         "Type a word in the search box to find a line.",
         "Press Filters to choose a kind of change, who did it, or the employee it's about.",
         "To see who approved a leave, open that request in Time Off & Overtime. Its steps show the names.",
       ],
       lines: [
         { text: "Did someone's leave balance change, and you don't know why? Look in the Activity Log.", do: [{ show: "page" }] },
-        { text: "Each line says what changed, and when.", do: [{ ring: "css:.line", on: "line", pad: 3 }] },
-        { text: "It also says who did it, and for which employee.", do: [{ look: "css:.line", on: "who" }, { ring: "css:.people", on: "did", pad: 5 }] },
+        { text: "Each line says what changed, and when. A phone cuts long lines, but a computer shows them whole.", do: [{ ring: "css:.line", on: "line", pad: 3 }] },
+        { text: "It also says who did it, and for which employee.", do: [{ look: "css:.line", on: "who" }, { ring: ["css:.by", "css:.for"], on: "did", pad: 5 }] },
         { text: "Looking for one thing? Type a word in the search box.", do: [{ show: "found", on: "Type", look: "css:.search" }, { ring: "css:.search", on: "word", pad: 5 }] },
-        { text: "Or tap Filters, to see the changes for one person only.", do: [{ show: "page", on: "Or" }, { tap: "Filters", then: "filters", on: "Filters", look: "Employee involved" }, { ring: ["Employee involved", "css:.person"], on: "one", pad: 6 }] },
+        { text: "Or tap Filters, to see the changes for one person only.", do: [{ show: "page", on: "Or" }, { tap: "Filters", then: "filters", on: "Filters", look: "css:.person" }, { ring: "css:.person", on: "one", pad: 8 }] },
       ],
       async record({ open, shot }) {
         await logs()
@@ -618,12 +618,7 @@ export default {
         await page.waitForTimeout(900)
         const line = page.getByText(/SIL balance changed/).first().locator("xpath=ancestor::tr")
         await mark(line, "line")
-        await line.evaluate((el) => [...el.querySelectorAll("td")].slice(-2).forEach((td) => td.classList.add("who")))
-        await line.evaluate((el) => {
-          const [by, whom] = [...el.querySelectorAll("td.who")]
-          by.classList.add("people")
-          whom.classList.add("people")
-        })
+        await line.evaluate((el) => [...el.querySelectorAll("td")].slice(-2).forEach((td, i) => td.classList.add(["by", "for"][i])))
         const search = page.getByPlaceholder("Search log content").first()
         await mark(search, "search")
         await shot(page, "page")
@@ -842,7 +837,7 @@ export default {
         { text: "Does someone have menu items they never use? You can hide them.", do: [{ show: "before" }] },
         { text: "In HR Management, open the person, and go down to Hidden From Navigation.", do: [{ show: "form", how: "side", on: "open" }, { show: "hidden", on: "Hidden", look: ["Hidden From Navigation", "Files"] }] },
         { text: "Switch on what you want to hide, and save.", do: [{ show: "switched", on: "Switch", look: ["My Tasks", "Files"] }, { ring: "css:.files", on: "hide", pad: 2 }, { tap: "Update Employee", on: "save" }] },
-        { text: "Now it's gone from their menu.", do: [{ show: "after", how: "side", on: "gone" }] },
+        { text: "Now it's gone from their menu.", do: [{ show: "after", how: "side", on: "gone", look: ["Dashboard", "Release Notes"] }] },
         { text: "But this hides only the link. They can still open the page if they have access.", do: [{ show: "opened", how: "side", on: "still" }] },
         { text: "To take the access away, change System Access Rights instead.", pause: 1, do: [{ show: "rights", how: "side", on: "change", look: ["System Access Rights", "Super Admin"] }] },
       ],

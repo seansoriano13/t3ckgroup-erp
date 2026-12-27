@@ -72,9 +72,9 @@
           ],
           "on": "stages",
           "says": [
+            "stages",
             "first",
             "call",
-            "to",
             "delivery"
           ]
         }

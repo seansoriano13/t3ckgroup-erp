@@ -30,10 +30,7 @@
           "how": "up",
           "on": "Raise"
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.989
+      ]
     },
     {
       "text": "Type the IPAS number of the order, and tap Fill lines.",
@@ -52,10 +49,7 @@
           "then": "filled",
           "on": "Fill"
         }
-      ],
-      "pause": 0.8,
-      "at": 4.139,
-      "dur": 2.981
+      ]
     },
     {
       "text": "Its items are now on the slip.",
@@ -70,10 +64,7 @@
           "on": "slip",
           "pad": 4
         }
-      ],
-      "pause": 0.8,
-      "at": 7.92,
-      "dur": 1.674
+      ]
     },
     {
       "text": "Check how many came in. You can change the number.",
@@ -87,28 +78,23 @@
           "show": "changed",
           "on": "change"
         }
-      ],
-      "pause": 0.8,
-      "at": 10.394,
-      "dur": 2.672
+      ]
     },
     {
-      "text": "Pick a priority.",
+      "text": "Next, pick a priority, like High.",
       "pause": 1,
       "do": [
         {
           "show": "pills",
-          "on": "Pick",
+          "on": "Next",
           "look": "css:.prio"
         },
         {
           "ring": "css:.prio",
-          "on": "priority",
+          "on": "High",
           "pad": 4
         }
-      ],
-      "at": 13.866,
-      "dur": 1.042
+      ]
     },
     {
       "text": "Checking says who must check the goods.",
@@ -118,10 +104,7 @@
           "on": "Checking",
           "pad": 4
         }
-      ],
-      "pause": 0.8,
-      "at": 15.908,
-      "dur": 1.922
+      ]
     },
     {
       "text": "Then tap Save draft, or Submit when it's ready.",
@@ -134,9 +117,7 @@
           "on": "Save",
           "look": "Draft"
         }
-      ],
-      "at": 18.63,
-      "dur": 2.681
+      ]
     }
   ]
 }

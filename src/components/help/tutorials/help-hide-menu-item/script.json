@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "Does someone have menu items they never use? You can hide them.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.562,
       "do": [
         {
           "show": "before"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.562
     },
     {
       "text": "In HR Management, open the person, and go down to Hidden From Navigation.",
-      "pause": 0.8,
-      "at": 4.712,
-      "dur": 4.813,
       "do": [
         {
           "show": "form",
@@ -46,13 +43,13 @@
             "Files"
           ]
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.712,
+      "dur": 4.813
     },
     {
       "text": "Switch on what you want to hide, and save.",
-      "pause": 0.8,
-      "at": 10.325,
-      "dur": 2.072,
       "do": [
         {
           "show": "switched",
@@ -71,39 +68,44 @@
           "tap": "Update Employee",
           "on": "save"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.325,
+      "dur": 2.072
     },
     {
       "text": "Now it's gone from their menu.",
-      "pause": 0.8,
-      "at": 13.197,
-      "dur": 1.471,
       "do": [
         {
           "show": "after",
           "how": "side",
-          "on": "gone"
+          "on": "gone",
+          "look": [
+            "Dashboard",
+            "Release Notes"
+          ]
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.197,
+      "dur": 1.471
     },
     {
       "text": "But this hides only the link. They can still open the page if they have access.",
-      "pause": 0.8,
-      "at": 15.468,
-      "dur": 4.342,
       "do": [
         {
           "show": "opened",
           "how": "side",
           "on": "still"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.468,
+      "dur": 4.342
     },
     {
       "text": "To take the access away, change System Access Rights instead.",
       "pause": 1,
-      "at": 20.61,
-      "dur": 3.709,
       "do": [
         {
           "show": "rights",
@@ -114,7 +116,9 @@
             "Super Admin"
           ]
         }
-      ]
+      ],
+      "at": 20.61,
+      "dur": 3.709
     }
   ]
 }

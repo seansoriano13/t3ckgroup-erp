@@ -14,7 +14,7 @@
     "Whoever checked it can't file it.",
     "A filed IPAS can't be changed. Only a Super Admin can open it again. You find it under Filed in the list."
   ],
-  "end": 19.95,
+  "end": 21.31,
   "lines": [
     {
       "text": "The order is paid, received and approved. Two sign-offs are left.",
@@ -28,10 +28,10 @@
       ]
     },
     {
-      "text": "First, Finance checks it. Tap Sign, read the form, and tap Check.",
+      "text": "First, Finance checks it. Tap Sign, and read the form.",
       "pause": 0.8,
       "at": 5.066,
-      "dur": 3.991,
+      "dur": 3.341,
       "do": [
         {
           "person": "Ella, Finance",
@@ -42,7 +42,15 @@
           "then": "form",
           "how": "up",
           "on": "Sign"
-        },
+        }
+      ]
+    },
+    {
+      "text": "Then tap Check.",
+      "pause": 1,
+      "at": 9.207,
+      "dur": 0.992,
+      "do": [
         {
           "tap": "css:.press",
           "then": "checked",
@@ -53,10 +61,10 @@
       ]
     },
     {
-      "text": "Then someone else files it, in the same place.",
+      "text": "Now someone else files it, in the same place.",
       "pause": 0.8,
-      "at": 9.857,
-      "dur": 2.41,
+      "at": 11.199,
+      "dur": 2.434,
       "do": [
         {
           "show": "file",
@@ -78,7 +86,7 @@
     {
       "text": "Tap Approve and file.",
       "pause": 0.8,
-      "at": 13.067,
+      "at": 14.433,
       "dur": 1.267,
       "do": [
         {
@@ -92,7 +100,7 @@
     {
       "text": "It's filed now, so nobody can change it. You find it under Filed.",
       "pause": 1,
-      "at": 15.134,
+      "at": 16.5,
       "dur": 3.812,
       "do": [
         {

@@ -206,7 +206,7 @@ export default {
       lines: [
         { text: "An SOR is one sale you're working on. One client, and one project.", do: [{ show: "list" }, { ring: ["first:Sample Harbor", "first:Rescue kit for the pier"], on: "client", pad: 8 }] },
         { text: "The letters stand for Sales Opportunity Registration. Each one gets its own number.", do: [{ ring: "first:SOR-201", on: "number", pad: 6 }] },
-        { text: "A sale moves through stages, from the first call to the delivery. For example, like these.", do: [{ rows: [["Registered", "The sale is on record"], ["Bid Submitted", "The client has our offer"], ["Awarded", "The client said yes"], ["Delivery", "The items are on the way"]], on: "stages", says: ["first", "call", "to", "delivery"] }] },
+        { text: "A sale moves through stages, from the first call to the delivery. For example, like these.", do: [{ rows: [["Registered", "The sale is on record"], ["Bid Submitted", "The client has our offer"], ["Awarded", "The client said yes"], ["Delivery", "The items are on the way"]], on: "stages", says: ["stages", "first", "call", "delivery"] }] },
         { text: "The colored button shows the stage it's in now.", do: [{ show: "sor", on: "colored", look: "css:.stage-chip" }, { ring: "css:.stage-chip", on: "stage", pad: 5 }] },
         { text: "The products, the files, and everyone's notes on that sale stay in here.", pause: 1, do: [{ wide: true }] },
       ],

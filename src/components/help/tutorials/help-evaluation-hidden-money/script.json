@@ -14,9 +14,13 @@
     "Technical and the Compliance Officer see the products, with no money.",
     "Deciders and Super Admins see everything."
   ],
+  "end": 27.73,
   "lines": [
     {
       "text": "Is a price or a cost missing on your screen? That's on purpose. It depends on your part in the deal.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.691,
       "do": [
         {
           "show": "sales"
@@ -29,6 +33,9 @@
     },
     {
       "text": "When there's no SOR yet, Sales sees the client's budget and our offer, but no costs.",
+      "pause": 0.8,
+      "at": 6.841,
+      "dur": 5.832,
       "do": [
         {
           "ring": "css:.budget",
@@ -44,6 +51,9 @@
     },
     {
       "text": "Purchasing sees the costs and the budget, but not our offer.",
+      "pause": 0.8,
+      "at": 13.473,
+      "dur": 3.379,
       "do": [
         {
           "show": "buyer",
@@ -63,6 +73,9 @@
     },
     {
       "text": "Once it's on an SOR, the deal's sales team and Purchasing see both.",
+      "pause": 0.8,
+      "at": 17.652,
+      "dur": 4.551,
       "do": [
         {
           "show": "both",
@@ -84,6 +97,8 @@
     {
       "text": "Technical checks only the products, so there's no money on that screen.",
       "pause": 1,
+      "at": 23.003,
+      "dur": 3.727,
       "do": [
         {
           "show": "technical",

@@ -40,7 +40,8 @@
           "tap": "css:.x-attach",
           "then": "dialog",
           "how": "up",
-          "on": "Attach"
+          "on": "Attach",
+          "look": "css:.x-choose"
         }
       ],
       "pause": 0.8,

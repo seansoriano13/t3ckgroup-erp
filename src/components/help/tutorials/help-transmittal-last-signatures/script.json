@@ -100,13 +100,7 @@
     },
     {
       "text": "The person who made the slip can't be one of them.",
-      "do": [
-        {
-          "ring": "css:.first",
-          "on": "made",
-          "pad": 4
-        }
-      ],
+      "do": [],
       "pause": 0.8,
       "at": 14.794,
       "dur": 2.412
@@ -129,7 +123,7 @@
           "tap": "css:.second",
           "then": "closed",
           "on": "signs",
-          "look": "Closed"
+          "look": "first:Closed"
         }
       ],
       "at": 18.006,

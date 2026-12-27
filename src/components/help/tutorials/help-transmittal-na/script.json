@@ -15,9 +15,13 @@
     "An NA line doesn't count as delivered, so it can go on a new slip when a replacement comes.",
     "If the Warehouse and Technical rate a line differently, Technical's rating decides if it counts."
   ],
+  "end": 22.45,
   "lines": [
     {
       "text": "One item came in damaged. Open its line and tap NA.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.82,
       "say": "One item came in damaged. Open its line and tap N.A.",
       "do": [
         {
@@ -40,6 +44,9 @@
     },
     {
       "text": "NA means needs attention. Type what's wrong with it.",
+      "pause": 0.8,
+      "at": 4.97,
+      "dur": 3.092,
       "say": "N.A. means needs attention. Type what's wrong with it.",
       "do": [
         {
@@ -55,6 +62,9 @@
     },
     {
       "text": "Then sign as usual. The slip isn't stuck. It goes on, and it can close.",
+      "pause": 0.8,
+      "at": 8.862,
+      "dur": 4.415,
       "do": [
         {
           "show": "closed",
@@ -70,6 +80,9 @@
     },
     {
       "text": "The NA stays on it, with your reason.",
+      "pause": 0.8,
+      "at": 14.077,
+      "dur": 2.427,
       "say": "The N.A. stays on it, with your reason.",
       "do": [
         {
@@ -87,6 +100,8 @@
     {
       "text": "The person who made the slip gets a notice, so they can ask for a replacement.",
       "pause": 1,
+      "at": 17.304,
+      "dur": 4.142,
       "do": [
         {
           "person": "Dan, Purchasing",

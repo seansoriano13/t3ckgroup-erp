@@ -1,0 +1,102 @@
+{
+  "module": "purchase-requests",
+  "number": "18.13",
+  "title": "Why can't I edit an item anymore?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Edit and Remove turn gray once a P0 is attached, because the order is already in Odoo.",
+    "Need a different number, but still want the item? Ask the Buyer in the Chat. They change the order in Odoo.",
+    "Don't need it anymore? Press the item's status, then Cancel item, and Cancel item again.",
+    "A cancelled item can't be reopened. If you need it later, ask for it again.",
+    "This does not cancel the order in Odoo, so tell the Buyer too."
+  ],
+  "end": 21.73,
+  "lines": [
+    {
+      "text": "You want to change this item, but Edit and Remove are gray.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.355,
+      "do": [
+        {
+          "show": "item"
+        },
+        {
+          "ring": "css:.x-change",
+          "on": "Edit",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "That's because it has a P0. It's already ordered in Odoo.",
+      "pause": 0.8,
+      "at": 4.505,
+      "dur": 3.408,
+      "do": [
+        {
+          "ring": "css:.x-p0",
+          "on": "P0",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Don't need it anymore? Tap its status, then Cancel item.",
+      "pause": 0.8,
+      "at": 8.713,
+      "dur": 3.469,
+      "do": [
+        {
+          "tap": "css:.x-status",
+          "then": "menu",
+          "on": "Tap",
+          "look": "css:.x-menu"
+        },
+        {
+          "tap": "Cancel item",
+          "then": "sure",
+          "on": "Cancel",
+          "look": "css:.x-yes"
+        }
+      ]
+    },
+    {
+      "text": "Be sure first. A cancelled item can't be opened again.",
+      "pause": 0.8,
+      "at": 12.982,
+      "dur": 3.183,
+      "do": [
+        {
+          "ring": "Purchasing stops working on it*",
+          "on": "cancelled",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Then tell the Buyer in the chat, because the order in Odoo is still there.",
+      "pause": 1,
+      "at": 16.965,
+      "dur": 3.768,
+      "do": [
+        {
+          "tap": "css:.x-yes",
+          "then": "cancelled",
+          "how": "down",
+          "on": "tell",
+          "look": "css:.x-chat"
+        },
+        {
+          "ring": "css:.x-chat",
+          "on": "chat",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

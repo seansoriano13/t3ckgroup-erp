@@ -10,12 +10,12 @@
   },
   "steps": [
     "Open Activity Log from the menu. HR sees HR Logs there.",
-    "Each line says what changed, when, who did it, and whose record it is.",
+    "Each line says what changed, when, who did it, and whose record it is. A phone cuts long lines, so use a computer to read them whole.",
     "Type a word in the search box to find a line.",
     "Press Filters to choose a kind of change, who did it, or the employee it's about.",
     "To see who approved a leave, open that request in Time Off & Overtime. Its steps show the names."
   ],
-  "end": 19.89,
+  "end": 23.7,
   "lines": [
     {
       "text": "Did someone's leave balance change, and you don't know why? Look in the Activity Log.",
@@ -29,10 +29,10 @@
       ]
     },
     {
-      "text": "Each line says what changed, and when.",
+      "text": "Each line says what changed, and when. A phone cuts long lines, but a computer shows them whole.",
       "pause": 0.8,
       "at": 5.697,
-      "dur": 1.998,
+      "dur": 5.81,
       "do": [
         {
           "ring": "css:.line",
@@ -44,7 +44,7 @@
     {
       "text": "It also says who did it, and for which employee.",
       "pause": 0.8,
-      "at": 8.495,
+      "at": 12.307,
       "dur": 2.615,
       "do": [
         {
@@ -52,7 +52,10 @@
           "on": "who"
         },
         {
-          "ring": "css:.people",
+          "ring": [
+            "css:.by",
+            "css:.for"
+          ],
           "on": "did",
           "pad": 5
         }
@@ -61,7 +64,7 @@
     {
       "text": "Looking for one thing? Type a word in the search box.",
       "pause": 0.8,
-      "at": 11.91,
+      "at": 15.722,
       "dur": 2.918,
       "do": [
         {
@@ -79,7 +82,7 @@
     {
       "text": "Or tap Filters, to see the changes for one person only.",
       "pause": 0.8,
-      "at": 15.628,
+      "at": 19.44,
       "dur": 3.458,
       "do": [
         {
@@ -90,15 +93,12 @@
           "tap": "Filters",
           "then": "filters",
           "on": "Filters",
-          "look": "Employee involved"
+          "look": "css:.person"
         },
         {
-          "ring": [
-            "Employee involved",
-            "css:.person"
-          ],
+          "ring": "css:.person",
           "on": "one",
-          "pad": 6
+          "pad": 8
         }
       ]
     }

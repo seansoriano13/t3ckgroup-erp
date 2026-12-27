@@ -14,9 +14,13 @@
     "If it's right, type a short remark, like Supplier sent extras. Then you can press Submit.",
     "Without the remark, Submit stays grey. Save draft still works."
   ],
+  "end": 18.41,
   "lines": [
     {
       "text": "The order has thirty, but you typed thirty five.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.593,
       "do": [
         {
           "show": "form",
@@ -31,6 +35,9 @@
     },
     {
       "text": "The ERP tells you it's five more than what's left, and Submit stays grey.",
+      "pause": 0.8,
+      "at": 3.743,
+      "dur": 4.512,
       "do": [
         {
           "ring": "css:.extra",
@@ -46,6 +53,9 @@
     },
     {
       "text": "First, check your number. Is it a typing mistake? Just correct it.",
+      "pause": 0.8,
+      "at": 9.055,
+      "dur": 3.481,
       "do": [
         {
           "look": "css:.item",
@@ -60,6 +70,9 @@
     },
     {
       "text": "Did you really get more? Type why.",
+      "pause": 0.8,
+      "at": 13.336,
+      "dur": 1.921,
       "do": [
         {
           "show": "said",
@@ -75,6 +88,8 @@
     {
       "text": "Now you can tap Submit.",
       "pause": 1,
+      "at": 16.057,
+      "dur": 1.355,
       "do": [
         {
           "show": "ready",

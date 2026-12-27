@@ -1,0 +1,111 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.12",
+  "title": "I signed a slip by mistake. How do I undo it?",
+  "level": "tricky",
+  "steps": [
+    "Just signed a check? Press Undo in the notice. It stays for about ten seconds, needs no reason, and nobody is told.",
+    "Later, press the Your move bar and open the step you signed.",
+    "Press Undo, type the reason, and press Undo signature.",
+    "Ratings, remarks and pictures stay. The old signature is kept under Undone signatures, with your name and the reason.",
+    "Undo the latest signature first. A step can't be undone while a later one is signed.",
+    "Anyone who may sign a step may undo it. Undoing a Check by opens a closed slip again."
+  ],
+  "lines": [
+    {
+      "text": "You signed too early. If it was just now, tap Undo in the notice.",
+      "do": [
+        {
+          "show": "notice"
+        },
+        {
+          "ring": "css:.undonow",
+          "on": "Undo",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The notice stays for about ten seconds.",
+      "do": []
+    },
+    {
+      "text": "Is it gone? Open the slip, and tap the bar at the bottom.",
+      "do": [
+        {
+          "show": "slip",
+          "how": "side",
+          "on": "gone"
+        },
+        {
+          "tap": "css:.movebar",
+          "then": "moves",
+          "how": "up",
+          "on": "bar"
+        }
+      ]
+    },
+    {
+      "text": "Open the step you signed, and tap Undo.",
+      "do": [
+        {
+          "tap": "css:.step",
+          "then": "opened",
+          "on": "step",
+          "look": "css:.undo"
+        },
+        {
+          "tap": "css:.undo",
+          "then": "ask",
+          "how": "up",
+          "on": "Undo"
+        }
+      ]
+    },
+    {
+      "text": "Type the reason, then tap Undo signature.",
+      "do": [
+        {
+          "show": "why",
+          "on": "Type",
+          "look": "css:.reason"
+        },
+        {
+          "ring": "css:.reason",
+          "on": "reason",
+          "pad": 4
+        },
+        {
+          "tap": "Undo signature",
+          "then": "undone",
+          "how": "down",
+          "on": "signature"
+        }
+      ]
+    },
+    {
+      "text": "It's your turn again. Your ratings are still there.",
+      "pause": 1,
+      "do": [
+        {
+          "look": "Waiting on Warehouse",
+          "on": "turn"
+        },
+        {
+          "show": "still",
+          "on": "ratings",
+          "look": "css:.lines"
+        },
+        {
+          "ring": "css:.lines",
+          "on": "ratings",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

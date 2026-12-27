@@ -14,9 +14,13 @@
     "The SOR must have no evaluation yet, and it must be on the same S0, or have no S0 number.",
     "Press Link to this SOR. From then on, the SOR's own team can open it. The two people named before no longer get in just by being named."
   ],
+  "end": 26.9,
   "lines": [
     {
       "text": "You started this evaluation from an S0 alone. Now the deal has its own SOR, so link the two.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 7.149,
       "do": [
         {
           "show": "alone"
@@ -35,6 +39,9 @@
     },
     {
       "text": "Tap Link to a SOR.",
+      "pause": 0.8,
+      "at": 8.299,
+      "dur": 1.826,
       "do": [
         {
           "tap": "Link to a SOR",
@@ -47,6 +54,9 @@
     },
     {
       "text": "Look for the SOR by its number or project, and pick it.",
+      "pause": 0.8,
+      "at": 10.925,
+      "dur": 3.798,
       "do": [
         {
           "show": "found",
@@ -61,12 +71,17 @@
     },
     {
       "text": "It must be for the same S0, and have no evaluation of its own.",
+      "pause": 0.8,
+      "at": 15.523,
+      "dur": 4.068,
       "do": [],
       "say": "It must be for the same S zero, and have no evaluation of its own."
     },
     {
       "text": "Tap Link to this SOR. From now on, the SOR's own team can open it.",
       "pause": 1.2,
+      "at": 20.391,
+      "dur": 5.308,
       "do": [
         {
           "tap": "Link to this SOR",

@@ -14,9 +14,13 @@
     "You can't change Checking anymore, because it decided who signs.",
     "The slip's chat shows who changed what."
   ],
+  "end": 19.08,
   "lines": [
     {
       "text": "You submitted the slip, but a number is wrong. You can still fix it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.591,
       "do": [
         {
           "show": "slip",
@@ -31,6 +35,9 @@
     },
     {
       "text": "Tap Edit at the top.",
+      "pause": 0.8,
+      "at": 4.741,
+      "dur": 1.221,
       "do": [
         {
           "tap": "Edit",
@@ -41,6 +48,9 @@
     },
     {
       "text": "Correct the number, then tap Save changes.",
+      "pause": 0.8,
+      "at": 6.762,
+      "dur": 2.559,
       "do": [
         {
           "show": "changed",
@@ -62,6 +72,9 @@
     },
     {
       "text": "The slip's chat shows who changed what, so everyone can see it.",
+      "pause": 0.8,
+      "at": 10.121,
+      "dur": 3.395,
       "do": [
         {
           "show": "chat",
@@ -78,6 +91,8 @@
     {
       "text": "One thing can't change after you submit. That's who checks the goods.",
       "pause": 1,
+      "at": 14.316,
+      "dur": 3.76,
       "do": [
         {
           "show": "locked",

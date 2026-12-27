@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "Some goods need a government paper, like one from the FDA.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.523,
       "do": [
         {
           "show": "question"
@@ -31,13 +28,13 @@
           "on": "government",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.523
     },
     {
       "text": "In Documents, the ERP asks about it. Tap Yes or No.",
-      "pause": 0.8,
-      "at": 4.673,
-      "dur": 3.602,
       "do": [
         {
           "tap": "css:.yes",
@@ -45,13 +42,13 @@
           "on": "Yes",
           "look": "css:.block"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.673,
+      "dur": 3.602
     },
     {
       "text": "Tick the ones it needs, and tap Save kinds.",
-      "pause": 0.8,
-      "at": 9.075,
-      "dur": 2.528,
       "do": [
         {
           "show": "ticked",
@@ -64,13 +61,13 @@
           "on": "Save",
           "look": "css:.block"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.075,
+      "dur": 2.528
     },
     {
       "text": "When the paper comes, attach it, then tap Mark done.",
-      "pause": 0.8,
-      "at": 12.403,
-      "dur": 2.825,
       "do": [
         {
           "show": "attached",
@@ -83,13 +80,14 @@
           "on": "Mark",
           "look": "css:.block"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.403,
+      "dur": 2.825
     },
     {
       "text": "Check the date, and tap Mark done again. That's it.",
       "pause": 1,
-      "at": 16.028,
-      "dur": 2.923,
       "do": [
         {
           "ring": "css:.day",
@@ -102,7 +100,9 @@
           "on": "Mark",
           "look": "css:.block"
         }
-      ]
+      ],
+      "at": 16.028,
+      "dur": 2.923
     }
   ]
 }

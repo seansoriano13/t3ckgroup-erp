@@ -1,0 +1,97 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.14",
+  "title": "A replacement came for a damaged item. Which slip does it go on?",
+  "level": "tricky",
+  "steps": [
+    "Raise a new slip. Leave the old one as it is: it's the record of what was wrong.",
+    "A line rated NA doesn't count as delivered, so the form shows its items as still left.",
+    "Press that line to put it on the new slip. Change the number if only some were replaced.",
+    "If the form says it's more than what's left, type why, like Replacement for the bent ones.",
+    "Submit it. The new slip goes through the same checks."
+  ],
+  "lines": [
+    {
+      "text": "The damaged items were NA on the first slip. Now the replacement is here.",
+      "say": "The damaged items were N.A. on the first slip. Now the replacement is here.",
+      "do": [
+        {
+          "show": "old",
+          "look": "css:.lines"
+        },
+        {
+          "ring": "css:.badline",
+          "on": "NA",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "Leave the old slip as it is. Raise a new one.",
+      "do": [
+        {
+          "show": "list",
+          "how": "side",
+          "on": "Raise"
+        },
+        {
+          "tap": "Raise Transmittal",
+          "then": "form",
+          "how": "up",
+          "on": "new"
+        }
+      ]
+    },
+    {
+      "text": "NA doesn't count as delivered. So all forty are still open.",
+      "say": "N.A. doesn't count as delivered. So all forty are still open.",
+      "do": [
+        {
+          "look": "css:.pick",
+          "on": "NA"
+        },
+        {
+          "ring": "css:.pick",
+          "on": "forty",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "Tap the item to put it on the new slip.",
+      "do": [
+        {
+          "tap": "css:.pick",
+          "then": "added",
+          "across": 0.8,
+          "on": "Tap"
+        },
+        {
+          "show": "item",
+          "on": "new",
+          "look": "css:.item"
+        }
+      ]
+    },
+    {
+      "text": "Submit it, and it goes through the same checks again.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "sent",
+          "how": "up",
+          "on": "Submit"
+        },
+        {
+          "ring": "Waiting on Warehouse",
+          "on": "checks",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

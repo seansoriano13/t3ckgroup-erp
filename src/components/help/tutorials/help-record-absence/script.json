@@ -95,7 +95,8 @@
           "tap": "File leave",
           "then": "filed",
           "how": "down",
-          "on": "File"
+          "on": "File",
+          "look": "LWOP recorded*"
         }
       ],
       "pause": 0.8,
@@ -109,7 +110,7 @@
         {
           "show": "record",
           "how": "side",
-          "on": "History",
+          "on": "now",
           "look": "Ben Demo"
         },
         {

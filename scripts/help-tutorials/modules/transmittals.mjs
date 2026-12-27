@@ -153,8 +153,10 @@ const signForm = async (page, { file, other, button, shot }) => {
   await page.getByText(other, { exact: true }).last().click()
   await page.waitForTimeout(700)
   const sign = sheet.getByRole("button", { name: button })
+  await page.waitForTimeout(600)
   await scrollTo(sign, 0.7)
-  await page.waitForTimeout(300)
+  await page.waitForTimeout(600)
+  await scrollTo(sign, 0.7)
   await mark(sign, "sign")
   await mark(sheet.getByText(other, { exact: true }).last().locator("xpath=ancestor::button[1]"), "who")
   await shot(page, "ready")
@@ -236,7 +238,7 @@ export default {
         line("Type the IPAS number of the order, and tap Fill lines.", [{ show: "typed", on: "Type" }, { ring: "css:.ipasno", on: "number", pad: 4 }, { tap: "Fill lines", then: "filled", on: "Fill" }]),
         line("Its items are now on the slip.", [{ show: "lines", on: "items", look: "css:.onslip" }, { ring: "css:.onslip", on: "slip", pad: 4 }]),
         line("Check how many came in. You can change the number.", [{ ring: "css:.qty", on: "many", pad: 5 }, { show: "changed", on: "change" }]),
-        line("Pick a priority.", [{ show: "pills", on: "Pick", look: "css:.prio" }, { ring: "css:.prio", on: "priority", pad: 4 }], { pause: 1 }),
+        line("Next, pick a priority, like High.", [{ show: "pills", on: "Next", look: "css:.prio" }, { ring: "css:.prio", on: "High", pad: 4 }], { pause: 1 }),
         line("Checking says who must check the goods.", [{ ring: "css:.checking", on: "Checking", pad: 4 }]),
         line("Then tap Save draft, or Submit when it's ready.", [{ tap: "Save draft", then: "draft", how: "up", on: "Save", look: "Draft" }], { pause: 1 }),
       ],
@@ -444,8 +446,8 @@ export default {
         line("Then record it here. The receipt number is optional.", [{ tap: "css:.movebar", then: "odoo", how: "up", on: "record", look: "css:.ref" }, { ring: "css:.ref", on: "number", pad: 5 }]),
         line("Tap Sign, and confirm.", [{ tap: "css:.sign", then: "sure", on: "Sign" }, { ring: "css:.yes", on: "confirm", pad: 4 }]),
         line("Now the Check by list signs. That's two different people.", [{ person: "Cara, Check by list", on: "Now" }, { show: "one", how: "side", on: "Now", look: "css:.checks" }, { ring: "css:.checks", on: "two", pad: 4 }]),
-        line("The person who made the slip can't be one of them.", [{ ring: "css:.first", on: "made", pad: 4 }]),
-        line("When the second one signs, the slip closes.", [{ person: "Ivy, Check by list", on: "second" }, { show: "two", how: "side", on: "second", look: "css:.second" }, { tap: "css:.second", then: "closed", on: "signs", look: "Closed" }], { pause: 1 }),
+        line("The person who made the slip can't be one of them.", []),
+        line("When the second one signs, the slip closes.", [{ person: "Ivy, Check by list", on: "second" }, { show: "two", how: "side", on: "second", look: "css:.second" }, { tap: "css:.second", then: "closed", on: "signs", look: "first:Closed" }], { pause: 1 }),
       ],
       async record({ open, shot }) {
         const id = await slip({ upTo: "inspected" })
@@ -470,7 +472,6 @@ export default {
         await openMoves(cara)
         await step(cara, /^Check by/, 0.35)
         const first = inWindow(cara).getByRole("button", { name: "Sign Check by (1)" })
-        await mark(first, "first")
         await mark(first.locator("xpath=ancestor::ul[1]"), "checks")
         await shot(cara, "one")
         await rpc("cara", "transmittal_check", { p_transmittal_id: id, p_slot: 1 })
@@ -505,8 +506,8 @@ export default {
         line("Did the supplier send a packing list? Keep it on the slip.", [{ show: "slip", look: "css:.packing" }, { ring: "css:.packing", on: "Keep", pad: 6 }]),
         line("Under the lines, tap Add files, and pick the PDF or the picture.", [{ tap: "Add files", then: "added", on: "Add", look: "css:.packing" }, { ring: "css:.file", on: "PDF", pad: 5 }]),
         line("To print, tap More at the top, then Print.", [{ show: "top", on: "To" }, { tap: "More", then: "menu", on: "More" }, { ring: "Print", on: "Print", pad: 5 }]),
-        line("The slip comes first.", [{ show: "paper", how: "up", on: "slip" }]),
-        line("The packing list comes right after it, in the same print.", [{ show: "second", how: "up", on: "packing" }, { ring: "css:.title", on: "after", pad: 4 }], { pause: 1 }),
+        line("The slip comes out first.", [{ show: "paper", how: "up", on: "slip" }, { look: "css:.head", on: "first" }]),
+        line("The packing list comes right after it, in the same print.", [{ show: "second", how: "side", on: "packing" }, { ring: "css:.title", on: "after", pad: 4 }], { pause: 1 }),
       ],
       async record({ open, shot }) {
         const id = await slip()
@@ -534,9 +535,9 @@ export default {
         const printed = await popup
         await printed.waitForTimeout(5000)
         const html = await printed.content()
-        await (await import("node:fs/promises")).writeFile("/tmp/x-tr-print.html", html)
-        await shot(await paper(page, html, { x: 0, y: 0, width: 800, height: 1130 }), "paper")
-        await shot(await paper(page, html, { x: 0, y: 1130, width: 800, height: 1130 }, { title: [40, 1150, 700, 60] }), "second")
+        await shot(await paper(page, html, { x: 140, y: 15, width: 720, height: 1185 }, { head: [150, 30, 700, 110] }), "paper")
+        const alone = html.replace("</head>", "<style>.sheet{display:none}</style></head>")
+        await shot(await paper(page, alone, { x: 40, y: 20, width: 720, height: 1100 }, { title: [92, 105, 330, 210] }), "second")
       },
     },
     "help-transmittal-na": {

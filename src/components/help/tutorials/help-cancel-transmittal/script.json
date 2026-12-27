@@ -1,0 +1,94 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.13",
+  "title": "How do I cancel a slip, and when is it too late?",
+  "level": "tricky",
+  "steps": [
+    "Open the slip, press More at the top, then Cancel.",
+    "Type the reason and press Cancel Transmittal.",
+    "Only the person who made it, or Purchasing, can cancel. Its number is never used again.",
+    "It's too late once a check is signed. Cancel is no longer under More.",
+    "Then you can edit the slip instead. Or ask the person who signed to undo the signature first, then cancel."
+  ],
+  "lines": [
+    {
+      "text": "You raised a slip by mistake. Tap More at the top, then Cancel.",
+      "do": [
+        {
+          "show": "slip"
+        },
+        {
+          "tap": "More",
+          "then": "menu",
+          "on": "More"
+        },
+        {
+          "tap": "css:.cancel",
+          "then": "ask",
+          "how": "up",
+          "on": "Cancel"
+        }
+      ]
+    },
+    {
+      "text": "Type the reason, and tap Cancel Transmittal.",
+      "do": [
+        {
+          "show": "why",
+          "on": "Type"
+        },
+        {
+          "ring": "css:.reason",
+          "on": "reason",
+          "pad": 4
+        },
+        {
+          "tap": "Cancel Transmittal",
+          "then": "gone",
+          "how": "down",
+          "on": "Transmittal"
+        }
+      ]
+    },
+    {
+      "text": "Its number is never used again.",
+      "do": [
+        {
+          "ring": "css:.why",
+          "on": "number",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "But once the first check is signed, it's too late. Cancel isn't there anymore.",
+      "do": [
+        {
+          "show": "late",
+          "how": "side",
+          "on": "first"
+        },
+        {
+          "ring": "css:.menu",
+          "on": "Cancel",
+          "pad": 3
+        }
+      ]
+    },
+    {
+      "text": "Then you can edit the slip, or ask the person who signed to undo it first.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.edit",
+          "on": "edit",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}
