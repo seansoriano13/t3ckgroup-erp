@@ -1,0 +1,105 @@
+{
+  "module": "facilities",
+  "number": "10.7",
+  "title": "Facilities staff: where do I write an errand?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Facilities",
+    "to": "/facilities"
+  },
+  "steps": [
+    "In Facilities, go down to Extra jobs.",
+    "Type what you did, like an errand or a repair, and press Add.",
+    "It goes into your cleaning task for that day.",
+    "Press the pencil to correct it, or the trash can to remove it. You can do that until your head grades the day."
+  ],
+  "end": 18.17,
+  "lines": [
+    {
+      "text": "You did more than clean today. Write that down too.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Gina, facilities",
+          "on": "today"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.77
+    },
+    {
+      "text": "In Facilities, go down to Extra jobs.",
+      "do": [
+        {
+          "show": "jobs",
+          "how": "down",
+          "on": "down",
+          "look": "Extra jobs"
+        },
+        {
+          "ring": "Extra jobs",
+          "on": "Extra",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.92,
+      "dur": 2.516
+    },
+    {
+      "text": "Type what you did, and tap Add.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "Extra jobs"
+        },
+        {
+          "tap": "Add",
+          "then": "added",
+          "on": "Add",
+          "look": "Bought soap*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.236,
+      "dur": 1.776
+    },
+    {
+      "text": "It's in your task for today, with your cleaning.",
+      "do": [
+        {
+          "ring": "Bought soap*",
+          "on": "today",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.812,
+      "dur": 2.346
+    },
+    {
+      "text": "A mistake? Tap the pencil to change it, or the trash can to remove it.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:main button:has(> .lucide-pencil)",
+          "on": "pencil",
+          "pad": 4
+        },
+        {
+          "ring": "css:main button:has(> .lucide-trash-2)",
+          "on": "trash",
+          "pad": 4
+        }
+      ],
+      "at": 12.958,
+      "dur": 4.214
+    }
+  ]
+}

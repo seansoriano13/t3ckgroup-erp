@@ -1,0 +1,97 @@
+{
+  "module": "time-off",
+  "number": "5.12",
+  "title": "Why does it say I don't have enough hours?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "Requests that are still waiting for an answer already hold their hours.",
+    "In the form, Available is what is left after those. It says how many hours are committed.",
+    "Don't need the other request? Withdraw it, and its hours are free again.",
+    "Or file fewer hours, or choose Without pay (LWOP).",
+    "If your head declined a request, it no longer holds hours."
+  ],
+  "end": 21.19,
+  "lines": [
+    {
+      "text": "The form says you don't have enough hours, and File leave is gray.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.494,
+      "do": [
+        {
+          "show": "gray"
+        },
+        {
+          "ring": "You have*",
+          "on": "enough",
+          "pad": 6
+        },
+        {
+          "ring": "File leave",
+          "on": "gray",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Look at Available. Some of your hours are already in another request.",
+      "pause": 0.8,
+      "at": 4.644,
+      "dur": 3.821,
+      "do": [
+        {
+          "ring": "Available:*",
+          "on": "Available",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Nobody has answered that one yet, but its hours are kept for it.",
+      "pause": 0.8,
+      "at": 9.265,
+      "dur": 3.454,
+      "do": []
+    },
+    {
+      "text": "Don't need it? Withdraw it in My Requests, and the hours come back.",
+      "pause": 0.8,
+      "at": 13.519,
+      "dur": 3.523,
+      "do": [
+        {
+          "show": "list",
+          "how": "side",
+          "on": "Withdraw"
+        },
+        {
+          "ring": "css:button:has(> .lucide-trash-2)",
+          "on": "Requests",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Or file a shorter leave, or one without pay.",
+      "pause": 1,
+      "at": 17.842,
+      "dur": 2.347,
+      "do": [
+        {
+          "show": "gray",
+          "how": "side",
+          "on": "shorter"
+        },
+        {
+          "ring": "Without pay (LWOP)",
+          "on": "without",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

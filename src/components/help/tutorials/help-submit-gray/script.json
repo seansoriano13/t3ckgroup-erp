@@ -1,0 +1,85 @@
+{
+  "module": "tasks",
+  "number": "3.11",
+  "title": "Why can't I press Submit for Review?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "The task has a checklist, and at least one item has no tick yet.",
+    "Finish it and tick it. The button works as soon as the last item has its tick.",
+    "An item that isn't needed anymore? Press Edit (the pencil on a phone), take it out of the checklist, and press Save."
+  ],
+  "end": 16.64,
+  "lines": [
+    {
+      "text": "You finished your task, but you can't submit it. The button is faded.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.51,
+      "do": [
+        {
+          "show": "gray"
+        },
+        {
+          "ring": "Submit for Review",
+          "on": "button",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Look at its checklist. One step has no tick.",
+      "pause": 0.8,
+      "at": 4.66,
+      "dur": 2.733,
+      "do": [
+        {
+          "ring": "Send the report",
+          "on": "step",
+          "up": 2,
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Is it done? Tick it, and the button works again.",
+      "pause": 0.8,
+      "at": 8.193,
+      "dur": 2.54,
+      "do": [
+        {
+          "tap": "css:button.last-step",
+          "then": "ready",
+          "on": "Tick",
+          "look": "Send the report"
+        },
+        {
+          "ring": "Submit for Review",
+          "on": "button",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Is that step not needed anymore? Tap the pencil, take it out, and save.",
+      "pause": 1,
+      "at": 11.533,
+      "dur": 4.112,
+      "do": [
+        {
+          "show": "gray",
+          "on": "Is"
+        },
+        {
+          "ring": "css:[role=dialog] button:has(.lucide-pen-line)",
+          "on": "pencil",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

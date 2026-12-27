@@ -1,0 +1,94 @@
+{
+  "module": "time-off",
+  "number": "5.9",
+  "title": "Who can open my medical certificate?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "In the leave form, go down to Supporting Files and attach your certificate. A photo or a PDF is fine.",
+    "Up to 5 files, 10 MB each.",
+    "Only you, the head you sent the request to, and HR can open it. A Super Admin can too.",
+    "Other people see that you're away, not the file."
+  ],
+  "end": 18.13,
+  "lines": [
+    {
+      "text": "You were sick, and you have a medical certificate. Attach it to your leave.",
+      "do": [
+        {
+          "show": "form"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.819
+    },
+    {
+      "text": "Go down to Supporting Files, and tap here. A photo is fine.",
+      "do": [
+        {
+          "show": "files",
+          "on": "Supporting",
+          "look": "Supporting files"
+        },
+        {
+          "ring": "css:.attach-here",
+          "on": "here",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.969,
+      "dur": 3.618
+    },
+    {
+      "text": "It goes with your request when you tap File leave.",
+      "do": [
+        {
+          "show": "added",
+          "on": "request"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.387,
+      "dur": 2.445
+    },
+    {
+      "text": "Who can open it? You, the head you sent it to, and HR. Your coworkers can't.",
+      "do": [
+        {
+          "rows": [
+            [
+              "You",
+              "It's your request"
+            ],
+            [
+              "Your head",
+              "The one you picked"
+            ],
+            [
+              "HR",
+              "They check it"
+            ],
+            [
+              "Your coworkers",
+              "They can't"
+            ]
+          ],
+          "says": [
+            "You",
+            "head",
+            "HR",
+            "coworkers"
+          ]
+        }
+      ],
+      "pause": 1,
+      "at": 12.632,
+      "dur": 4.501
+    }
+  ]
+}

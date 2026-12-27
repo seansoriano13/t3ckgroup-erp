@@ -1,0 +1,116 @@
+{
+  "module": "time-off",
+  "number": "5.20",
+  "title": "Can I withdraw a leave that's already approved?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "Yes, up to and including its first day.",
+    "In My Requests, open the Calendar tab. Press the day, then press your leave.",
+    "Press Withdraw, then Withdraw request. Your hours come back.",
+    "For a leave of several days, the first day decides. After it has started, ask HR to undo the approval."
+  ],
+  "end": 26.49,
+  "lines": [
+    {
+      "text": "Your leave is approved, but now you want to work that day.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.022,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "ring": "first:Approved",
+          "on": "approved",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "There's no trash can here anymore. Open the Calendar tab instead.",
+      "pause": 0.8,
+      "at": 4.172,
+      "dur": 3.763,
+      "do": [
+        {
+          "tap": "css:.calendar-tab",
+          "then": "calendar",
+          "on": "Calendar"
+        }
+      ]
+    },
+    {
+      "text": "Tap the day of your leave.",
+      "pause": 0.8,
+      "at": 8.735,
+      "dur": 1.336,
+      "do": [
+        {
+          "tap": "css:.leave-day",
+          "then": "day",
+          "on": "day",
+          "look": "css:.my-leave"
+        }
+      ]
+    },
+    {
+      "text": "Your leave is under it. Tap it to open it.",
+      "pause": 0.8,
+      "at": 10.871,
+      "dur": 2.348,
+      "do": [
+        {
+          "tap": "css:.my-leave",
+          "then": "entry",
+          "how": "up",
+          "on": "Tap"
+        }
+      ]
+    },
+    {
+      "text": "At the bottom, tap Withdraw.",
+      "pause": 0.8,
+      "at": 14.019,
+      "dur": 1.637,
+      "do": [
+        {
+          "tap": "Withdraw",
+          "then": "sure",
+          "how": "down",
+          "on": "Withdraw",
+          "look": "Withdraw SIL Request"
+        }
+      ]
+    },
+    {
+      "text": "It asks if you're sure. Tap Withdraw request, and your hours come back.",
+      "pause": 0.8,
+      "at": 16.456,
+      "dur": 4.086,
+      "do": [
+        {
+          "tap": "Withdraw request",
+          "then": "gone",
+          "on": "request"
+        },
+        {
+          "ring": "css:dl[data-balances]",
+          "on": "hours",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "You can do this up to the first day of the leave. After that, ask HR.",
+      "pause": 1,
+      "at": 21.342,
+      "dur": 4.152,
+      "do": []
+    }
+  ]
+}

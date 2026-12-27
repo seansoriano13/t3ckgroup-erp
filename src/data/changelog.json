@@ -1,5 +1,19 @@
 [
     {
+    "date": "2026-12-28",
+    "time": "00:45",
+    "title": "107 more help videos, and two fixes on phones",
+    "version": "1.114.0",
+    "changes": [
+      "Help has 107 more short videos, for everyday work and the tricky cases: returned tasks, leave that says you don't have enough hours, rooms that are taken, memos, files, chat and more. That makes 143.",
+      "Fixed: on a phone, Log Task's checklist had no room to type the step. The step now has its own line.",
+      "Fixed: on a phone, My Requests had no trash can, so you couldn't withdraw a request there. Now it's on the card.",
+      "The video about finding your chats now says that the chat of a purchase request, a deal or an IPAS is inside that record."
+    ],
+    "env": "staging",
+    "link": "/help"
+  },
+    {
     "date": "2026-12-27",
     "time": "11:30",
     "title": "Help is now short videos",

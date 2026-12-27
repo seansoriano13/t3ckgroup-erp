@@ -1,0 +1,74 @@
+{
+  "module": "time-off",
+  "number": "5.22",
+  "title": "There's an LWOP I didn't file. Why?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "HR can record an absence for you. It's saved as leave without pay, already approved, and says Recorded by HR.",
+    "It happens when you were away and no request was filed for that day.",
+    "You also get a notice about it.",
+    "Is it wrong? Tell HR, and show them what you filed or your certificate. You can't change it yourself."
+  ],
+  "end": 20.26,
+  "lines": [
+    {
+      "text": "There's a leave without pay in your list, and you never filed it.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "ring": "LWOP",
+          "on": "leave",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.168
+    },
+    {
+      "text": "It says Recorded by HR. They marked you absent on that day.",
+      "do": [
+        {
+          "ring": "Recorded by HR",
+          "on": "Recorded",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.318,
+      "dur": 3.66
+    },
+    {
+      "text": "This happens when you were away, and nobody filed anything.",
+      "do": [],
+      "pause": 0.8,
+      "at": 8.778,
+      "dur": 3.174
+    },
+    {
+      "text": "Were you at work, or on another leave? Tell HR which day.",
+      "do": [
+        {
+          "look": "LWOP",
+          "on": "day"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.752,
+      "dur": 3.221
+    },
+    {
+      "text": "Next time you're sick, file it as soon as you can.",
+      "pause": 1,
+      "do": [],
+      "at": 16.773,
+      "dur": 2.49
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "module": "files",
+  "number": "8.7",
+  "title": "Why won't my file upload?",
+  "level": "tricky",
+  "cover": 0,
+  "action": {
+    "label": "Open Files",
+    "to": "/files"
+  },
+  "steps": [
+    "Photos and documents can be up to 10 MB each. Videos can be up to 100 MB, about one minute from a phone.",
+    "One message takes up to 5 files.",
+    "The usual kinds work: photos, videos, PDF, Word, Excel, PowerPoint and zip.",
+    "Is a PDF too big? Save it again in a smaller size, or send it in parts.",
+    "Is a video too long? Cut it, or film it in a lower quality."
+  ],
+  "end": 23.23,
+  "lines": [
+    {
+      "text": "You pick a file, and it isn't added. An error message says why.",
+      "do": [
+        {
+          "show": "big"
+        },
+        {
+          "ring": "Full catalog.pdf: *",
+          "on": "message",
+          "up": 1,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.592
+    },
+    {
+      "text": "Most often, it's too big. A photo or a document can be up to ten megabytes.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Photo or document",
+              "Up to 10 MB each"
+            ]
+          ],
+          "on": "photo"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.742,
+      "dur": 4.786
+    },
+    {
+      "text": "A video can be up to a hundred. That's about one minute from a phone.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Video",
+              "Up to 100 MB each"
+            ]
+          ],
+          "on": "A"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.328,
+      "dur": 3.832
+    },
+    {
+      "text": "And one message takes five files.",
+      "do": [
+        {
+          "rows": [
+            [
+              "One message",
+              "Up to 5 files"
+            ]
+          ],
+          "on": "And"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.96,
+      "dur": 1.912
+    },
+    {
+      "text": "So cut the video, or save the PDF in a smaller size, and try again.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "small",
+          "on": "cut",
+          "look": "css:textarea"
+        }
+      ],
+      "at": 17.672,
+      "dur": 4.559
+    }
+  ]
+}

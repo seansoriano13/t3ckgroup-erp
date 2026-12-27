@@ -1,0 +1,87 @@
+{
+  "module": "chat",
+  "number": "9.5",
+  "title": "Which message is this an answer to?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "When someone uses Reply, the first message is quoted above the answer.",
+    "Press the quote. The chat goes to the original message and marks it for a moment.",
+    "Go back down to the last message to carry on."
+  ],
+  "end": 17.24,
+  "lines": [
+    {
+      "text": "Ben answered an older message. But which one?",
+      "do": [
+        {
+          "show": "end"
+        },
+        {
+          "look": "We can use the*",
+          "on": "answered"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.641
+    },
+    {
+      "text": "It's quoted above the answer.",
+      "do": [
+        {
+          "ring": "css:[data-reply-quote]",
+          "on": "quoted",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.791,
+      "dur": 1.491
+    },
+    {
+      "text": "Tap the quote, and the chat goes back to the original message.",
+      "do": [
+        {
+          "tap": "css:[data-reply-quote]",
+          "then": "start",
+          "how": "down",
+          "on": "Tap",
+          "look": "Which room can*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.082,
+      "dur": 3.242
+    },
+    {
+      "text": "So you can read what was said around it.",
+      "do": [
+        {
+          "look": "The booth needs*",
+          "on": "around"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.124,
+      "dur": 1.814
+    },
+    {
+      "text": "Do the same for others: tap Reply when you answer one message.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "end",
+          "how": "up",
+          "on": "Reply",
+          "look": "We can use the*"
+        }
+      ],
+      "at": 12.738,
+      "dur": 3.498
+    }
+  ]
+}

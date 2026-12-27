@@ -1,0 +1,85 @@
+{
+  "module": "memos",
+  "number": "7.9",
+  "title": "For HR: small fix or new version?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Memos",
+    "to": "/memos"
+  },
+  "steps": [
+    "Open the memo and press Edit. Change the subject, the file or the pictures.",
+    "Small fix: for a typo. Nobody signs again, and the ERP keeps what it was before.",
+    "New version: when the meaning changed. Everyone it's for signs again, and the bar comes back.",
+    "The earlier signatures stay with the earlier version."
+  ],
+  "end": 22.38,
+  "lines": [
+    {
+      "text": "You found a mistake in a memo that people already signed.",
+      "do": [
+        {
+          "person": "Finn, HR",
+          "show": "memo",
+          "on": "found"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.066
+    },
+    {
+      "text": "Tap Edit, and correct it. Then the ERP asks you to choose.",
+      "do": [
+        {
+          "tap": "Edit",
+          "then": "form",
+          "how": "up",
+          "on": "Edit"
+        },
+        {
+          "show": "choose",
+          "on": "correct"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.216,
+      "dur": 3.797
+    },
+    {
+      "text": "Only a typo? Pick Small fix. Nobody has to sign again.",
+      "do": [
+        {
+          "ring": "Small fix",
+          "on": "Small",
+          "up": 1,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.813,
+      "dur": 3.707
+    },
+    {
+      "text": "Did the meaning change? Pick New version. Everyone signs again.",
+      "do": [
+        {
+          "ring": "New version",
+          "on": "New",
+          "up": 1,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.32,
+      "dur": 3.604
+    },
+    {
+      "text": "Not sure? If people need to know about the change, use New version.",
+      "pause": 1,
+      "do": [],
+      "at": 17.724,
+      "dur": 3.655
+    }
+  ]
+}

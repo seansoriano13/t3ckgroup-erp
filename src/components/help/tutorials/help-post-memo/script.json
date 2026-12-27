@@ -1,0 +1,113 @@
+{
+  "module": "memos",
+  "number": "7.3",
+  "title": "For HR: how do I post a memo?",
+  "level": "everyday",
+  "cover": 2,
+  "action": {
+    "label": "Open Memos",
+    "to": "/memos"
+  },
+  "steps": [
+    "Open Memos and press New Memo.",
+    "Type the subject. Under Who is it for, tick Everyone, or tick only the departments.",
+    "Pinned for is how many hours the bar with the memo's subject stays at the top of the ERP. After that, a small reminder stays for whoever hasn't signed.",
+    "Add the memo itself: a Word (.docx) or PDF file, pictures, or both.",
+    "Look at the preview, then press Post Memo. Everyone it's for gets a notice."
+  ],
+  "end": 25.28,
+  "lines": [
+    {
+      "text": "HR can post a memo to the whole company, or only to some departments.",
+      "do": [
+        {
+          "person": "Finn, HR",
+          "show": "list",
+          "on": "HR"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.309
+    },
+    {
+      "text": "In Memos, tap New Memo, and type the subject.",
+      "do": [
+        {
+          "tap": "New Memo",
+          "then": "form",
+          "how": "up",
+          "on": "tap"
+        },
+        {
+          "show": "subject",
+          "on": "subject"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.459,
+      "dur": 2.726
+    },
+    {
+      "text": "Who is it for? Tick Everyone, or only some departments.",
+      "do": [
+        {
+          "look": "Who is it for*",
+          "on": "Who"
+        },
+        {
+          "show": "some",
+          "on": "some",
+          "look": "Who is it for*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.985,
+      "dur": 3.145
+    },
+    {
+      "text": "Then add the Word or PDF file. You see it just as everyone will.",
+      "do": [
+        {
+          "show": "file",
+          "on": "add"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.93,
+      "dur": 4.117
+    },
+    {
+      "text": "Pictures work too. Then tap Post Memo.",
+      "do": [
+        {
+          "tap": "Post Memo",
+          "on": "Post"
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.847,
+      "dur": 2.579
+    },
+    {
+      "text": "Everyone it's for gets a notice, and is asked to sign.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "reader",
+          "how": "side",
+          "person": "Ben, Operations",
+          "on": "it's"
+        },
+        {
+          "ring": "Read and sign",
+          "on": "asked",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "at": 21.226,
+      "dur": 3.049
+    }
+  ]
+}

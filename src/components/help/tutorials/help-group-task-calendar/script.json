@@ -1,0 +1,98 @@
+{
+  "module": "group-tasks",
+  "number": "4.7",
+  "title": "How do I put a Group Task on the Calendar?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "Open the Group Task and press Add to Calendar. On a phone, it's under More.",
+    "The Activity form opens with the title, the members and the days filled in: from the Start Date, or today if that has passed, to the Due Date.",
+    "Check the times of each day, then press Send request.",
+    "The button then reads Open in Calendar.",
+    "Changing the task's dates later does not move the Calendar entry, so change both."
+  ],
+  "end": 20.06,
+  "lines": [
+    {
+      "text": "Put your Group Task on the Calendar, so its days show there too.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.281,
+      "do": [
+        {
+          "show": "task"
+        }
+      ]
+    },
+    {
+      "text": "Open the task, tap More, and tap Add to Calendar.",
+      "pause": 0.8,
+      "at": 4.431,
+      "dur": 2.943,
+      "do": [
+        {
+          "tap": "More",
+          "then": "more",
+          "on": "More"
+        },
+        {
+          "tap": "Add to Calendar",
+          "then": "form",
+          "how": "up",
+          "on": "Add"
+        }
+      ]
+    },
+    {
+      "text": "The form is filled in already: the title, the members, and the days.",
+      "pause": 0.8,
+      "at": 8.174,
+      "dur": 3.775,
+      "do": [
+        {
+          "show": "days",
+          "on": "days",
+          "look": "Days"
+        }
+      ]
+    },
+    {
+      "text": "Check the time for each day, and tap Send request.",
+      "pause": 0.8,
+      "at": 12.749,
+      "dur": 2.896,
+      "do": [
+        {
+          "show": "send",
+          "on": "tap"
+        },
+        {
+          "tap": "css:button.send-it",
+          "on": "Send"
+        }
+      ]
+    },
+    {
+      "text": "Later, the same button opens it in the Calendar.",
+      "pause": 1,
+      "at": 16.445,
+      "dur": 2.615,
+      "do": [
+        {
+          "show": "opened",
+          "how": "side",
+          "on": "button",
+          "look": "Open in Calendar"
+        },
+        {
+          "ring": "Open in Calendar",
+          "on": "opens",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

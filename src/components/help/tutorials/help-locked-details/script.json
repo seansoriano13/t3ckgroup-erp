@@ -1,0 +1,101 @@
+{
+  "module": "profile",
+  "number": "2.4",
+  "title": "My name or department is wrong. How do I fix it?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Profile",
+    "to": "/profile"
+  },
+  "steps": [
+    "Your name, email, department and sub-department come from HR's records, so you can't change them yourself.",
+    "Tell HR what is wrong, and what it should be.",
+    "HR changes it in HR Management. Refresh the page to see it.",
+    "Your photo, banner, quote and signature are yours to change."
+  ],
+  "end": 22.18,
+  "lines": [
+    {
+      "text": "Is your name or your department wrong in the ERP?",
+      "do": [
+        {
+          "show": "profile"
+        },
+        {
+          "ring": "Ana Demo",
+          "on": "name",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.09
+    },
+    {
+      "text": "You can't change these yourself. They come from HR's records.",
+      "do": [
+        {
+          "show": "details",
+          "on": "These",
+          "look": "Department"
+        },
+        {
+          "ring": [
+            "Department",
+            "Sub-Department"
+          ],
+          "on": "records",
+          "up": 1,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.24,
+      "dur": 3.743
+    },
+    {
+      "text": "Tell HR what's wrong, and what it should be.",
+      "do": [],
+      "pause": 0.8,
+      "at": 8.783,
+      "dur": 2.322
+    },
+    {
+      "text": "It matters. Your department decides which head gets your tasks and your requests.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Your department",
+              "Decides your categories"
+            ],
+            [
+              "Your department head",
+              "Gets your tasks and requests"
+            ]
+          ],
+          "says": [
+            "department",
+            "head"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.905,
+      "dur": 4.453
+    },
+    {
+      "text": "Your photo, your banner, your quote, and your signature are yours to change.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "photo",
+          "on": "photo",
+          "look": "Profile photo"
+        }
+      ],
+      "at": 17.158,
+      "dur": 4.023
+    }
+  ]
+}

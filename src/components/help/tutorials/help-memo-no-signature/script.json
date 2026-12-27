@@ -1,0 +1,86 @@
+{
+  "module": "memos",
+  "number": "7.8",
+  "title": "I have no signature yet. How do I sign?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Memos",
+    "to": "/memos"
+  },
+  "steps": [
+    "Read the memo to the end and press Sign. A window opens for your signature.",
+    "Draw it with your finger, or upload a photo of it on white paper.",
+    "Save it. The memo is signed right after.",
+    "You do this once. The ERP uses the same signature for your next memos and your leave forms."
+  ],
+  "end": 18.9,
+  "lines": [
+    {
+      "text": "It's your first memo, and you never saved a signature.",
+      "do": [
+        {
+          "show": "memo"
+        },
+        {
+          "person": "Leo, new here",
+          "on": "never"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.958
+    },
+    {
+      "text": "Just tap Sign. The ERP asks you for it.",
+      "do": [
+        {
+          "tap": "Sign",
+          "then": "pad",
+          "how": "up",
+          "on": "Sign"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.108,
+      "dur": 2.865
+    },
+    {
+      "text": "Draw it with your finger, and save it.",
+      "do": [
+        {
+          "show": "drawn",
+          "on": "Draw"
+        },
+        {
+          "ring": "css:.save-signature",
+          "on": "save",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.773,
+      "dur": 1.808
+    },
+    {
+      "text": "The memo is signed at once. You don't have to tap Sign again.",
+      "do": [
+        {
+          "show": "signed",
+          "how": "down",
+          "on": "signed",
+          "look": "first:Signed *"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.381,
+      "dur": 3.349
+    },
+    {
+      "text": "You only do this one time. Change it later in My Profile.",
+      "pause": 1,
+      "do": [],
+      "at": 14.53,
+      "dur": 3.372
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "module": "tasks",
+  "number": "3.12",
+  "title": "I submitted it too early. Can I take it back?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "Open the task. While it's Awaiting Approval, press Recall.",
+    "It goes back to Incomplete, and you can change it.",
+    "Fix it, then press Submit for Review again.",
+    "Already graded? Then Recall is gone. Ask your head to change the grade, or HR to return the task."
+  ],
+  "end": 18.1,
+  "lines": [
+    {
+      "text": "You submitted your task, and then you saw a mistake.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.597,
+      "do": [
+        {
+          "show": "task"
+        }
+      ]
+    },
+    {
+      "text": "You can't change it while your head has it. So tap Recall.",
+      "pause": 0.8,
+      "at": 3.747,
+      "dur": 3.005,
+      "do": [
+        {
+          "tap": "Recall",
+          "then": "back",
+          "how": "down",
+          "on": "Recall",
+          "look": "Visit to Sample Tower"
+        }
+      ]
+    },
+    {
+      "text": "It's Incomplete again, so it's yours to change.",
+      "pause": 0.8,
+      "at": 7.552,
+      "dur": 2.533,
+      "do": [
+        {
+          "show": "open",
+          "how": "up",
+          "on": "yours"
+        },
+        {
+          "ring": "Incomplete",
+          "on": "change",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Fix it, and tap Submit for Review.",
+      "pause": 0.8,
+      "at": 10.885,
+      "dur": 1.962,
+      "do": [
+        {
+          "tap": "Submit for Review",
+          "on": "Submit"
+        }
+      ]
+    },
+    {
+      "text": "This works until your head grades it. After that, ask your head.",
+      "pause": 1,
+      "at": 13.647,
+      "dur": 3.449,
+      "do": []
+    }
+  ]
+}

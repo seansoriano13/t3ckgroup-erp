@@ -1,0 +1,85 @@
+{
+  "module": "calendar",
+  "number": "6.15",
+  "title": "Can I change only one date of a repeating meeting?",
+  "level": "tricky",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "Open that date on the Calendar and press Edit.",
+    "Choose This meeting only, or This and the following.",
+    "This meeting only changes that one date. It stays in the series, marked as changed.",
+    "This and the following also changes the later dates. You can change how it repeats too.",
+    "Cancel asks the same question."
+  ],
+  "end": 22.18,
+  "lines": [
+    {
+      "text": "You have a meeting every week, but one week it needs another time.",
+      "do": [
+        {
+          "show": "panel"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.449
+    },
+    {
+      "text": "Open that date, and tap Edit. The ERP asks which dates you mean.",
+      "do": [
+        {
+          "tap": "Edit",
+          "then": "which",
+          "how": "up",
+          "on": "Edit",
+          "look": "Change which dates?"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.599,
+      "dur": 4.444
+    },
+    {
+      "text": "This meeting only changes one date. The others stay.",
+      "do": [
+        {
+          "ring": "This meeting only",
+          "on": "only",
+          "up": 1,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.843,
+      "dur": 2.993
+    },
+    {
+      "text": "This and the following changes that date, and every one after it.",
+      "do": [
+        {
+          "show": "following",
+          "on": "following"
+        },
+        {
+          "ring": "This and the following",
+          "on": "following",
+          "up": 1,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.636,
+      "dur": 3.509
+    },
+    {
+      "text": "It's the same when you cancel. Dates before it never change.",
+      "pause": 1,
+      "do": [],
+      "at": 17.945,
+      "dur": 3.238
+    }
+  ]
+}

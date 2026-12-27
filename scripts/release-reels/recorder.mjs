@@ -17,7 +17,7 @@ import { dirname, join } from "node:path"
 import { fileURLToPath } from "node:url"
 import { chromium } from "@playwright/test"
 import { findPrivate } from "../lib/publicText.mjs"
-import { DEMO_PASSWORD, assertOnlyDemoPeople, demoEmail } from "./cast.mjs"
+import { DEMO_PASSWORD, LOCAL_API, assertOnlyDemoPeople, demoEmail } from "./cast.mjs"
 
 export const REELS_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../src/components/release-notes/reels")
 export const TUTORIALS_DIR = join(dirname(fileURLToPath(import.meta.url)), "../../src/components/help/tutorials")
@@ -216,6 +216,9 @@ export async function pack(browser, reelId, screens, css) {
   const leaks = [...findPrivate(words).map((hit) => hit.value).filter((amount) => /[1-9]/.test(amount)), ...(words.match(/[\w.+-]+@[\w-]+\.[a-z]{2,}/gi) ?? []).filter((email) => !email.endsWith("@demo.local"))]
   if (leaks.length) throw new Error(`These must not be in a recording, the repo is public: ${[...new Set(leaks)].join(", ")}`)
 
+  // The dark theme changes the colours that the page's own names point to, so a dark screen needs those names again
+  if (Object.values(screens).some((html) => /^<div class="B [^"]*\bdark\b/.test(html))) css = css.replace(/:host(?=\s*[,{])/g, ":host,:where(.B.dark)")
+
   const page = await browser.newPage({ viewport: PHONE })
   await page.setContent('<style>body{margin:0}</style><div id="phone" style="width:390px;height:844px;position:relative"></div>')
   await page.evaluate(phoneInPage, css)
@@ -247,7 +250,7 @@ export async function pack(browser, reelId, screens, css) {
   console.log(`${reelId}: ${Object.keys(kept).length} screens, ${Math.round(json.length / 1000)} KB before compression`)
 }
 
-export async function openRecorder({ url = "http://localhost:5173", apiUrl = "http://127.0.0.1:54321", publishableKey = process.env.VITE_SUPABASE_ANON_KEY } = {}) {
+export async function openRecorder({ url = "http://localhost:5173", apiUrl = LOCAL_API, publishableKey = process.env.VITE_SUPABASE_ANON_KEY } = {}) {
   for (const address of [url, apiUrl]) if (!LOCAL.test(address)) throw new Error(`Record only from this computer, not ${address}`)
   await assertOnlyDemoPeople()
   const browser = await launch()

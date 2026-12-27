@@ -1,0 +1,86 @@
+{
+  "module": "calendar",
+  "number": "6.17",
+  "title": "HR returned my meeting. What now?",
+  "level": "tricky",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "Open My Activities on the Calendar. The meeting says Returned, with HR's reason.",
+    "Press Send again. The form opens with what you filed.",
+    "Fix what HR asked for, then press Send again.",
+    "Do it before the meeting starts. After that, file a new one."
+  ],
+  "end": 19.48,
+  "lines": [
+    {
+      "text": "HR returned your meeting. Look in My Activities, on the Calendar.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "ring": "Returned",
+          "on": "returned",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.82
+    },
+    {
+      "text": "HR's reason is right there.",
+      "do": [
+        {
+          "ring": "Returned:*",
+          "on": "reason",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.97,
+      "dur": 2.094
+    },
+    {
+      "text": "Tap Send again. The form opens with everything you typed.",
+      "do": [
+        {
+          "tap": "Send again",
+          "then": "form",
+          "how": "up",
+          "on": "Send"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.864,
+      "dur": 3.392
+    },
+    {
+      "text": "Fix what HR asked for. Then, at the bottom, tap Send again.",
+      "do": [
+        {
+          "show": "bottom",
+          "on": "Fix",
+          "look": "Venue*"
+        },
+        {
+          "tap": "Send again",
+          "on": "tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.056,
+      "dur": 3.865
+    },
+    {
+      "text": "Do this before the meeting starts.",
+      "pause": 1,
+      "do": [],
+      "at": 16.721,
+      "dur": 1.76
+    }
+  ]
+}

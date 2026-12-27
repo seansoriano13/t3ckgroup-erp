@@ -2,11 +2,11 @@
  * A small working week for the made-up people (scripts/release-reels/cast.mjs), so every tutorial finds
  * the same screens. It empties what it fills first, and runs on the LOCAL database only.
  */
-import { CAST, DEMO_PASSWORD, assertOnlyDemoPeople, db, demoEmail } from "../release-reels/cast.mjs"
+import { CAST, DEMO_PASSWORD, LOCAL_API, assertOnlyDemoPeople, db, demoEmail } from "../release-reels/cast.mjs"
 import { readChangelogVersion } from "../release-reels/version.mjs"
 
 export { db }
-const API = "http://127.0.0.1:54321"
+const API = LOCAL_API
 
 /** The time in Manila, `days` from today at `hour`. */
 export const at = (days, hour = 9, minute = 0) => {
@@ -187,3 +187,64 @@ export const chat = async (task, messages) => {
     await client.query("delete from public.notifications")
   })
 }
+
+/** Files leave for `who` through the form's own server call and, when asked, has the head and HR approve it on their screens. */
+export async function leave(who, { day = 2, days = 1, reason = "Family errand", head = "hugo", kind = "Vacation Leave", from = "08:30", to = "17:30", table = "sil_leaves" } = {}) {
+  const { id, category } = await db(async (client) => ({ id: await people(client), category: (await client.query("select id from public.hr_leave_categories where label = $1", [kind])).rows[0].id }))
+  const group = crypto.randomUUID()
+  for (let i = 0; i < days; i++)
+    await as(who, "POST", table, { employee_id: id[who], date: at(day + i).slice(0, 10), hours: 8, start_time: from, end_time: to, reason, status: "PENDING", category_id: category, head_id: id[head], ...(days > 1 && { leave_group_id: group }) })
+}
+/** The head, then HR, press Approve on what `name` filed. */
+export async function approveLeave(open, name, approvers = ["hugo", "finn"]) {
+  for (const who of approvers) {
+    const page = await open(who, "/approvals/all", name)
+    await page.getByText(name).first().click()
+    await page.waitForTimeout(1500)
+    await page.locator("[role=dialog]").last().getByRole("button", { name: /^Approve/ }).last().click()
+    await page.waitForTimeout(2500)
+  }
+}
+/** Takes every time off and overtime request away, and gives the hours back. */
+export const noRequests = () =>
+  db(async (client) => {
+    await client.query("begin")
+    await client.query("set local session_replication_role = replica")
+    for (const table of ["sil_leaves", "lwop_leaves", "offset_leaves", "overtime_requests", "undertime_requests", "approval_answers", "approvals", "notifications"]) await client.query(`delete from public.${table}`)
+    const id = await people(client)
+    for (const [who, person] of Object.entries(CAST)) await client.query("update public.employees set sil_hours_balance = $2, offset_hours_balance = $3 where id = $1", [id[who], person.sil, person.offset ?? 0])
+    await client.query("commit")
+  })
+
+/** Logs a task through the ERP's own server, so its approvals start as they do for real. Gives back its id. */
+export async function task(who, title, { words = "Checked the anchors with the engineer.", status = "AWAITING APPROVAL", head = "hugo", category = "S-VISIT", checklist } = {}) {
+  const id = await db(people)
+  const [made] = await as(who, "POST", "tasks", { logged_by: id[who], reported_to: id[head], category_id: category, project_title: title, task_description: words, priority: "LOW", status, start_at: at(0, 9), end_at: at(0, 10), checklist })
+  return made.id
+}
+/** A checklist, `["Measure the roof", true]` for a ticked item. */
+export const ticks = (...items) => items.map(([text, checked], i) => ({ id: `item-${i}`, text, checked: Boolean(checked) }))
+/** Answers a task from the approvals list: `Grade` with a grade, `Verify`, or `Return` with a reason. Gives back that phone. */
+export async function answer(open, who, title, press, { grade, words, before } = {}) {
+  const page = await open(who, "/approvals/all", title)
+  await page.getByText(title).first().click()
+  await page.waitForTimeout(1500)
+  if (grade) await page.getByRole("button", { name: String(grade), exact: true }).last().click()
+  if (words) await page.locator("textarea").last().fill(words)
+  await before?.(page)
+  await page.getByRole("button", { name: new RegExp(`^${press}`) }).last().click()
+  await page.waitForTimeout(2000)
+  return page
+}
+/** Changes something behind the ERP's back, for a state nobody can press their way to on one phone: `put("tasks set held_at = now() where id = $1", [id])`. */
+export const put = (set, values) =>
+  db(async (client) => {
+    await client.query("set session_replication_role = replica")
+    await client.query(`update public.${set}`, values)
+  })
+/** Takes made-up rows away with nothing in their way: `remove("tasks where id = $1", [id])`. */
+export const remove = (from, values) =>
+  db(async (client) => {
+    await client.query("set session_replication_role = replica")
+    await client.query(`delete from public.${from}`, values)
+  })

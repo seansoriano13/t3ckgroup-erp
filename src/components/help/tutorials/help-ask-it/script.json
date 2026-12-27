@@ -1,0 +1,115 @@
+{
+  "module": "release-notes",
+  "number": "11.3",
+  "title": "Can I ask IT something privately?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Release Notes",
+    "to": "/release-notes"
+  },
+  "steps": [
+    "In Release Notes, open the reel or help video that you have a question about.",
+    "Press Comment, then Ask IT privately at the top.",
+    "Type your question and press Send. Only IT and you can read it.",
+    "The answer is under Report a bug, in My reports. You get a notice when IT writes back."
+  ],
+  "end": 24.12,
+  "lines": [
+    {
+      "text": "You have a question about a change, but you don't want everyone to read it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.523,
+      "do": [
+        {
+          "show": "reel"
+        }
+      ]
+    },
+    {
+      "text": "Tap Comment. At the top, tap Ask IT privately.",
+      "pause": 0.8,
+      "at": 4.673,
+      "dur": 3.515,
+      "do": [
+        {
+          "tap": "css:.comment-button",
+          "then": "comments",
+          "on": "Comment",
+          "look": "Comments*"
+        },
+        {
+          "tap": "Ask IT privately",
+          "then": "ask",
+          "on": "Ask",
+          "look": "Your question*"
+        }
+      ]
+    },
+    {
+      "text": "Type your question, and send it.",
+      "pause": 0.8,
+      "at": 8.988,
+      "dur": 1.698,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "Your question*"
+        },
+        {
+          "ring": "css:.send-question",
+          "on": "send",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Only IT reads it. Your coworkers don't see it.",
+      "pause": 0.8,
+      "at": 11.486,
+      "dur": 3.045,
+      "do": []
+    },
+    {
+      "text": "For the answer, open Report a bug, and tap My reports.",
+      "pause": 1.8,
+      "at": 15.331,
+      "dur": 3.431,
+      "do": [
+        {
+          "show": "home",
+          "how": "side",
+          "on": "answer"
+        },
+        {
+          "tap": "css:.bug-button",
+          "then": "bug",
+          "how": "up",
+          "on": "Report",
+          "look": "css:.my-reports"
+        },
+        {
+          "tap": "My reports",
+          "then": "reports",
+          "on": "tap",
+          "look": "css:.my-question"
+        }
+      ]
+    },
+    {
+      "text": "Open your question. The answer is under it.",
+      "pause": 1,
+      "at": 20.562,
+      "dur": 2.558,
+      "do": [
+        {
+          "tap": "css:.my-question",
+          "then": "answer",
+          "how": "up",
+          "on": "question"
+        }
+      ]
+    }
+  ]
+}

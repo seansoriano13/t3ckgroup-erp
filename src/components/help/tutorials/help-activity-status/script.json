@@ -1,0 +1,85 @@
+{
+  "module": "calendar",
+  "number": "6.8",
+  "title": "How do I say how it went?",
+  "level": "everyday",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "Open the Activity on the Calendar, or in My Activities, and press + Status.",
+    "Type a word, like Done or Delivered, or press one that was used before. Add a note if it helps, like a DR number.",
+    "Press Save. The others in it get a notice, and the word shows on the Calendar.",
+    "The person who filed it, its Lead, its Participants, HR and Super Admins can set it.",
+    "Didn't happen? Cancel it instead."
+  ],
+  "end": 20.58,
+  "lines": [
+    {
+      "text": "The delivery is finished. Tell everyone how it went.",
+      "do": [
+        {
+          "show": "panel"
+        },
+        {
+          "person": "Ben, one of the crew",
+          "on": "delivery"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.99
+    },
+    {
+      "text": "Open it on the Calendar, and tap Status.",
+      "do": [
+        {
+          "tap": "Status",
+          "then": "box",
+          "on": "tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.14,
+      "dur": 2.428
+    },
+    {
+      "text": "Tap a word that people used before, or type your own.",
+      "do": [
+        {
+          "ring": "css:.words",
+          "on": "word",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.368,
+      "dur": 3.064
+    },
+    {
+      "text": "The others get a notice, and the word shows on the Calendar.",
+      "do": [
+        {
+          "show": "set",
+          "on": "others"
+        },
+        {
+          "ring": "Delivered*",
+          "on": "word",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.232,
+      "dur": 3.104
+    },
+    {
+      "text": "Anyone in the Activity can do this. You don't have to wait for the one who filed it.",
+      "pause": 1,
+      "do": [],
+      "at": 15.136,
+      "dur": 4.445
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "module": "files",
+  "number": "8.4",
+  "title": "HR: how do I add a form, or a new revision?",
+  "level": "everyday",
+  "cover": 1,
+  "action": {
+    "label": "Open the forms",
+    "to": "/files?tab=forms"
+  },
+  "steps": [
+    "Open Files, then Forms. HR and Super Admins see Add form there.",
+    "Type its name, code, revision and department, press Pick file, then Add form.",
+    "For a new revision, press the form, pick the new file, and type the new revision number.",
+    "Press Put up new revision. Everyone downloads the new one from then on.",
+    "The old file moves to Earlier revisions, and History keeps who changed what."
+  ],
+  "end": 26.5,
+  "lines": [
+    {
+      "text": "Are you in HR, and is there a new company form? Put it where everyone finds it.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "HR"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.548
+    },
+    {
+      "text": "In Files, under Forms, tap Add form.",
+      "do": [
+        {
+          "tap": "Add form",
+          "then": "add",
+          "how": "up",
+          "on": "Add",
+          "look": "Name*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.698,
+      "dur": 2.346
+    },
+    {
+      "text": "Type its name and its code, pick the file, and tap Add form.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "name",
+          "look": "css:[role=dialog] input"
+        },
+        {
+          "ring": [
+            "Change file",
+            "Tool borrowing form.pdf"
+          ],
+          "on": "file",
+          "pad": 6
+        },
+        {
+          "ring": "css:[role=dialog] button[type=submit]",
+          "on": "Add",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.844,
+      "dur": 3.492
+    },
+    {
+      "text": "Did the form change later? Open it, pick the new file, and type the new revision number.",
+      "do": [
+        {
+          "show": "open",
+          "how": "side",
+          "on": "change",
+          "look": "Current file"
+        },
+        {
+          "show": "new",
+          "on": "pick"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.136,
+      "dur": 4.996
+    },
+    {
+      "text": "Then tap Put up new revision.",
+      "do": [
+        {
+          "tap": "Put up new revision",
+          "then": "put",
+          "on": "Put",
+          "look": "Current file"
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.932,
+      "dur": 1.604
+    },
+    {
+      "text": "Everyone gets the new one now. The old one is kept under Earlier revisions.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Earlier revisions",
+          "on": "old",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "at": 21.336,
+      "dur": 4.168
+    }
+  ]
+}

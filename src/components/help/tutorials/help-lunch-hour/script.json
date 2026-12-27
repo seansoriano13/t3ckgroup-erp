@@ -1,0 +1,83 @@
+{
+  "module": "time-off",
+  "number": "5.13",
+  "title": "Why is one hour missing from my leave?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "When your times cover the whole lunch hour, 12 to 1, the ERP takes that hour out.",
+    "So 8:30 to 5:30 is nine hours on the clock, and eight hours of leave.",
+    "A morning or an afternoon alone has no lunch in it, so nothing is taken out.",
+    "It's the same for leave, Offset, undertime and overtime."
+  ],
+  "end": 19.44,
+  "lines": [
+    {
+      "text": "You filed from 8:30 to 5:30. That's nine hours, but the ERP says eight.",
+      "do": [
+        {
+          "show": "day"
+        },
+        {
+          "ring": "Derived:*",
+          "on": "eight",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.405
+    },
+    {
+      "text": "The missing hour is your lunch. You don't use leave for it.",
+      "do": [],
+      "pause": 0.8,
+      "at": 6.555,
+      "dur": 2.897
+    },
+    {
+      "text": "It comes off only when your times cover all of lunch, from twelve to one.",
+      "do": [
+        {
+          "rows": [
+            [
+              "8:30 to 5:30",
+              "Covers lunch: 8 hours"
+            ],
+            [
+              "1:00 to 5:30",
+              "After lunch: 4.5 hours"
+            ]
+          ],
+          "says": [
+            "covers",
+            "twelve"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.252,
+      "dur": 3.828
+    },
+    {
+      "text": "So when you're away only in the afternoon, nothing is taken out.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "half",
+          "on": "So"
+        },
+        {
+          "ring": "Derived:*",
+          "on": "nothing",
+          "pad": 8
+        }
+      ],
+      "at": 14.88,
+      "dur": 3.563
+    }
+  ]
+}

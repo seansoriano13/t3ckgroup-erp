@@ -1,0 +1,89 @@
+{
+  "module": "calendar",
+  "number": "6.12",
+  "title": "For heads: how do I plan work on the Calendar?",
+  "level": "everyday",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "On the Calendar, press New Activity and choose the Activity type.",
+    "Admin Task is for office work, Operations Task is for a delivery or work at a site, and Event is for things like a company outing.",
+    "These can run over several days: set From and To, and change the hours of one day if it's different.",
+    "They're approved right away. There's no Venue to book.",
+    "The Lead and the Participants get a notice."
+  ],
+  "end": 21.93,
+  "lines": [
+    {
+      "text": "Heads can put more than meetings on the Calendar.",
+      "do": [
+        {
+          "show": "form"
+        },
+        {
+          "person": "Cara, department head",
+          "on": "Heads"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.344
+    },
+    {
+      "text": "Under Activity type, choose an Admin Task, an Operations Task, or an Event.",
+      "do": [
+        {
+          "show": "types",
+          "on": "choose"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.494,
+      "dur": 4.589
+    },
+    {
+      "text": "A delivery is an Operations Task. It can run for several days.",
+      "do": [
+        {
+          "show": "days",
+          "on": "delivery"
+        },
+        {
+          "look": "To*",
+          "on": "several"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.883,
+      "dur": 4.042
+    },
+    {
+      "text": "Add the people who go with it. They get a notice.",
+      "do": [
+        {
+          "show": "people",
+          "on": "people",
+          "look": "Participants"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.725,
+      "dur": 2.538
+    },
+    {
+      "text": "It doesn't wait for HR. It's on the Calendar as soon as you send it.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Send request",
+          "on": "send",
+          "pad": 5
+        }
+      ],
+      "at": 17.063,
+      "dur": 3.871
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "module": "time-off",
+  "number": "5.7",
+  "title": "How do I file undertime?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "In File Time Off, press Undertime.",
+    "Pick the date. Your usual schedule fills itself in under Original Work Schedule.",
+    "Under Actual Work Schedule, type when you really came in and left.",
+    "The ERP counts the hours you missed.",
+    "Type the purpose and press File undertime."
+  ],
+  "end": 20.92,
+  "lines": [
+    {
+      "text": "Did you come in late, or leave early? File it as undertime.",
+      "do": [
+        {
+          "show": "form"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.391
+    },
+    {
+      "text": "Pick the date. Your usual hours fill themselves in.",
+      "do": [
+        {
+          "show": "date",
+          "on": "date",
+          "look": "Original work schedule"
+        },
+        {
+          "ring": "Original work schedule",
+          "on": "hours",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.541,
+      "dur": 2.88
+    },
+    {
+      "text": "Below that, type when you really came in, and when you left.",
+      "do": [
+        {
+          "show": "actual",
+          "on": "type",
+          "look": "Actual work schedule"
+        },
+        {
+          "ring": "Actual work schedule",
+          "on": "really",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.221,
+      "dur": 2.998
+    },
+    {
+      "text": "The ERP counts the hours you missed.",
+      "do": [
+        {
+          "ring": "Derived shortfall*",
+          "on": "missed",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.019,
+      "dur": 2.552
+    },
+    {
+      "text": "Type why, and tap File undertime.",
+      "do": [
+        {
+          "show": "why",
+          "on": "why",
+          "look": "Purpose*"
+        },
+        {
+          "tap": "File undertime",
+          "then": "filed",
+          "how": "down",
+          "on": "File",
+          "look": "Waiting on*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.371,
+      "dur": 2.178
+    },
+    {
+      "text": "It doesn't use your leave hours.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Waiting on*",
+          "on": "leave",
+          "pad": 6
+        }
+      ],
+      "at": 18.349,
+      "dur": 1.569
+    }
+  ]
+}

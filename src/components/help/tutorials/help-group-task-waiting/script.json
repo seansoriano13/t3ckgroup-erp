@@ -1,0 +1,86 @@
+{
+  "module": "group-tasks",
+  "number": "4.10",
+  "title": "We're all done. Why isn't it Completed?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "When everyone's part is done, the task goes to Awaiting Evaluation by itself.",
+    "It waits for the Evaluator, who rates the members.",
+    "After the rating it says Completed, and HR checks it.",
+    "Look at Evaluated by to see who it waits for."
+  ],
+  "end": 21.38,
+  "lines": [
+    {
+      "text": "Every member is done, but the task doesn't say Completed.",
+      "do": [
+        {
+          "show": "task"
+        },
+        {
+          "ring": "Awaiting Evaluation",
+          "on": "Completed",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.146
+    },
+    {
+      "text": "It's waiting for its rating. That's one person's job: the Evaluator.",
+      "do": [
+        {
+          "ring": "Evaluated by",
+          "on": "Evaluator",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.296,
+      "dur": 4.239
+    },
+    {
+      "text": "So your part is finished. There's nothing more for you to do.",
+      "do": [
+        {
+          "look": "Members*",
+          "on": "finished"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.335,
+      "dur": 3.139
+    },
+    {
+      "text": "When the Evaluator rates everyone, it turns to Completed.",
+      "do": [
+        {
+          "show": "rated",
+          "on": "Completed"
+        },
+        {
+          "ring": "Completed",
+          "on": "Completed",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.274,
+      "dur": 3.246
+    },
+    {
+      "text": "Is it taking long? Ask that person in the task's chat.",
+      "pause": 1,
+      "do": [],
+      "at": 17.32,
+      "dur": 3.065
+    }
+  ]
+}

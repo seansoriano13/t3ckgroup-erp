@@ -1,0 +1,87 @@
+{
+  "module": "time-off",
+  "number": "5.18",
+  "title": "It says my time overlaps. What does that mean?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "You already have a request on that day for the same hours. It can be leave, Offset, undertime or overtime.",
+    "Look for it in My Requests. It may be in another month, or still waiting.",
+    "Withdraw the old one, or file for other hours.",
+    "Declined and withdrawn requests don't count.",
+    "Does it say A full-day application already exists? Then you filed that day in a leave of several days."
+  ],
+  "end": 20.21,
+  "lines": [
+    {
+      "text": "You tap File leave, and the ERP says your time overlaps.",
+      "do": [
+        {
+          "show": "form"
+        },
+        {
+          "tap": "File leave",
+          "then": "refused",
+          "on": "says"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.844
+    },
+    {
+      "text": "It means you already filed something for those hours.",
+      "do": [
+        {
+          "ring": "This time window*",
+          "on": "already",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.994,
+      "dur": 2.596
+    },
+    {
+      "text": "Look in My Requests. Here it is, on the same day.",
+      "do": [
+        {
+          "show": "list",
+          "how": "side",
+          "on": "Look"
+        },
+        {
+          "ring": "Waiting on*",
+          "on": "day",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.39,
+      "dur": 2.831
+    },
+    {
+      "text": "If the old one is wrong, withdraw it, and file the new one.",
+      "do": [
+        {
+          "ring": "css:button:has(> .lucide-trash-2)",
+          "on": "withdraw",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.021,
+      "dur": 3.142
+    },
+    {
+      "text": "You can still file two on one day, if the hours are different.",
+      "pause": 1,
+      "do": [],
+      "at": 15.963,
+      "dur": 3.243
+    }
+  ]
+}

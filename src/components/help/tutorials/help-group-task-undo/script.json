@@ -1,0 +1,80 @@
+{
+  "module": "group-tasks",
+  "number": "4.12",
+  "title": "I marked my part done by mistake. Now what?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "Open the Group Task and press Revert on your part.",
+    "Your part is open again, and you can change your checklist.",
+    "If the task was already waiting for its rating, it goes back to Active.",
+    "This works until the Evaluator submits the ratings."
+  ],
+  "end": 19.81,
+  "lines": [
+    {
+      "text": "You submitted your part, but it isn't finished yet.",
+      "do": [
+        {
+          "show": "done"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.448
+    },
+    {
+      "text": "Open the Group Task, and tap Revert on your part.",
+      "do": [
+        {
+          "tap": "Revert",
+          "then": "open",
+          "on": "Revert"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.598,
+      "dur": 2.816
+    },
+    {
+      "text": "It's open again. Untick what isn't done, and go on.",
+      "do": [
+        {
+          "show": "unticked",
+          "on": "Untick",
+          "look": "Checklist"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.214,
+      "dur": 3.002
+    },
+    {
+      "text": "Was the task already waiting for its rating? Then it goes back to Active.",
+      "do": [
+        {
+          "show": "active",
+          "on": "back"
+        },
+        {
+          "ring": "Active",
+          "on": "Active",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.016,
+      "dur": 4.127
+    },
+    {
+      "text": "You can do this until the Evaluator has rated it.",
+      "pause": 1,
+      "do": [],
+      "at": 15.943,
+      "dur": 2.87
+    }
+  ]
+}

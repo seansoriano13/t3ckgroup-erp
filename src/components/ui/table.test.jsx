@@ -210,6 +210,35 @@ describe("Table stackOnPhone", () => {
     expect(cells[4]).toHaveAttribute("data-phone", "hide");
   });
 
+  it("keeps a row's buttons on the card after the third line", () => {
+    render(
+      <Table stackOnPhone>
+        <TableHeader>
+          <TableRow>
+            {["One", "Two", "Three", "Four", "Actions"].map((name) => (
+              <TableHead key={name}>{name}</TableHead>
+            ))}
+          </TableRow>
+        </TableHeader>
+        <TableBody>
+          <TableRow data-testid="row">
+            <TableCell>1</TableCell>
+            <TableCell>2</TableCell>
+            <TableCell>3</TableCell>
+            <TableCell>4</TableCell>
+            <TableCell label="">
+              <button>Withdraw</button>
+            </TableCell>
+          </TableRow>
+        </TableBody>
+      </Table>,
+    );
+    const cells = screen.getByTestId("row").querySelectorAll("td");
+    expect(cells[2]).toHaveAttribute("data-phone", "meta");
+    expect(cells[3]).toHaveAttribute("data-phone", "hide");
+    expect(cells[4]).toHaveAttribute("data-phone", "meta");
+  });
+
   it("falls back to the heading text as the label", () => {
     render(
       <Table stackOnPhone>

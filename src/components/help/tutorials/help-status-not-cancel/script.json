@@ -1,0 +1,87 @@
+{
+  "module": "calendar",
+  "number": "6.19",
+  "title": "It's finished. Should I cancel it?",
+  "level": "tricky",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "No. Cancel means it didn't happen.",
+    "Press + Status and choose Done, or another word that says how it went.",
+    "It stays on the Calendar as a record.",
+    "Words like Cancelled or Approved can't be a Status, because they belong to the approval."
+  ],
+  "end": 19.9,
+  "lines": [
+    {
+      "text": "Your meeting is over. How do you mark it as finished?",
+      "do": [
+        {
+          "show": "panel"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.706
+    },
+    {
+      "text": "Don't cancel it. Cancel means it never happened.",
+      "do": [
+        {
+          "ring": "Cancel",
+          "on": "cancel",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.856,
+      "dur": 2.703
+    },
+    {
+      "text": "Tap Status instead. It asks how it went, so choose Done.",
+      "do": [
+        {
+          "tap": "Status",
+          "then": "box",
+          "on": "Tap"
+        },
+        {
+          "tap": "Done",
+          "then": "done",
+          "on": "Done"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.359,
+      "dur": 3.496
+    },
+    {
+      "text": "Now everyone knows it's finished, and it stays on the record.",
+      "do": [
+        {
+          "ring": "Done*",
+          "on": "finished",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.655,
+      "dur": 3.372
+    },
+    {
+      "text": "Did it really not happen? Then cancel it, and say why.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Cancel",
+          "on": "cancel",
+          "pad": 5
+        }
+      ],
+      "at": 15.827,
+      "dur": 3.077
+    }
+  ]
+}

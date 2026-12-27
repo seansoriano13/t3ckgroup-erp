@@ -1,0 +1,94 @@
+{
+  "module": "profile",
+  "number": "2.3",
+  "title": "Where does my signature show?",
+  "level": "everyday",
+  "cover": 2,
+  "action": {
+    "label": "Open My Profile",
+    "to": "/profile"
+  },
+  "steps": [
+    "You save your signature once, in My Profile.",
+    "On a memo, it shows after you press Sign. HR sees it beside your name in the signing list.",
+    "On the leave and overtime forms that HR prints, it stands under Requested by. A head's or HR's stands where they approved.",
+    "It also prints on papers you sign in the ERP, like a transmittal.",
+    "No signature saved? The form prints your name in its place."
+  ],
+  "end": 25.25,
+  "lines": [
+    {
+      "text": "You save your signature once. So where does the ERP use it?",
+      "do": [
+        {
+          "show": "profile",
+          "look": "Signature"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.781
+    },
+    {
+      "text": "First, on memos. When you tap Sign, it goes on the memo.",
+      "do": [
+        {
+          "show": "memo",
+          "how": "up",
+          "on": "memos"
+        },
+        {
+          "ring": "css:img[alt='Your signature']",
+          "on": "goes",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.931,
+      "dur": 3.349
+    },
+    {
+      "text": "Second, on printed forms, like your leave form. Yours is under Requested by.",
+      "do": [
+        {
+          "show": "paper",
+          "how": "side",
+          "on": "printed"
+        },
+        {
+          "ring": "css:.mine",
+          "on": "Yours"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.08,
+      "dur": 4.969
+    },
+    {
+      "text": "Your head's and HR's are beside it, after they approve.",
+      "do": [
+        {
+          "ring": "css:.theirs",
+          "on": "beside"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.849,
+      "dur": 3.616
+    },
+    {
+      "text": "No signature yet? Then the form prints only your name. Add yours in My Profile.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "profile",
+          "how": "side",
+          "on": "Add",
+          "look": "Signature"
+        }
+      ],
+      "at": 19.265,
+      "dur": 4.985
+    }
+  ]
+}

@@ -1,0 +1,82 @@
+{
+  "module": "group-tasks",
+  "number": "4.16",
+  "title": "How do I cancel a Group Task?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "Heads, HR and Super Admins can: open the task and press the trash can.",
+    "Is it on the Calendar? A box asks if you also want to cancel its Calendar entry. It's ticked already.",
+    "Untick it to keep the entry, then press Confirm Deletion.",
+    "This can't be undone, so check with the members first."
+  ],
+  "end": 21.65,
+  "lines": [
+    {
+      "text": "The client day is off, so its Group Task isn't needed.",
+      "do": [
+        {
+          "show": "task"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "Group"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.919
+    },
+    {
+      "text": "Heads and HR can cancel it. Open it, and tap the trash can.",
+      "do": [
+        {
+          "tap": "css:button.delete-task",
+          "then": "sure",
+          "on": "trash",
+          "look": "Delete Group Task"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.069,
+      "dur": 4.012
+    },
+    {
+      "text": "Is it on the Calendar too? Then this box is ticked, and that entry is cancelled with it.",
+      "do": [
+        {
+          "ring": "Also cancel its Calendar entry",
+          "on": "box",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.881,
+      "dur": 4.799
+    },
+    {
+      "text": "Tap Confirm Deletion. This can't be undone.",
+      "do": [
+        {
+          "tap": "Confirm Deletion",
+          "then": "gone",
+          "how": "down",
+          "on": "Confirm"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.48,
+      "dur": 2.606
+    },
+    {
+      "text": "So tell the members first. It leaves their list too.",
+      "pause": 1,
+      "do": [],
+      "at": 17.886,
+      "dur": 2.761
+    }
+  ]
+}

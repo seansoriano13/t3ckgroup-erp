@@ -1,0 +1,81 @@
+{
+  "module": "time-off",
+  "number": "5.14",
+  "title": "Can I take one day out of a long leave?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "Before you file: in the list of days, press the X beside a day you'll work. It moves to Removed.",
+    "Took out the wrong one? Press it under Removed, and it comes back.",
+    "To be away for only part of a day, change its hours in the box.",
+    "Already filed? You can't change one day. Withdraw the request and file it again."
+  ],
+  "end": 20.48,
+  "lines": [
+    {
+      "text": "You're away from Tuesday to Friday, but you'll work on Wednesday.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.277,
+      "do": [
+        {
+          "show": "days"
+        }
+      ]
+    },
+    {
+      "text": "In the list of days, tap the X beside it.",
+      "pause": 0.8,
+      "at": 4.427,
+      "dur": 2.362,
+      "do": [
+        {
+          "tap": "css:button.wednesday",
+          "then": "removed",
+          "on": "X"
+        }
+      ]
+    },
+    {
+      "text": "It's under Removed now. Tap it there to put it back.",
+      "pause": 0.8,
+      "at": 7.589,
+      "dur": 2.83,
+      "do": [
+        {
+          "ring": "Removed:",
+          "on": "Removed",
+          "up": 1,
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Only half a day on Friday? Change its hours here.",
+      "pause": 0.8,
+      "at": 11.219,
+      "dur": 2.717,
+      "do": [
+        {
+          "show": "half",
+          "on": "Friday"
+        },
+        {
+          "ring": "css:input.friday",
+          "on": "hours",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Do this before you file. After that, you withdraw the whole request, and file again.",
+      "pause": 1,
+      "at": 14.736,
+      "dur": 4.748,
+      "do": []
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "module": "group-tasks",
+  "number": "4.15",
+  "title": "What if nobody rates the Group Task?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "The ERP reminds the Evaluator after 3, 6 and 9 days.",
+    "After 12 days, it tells the person who created the task, and the heads of the Evaluator's department.",
+    "Is the Evaluator away? A Super Admin can open the task and press Rate in their place.",
+    "Not sure who the Evaluator is? The name is after Evaluated by."
+  ],
+  "end": 21.1,
+  "lines": [
+    {
+      "text": "Your group finished days ago, but nobody has rated it.",
+      "do": [
+        {
+          "show": "task"
+        },
+        {
+          "ring": "Awaiting Evaluation",
+          "on": "nobody",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.964
+    },
+    {
+      "text": "The ERP reminds the Evaluator after three days, after six, and after nine.",
+      "do": [
+        {
+          "rows": [
+            [
+              "After 3 days",
+              "The Evaluator gets a notice"
+            ],
+            [
+              "After 6 days",
+              "One more"
+            ],
+            [
+              "After 9 days",
+              "The last one"
+            ]
+          ],
+          "on": "reminds",
+          "says": [
+            "reminds",
+            "six",
+            "nine"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.114,
+      "dur": 5.369
+    },
+    {
+      "text": "After twelve days, it tells the heads, and the person who made the task.",
+      "do": [
+        {
+          "rows": [
+            [
+              "After 12 days",
+              "The heads are told"
+            ],
+            [
+              "And the creator",
+              "The one who made the task"
+            ]
+          ],
+          "on": "After",
+          "says": [
+            "twelve",
+            "person"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.283,
+      "dur": 3.983
+    },
+    {
+      "text": "Is the Evaluator away? A Super Admin can open the task, and rate it in their place.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "head",
+          "how": "side",
+          "on": "Is"
+        },
+        {
+          "person": "Ivy, Super Admin",
+          "on": "Super"
+        },
+        {
+          "ring": "Rate",
+          "on": "rate",
+          "pad": 5
+        }
+      ],
+      "at": 15.066,
+      "dur": 5.03
+    }
+  ]
+}
