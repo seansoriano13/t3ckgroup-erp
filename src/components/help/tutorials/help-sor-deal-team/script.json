@@ -54,8 +54,9 @@
               "Heads the sales team"
             ]
           ],
-          "on": [
-            "The",
+          "on": "Deal",
+          "says": [
+            "Deal",
             "others",
             "support"
           ]

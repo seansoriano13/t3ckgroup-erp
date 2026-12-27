@@ -1,0 +1,100 @@
+{
+  "module": "evaluation",
+  "number": "14.11",
+  "title": "Why can't I see the price, or the cost?",
+  "level": "tricky",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "What you see depends on your part in the deal. It is not an error.",
+    "With no SOR, Sales sees the client's budget and our offer. Purchasing sees the budget and the costs.",
+    "On an SOR, the deal's sales team and Purchasing see both. Purchasing doesn't see the bid decision.",
+    "Technical and the Compliance Officer see the products, with no money.",
+    "Deciders and Super Admins see everything."
+  ],
+  "lines": [
+    {
+      "text": "Is a price or a cost missing on your screen? That's on purpose. It depends on your part in the deal.",
+      "do": [
+        {
+          "show": "sales"
+        },
+        {
+          "person": "Ana, sales",
+          "on": "price"
+        }
+      ]
+    },
+    {
+      "text": "When there's no SOR yet, Sales sees the client's budget and our offer, but no costs.",
+      "do": [
+        {
+          "ring": "css:.budget",
+          "on": "budget",
+          "pad": 8
+        },
+        {
+          "ring": "css:.our-offer",
+          "on": "offer",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Purchasing sees the costs and the budget, but not our offer.",
+      "do": [
+        {
+          "show": "buyer",
+          "how": "side",
+          "on": "Purchasing"
+        },
+        {
+          "person": "Dan, purchasing",
+          "on": "Purchasing"
+        },
+        {
+          "ring": "css:.our-cost",
+          "on": "costs",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Once it's on an SOR, the deal's sales team and Purchasing see both.",
+      "do": [
+        {
+          "show": "both",
+          "how": "side",
+          "on": "SOR"
+        },
+        {
+          "ring": "css:.our-cost",
+          "on": "team",
+          "pad": 8
+        },
+        {
+          "ring": "css:.our-offer",
+          "on": "both",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Technical checks only the products, so there's no money on that screen.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "technical",
+          "how": "side",
+          "on": "Technical"
+        },
+        {
+          "person": "Leo, technical",
+          "on": "Technical"
+        }
+      ]
+    }
+  ]
+}

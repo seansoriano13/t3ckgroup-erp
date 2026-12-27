@@ -1,0 +1,96 @@
+{
+  "module": "ipas",
+  "number": "21.11",
+  "title": "What is the Landed Cost, and when is it final?",
+  "level": "everyday",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Open the IPAS, then 3 · Costs. The Landed Cost is what the goods really cost in pesos: the price, the freight, the duties and the other charges.",
+    "The table spreads it over each item, down to one piece.",
+    "Draft means something can still change. The yellow box says what is missing.",
+    "When all the costs are in, Purchasing opens Your move and presses Mark Landed Cost final.",
+    "It stays Draft until every request for payment is paid."
+  ],
+  "end": 21.93,
+  "lines": [
+    {
+      "text": "The Landed Cost is what the goods really cost, with the freight, the duties and the other charges.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.527,
+      "do": [
+        {
+          "show": "costs"
+        },
+        {
+          "ring": "css:.title",
+          "on": "Cost",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Draft means it can still change.",
+      "pause": 0.8,
+      "at": 6.677,
+      "dur": 1.713,
+      "do": [
+        {
+          "ring": "css:.draft",
+          "on": "Draft",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "The yellow box says what is still missing.",
+      "pause": 0.8,
+      "at": 9.19,
+      "dur": 2.058,
+      "do": [
+        {
+          "ring": "css:.why",
+          "on": "yellow",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "When every cost is in, Purchasing opens Your move, and taps Mark Landed Cost final.",
+      "pause": 0.8,
+      "at": 12.048,
+      "dur": 5.279,
+      "do": [
+        {
+          "show": "move",
+          "how": "up",
+          "on": "Your",
+          "look": "css:.landed"
+        },
+        {
+          "tap": "css:.final",
+          "then": "done",
+          "how": "down",
+          "on": "Mark",
+          "look": "css:.title"
+        }
+      ]
+    },
+    {
+      "text": "Now it's final, and the order can go for signing.",
+      "pause": 1,
+      "at": 18.127,
+      "dur": 2.804,
+      "do": [
+        {
+          "ring": "css:.draft",
+          "on": "final",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

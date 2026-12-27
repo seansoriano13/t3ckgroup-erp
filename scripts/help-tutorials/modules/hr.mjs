@@ -321,8 +321,8 @@ export default {
         { text: "Tap File, then Leave, and choose the employee.", do: [{ tap: "css:.file", then: "chosen", how: "up", on: "File" }, { ring: "Ben Demo", on: "employee", pad: 6 }] },
         { text: "Tap Without pay, and pick the day they were absent.", do: [{ tap: "Without pay (LWOP)", then: "without", on: "Without" }, { show: "day", on: "day", look: "Leave date*" }] },
         { text: "Now tick Record as absent. It's approved right away, and no head has to answer.", do: [{ tap: "Record as absent*", then: "ticked", on: "Record" }, { ring: "Record as absent*", on: "approved", pad: 8 }] },
-        { text: "Type the reason, and tap File leave.", do: [{ show: "ready", on: "reason", look: "Reason*" }, { tap: "File leave", then: "filed", how: "down", on: "File" }] },
-        { text: "It's now in Request History, and the employee gets a notice.", pause: 1, do: [{ show: "record", how: "side", on: "History", look: "Ben Demo" }, { show: "bell", how: "side", on: "notice", look: "LWOP Recorded" }] },
+        { text: "Type the reason, and tap File leave.", do: [{ show: "ready", on: "reason", look: "Reason*" }, { tap: "File leave", then: "filed", how: "down", on: "File", look: "LWOP recorded*" }] },
+        { text: "It's now in Request History, and the employee gets a notice.", pause: 1, do: [{ show: "record", how: "side", on: "now", look: "Ben Demo" }, { show: "bell", how: "side", on: "notice", look: "LWOP Recorded" }] },
       ],
       async record({ open, shot }) {
         await noRequests()
@@ -509,7 +509,7 @@ export default {
       ],
       lines: [
         { text: "The company's holiday list is in Settings, under HR and Schedule.", do: [{ show: "list" }, { ring: "Holidays", on: "holiday", pad: 8 }] },
-        { text: "When someone files a week of leave, the ERP skips these days, so no hours are used.", do: [{ show: "days", on: "skips", look: ["css:.first", "css:.sixth"] }] },
+        { text: "When someone files a week of leave, the ERP skips the company holidays, so they use no hours.", do: [{ show: "days", on: "holidays", look: ["css:.first", "css:.sixth"] }] },
         { text: "To add one, type the date and the name.", do: [{ show: "typed", on: "type", look: ["css:.date", "css:.name"] }] },
         { text: "Choose the kind. If it's only for one place, type the place, too.", do: [{ ring: "css:.kind", on: "kind", pad: 5 }, { ring: "css:.place", on: "place", pad: 5 }] },
         { text: "Tap Add. It's now on the list, and on everyone's Calendar.", do: [{ tap: "css:.add", then: "added", on: "Tap", look: "Sample Company Day" }, { ring: "css:.new", on: "list", pad: 5 }] },

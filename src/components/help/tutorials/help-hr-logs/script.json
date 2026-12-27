@@ -15,9 +15,13 @@
     "Press Filters to choose a kind of change, who did it, or the employee it's about.",
     "To see who approved a leave, open that request in Time Off & Overtime. Its steps show the names."
   ],
+  "end": 19.89,
   "lines": [
     {
       "text": "Did someone's leave balance change, and you don't know why? Look in the Activity Log.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.547,
       "do": [
         {
           "show": "page"
@@ -26,6 +30,9 @@
     },
     {
       "text": "Each line says what changed, and when.",
+      "pause": 0.8,
+      "at": 5.697,
+      "dur": 1.998,
       "do": [
         {
           "ring": "css:.line",
@@ -36,6 +43,9 @@
     },
     {
       "text": "It also says who did it, and for which employee.",
+      "pause": 0.8,
+      "at": 8.495,
+      "dur": 2.615,
       "do": [
         {
           "look": "css:.line",
@@ -50,6 +60,9 @@
     },
     {
       "text": "Looking for one thing? Type a word in the search box.",
+      "pause": 0.8,
+      "at": 11.91,
+      "dur": 2.918,
       "do": [
         {
           "show": "found",
@@ -65,6 +78,9 @@
     },
     {
       "text": "Or tap Filters, to see the changes for one person only.",
+      "pause": 0.8,
+      "at": 15.628,
+      "dur": 3.458,
       "do": [
         {
           "show": "page",

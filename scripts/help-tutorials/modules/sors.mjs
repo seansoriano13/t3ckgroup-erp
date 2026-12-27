@@ -52,6 +52,7 @@ const inTheMorning = async (open, id, on) => {
   await db(async (c) => {
     await c.query("set session_replication_role = replica")
     await c.query("update public.sales_opportunity_logs set created_at = $2::timestamptz, metadata = case when metadata::text ~ 'uploadedAt' then regexp_replace(metadata::text, '\"uploadedAt\": *\"[^\"]*\"', format('\"uploadedAt\": \"%s\"', $3::text), 'g')::jsonb else metadata end where opportunity_id = $1 and created_at > now() - interval '1 hour'", [id, at(0, 10, 15), at(0, 10, 15)])
+    await c.query("update public.sales_opportunity_members set added_at = $2 where opportunity_id = $1", [id, at(0, 10, 25)])
     await c.query("update public.sor_condition_status set satisfied_at = $2 where opportunity_id = $1 and satisfied_at > now() - interval '1 hour'", [id, at(0, 10, 20)])
   })
   return openSor(open, "ana", id, on)
@@ -86,7 +87,8 @@ const pickDay = async (page, label, days, open) => {
 export const openSor = async (open, who, id, tab) => {
   const page = await open(who, `/sors?open=sor:${id}`)
   await page.getByRole("button", { name: /^Stage:/ }).waitFor()
-  await page.waitForTimeout(1600)
+  await page.getByText("Checking…").waitFor({ state: "detached" })
+  await page.waitForTimeout(2200)
   if (tab) await goTab(page, tab)
   return page
 }
@@ -204,7 +206,7 @@ export default {
       lines: [
         { text: "An SOR is one sale you're working on. One client, and one project.", do: [{ show: "list" }, { ring: ["first:Sample Harbor", "first:Rescue kit for the pier"], on: "client", pad: 8 }] },
         { text: "The letters stand for Sales Opportunity Registration. Each one gets its own number.", do: [{ ring: "first:SOR-201", on: "number", pad: 6 }] },
-        { text: "A sale moves through stages, from the first call to the delivery. For example, like these.", do: [{ rows: [["Registered", "The sale is on record"], ["Bid Submitted", "The client has our offer"], ["Awarded", "The client said yes"], ["Delivery", "The items are on the way"]], on: ["stages", "first", "delivery", "example"] }] },
+        { text: "A sale moves through stages, from the first call to the delivery. For example, like these.", do: [{ rows: [["Registered", "The sale is on record"], ["Bid Submitted", "The client has our offer"], ["Awarded", "The client said yes"], ["Delivery", "The items are on the way"]], on: "stages", says: ["first", "call", "to", "delivery"] }] },
         { text: "The colored button shows the stage it's in now.", do: [{ show: "sor", on: "colored", look: "css:.stage-chip" }, { ring: "css:.stage-chip", on: "stage", pad: 5 }] },
         { text: "The products, the files, and everyone's notes on that sale stay in here.", pause: 1, do: [{ wide: true }] },
       ],
@@ -583,7 +585,7 @@ export default {
         "Some stages remind you to follow up with the client every few days.",
         "Open the SOR, press This stage, and go down to Follow-up. It shows when the next reminder is due.",
         "Press Log follow-up and type what happened.",
-        "Press Choose file and add your proof, like a picture of the chat. Most stages ask for one.",
+        "Press Choose file and add your proof, like a picture of the chat. The form says when a file is needed.",
         "Press Log follow-up. The next reminder counts from now, and the note is in Notes.",
       ],
       lines: [
@@ -679,7 +681,7 @@ export default {
       ],
       lines: [
         { text: "Who's working on this sale? Look for Deal team, in the Summary.", do: [{ show: "team", look: "css:.team" }, { ring: ["css:.team", "Sales Director"], on: "team", pad: 8 }] },
-        { text: "The Deal Owner runs the sale. The others support it.", do: [{ rows: [["Deal Owner", "Runs the sale"], ["Support Sales", "Up to two people who help"], ["Sales Director", "Heads the sales team"]], on: ["The", "others", "support"] }] },
+        { text: "The Deal Owner runs the sale. The others support it.", do: [{ rows: [["Deal Owner", "Runs the sale"], ["Support Sales", "Up to two people who help"], ["Sales Director", "Heads the sales team"]], on: "Deal", says: ["Deal", "others", "support"] }] },
         { text: "They all see the whole SOR, with the prices.", do: [{ show: "products", on: "all", look: "Unit price" }] },
         { text: "Leo was only called in to help. He sees his stage, but no prices.", do: [{ person: "Leo, technical team", show: "leo", on: "Leo" }, { show: "leo-products", how: "side", on: "prices", look: "Quantity" }] },
         { text: "To change the team, tap the pencil, and pick a name.", pause: 1, do: [{ person: "Ana, Deal Owner", show: "top", on: "change", look: "css:.edit-sor" }, { tap: "css:.edit-sor", then: "form", how: "up", on: "pencil", look: "Support Sales 1" }] },

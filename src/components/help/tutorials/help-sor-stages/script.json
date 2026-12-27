@@ -70,11 +70,12 @@
               "The items are on the way"
             ]
           ],
-          "on": [
-            "stages",
+          "on": "stages",
+          "says": [
             "first",
-            "delivery",
-            "example"
+            "call",
+            "to",
+            "delivery"
           ]
         }
       ],

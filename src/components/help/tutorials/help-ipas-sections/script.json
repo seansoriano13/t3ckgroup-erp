@@ -37,6 +37,10 @@
       "text": "At the top, you see the supplier, and how far the order is.",
       "do": [
         {
+          "look": "css:.title",
+          "on": "At"
+        },
+        {
           "ring": "css:.status",
           "on": "far",
           "pad": 4

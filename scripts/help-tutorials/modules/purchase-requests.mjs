@@ -658,7 +658,7 @@ export default {
       ],
       lines: [
         { text: "You made the order in Odoo. Now connect it to the request.", do: [{ show: "page" }] },
-        { text: "Tap the item to open it, then tap Attach P0.", do: [{ tap: "Full body harness", then: "item", on: "Tap", look: "css:.x-buttons" }, { tap: "css:.x-attach", then: "dialog", how: "up", on: "Attach" }] },
+        { text: "Tap the item to open it, then tap Attach P0.", do: [{ tap: "Full body harness", then: "item", on: "Tap", look: "css:.x-buttons" }, { tap: "css:.x-attach", then: "dialog", how: "up", on: "Attach", look: "css:.x-choose" }] },
         { text: "Here are the orders in Odoo that name this project. Choose yours.", do: [{ tap: "css:.x-choose", then: "chosen", on: "Choose", look: "css:.x-choose" }] },
         { text: "Not in the list? Type its number here.", do: [{ ring: "css:.x-type", on: "number", pad: 6 }] },
         { text: "Tap Attach. If it covers other items too, attach it to those as well.", do: [{ tap: "Attach P90511", then: "offer", on: "Tap" }, { tap: "Attach to 1 item", then: "done", on: "well", look: "css:.x-list" }] },
@@ -680,6 +680,7 @@ export default {
         await mark(page.getByRole("button", { name: "Choose P90511" }), "x-choose")
         await shot(page, "dialog")
         await page.getByRole("button", { name: "Choose P90511" }).click()
+        await mark(page.getByRole("button", { name: "Choose P90511" }), "x-choose")
         await mark(page.getByPlaceholder("P01234"), "x-type")
         await page.waitForTimeout(300)
         await shot(page, "chosen")
@@ -768,8 +769,8 @@ export default {
         { text: "Tap the button with the two people, then tap Add member.", do: [{ tap: "css:.x-members", then: "members", how: "up", on: "Tap", look: "css:.x-people" }, { tap: "Add member", then: "adding", on: "Add", look: "css:.x-people" }] },
         { text: "Pick their name. Now they can see the request and use its chat.", do: [{ show: "names", on: "Pick", look: "Gina Demo" }, { tap: "Gina Demo", then: "added", on: "name", look: "css:.x-people" }] },
         { text: "They don't get a notice, so tell them.", do: [{ ring: "css:.x-gina", on: "They", pad: 4 }] },
-        { text: "To take someone off, tap the X beside the name.", do: [{ tap: "css:.x-off", then: "sure", on: "X" }] },
-        { text: "Only Purchasing on this request, or the Super Admin, can do this.", pause: 1, do: [{ ring: "css:.x-yes", on: "do", pad: 4 }] },
+        { text: "To take someone off, tap the X beside the name.", do: [{ tap: "css:.x-off", then: "sure", on: "X", look: "css:.x-yes" }] },
+        { text: "Only Purchasing on this request, or the Super Admin, can do this.", pause: 1, do: [{ show: "added", on: "Purchasing", look: "css:.x-people" }, { ring: "css:.x-people", on: "Super", pad: 6 }] },
       ],
       async record({ open, shot }) {
         await clean()
@@ -804,6 +805,153 @@ export default {
         await page.waitForTimeout(800)
         await mark(page.getByRole("button", { name: "Remove", exact: true }), "x-yes")
         await shot(page, "sure")
+      },
+    },
+    "help-buy-before-approval": {
+      number: "18.12",
+      title: "The request isn't approved yet. Can I still buy?",
+      level: "tricky",
+      action,
+      steps: [
+        "Yes. Approval never blocks buying, but the ERP asks you first.",
+        "When you attach a P0, it says the request isn't approved yet, or who declined it and why.",
+        "Press Cancel to wait for the answer. Press Buy anyway only if it really can't wait.",
+        "If the item becomes Purchased, the Chat keeps a note: Bought without approval, or Bought after a decline.",
+      ],
+      lines: [
+        { text: "You're the Buyer, and this request is still waiting for approval.", do: [{ show: "page" }, { ring: "css:.x-row", on: "waiting", pad: 4 }] },
+        { text: "You attach the P0 anyway. The ERP stops and asks you first.", do: [{ show: "dialog", how: "up", on: "attach", look: "Attach P90513" }, { tap: "Attach P90513", then: "sure", on: "stops", look: "css:.x-go" }] },
+        { text: "Can it wait? Tap Cancel, and nothing changes.", do: [{ ring: "Cancel", on: "Cancel", pad: 4 }] },
+        { text: "Is it urgent? Tap Buy anyway, and the item becomes Purchased.", do: [{ tap: "css:.x-go", then: "bought", how: "down", on: "Buy", look: "css:.x-list" }] },
+        { text: "But everyone on the request can see it. The chat says: bought without approval.", pause: 1, do: [{ show: "chat", how: "up", on: "chat", look: "css:.x-last" }, { ring: "css:.x-last", on: "bought", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await ask("ben", "Tape for the packing table", [TAPE[0]], { buyer: true })
+        await rpc("dan", "purchase_request_set_item_status", { p_item_id: (await itemsOf(id))["Packing tape"], p_status: "to_purchase" })
+        const { pr } = await db(async (c) => (await c.query("select pr_number pr from purchase_requests where id = $1", [id])).rows[0])
+        odoo([order("P90513", "Bay Trading (sample)", [["Packing tape", 24]], { origin: pr })])
+        await officeHours()
+        const list = await open("dan", "/purchasing", "Tape for the packing table")
+        await mark(list.locator("[data-testid=queue-row]"), "x-row")
+        await shot(list, "page")
+        const page = await openRequest(open, "dan", id)
+        await press(page, "Packing tape")
+        await inWindow(page).getByRole("button", { name: "Attach P0" }).first().click()
+        await page.getByRole("button", { name: "Choose P90513" }).click()
+        await page.waitForTimeout(400)
+        await shot(page, "dialog")
+        await page.getByRole("button", { name: "Attach P90513" }).click()
+        await page.waitForTimeout(800)
+        await mark(page.getByRole("button", { name: "Buy anyway" }), "x-go")
+        await shot(page, "sure")
+        await page.getByRole("button", { name: "Buy anyway" }).click()
+        await inWindow(page).getByText(/1 is on P90513/).waitFor()
+        await page.waitForTimeout(6500)
+        await officeHours()
+        await again(page)
+        await toList(page, "other", 0.3)
+        await shot(page, "bought")
+        await chat(page)
+        await mark(page.locator("[data-testid=request-message]").last(), "x-last")
+        await shot(page, "chat")
+      },
+    },
+    "help-edit-is-off": {
+      number: "18.13",
+      title: "Why can't I edit an item anymore?",
+      level: "tricky",
+      action,
+      steps: [
+        "Edit and Remove turn gray once a P0 is attached, because the order is already in Odoo.",
+        "Need a different number, but still want the item? Ask the Buyer in the Chat. They change the order in Odoo.",
+        "Don't need it anymore? Press the item's status, then Cancel item, and Cancel item again.",
+        "A cancelled item can't be reopened. If you need it later, ask for it again.",
+        "This does not cancel the order in Odoo, so tell the Buyer too.",
+      ],
+      lines: [
+        { text: "You want to change this item, but Edit and Remove are gray.", do: [{ show: "item" }, { ring: "css:.x-change", on: "Edit", pad: 6 }] },
+        { text: "That's because it has a P0. It's already ordered in Odoo.", do: [{ ring: "css:.x-p0", on: "P0", pad: 6 }] },
+        { text: "Don't need it anymore? Tap its status, then Cancel item.", do: [{ tap: "css:.x-status", then: "menu", on: "Tap", look: "css:.x-menu" }, { tap: "Cancel item", then: "sure", on: "Cancel", look: "css:.x-yes" }] },
+        { text: "Be sure first. A cancelled item can't be opened again.", do: [{ ring: "Purchasing stops working on it*", on: "cancelled", pad: 6 }] },
+        { text: "Then tell the Buyer in the chat, because the order in Odoo is still there.", pause: 1, do: [{ tap: "css:.x-yes", then: "cancelled", how: "down", on: "tell", look: "css:.x-chat" }, { ring: "css:.x-chat", on: "chat", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await ask("ben", "Tape and boxes for the warehouse", TAPE, { yes: true, buyer: true })
+        const attach = odoo([order("P90514", "Bay Trading (sample)", [["Packing tape", 24]])])
+        await attach({ itemIds: [(await itemsOf(id))["Packing tape"]], poNumber: "P90514" })
+        await officeHours()
+        const page = await openRequest(open, "ben", id)
+        await press(page, "Packing tape")
+        const status = statusOf(page, "Packing tape")
+        const item = async () => {
+          const group = inWindow(page).getByRole("group", { name: "Change Packing tape" })
+          await scrollTo(status, 0.2)
+          await mark(group, "x-change")
+          await mark(status, "x-status")
+          await mark(row(page, "Packing tape").getByTestId("requested-item-po"), "x-p0")
+          await page.waitForTimeout(300)
+        }
+        await item()
+        await shot(page, "item")
+        await status.click()
+        await page.waitForTimeout(600)
+        await mark(page.getByRole("menu"), "x-menu")
+        await shot(page, "menu")
+        await page.getByRole("menu").getByRole("button", { name: "Cancel item" }).click()
+        await page.waitForTimeout(700)
+        await mark(page.getByRole("button", { name: "Cancel item" }).last(), "x-yes")
+        await shot(page, "sure")
+        await page.getByRole("button", { name: "Cancel item" }).last().click()
+        await inWindow(page).getByText(/of 1 ready/).waitFor()
+        await page.waitForTimeout(11000)
+        await toTop(page)
+        await mark(inWindow(page).getByRole("button", { name: "Chat", exact: true }), "x-chat")
+        await shot(page, "cancelled")
+      },
+    },
+    "help-p0-is-rfq": {
+      number: "18.14",
+      title: "I attached the P0. Why is it still To purchase?",
+      level: "tricky",
+      action,
+      steps: [
+        "Because in Odoo it is still an RFQ: you asked the supplier for a price, but the order isn't confirmed.",
+        "The window tells you before you attach it: RFQ: the line stays To purchase.",
+        "Confirm the order in Odoo.",
+        "Then open the request again. The ERP reads Odoo and the item becomes Purchased. You don't attach it a second time.",
+      ],
+      lines: [
+        { text: "You attached a P0, but the item still says To purchase. Why?", do: [{ show: "rfq" }, { ring: "css:.x-status", on: "To", pad: 6 }] },
+        { text: "Look below it. This one is still an RFQ in Odoo.", do: [{ ring: "RFQ P90515", on: "RFQ", pad: 6 }] },
+        { text: "You asked for a price, but the order isn't confirmed yet.", do: [{ ring: "css:.x-p0", on: "confirmed", pad: 6 }] },
+        { text: "Confirm it in Odoo. Then open this request again.", do: [{ show: "bought", how: "up", on: "open", look: "css:.x-status" }] },
+        { text: "It's Purchased now. You don't have to attach it again.", pause: 1, do: [{ ring: "css:.x-status", on: "Purchased", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await dealRequest("tower", { status: "to_purchase" })
+        const orders = [order("P90515", "North Supply (sample)", [["Full body harness", 30]], { state: "sent" })]
+        const attach = odoo(orders)
+        const item = (await itemsOf(id))["Full body harness"]
+        await attach({ itemIds: [item], poNumber: "P90515" })
+        await officeHours()
+        const show = async () => {
+          const page = await openRequest(open, "dan", id)
+          await press(page, "Full body harness")
+          await mark(statusOf(page, "Full body harness"), "x-status")
+          await mark(row(page, "Full body harness").getByTestId("requested-item-po"), "x-p0")
+          await scrollTo(statusOf(page, "Full body harness"), 0.2)
+          await page.waitForTimeout(300)
+          return page
+        }
+        await shot(await show(), "rfq")
+        orders[0].state = "purchase"
+        const facts = p0Facts(orders[0], ODOO["Full body harness"], [], 30)
+        await db((c) => c.query("select purchase_request_sync_po_facts($1, $2, $3)", [demoEmail("dan"), id, JSON.stringify([{ ...facts, item_id: item }])]))
+        await officeHours()
+        await shot(await show(), "bought")
       },
     },
   },

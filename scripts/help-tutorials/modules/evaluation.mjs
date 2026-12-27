@@ -1,7 +1,7 @@
 import { functions } from "../../release-reels/recorder.mjs"
 import { buying, cost, sales } from "../business.mjs"
 import { inWindow, paper, scrollTo } from "../screen.mjs"
-import { at, db, people, remove, rpc, seed } from "../seed.mjs"
+import { at, db, people, put, remove, rpc, seed } from "../seed.mjs"
 
 const action = { label: "Open S0 Evaluation", to: "/costing-matrix" }
 
@@ -68,11 +68,14 @@ export async function sheet({ specs = true, marketing = 4000, verdict, reason = 
     await run("update costing_tender_lines set source = 'sor_line' where matrix_id = $1", matrix)
     if (specs) await run("insert into costing_signoffs (matrix_id, role, signed_by, signed_at) values ($1, 'evaluation_approved', $2, $3)", matrix, id.ivy, at(-2, 14))
     await run("update sales_opportunities set flow_stage_id = $2 where id = $1", deal[key], deal.stage[stage])
-    if (verdict)
-      await run("insert into costing_bid_decisions (matrix_id, verdict, reason, decided_by, final_offer_total, abc_total, planned_cost_total, decided_at) values ($1, $2, $3, $4, costing_offer_total($1), (select abc_total from costing_bid_totals($1)), costing_planned_cost_total($1), $5)", matrix, verdict, reason, id.cara, at(-1, 10))
     for (const sql of change) await run(sql, matrix)
     await client.query("commit")
   })
+  if (verdict) {
+    await rpc("cara", "costing_decide_bid", { p_matrix_id: matrix, p_verdict: verdict, p_reason: reason })
+    await put("costing_bid_decisions set decided_at = $2 where matrix_id = $1", [matrix, at(-1, 10)])
+    await remove("notifications")
+  }
   return { ...deal, matrix }
 }
 /** Sample Tower after it was won: two of its three items were ordered, so their real cost is known. */
@@ -129,7 +132,10 @@ const toCard = async (page, place = 0.04) => {
 /** Types into one of the sheet's boxes, which saves when it is left. */
 const type = async (page, label, value) => {
   const box = page.getByLabel(label, { exact: true }).first()
-  await box.fill(value)
+  await box.click()
+  await page.waitForTimeout(200)
+  await box.press("ControlOrMeta+a")
+  await box.pressSequentially(value)
   await box.blur()
   await page.waitForTimeout(1400)
 }
@@ -796,6 +802,150 @@ export default {
         await scrollTo(cara.getByTestId("corridor-decision-why"), 0.75)
         await cara.waitForTimeout(300)
         await shot(cara, "again")
+      },
+    },
+    "help-evaluation-hidden-money": {
+      number: "14.11",
+      title: "Why can't I see the price, or the cost?",
+      level: "tricky",
+      action,
+      steps: [
+        "What you see depends on your part in the deal. It is not an error.",
+        "With no SOR, Sales sees the client's budget and our offer. Purchasing sees the budget and the costs.",
+        "On an SOR, the deal's sales team and Purchasing see both. Purchasing doesn't see the bid decision.",
+        "Technical and the Compliance Officer see the products, with no money.",
+        "Deciders and Super Admins see everything.",
+      ],
+      lines: [
+        { text: "Is a price or a cost missing on your screen? That's on purpose. It depends on your part in the deal.", do: [{ show: "sales" }, { person: "Ana, sales", on: "price" }] },
+        { text: "When there's no SOR yet, Sales sees the client's budget and our offer, but no costs.", do: [{ ring: "css:.budget", on: "budget", pad: 8 }, { ring: "css:.our-offer", on: "offer", pad: 8 }] },
+        { text: "Purchasing sees the costs and the budget, but not our offer.", do: [{ show: "buyer", how: "side", on: "Purchasing" }, { person: "Dan, purchasing", on: "Purchasing" }, { ring: "css:.our-cost", on: "costs", pad: 8 }] },
+        { text: "Once it's on an SOR, the deal's sales team and Purchasing see both.", do: [{ show: "both", how: "side", on: "SOR" }, { ring: "css:.our-cost", on: "team", pad: 8 }, { ring: "css:.our-offer", on: "both", pad: 8 }] },
+        { text: "Technical checks only the products, so there's no money on that screen.", pause: 1, do: [{ show: "technical", how: "side", on: "Technical" }, { person: "Leo, technical", on: "Technical" }] },
+      ],
+      async record({ open, shot }) {
+        const { harbor } = await sheet()
+        const matrix = await alone()
+        const lines = async (page, where) => {
+          if (where) await step(page, where).click()
+          await page.waitForTimeout(500)
+          await page.getByTestId("corridor-line").first().evaluate((el) => {
+            for (const box of el.querySelectorAll(".min-w-0")) {
+              const label = box.firstElementChild?.textContent ?? ""
+              const name = /^ABC/.test(label) ? "budget" : /^Offer/.test(label) ? "our-offer" : /^(Our cost|Final Acquire)/.test(label) ? "our-cost" : null
+              if (name) box.classList.add(name)
+            }
+          })
+          await scrollTo(page.getByTestId("corridor-line").first(), 0.2)
+          await page.waitForTimeout(300)
+        }
+        const ana = await openSheet(open, "ana", matrix)
+        await lines(ana, "Offers")
+        await shot(ana, "sales")
+        const dan = await openSheet(open, "dan", matrix)
+        await lines(dan, "Costs")
+        await mark(dan.getByTestId("corridor-part").first(), "our-cost")
+        await shot(dan, "buyer")
+        const both = await openSheet(open, "dan", harbor)
+        await lines(both, "Offers")
+        await shot(both, "both")
+        const leo = await openSheet(open, "leo", harbor)
+        await step(leo, "Lines").click()
+        await leo.waitForTimeout(500)
+        await shot(leo, "technical")
+        await forget()
+      },
+    },
+    "help-evaluation-no-go": {
+      number: "14.15",
+      title: "It's a No-go. How do I close the deal?",
+      level: "tricky",
+      action,
+      steps: [
+        "A No-go tells the deal's sales team, but the deal itself does not move.",
+        "The Deal Owner opens the evaluation, goes to Bid decision, and presses Move to Closed Lost.",
+        "Check the reason. The decider's own words are already in the note.",
+        "Press Mark as Lost. The deal moves to its Lost stage.",
+        "If you're not the Deal Owner, the card says who is.",
+      ],
+      lines: [
+        { text: "The decider said No-go. The deal's sales team is told, but the deal stays open until someone closes it.", do: [{ show: "nogo" }, { person: "Ana, deal owner", on: "team" }, { ring: "css:.the-live", on: "stays", pad: 8 }] },
+        { text: "Only the Deal Owner can close it. Tap Move to Closed Lost.", do: [{ tap: "Move to Closed Lost", then: "why", how: "up", on: "Tap" }] },
+        { text: "Pick the reason. The decider's words are already in the note, and you can change them.", do: [{ ring: "css:.reasons", on: "reason", pad: 6 }, { ring: "css:.the-note", on: "note", pad: 6 }] },
+        { text: "Tap Mark as Lost. The deal moves to Lost.", pause: 1.2, do: [{ tap: "css:.lose", then: "lost", how: "down", on: "Mark" }, { ring: "css:.the-stage", on: "Lost", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const { harbor } = await sheet({ verdict: "no_go", reason: "The price is too low for us." })
+        const page = await openSheet(open, "ana", harbor)
+        await nameTheCard(page)
+        await scrollTo(page.getByTestId("corridor-decision-live"), 0.4)
+        await page.waitForTimeout(300)
+        await shot(page, "nogo")
+        await page.getByTestId("bid-decision-move-closed-lost").click()
+        const lose = page.getByRole("button", { name: "Mark as Lost" })
+        await lose.waitFor()
+        await page.waitForTimeout(800)
+        const names = async () => {
+          await mark(lose, "lose")
+          await mark(page.getByRole("button", { name: "Lost to competitor" }).locator(".."), "reasons")
+          await mark(inWindow(page).locator("textarea"), "the-note")
+        }
+        await names()
+        await shot(page, "why")
+        await lose.click()
+        await lose.waitFor({ state: "hidden" })
+        const sor = await open("ana", `/sors?open=sor:${harbor}`, "This stage")
+        await sor.waitForTimeout(1800)
+        await mark(sor.getByText(/^Stage:/).last().locator(".."), "the-stage")
+        await shot(sor, "lost")
+      },
+    },
+    "help-evaluation-link": {
+      number: "14.16",
+      title: "How do I link an evaluation to its SOR?",
+      level: "tricky",
+      action,
+      steps: [
+        "This is for an evaluation marked No SOR, started from an S0 alone.",
+        "Open it and press Link to a SOR. The person who started it, its Sales in-charge or a decider can do this.",
+        "Search by SOR number, SO number or project, and pick the SOR.",
+        "The SOR must have no evaluation yet, and it must be on the same S0, or have no S0 number.",
+        "Press Link to this SOR. From then on, the SOR's own team can open it. The two people named before no longer get in just by being named.",
+      ],
+      lines: [
+        { text: "You started this evaluation from an S0 alone. Now the deal has its own SOR, so link the two.", do: [{ show: "alone" }, { person: "Ana, sales", on: "started" }, { ring: "css:.no-sor", on: "alone", pad: 8 }] },
+        { text: "Tap Link to a SOR.", do: [{ tap: "Link to a SOR", then: "blank", how: "up", on: "Link", look: "css:.find" }] },
+        { text: "Look for the SOR by its number or project, and pick it.", do: [{ show: "found", on: "project", look: "css:.find" }, { show: "picked", on: "pick" }] },
+        { text: "It must be for the same S0, and have no evaluation of its own.", do: [] },
+        { text: "Tap Link to this SOR. From now on, the SOR's own team can open it.", pause: 1.2, do: [{ tap: "Link to this SOR", then: "linked", how: "down", on: "Link" }] },
+      ],
+      async record({ open, shot }) {
+        const { resort } = await sheet()
+        await remove("sales_opportunity_items where opportunity_id = $1", [resort])
+        const matrix = await alone()
+        const page = await openSheet(open, "ana", matrix)
+        await mark(page.getByTestId("standalone-bar").getByText("No SOR", { exact: true }), "no-sor")
+        await shot(page, "alone")
+        await page.getByTestId("standalone-link-open").click()
+        const find = page.getByPlaceholder("SOR number, SO number or project")
+        await find.waitFor()
+        await page.waitForTimeout(700)
+        await mark(find, "find")
+        await shot(page, "blank")
+        await find.fill("Pool")
+        const hit = page.getByRole("button", { name: /Pool rescue tubes/ }).first()
+        await hit.waitFor()
+        await page.waitForTimeout(700)
+        await shot(page, "found")
+        await hit.click()
+        await page.waitForTimeout(700)
+        await shot(page, "picked")
+        await page.getByTestId("standalone-link").click()
+        await page.getByText(/Pool rescue tubes/).last().waitFor()
+        await page.waitForTimeout(3000)
+        await toTop(page)
+        await shot(page, "linked")
+        await forget()
       },
     },
   }),

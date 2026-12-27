@@ -13,9 +13,13 @@
     "The decider goes to Bid decision, types the reason, and presses Unlock the sheet, then Unlock.",
     "Unlocking clears the Go. After the change, a decider has to decide again."
   ],
+  "end": 23.06,
   "lines": [
     {
       "text": "You need to fix a price, but you can't type in the boxes. The bid got a Go, so the sheet is locked.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.636,
       "do": [
         {
           "show": "boxes"
@@ -38,6 +42,9 @@
     },
     {
       "text": "Only a decider or a Super Admin can unlock it. Tell them what must change.",
+      "pause": 0.8,
+      "at": 6.786,
+      "dur": 4.493,
       "do": [
         {
           "show": "decider",
@@ -52,6 +59,9 @@
     },
     {
       "text": "The decider types why, and taps Unlock the sheet. Then Unlock, to confirm.",
+      "pause": 0.8,
+      "at": 12.079,
+      "dur": 4.607,
       "do": [
         {
           "show": "why",
@@ -76,6 +86,8 @@
     {
       "text": "The numbers can change again. But the Go is gone, so someone must decide again.",
       "pause": 1,
+      "at": 17.486,
+      "dur": 4.57,
       "do": [
         {
           "ring": "css:.the-cleared",

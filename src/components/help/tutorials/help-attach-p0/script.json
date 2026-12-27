@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "You made the order in Odoo. Now connect it to the request.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.274,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.274
     },
     {
       "text": "Tap the item to open it, then tap Attach P0.",
-      "pause": 0.8,
-      "at": 4.424,
-      "dur": 3.199,
       "do": [
         {
           "tap": "Full body harness",
@@ -45,13 +42,13 @@
           "how": "up",
           "on": "Attach"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.424,
+      "dur": 3.199
     },
     {
       "text": "Here are the orders in Odoo that name this project. Choose yours.",
-      "pause": 0.8,
-      "at": 8.423,
-      "dur": 3.713,
       "do": [
         {
           "tap": "css:.x-choose",
@@ -59,26 +56,26 @@
           "on": "Choose",
           "look": "css:.x-choose"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.423,
+      "dur": 3.713
     },
     {
       "text": "Not in the list? Type its number here.",
-      "pause": 0.8,
-      "at": 12.936,
-      "dur": 2.186,
       "do": [
         {
           "ring": "css:.x-type",
           "on": "number",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.936,
+      "dur": 2.186
     },
     {
       "text": "Tap Attach. If it covers other items too, attach it to those as well.",
-      "pause": 0.8,
-      "at": 15.922,
-      "dur": 4.365,
       "do": [
         {
           "tap": "Attach P90511",
@@ -91,20 +88,23 @@
           "on": "well",
           "look": "css:.x-list"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.922,
+      "dur": 4.365
     },
     {
       "text": "They're Purchased now. When Odoo says they arrived, they become Received.",
       "pause": 1,
-      "at": 21.087,
-      "dur": 3.903,
       "do": [
         {
           "ring": "css:.x-list",
           "on": "Purchased",
           "pad": 2
         }
-      ]
+      ],
+      "at": 21.087,
+      "dur": 3.903
     }
   ]
 }

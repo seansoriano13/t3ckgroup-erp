@@ -14,9 +14,13 @@
     "The SOR itself stays closed to you. If you need more, ask the person who did the task.",
     "To see the SOR, ask its Deal Owner to mention you in its notes."
   ],
+  "end": 23,
   "lines": [
     {
       "text": "Sometimes a task on your list is for an SOR that you can't open.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.387,
       "do": [
         {
           "show": "closed"
@@ -34,6 +38,9 @@
     },
     {
       "text": "You can still grade the task. It's in Task Approvals, like the others.",
+      "pause": 0.8,
+      "at": 5.537,
+      "dur": 3.87,
       "do": [
         {
           "show": "list",
@@ -50,6 +57,9 @@
     },
     {
       "text": "You can read what was done, and see each step.",
+      "pause": 0.8,
+      "at": 10.207,
+      "dur": 2.377,
       "do": [
         {
           "ring": [
@@ -63,6 +73,9 @@
     },
     {
       "text": "Pick a grade, and tap Approve, as always.",
+      "pause": 0.8,
+      "at": 13.384,
+      "dur": 2.344,
       "do": [
         {
           "tap": "4",
@@ -79,6 +92,8 @@
     {
       "text": "The SOR stays closed to you. Do you need to know more? Ask the person who did the task.",
       "pause": 1,
+      "at": 16.528,
+      "dur": 5.476,
       "do": [
         {
           "show": "closed",

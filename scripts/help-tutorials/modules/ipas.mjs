@@ -189,7 +189,7 @@ export default {
       ],
       lines: [
         { text: "An IPAS follows one order to a supplier, until it's paid, received and signed.", do: [{ show: "list" }, { tap: "North Supply (sample)", then: "record", how: "up", on: "signed" }] },
-        { text: "At the top, you see the supplier, and how far the order is.", do: [{ ring: "css:.status", on: "far", pad: 4 }] },
+        { text: "At the top, you see the supplier, and how far the order is.", do: [{ look: "css:.title", on: "At" }, { ring: "css:.status", on: "far", pad: 4 }] },
         { text: "Below, there are six sections. Order shows what was bought.", do: [{ show: "sections", on: "Below", look: ["css:.s1", "css:.s3"] }, { ring: "css:.s1", on: "Order", pad: 0 }] },
         { text: "Payments shows what must still be paid. Costs shows what was paid.", do: [{ ring: "css:.s2", on: "Payments", pad: 0 }, { ring: "css:.s3", on: "Costs", pad: 0 }] },
         { text: "Delivery says where the goods are, and Documents keeps the files.", do: [{ ring: "css:.s4", on: "Delivery", pad: 0 }, { ring: "css:.s5", on: "Documents", pad: 0 }] },
@@ -203,6 +203,7 @@ export default {
         const page = await record(open, "dan")
         await closed(page)
         await mark(inWindow(page).getByText("Order-Draft").first().locator("xpath=ancestor::button[1]"), "status")
+        await mark(inWindow(page).getByText(/^TGIPAS_\d+$/).last().locator("xpath=.."), "title")
         await scrollTo(inWindow(page).getByText("Dan Demo").first(), 0.5)
         await shot(page, "record")
         for (let n = 1; n <= 6; n++) await mark(head(page, n), `s${n}`)
@@ -579,7 +580,7 @@ export default {
         "On a computer, each document in 5 · Documents also has two boxes: Purchasing has it, and Finance has it. Each department ticks its own.",
       ],
       lines: [
-        { text: "An order needs its papers before anyone can sign it.", do: [{ show: "record" }] },
+        { text: "An order needs its papers before it goes for signing.", do: [{ show: "record" }] },
         { text: "Tap Your move, then the button to attach the files.", do: [{ tap: "css:.bar", then: "move", how: "up", on: "Tap" }, { tap: "css:.attach", then: "documents", how: "up", on: "button", look: "css:.first" }] },
         { text: "The ones with a red star are needed.", do: [{ ring: "css:.first", on: "star", pad: 2 }] },
         { text: "Tap Attach beside one, and pick the file.", do: [{ tap: "css:.pick", then: "attached", on: "Attach", look: "css:.first" }, { ring: "css:.first", on: "file", pad: 2 }] },
@@ -703,13 +704,12 @@ export default {
         await shot(page, "list")
         await menu(page).click()
         await page.waitForTimeout(1000)
-        const count = page.locator("a[href*='view=payment_forecast'], [data-badge-link*='payment_forecast']").last()
+        const count = page.getByTestId("link-badge-IPAS").last()
         await scrollTo(count, 0.45)
         await mark(count, "count")
         await shot(page, "menu")
-        await page.goto(`${page.url().split("/purchasing")[0]}/purchasing/ipas?view=payment_forecast`)
-        await page.getByText("P90501").first().waitFor()
-        await page.waitForTimeout(1500)
+        await count.click()
+        await page.waitForTimeout(3000)
         await mark(page.getByText("North Supply (sample)").first().locator("xpath=ancestor::*[contains(.,'P90501')][1]"), "top")
         await shot(page, "forecast")
         const order = await record(open, "ella")

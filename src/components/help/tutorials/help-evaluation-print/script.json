@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Need the S0 Evaluation on paper? Open it, and tap the printer at the top.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.95,
       "do": [
         {
           "show": "sheet"
@@ -33,26 +30,26 @@
           "look": "css:.items"
         }
       ],
-      "say": "Need the S zero Evaluation on paper? Open it, and tap the printer at the top."
+      "say": "Need the S zero Evaluation on paper? Open it, and tap the printer at the top.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.95
     },
     {
       "text": "It opens in a new window, with the client's items.",
-      "pause": 0.8,
-      "at": 6.1,
-      "dur": 2.896,
       "do": [
         {
           "ring": "css:.items",
           "on": "items",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.1,
+      "dur": 2.896
     },
     {
       "text": "Below are the decision, the reason, and who approved the specs.",
-      "pause": 0.8,
-      "at": 9.796,
-      "dur": 3.315,
       "do": [
         {
           "show": "decision",
@@ -70,25 +67,26 @@
           "on": "approved",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.796,
+      "dur": 3.315
     },
     {
       "text": "Pick your printer, or save it as a PDF.",
-      "pause": 0.8,
-      "at": 13.911,
-      "dur": 2.56,
       "do": [
         {
           "look": "css:.verdict",
           "on": "printer"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.911,
+      "dur": 2.56
     },
     {
       "text": "Nothing opened? Let the browser open pop-ups for the ERP, and tap the printer again.",
       "pause": 1,
-      "at": 17.271,
-      "dur": 5.614,
       "do": [
         {
           "show": "sheet",
@@ -100,7 +98,9 @@
           "on": "printer",
           "pad": 6
         }
-      ]
+      ],
+      "at": 17.271,
+      "dur": 5.614
     }
   ]
 }

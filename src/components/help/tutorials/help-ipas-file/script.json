@@ -1,0 +1,111 @@
+{
+  "module": "ipas",
+  "number": "21.14",
+  "title": "How do I file an IPAS?",
+  "level": "everyday",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "The IPAS must be approved, and every request for payment paid or withdrawn.",
+    "Finance opens 6 · Sign-offs, presses Sign beside Check, reads the form and presses Check.",
+    "Then the filing approver presses Sign beside Approve and file, and Approve and file again.",
+    "Whoever checked it can't file it.",
+    "A filed IPAS can't be changed. Only a Super Admin can open it again. You find it under Filed in the list."
+  ],
+  "end": 19.95,
+  "lines": [
+    {
+      "text": "The order is paid, received and approved. Two sign-offs are left.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.916,
+      "do": [
+        {
+          "show": "check"
+        }
+      ]
+    },
+    {
+      "text": "First, Finance checks it. Tap Sign, read the form, and tap Check.",
+      "pause": 0.8,
+      "at": 5.066,
+      "dur": 3.991,
+      "do": [
+        {
+          "person": "Ella, Finance",
+          "on": "Finance"
+        },
+        {
+          "tap": "css:.sign",
+          "then": "form",
+          "how": "up",
+          "on": "Sign"
+        },
+        {
+          "tap": "css:.press",
+          "then": "checked",
+          "how": "down",
+          "on": "Check",
+          "look": "css:.six"
+        }
+      ]
+    },
+    {
+      "text": "Then someone else files it, in the same place.",
+      "pause": 0.8,
+      "at": 9.857,
+      "dur": 2.41,
+      "do": [
+        {
+          "show": "file",
+          "on": "someone",
+          "look": "css:.row"
+        },
+        {
+          "person": "Cara, filing approver",
+          "on": "else"
+        },
+        {
+          "tap": "css:.sign",
+          "then": "last",
+          "how": "up",
+          "on": "place"
+        }
+      ]
+    },
+    {
+      "text": "Tap Approve and file.",
+      "pause": 0.8,
+      "at": 13.067,
+      "dur": 1.267,
+      "do": [
+        {
+          "tap": "css:.press",
+          "then": "filed",
+          "how": "down",
+          "on": "file"
+        }
+      ]
+    },
+    {
+      "text": "It's filed now, so nobody can change it. You find it under Filed.",
+      "pause": 1,
+      "at": 15.134,
+      "dur": 3.812,
+      "do": [
+        {
+          "show": "list",
+          "how": "down",
+          "on": "find"
+        },
+        {
+          "ring": "css:.tab",
+          "on": "Filed",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

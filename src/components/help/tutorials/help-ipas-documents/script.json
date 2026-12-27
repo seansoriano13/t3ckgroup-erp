@@ -15,13 +15,13 @@
     "Press Save all.",
     "On a computer, each document in 5 · Documents also has two boxes: Purchasing has it, and Finance has it. Each department ticks its own."
   ],
-  "end": 21.23,
+  "end": 21.24,
   "lines": [
     {
-      "text": "An order needs its papers before anyone can sign it.",
+      "text": "An order needs its papers before it goes for signing.",
       "pause": 0.8,
       "at": 0.35,
-      "dur": 3.074,
+      "dur": 3.081,
       "do": [
         {
           "show": "record"
@@ -31,7 +31,7 @@
     {
       "text": "Tap Your move, then the button to attach the files.",
       "pause": 0.8,
-      "at": 4.224,
+      "at": 4.231,
       "dur": 2.643,
       "do": [
         {
@@ -52,7 +52,7 @@
     {
       "text": "The ones with a red star are needed.",
       "pause": 0.8,
-      "at": 7.667,
+      "at": 7.674,
       "dur": 1.819,
       "do": [
         {
@@ -65,7 +65,7 @@
     {
       "text": "Tap Attach beside one, and pick the file.",
       "pause": 0.8,
-      "at": 10.286,
+      "at": 10.293,
       "dur": 2.413,
       "do": [
         {
@@ -84,7 +84,7 @@
     {
       "text": "Then tap Save all.",
       "pause": 0.8,
-      "at": 13.499,
+      "at": 13.506,
       "dur": 1.131,
       "do": [
         {
@@ -98,7 +98,7 @@
     {
       "text": "On a computer, each document also has two boxes, to tick who has the paper.",
       "pause": 1,
-      "at": 15.43,
+      "at": 15.437,
       "dur": 4.799,
       "do": [
         {

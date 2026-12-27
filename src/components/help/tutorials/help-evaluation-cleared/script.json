@@ -14,9 +14,13 @@
     "A decider looks at the new numbers and decides again.",
     "A Go can't be cleared like this: the sheet is locked until a decider unlocks it."
   ],
+  "end": 23.57,
   "lines": [
     {
       "text": "This bid was sent back with a Revise. Now it says No decision yet. What happened?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.66,
       "do": [
         {
           "show": "before"
@@ -43,6 +47,9 @@
     },
     {
       "text": "A decision is only for the price it was made on. Sales typed a new offer, so the ERP cleared it.",
+      "pause": 0.8,
+      "at": 5.81,
+      "dur": 6.368,
       "do": [
         {
           "show": "typed",
@@ -59,6 +66,9 @@
     },
     {
       "text": "The card says what changed. It can also be a quantity, or a Final Acquire.",
+      "pause": 0.8,
+      "at": 12.978,
+      "dur": 4.358,
       "do": [
         {
           "show": "after",
@@ -76,6 +86,8 @@
     {
       "text": "Nothing is wrong. A decider just looks at the new numbers, and decides again.",
       "pause": 1,
+      "at": 18.136,
+      "dur": 4.438,
       "do": [
         {
           "show": "again",

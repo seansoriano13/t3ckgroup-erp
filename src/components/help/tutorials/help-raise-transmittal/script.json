@@ -20,9 +20,6 @@
   "lines": [
     {
       "text": "Did the goods of an order come in? Tap Raise Transmittal.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.989,
       "do": [
         {
           "show": "list"
@@ -33,13 +30,13 @@
           "how": "up",
           "on": "Raise"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.989
     },
     {
       "text": "Type the IPAS number of the order, and tap Fill lines.",
-      "pause": 0.8,
-      "at": 4.139,
-      "dur": 2.981,
       "do": [
         {
           "show": "typed",
@@ -55,13 +52,13 @@
           "then": "filled",
           "on": "Fill"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.139,
+      "dur": 2.981
     },
     {
       "text": "Its items are now on the slip.",
-      "pause": 0.8,
-      "at": 7.92,
-      "dur": 1.674,
       "do": [
         {
           "show": "lines",
@@ -73,13 +70,13 @@
           "on": "slip",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.92,
+      "dur": 1.674
     },
     {
       "text": "Check how many came in. You can change the number.",
-      "pause": 0.8,
-      "at": 10.394,
-      "dur": 2.672,
       "do": [
         {
           "ring": "css:.qty",
@@ -90,13 +87,14 @@
           "show": "changed",
           "on": "change"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.394,
+      "dur": 2.672
     },
     {
       "text": "Pick a priority.",
       "pause": 1,
-      "at": 13.866,
-      "dur": 1.042,
       "do": [
         {
           "show": "pills",
@@ -108,26 +106,26 @@
           "on": "priority",
           "pad": 4
         }
-      ]
+      ],
+      "at": 13.866,
+      "dur": 1.042
     },
     {
       "text": "Checking says who must check the goods.",
-      "pause": 0.8,
-      "at": 15.908,
-      "dur": 1.922,
       "do": [
         {
           "ring": "css:.checking",
           "on": "Checking",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.908,
+      "dur": 1.922
     },
     {
       "text": "Then tap Save draft, or Submit when it's ready.",
       "pause": 1,
-      "at": 18.63,
-      "dur": 2.681,
       "do": [
         {
           "tap": "Save draft",
@@ -136,7 +134,9 @@
           "on": "Save",
           "look": "Draft"
         }
-      ]
+      ],
+      "at": 18.63,
+      "dur": 2.681
     }
   ]
 }

@@ -14,9 +14,13 @@
     "For a purchase request, see the items, then press Approve, or type a reason and press Decline.",
     "A bid is decided in its S0 Evaluation. Open it from the S0 Evaluation page, or press Open full on a PC."
   ],
+  "end": 23.62,
   "lines": [
     {
       "text": "Your list isn't only for tasks and time off.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.591,
       "do": [
         {
           "show": "list"
@@ -29,6 +33,9 @@
     },
     {
       "text": "A purchase request can be here, and a bid, too.",
+      "pause": 0.8,
+      "at": 3.741,
+      "dur": 2.597,
       "do": [
         {
           "ring": "css:.request",
@@ -44,6 +51,9 @@
     },
     {
       "text": "You only get the ones that need you. Someone else may see other kinds.",
+      "pause": 0.8,
+      "at": 7.138,
+      "dur": 3.643,
       "do": [
         {
           "show": "list",
@@ -53,6 +63,9 @@
     },
     {
       "text": "Tap one. It shows what it's for, and why you're asked.",
+      "pause": 0.8,
+      "at": 11.581,
+      "dur": 2.751,
       "do": [
         {
           "tap": "Request approval",
@@ -75,6 +88,9 @@
     },
     {
       "text": "Then answer it, the same way as the others.",
+      "pause": 0.8,
+      "at": 15.132,
+      "dur": 2.384,
       "do": [
         {
           "ring": "Approve",
@@ -86,6 +102,8 @@
     {
       "text": "A bid is different. You decide it on its S0 Evaluation page.",
       "pause": 1,
+      "at": 18.316,
+      "dur": 4.305,
       "do": [
         {
           "show": "bid",

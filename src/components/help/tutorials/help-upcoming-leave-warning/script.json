@@ -15,9 +15,13 @@
     "Should the leave not push through? Press Cancel first. In Time Off & Overtime, open the leave in Request History and press Undo decision. Then decline it.",
     "Change the employee after that. If you change the status first, the hours don't come back by themselves."
   ],
+  "end": 25.64,
   "lines": [
     {
       "text": "You change someone's status, or lower their leave hours, and this warning comes up.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.429,
       "do": [
         {
           "show": "form",
@@ -32,6 +36,9 @@
     },
     {
       "text": "It means they already have approved leave coming up.",
+      "pause": 0.8,
+      "at": 5.579,
+      "dur": 2.49,
       "do": [
         {
           "ring": "Ben Demo still has*",
@@ -42,6 +49,9 @@
     },
     {
       "text": "Tap Save Anyway, and your change is saved. The leave stays approved.",
+      "pause": 0.8,
+      "at": 8.869,
+      "dur": 4.031,
       "do": [
         {
           "ring": "Save Anyway",
@@ -52,6 +62,9 @@
     },
     {
       "text": "Should the leave not push through? Then tap Cancel.",
+      "pause": 0.8,
+      "at": 13.7,
+      "dur": 2.629,
       "do": [
         {
           "tap": "first:Cancel",
@@ -61,6 +74,9 @@
     },
     {
       "text": "Open the leave in Request History, and tap Undo decision. You can then decline it.",
+      "pause": 0.8,
+      "at": 17.129,
+      "dur": 4.882,
       "do": [
         {
           "show": "leave",
@@ -77,6 +93,8 @@
     {
       "text": "After that, change the employee.",
       "pause": 1,
+      "at": 22.811,
+      "dur": 1.834,
       "do": [
         {
           "show": "form",

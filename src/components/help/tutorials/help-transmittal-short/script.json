@@ -1,0 +1,89 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.9",
+  "title": "Fewer items came than we ordered. What do I put on the slip?",
+  "level": "tricky",
+  "steps": [
+    "On the slip, type how many really came. The rest stays open on the order.",
+    "When the rest arrives, raise another slip for it.",
+    "The form shows what's left, like 10 of 30 left, and fills in that number for you.",
+    "Found out during the check? The person who made the slip, or Purchasing, presses Edit, changes the number, and presses Save changes."
+  ],
+  "lines": [
+    {
+      "text": "You ordered thirty, but only twenty came.",
+      "do": [
+        {
+          "show": "form",
+          "look": "css:.item"
+        },
+        {
+          "ring": "css:.qty",
+          "on": "thirty",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Type twenty on the slip, and submit it. Put only what really came.",
+      "do": [
+        {
+          "show": "less",
+          "on": "twenty"
+        },
+        {
+          "ring": "css:.qty",
+          "on": "Put",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "The other ten aren't lost. They stay open on the order.",
+      "do": [
+        {
+          "show": "left",
+          "how": "up",
+          "on": "ten",
+          "look": "css:.pick"
+        },
+        {
+          "ring": "css:.left",
+          "on": "open",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "When they arrive, raise a new slip, and add the item again.",
+      "do": [
+        {
+          "tap": "css:.pick",
+          "then": "added",
+          "across": 0.8,
+          "on": "add"
+        }
+      ]
+    },
+    {
+      "text": "The ERP fills in the ten that are left.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "rest",
+          "on": "fills",
+          "look": "css:.item"
+        },
+        {
+          "ring": "css:.qty",
+          "on": "ten",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

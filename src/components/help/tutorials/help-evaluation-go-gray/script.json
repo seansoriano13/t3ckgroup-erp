@@ -14,9 +14,13 @@
     "Write a reason to decide: type your reason. All three buttons need one.",
     "Revise and No-go don't wait for the specs."
   ],
+  "end": 26.73,
   "lines": [
     {
       "text": "You're a decider, and Go is gray. The reason is written right under the buttons.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.353,
       "do": [
         {
           "show": "specs"
@@ -39,6 +43,9 @@
     },
     {
       "text": "This one waits for the specs. Technical checks the products, then the evaluation gets approved.",
+      "pause": 0.8,
+      "at": 5.503,
+      "dur": 5.666,
       "do": [
         {
           "ring": "css:.the-specs",
@@ -49,6 +56,9 @@
     },
     {
       "text": "It may also wait for Sales, if an item has no Final Offer yet.",
+      "pause": 0.8,
+      "at": 11.969,
+      "dur": 4.014,
       "do": [
         {
           "show": "offers",
@@ -63,6 +73,9 @@
     },
     {
       "text": "Or you just need to type your reason. Without one, all three buttons stay gray.",
+      "pause": 0.8,
+      "at": 16.783,
+      "dur": 4.342,
       "do": [
         {
           "show": "words",
@@ -78,6 +91,8 @@
     {
       "text": "Revise and No-go don't wait for the specs. A reason is enough.",
       "pause": 1,
+      "at": 21.925,
+      "dur": 3.808,
       "do": [
         {
           "show": "specs",

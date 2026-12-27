@@ -1,0 +1,108 @@
+{
+  "module": "ipas",
+  "number": "21.12",
+  "title": "What are Compliance Requirements, and what do I do with them?",
+  "level": "everyday",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Some goods need a government paper, such as one from the FDA or the NTC.",
+    "Open the IPAS, then 5 · Documents, and answer the question with Yes or No.",
+    "On Yes, tick the ones it needs and press Save kinds.",
+    "When the paper comes, press Attach and pick the file, then press Mark done. Check the date and save.",
+    "A mistake? Press Change answer or kinds.",
+    "An open one doesn't stop the filing, but the ERP warns about it."
+  ],
+  "end": 19.95,
+  "lines": [
+    {
+      "text": "Some goods need a government paper, like one from the FDA.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.523,
+      "do": [
+        {
+          "show": "question"
+        },
+        {
+          "ring": "css:.block",
+          "on": "government",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "In Documents, the ERP asks about it. Tap Yes or No.",
+      "pause": 0.8,
+      "at": 4.673,
+      "dur": 3.602,
+      "do": [
+        {
+          "tap": "css:.yes",
+          "then": "kinds",
+          "on": "Yes",
+          "look": "css:.block"
+        }
+      ]
+    },
+    {
+      "text": "Tick the ones it needs, and tap Save kinds.",
+      "pause": 0.8,
+      "at": 9.075,
+      "dur": 2.528,
+      "do": [
+        {
+          "show": "ticked",
+          "on": "Tick",
+          "look": "css:.block"
+        },
+        {
+          "tap": "css:.save",
+          "then": "open",
+          "on": "Save",
+          "look": "css:.block"
+        }
+      ]
+    },
+    {
+      "text": "When the paper comes, attach it, then tap Mark done.",
+      "pause": 0.8,
+      "at": 12.403,
+      "dur": 2.825,
+      "do": [
+        {
+          "show": "attached",
+          "on": "attach",
+          "look": "css:.block"
+        },
+        {
+          "tap": "css:.mark",
+          "then": "date",
+          "on": "Mark",
+          "look": "css:.block"
+        }
+      ]
+    },
+    {
+      "text": "Check the date, and tap Mark done again. That's it.",
+      "pause": 1,
+      "at": 16.028,
+      "dur": 2.923,
+      "do": [
+        {
+          "ring": "css:.day",
+          "on": "date",
+          "pad": 6
+        },
+        {
+          "tap": "css:.again",
+          "then": "done",
+          "on": "Mark",
+          "look": "css:.block"
+        }
+      ]
+    }
+  ]
+}

@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "You're a decider, and the evaluation is ready. Go down to Bid decision.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.396,
       "do": [
         {
           "show": "ready"
@@ -34,13 +31,13 @@
           "on": "ready",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.396
     },
     {
       "text": "Look at the offer, the budget and the revenue. Then type your reason.",
-      "pause": 0.8,
-      "at": 5.546,
-      "dur": 3.641,
       "do": [
         {
           "ring": "css:.the-figures",
@@ -52,13 +49,13 @@
           "on": "type",
           "look": "css:.the-reason"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.546,
+      "dur": 3.641
     },
     {
       "text": "Go means we bid. Revise sends it back for a new price. No-go means we don't bid.",
-      "pause": 0.8,
-      "at": 9.987,
-      "dur": 4.995,
       "do": [
         {
           "ring": "css:.pick-go",
@@ -75,13 +72,13 @@
           "on": "Nogo",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.987,
+      "dur": 4.995
     },
     {
       "text": "If you tap Go, check the numbers, then tap Go again.",
-      "pause": 0.8,
-      "at": 15.782,
-      "dur": 2.771,
       "do": [
         {
           "tap": "css:.pick-go",
@@ -96,20 +93,23 @@
           "on": "again",
           "look": "css:.the-card"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.782,
+      "dur": 2.771
     },
     {
       "text": "Your decision and your reason are saved, and the sheet is now locked.",
       "pause": 1,
-      "at": 19.353,
-      "dur": 3.793,
       "do": [
         {
           "ring": "css:.the-live",
           "on": "decision",
           "pad": 8
         }
-      ]
+      ],
+      "at": 19.353,
+      "dur": 3.793
     }
   ]
 }
