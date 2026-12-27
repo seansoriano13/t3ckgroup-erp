@@ -46,8 +46,8 @@ beforeEach(() => {
     saved: ["help-sign-memo"],
     watched: ["help-sign-in"],
     put_off: [],
-  }),
-);
+  });
+});
 
 describe("each tutorial", () => {
   it("has an id and a number of its own, and only ids that say it is help", () => {

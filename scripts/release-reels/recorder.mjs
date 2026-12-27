@@ -250,6 +250,12 @@ export async function pack(browser, reelId, screens, css) {
   console.log(`${reelId}: ${Object.keys(kept).length} screens, ${Math.round(json.length / 1000)} KB before compression`)
 }
 
+/**
+ * Made-up answers of the server functions that reach outside, like Odoo, for the time of a recording:
+ * `functions["odoo-product-search"] = (body) => ({ ... })`. One without an answer here says yes and does nothing.
+ */
+export const functions = {}
+
 export async function openRecorder({ url = "http://localhost:5173", apiUrl = LOCAL_API, publishableKey = process.env.VITE_SUPABASE_ANON_KEY } = {}) {
   for (const address of [url, apiUrl]) if (!LOCAL.test(address)) throw new Error(`Record only from this computer, not ${address}`)
   await assertOnlyDemoPeople()
@@ -266,7 +272,17 @@ export async function openRecorder({ url = "http://localhost:5173", apiUrl = LOC
     await context.addInitScript(() => ["SpeechRecognition", "webkitSpeechRecognition"].forEach((name) => window[name] && (window[name].available = undefined)))
     // Odoo, push and mail are not part of a recording: their functions answer yes and do nothing.
     const cors = { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }
-    await context.route(/\/functions\/v1\//, (route) => route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: '{"success":true}' }))
+    await context.route(/\/functions\/v1\//, async (route) => {
+      const request = route.request()
+      const answer = request.method() !== "OPTIONS" && functions[new URL(request.url()).pathname.split("/").pop()]
+      let body = {}
+      try {
+        body = request.postDataJSON() ?? {}
+      } catch {
+        // not JSON
+      }
+      await route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: JSON.stringify(answer ? await answer(body, request) : { success: true }) })
+    })
     await context.route(/\/auth\/v1\/recover/, (route) => route.fulfill({ status: 200, headers: cors, contentType: "application/json", body: "{}" }))
     const page = await context.newPage()
     page.setDefaultTimeout(10_000)
