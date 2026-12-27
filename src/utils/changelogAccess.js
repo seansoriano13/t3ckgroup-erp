@@ -9,7 +9,8 @@ export function entryTouchesUser(entry, user) {
   return touches(entry, openableModules(user));
 }
 
-function openableModules(user) {
+/** The keys of the menu groups and entries that this person can open. */
+export function openableModules(user) {
   const openable = new Set();
   for (const group of getFilteredNavigationGroups(user)) {
     openable.add(group.key);
