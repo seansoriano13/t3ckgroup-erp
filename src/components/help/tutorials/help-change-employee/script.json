@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "Did someone get a new job title? You can change it in HR Management.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.523,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.523
     },
     {
       "text": "Type their name in the search box.",
-      "pause": 0.8,
-      "at": 5.673,
-      "dur": 1.745,
       "do": [
         {
           "show": "found",
@@ -42,26 +39,26 @@
           "on": "search",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.673,
+      "dur": 1.745
     },
     {
       "text": "You can also use Filters, to see just one department.",
-      "pause": 0.8,
-      "at": 8.218,
-      "dur": 3.098,
       "do": [
         {
           "ring": "Filters",
           "on": "Filters",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.218,
+      "dur": 3.098
     },
     {
       "text": "Tap the person, and their details open.",
-      "pause": 0.8,
-      "at": 12.116,
-      "dur": 2.33,
       "do": [
         {
           "tap": "Leo Demo",
@@ -69,13 +66,13 @@
           "how": "up",
           "on": "Tap"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.116,
+      "dur": 2.33
     },
     {
       "text": "Change what you need. Here, it's the job title.",
-      "pause": 0.8,
-      "at": 15.246,
-      "dur": 2.871,
       "do": [
         {
           "show": "changed",
@@ -86,13 +83,14 @@
           "on": "job",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.246,
+      "dur": 2.871
     },
     {
       "text": "Then tap Update Employee, and it's saved.",
       "pause": 1,
-      "at": 18.917,
-      "dur": 2.218,
       "do": [
         {
           "tap": "Update Employee",
@@ -101,7 +99,9 @@
           "on": "Update",
           "look": "Leo Demo"
         }
-      ]
+      ],
+      "at": 18.917,
+      "dur": 2.218
     }
   ]
 }

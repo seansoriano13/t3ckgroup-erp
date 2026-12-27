@@ -16,7 +16,7 @@ export const orders = async () => {
   await rpc("dan", "ipas_set_status", { p_ipas_id: made.b.id, p_step: "delivered", p_reached_on: date(-1) })
   await put("ipas_events set created_at = $1", [at(-1, 15, 5)])
   await put("ipas_messages set created_at = $1", [at(-1, 15, 5)])
-  await put("ipas set odoo_copy = jsonb_set(odoo_copy, '{supplier,contact}', '\"sales@demo.local\"')")
+  await put("ipas set odoo_copy = jsonb_set(odoo_copy, '{supplier,contact}', '\"sales@demo.local\"'), supplier_contact = 'sales@demo.local'")
   await db((c) => c.query("delete from notifications"))
   return made
 }
@@ -37,6 +37,14 @@ export const hideAmounts = async (page) => {
       const dots = (text) => text.replace(amount, (found) => found.replace(/\d/g, "•"))
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
       while (walker.nextNode()) if (/\d/.test(walker.currentNode.nodeValue)) walker.currentNode.nodeValue = dots(walker.currentNode.nodeValue)
+      // The bill check draws each character on its own, so an amount there is only seen in the whole
+      const whole = /^\s*(?:[€₱$]|PHP|USD|EUR)\s?\d[\d,]*(?:\.\d+)?\s*$/
+      for (const el of document.body.querySelectorAll("*")) {
+        if (!whole.test(el.textContent)) continue
+        const inside = document.createTreeWalker(el, NodeFilter.SHOW_TEXT)
+        while (inside.nextNode()) inside.currentNode.nodeValue = inside.currentNode.nodeValue.replace(/\d/g, "•")
+      }
+      if (/[€₱$]\s?\d/.test(document.body.textContent)) throw new Error("an amount is still on the screen: " + document.body.textContent.match(/.{20}[€₱$]\s?\d.{12}/)?.[0])
       for (const box of document.querySelectorAll("input[inputmode=decimal]")) box.value = box.value.replace(/\d/g, "•")
     })
 }
@@ -82,6 +90,7 @@ const raiseIt = (body) =>
     await c.query(`select set_config('request.jwt.claims', '{"role":"service_role"}', true)`)
     const { rows } = await c.query("select to_jsonb(r) as ipas from ipas_raise_from_odoo($1,$2,$3,$4,$5,$6,$7,'found',$8) r", [dan, body.poNumber, body.priority, body.source, body.purpose, body.sorIds, body.remarks, JSON.stringify(HOOKS)])
     await c.query("commit")
+    await put("ipas set created_at = $2, odoo_fetched_at = $2 where id = $1", [rows[0].ipas.id, at(0, 10, 5)])
     return rows[0].ipas
   })
 
@@ -106,7 +115,7 @@ export default {
         { text: "Below, there are six sections. Order shows what was bought.", do: [{ show: "sections", on: "Below", look: ["css:.s1", "css:.s3"] }, { ring: "css:.s1", on: "Order", pad: 0 }] },
         { text: "Payments shows what must still be paid. Costs shows what was paid.", do: [{ ring: "css:.s2", on: "Payments", pad: 0 }, { ring: "css:.s3", on: "Costs", pad: 0 }] },
         { text: "Delivery says where the goods are, and Documents keeps the files.", do: [{ ring: "css:.s4", on: "Delivery", pad: 0 }, { ring: "css:.s5", on: "Documents", pad: 0 }] },
-        { text: "Sign-offs shows who has signed. Tap any section to open it.", pause: 1, do: [{ ring: "css:.s6", on: "signed", pad: 0 }, { tap: "css:.s1", then: "order", on: "open", look: "css:.s1" }] },
+        { text: "Sign-offs shows who has signed. Tap any section to open it.", pause: 1, do: [{ ring: "css:.s6", on: "has", pad: 0 }, { tap: "css:.s1", then: "order", on: "open", look: "css:.s1" }] },
       ],
       async record({ open, shot }) {
         await orders()
@@ -143,7 +152,7 @@ export default {
         { text: "The ERP reads the supplier and the items for you.", do: [{ ring: "css:.found", on: "supplier", pad: 4 }] },
         { text: "Pick how urgent it is, if it's bought here or abroad, and what it's for.", do: [{ show: "picked", on: "Pick", look: "css:.picks" }, { ring: "css:.picks", on: "urgent", pad: 6 }] },
         { text: "For a project, also check the sale it belongs to.", do: [{ ring: "css:.sors", on: "sale", pad: 8 }] },
-        { text: "Tap Raise IPAS, and it gets its own number.", pause: 1, do: [{ tap: "css:.raise", then: "made", how: "up", on: "Raise" }, { ring: "TGIPAS_* · Coast Rescue (sample)*", on: "number", pad: 6 }] },
+        { text: "Tap Raise IPAS, and it gets its own number.", pause: 1, do: [{ tap: "css:.raise", then: "made", how: "up", on: "Raise" }, { ring: "css:.number", on: "number", pad: 6 }] },
       ],
       async record({ open, shot }) {
         await orders()
@@ -177,8 +186,106 @@ export default {
         await inWindow(page).getByRole("button", { name: "Raise IPAS" }).last().click()
         await inWindow(page).getByText("6 · Sign-offs").waitFor()
         await page.waitForTimeout(1500)
+        await mark(inWindow(page).getByText(/^TGIPAS_\d+$/).last(), "number")
         await shot(page, "made")
         odoo()
+      },
+    },
+    "help-ipas-your-move": {
+      number: "21.3",
+      title: "What does this IPAS need from me?",
+      level: "basic",
+      action,
+      steps: [
+        "Open the IPAS. Your move is at the bottom on a phone, and at the side on a computer.",
+        "A yellow box is something you can do now. Its button takes you to the right place.",
+        "The other boxes show Who has to do them.",
+        "1. Get it ready is the work. 2. Sign the final IPAS opens when all of that is done.",
+      ],
+      lines: [
+        { text: "Not sure what an order needs from you? Look at the bottom of its IPAS.", do: [{ show: "record" }, { ring: "css:.bar", on: "bottom", pad: 2 }] },
+        { text: "Tap Your move. A yellow box is something you can do now.", do: [{ tap: "css:.bar", then: "move", how: "up", on: "Tap" }, { ring: "css:.files", on: "yellow", pad: 2 }] },
+        { text: "This one says which files are missing.", do: [{ ring: "css:.files", on: "files", pad: 2 }] },
+        { text: "Tap its button, and it takes you to the right place.", do: [{ tap: "css:.attach", then: "documents", how: "up", on: "Tap", look: "css:.place" }] },
+        { text: "The other boxes tell you who does the rest.", do: [{ show: "others", how: "down", on: "other", look: "css:.logistics" }, { ring: "css:.logistics", on: "who", pad: 2 }] },
+        { text: "When all of it is done, the signing opens.", pause: 1, do: [{ show: "signing", on: "all", look: "css:.signing" }, { ring: "css:.signing", on: "signing", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await orders()
+        const page = await record(open, "dan")
+        await mark(page.getByText(/^Your move ·/).last().locator("xpath=ancestor-or-self::button[1]"), "bar")
+        await scrollTo(inWindow(page).getByText("Dan Demo").first(), 0.5)
+        await shot(page, "record")
+        await yourMove(page)
+        for (const [key, name] of [["files", "files"], ["logistics", "logistics"]]) await mark(page.getByTestId(`ipas-journey-${key}`).last(), name)
+        await mark(page.getByRole("button", { name: "Attach in 5 · Documents" }).last(), "attach")
+        await shot(page, "move")
+        await scrollTo(page.getByTestId("ipas-journey-logistics").last(), 0.45)
+        await shot(page, "others")
+        const heading = page.getByText("2. Sign the final IPAS").last()
+        await mark(heading, "signing")
+        await scrollTo(heading, 0.3)
+        await shot(page, "signing")
+        await page.getByRole("button", { name: "Attach in 5 · Documents" }).last().click()
+        await page.waitForTimeout(1500)
+        await mark(head(page, 5), "place")
+        await shot(page, "documents")
+      },
+    },
+    "help-ipas-status": {
+      number: "21.4",
+      title: "How do I change the Status, and what do the steps mean?",
+      level: "basic",
+      action,
+      steps: [
+        "Open the IPAS and press Status near the top.",
+        "Pick the step the order has reached. It saves at once, and the Chat gets a line about it. You can also go back a step.",
+        "Purchasing and Logistics can change it.",
+        "The question mark beside it says what the steps mean.",
+        "Done can't be picked. It comes when the IPAS is filed.",
+      ],
+      lines: [
+        { text: "The Status says where the order is now.", do: [{ show: "record" }, { ring: "css:.status", on: "where", pad: 4 }] },
+        { text: "Tap it, and pick the step the order has reached.", do: [{ tap: "css:.status", then: "list", on: "Tap" }, { tap: "css:.pick", then: "after", on: "step", look: "css:.status" }] },
+        { text: "It saves at once, and the chat keeps a note of it.", do: [{ ring: "css:.status", on: "saves", pad: 4 }, { show: "chat", on: "chat", look: "css:.line" }, { ring: "css:.line", on: "note", pad: 6 }] },
+        { text: "Not sure what a step means? Tap the question mark.", do: [{ show: "after", on: "sure", look: "css:.ask" }, { tap: "css:.ask", then: "guide", how: "up", on: "question" }] },
+        { text: "Customs is a normal step, not a problem.", do: [{ ring: "css:.customs", on: "normal", pad: 2 }] },
+        { text: "And you can't pick Done. It comes by itself when the order is filed.", pause: 1, do: [{ ring: "css:.done", on: "Done", pad: 2 }] },
+      ],
+      async record({ open, shot }) {
+        const { a } = await orders()
+        await rpc("dan", "ipas_set_status", { p_ipas_id: a.id, p_step: "ordered", p_reached_on: date(-2) })
+        await put("ipas_messages set created_at = $1", [at(-1, 15, 5)])
+        const page = await record(open, "dan")
+        const status = () => inWindow(page).getByRole("button", { name: /Status/ }).filter({ hasText: /Status/ }).first()
+        const name = async () => {
+          await mark(status(), "status")
+          await mark(page.getByTestId("ipas-status-guide-button").last(), "ask")
+          await scrollTo(inWindow(page).getByText("Dan Demo").first(), 0.5)
+        }
+        await name()
+        await shot(page, "record")
+        await status().click()
+        await page.waitForTimeout(700)
+        const pick = page.getByText("Shipped / Picked Up", { exact: true }).last()
+        await mark(pick, "pick")
+        await shot(page, "list")
+        await pick.click()
+        await page.waitForTimeout(6500)
+        await name()
+        await shot(page, "after")
+        await page.getByTestId("ipas-status-guide-button").last().click()
+        await page.waitForTimeout(700)
+        for (const [words, c] of [["Customs / Port Hold", "customs"], ["Done", "done"]]) await mark(page.getByTestId("ipas-status-guide").getByText(words, { exact: true }).locator("xpath=ancestor::li[1]"), c)
+        await shot(page, "guide")
+        await page.keyboard.press("Escape")
+        await page.waitForTimeout(500)
+        await put("ipas_messages set created_at = $1 where created_at > now() - interval '5 minutes'", [at(0, 10, 5)])
+        const again = await record(open, "dan")
+        const line = again.getByText(/Shipped \/ Picked Up/).last()
+        await mark(line, "line")
+        await scrollTo(line, 0.4)
+        await shot(again, "chat")
       },
     },
   }),

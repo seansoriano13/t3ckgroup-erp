@@ -1,0 +1,128 @@
+{
+  "module": "hr",
+  "number": "25.6",
+  "title": "How do I print many leave forms at once?",
+  "level": "everyday",
+  "cover": 3,
+  "action": {
+    "label": "Open Time Off & Overtime",
+    "to": "/hr/offsets"
+  },
+  "steps": [
+    "On Time Off & Overtime, open Document Center. It lists the approved requests of the month you choose.",
+    "Step 1: tick each form you want to print.",
+    "Step 2: set the order. Four forms fit on one sheet. Drag a form by its dots to move it.",
+    "Step 3: check the paper, then press Print. For a file, choose Save as PDF in the print window.",
+    "A printed form then says Already printed. You can still print it again."
+  ],
+  "end": 23.59,
+  "lines": [
+    {
+      "text": "You can print many leave and overtime forms in one go.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.103,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Open this list, and choose Document Center.",
+      "pause": 0.8,
+      "at": 4.253,
+      "dur": 2.44,
+      "do": [
+        {
+          "tap": "css:.views",
+          "then": "menu",
+          "on": "Open",
+          "look": "Calendar"
+        },
+        {
+          "tap": "Document Center",
+          "then": "center",
+          "on": "Document"
+        }
+      ]
+    },
+    {
+      "text": "First, tick the forms you want. Only approved ones are here.",
+      "pause": 0.8,
+      "at": 7.493,
+      "dur": 3.503,
+      "do": [
+        {
+          "tap": "css:.tick",
+          "then": "ticked",
+          "on": "tick",
+          "look": [
+            "Ana Demo",
+            "Leo Demo"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Next is the order. Four forms fit on one sheet, and you can drag them.",
+      "pause": 0.8,
+      "at": 11.796,
+      "dur": 4.121,
+      "do": [
+        {
+          "show": "order",
+          "on": "order",
+          "look": "Set the order"
+        },
+        {
+          "ring": "css:.tray",
+          "on": "drag",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Then check the paper, and tap Print.",
+      "pause": 0.8,
+      "at": 16.717,
+      "dur": 1.961,
+      "do": [
+        {
+          "show": "check",
+          "on": "check",
+          "look": "Check and print"
+        },
+        {
+          "tap": "Print",
+          "then": "paper",
+          "how": "up",
+          "on": "Print",
+          "look": "css:.forms"
+        }
+      ]
+    },
+    {
+      "text": "Each form then says Already printed, so you know it's done.",
+      "pause": 1,
+      "at": 19.478,
+      "dur": 3.116,
+      "do": [
+        {
+          "show": "printed",
+          "how": "down",
+          "on": "form",
+          "look": [
+            "Ana Demo",
+            "Leo Demo"
+          ]
+        },
+        {
+          "ring": "first:Already printed",
+          "on": "Already",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

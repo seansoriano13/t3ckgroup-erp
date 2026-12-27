@@ -1,0 +1,95 @@
+{
+  "module": "sors",
+  "number": "13.4",
+  "title": "Where do I find my SORs?",
+  "level": "basic",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "My work: the SORs you're part of. Needs you is on top, and Your move says what to do.",
+    "Press My work at the top to change the view.",
+    "List: every SOR you have full access to. Search a number, a client or a project, or press Filters.",
+    "Board: the same SORs, stage by stage. Pick a Sales Flow first.",
+    "Were you only called in to help? Then that SOR shows in My work, not in the List."
+  ],
+  "lines": [
+    {
+      "text": "Looking for your SORs? Start with My work.",
+      "do": [
+        {
+          "show": "mine"
+        },
+        {
+          "ring": "css:.view",
+          "on": "work",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "On top are the ones that need you. Your move says what to do.",
+      "do": [
+        {
+          "ring": "Needs you",
+          "on": "top",
+          "up": 1,
+          "pad": 4
+        },
+        {
+          "ring": "css:.move",
+          "on": "move",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Watching holds the others you're part of.",
+      "do": [
+        {
+          "ring": "Watching",
+          "on": "Watching",
+          "up": 1,
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Tap My work, and pick List, to look for any sale you may open.",
+      "do": [
+        {
+          "tap": "css:.view",
+          "then": "views",
+          "on": "Tap"
+        },
+        {
+          "tap": "List",
+          "then": "list",
+          "on": "List"
+        }
+      ]
+    },
+    {
+      "text": "Type the client, the project, or the number.",
+      "do": [
+        {
+          "show": "found",
+          "on": "client",
+          "look": "css:.search"
+        }
+      ]
+    },
+    {
+      "text": "Or pick Board, to see your sales stage by stage.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "board",
+          "how": "side",
+          "on": "Board"
+        }
+      ]
+    }
+  ]
+}

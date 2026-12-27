@@ -1,0 +1,89 @@
+{
+  "module": "sors",
+  "number": "13.5",
+  "title": "How do I move an SOR to the next stage?",
+  "level": "basic",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "Open the SOR. Clear to move means nothing is missing.",
+    "Does it say Blocked? Open This stage and finish what is listed there.",
+    "Press the Stage button, then press the next stage. It moves right away.",
+    "The new stage may start work of its own, so check This stage again.",
+    "Moved it by mistake? Press the Stage button, then Revert to last stage. The one who moved it, the Deal Owner and Super Admins can do this."
+  ],
+  "lines": [
+    {
+      "text": "Is this sale ready for its next stage?",
+      "do": [
+        {
+          "show": "sor"
+        }
+      ]
+    },
+    {
+      "text": "Look beside the stage. Clear to move means nothing is missing.",
+      "do": [
+        {
+          "ring": "Clear to move",
+          "on": "Clear",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "If it says Blocked, open This stage, and finish what's listed there.",
+      "do": [
+        {
+          "ring": "This stage",
+          "on": "open",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Now tap the Stage button, then the stage you want.",
+      "do": [
+        {
+          "tap": "css:.stage-chip",
+          "then": "ribbon",
+          "on": "tap"
+        },
+        {
+          "tap": "S0 Evaluation",
+          "then": "moved",
+          "on": "want",
+          "look": "css:.stage-chip"
+        }
+      ]
+    },
+    {
+      "text": "It moves right away.",
+      "do": [
+        {
+          "ring": "css:.stage-chip",
+          "on": "moves",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Was it a mistake? Tap the Stage button again, then Revert to last stage.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "css:.stage-chip",
+          "then": "again",
+          "on": "Tap"
+        },
+        {
+          "ring": "Revert to last stage",
+          "on": "Revert",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

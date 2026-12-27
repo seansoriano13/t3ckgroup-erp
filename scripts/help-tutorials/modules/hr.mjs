@@ -1,6 +1,6 @@
 import { CAST, demoEmail } from "../../release-reels/cast.mjs"
 import { functions } from "../../release-reels/recorder.mjs"
-import { inWindow, scrollTo } from "../screen.mjs"
+import { inWindow, paper, scrollTo, withNotice } from "../screen.mjs"
 import { approveLeave, at, db, leave, noRequests, put, remove, seed, workday } from "../seed.mjs"
 
 const employees = { label: "Open HR Management", to: "/hr/management" }
@@ -30,6 +30,27 @@ const views = async (page, name) => {
   await page.waitForTimeout(1300)
 }
 
+/** The form HR files with, open on Leave. */
+const fileFor = async (page, name) => {
+  await page.getByRole("button", { name: "File for Employee" }).click()
+  await page.getByText("Date worked").waitFor()
+  await page.waitForTimeout(500)
+  await inWindow(page).getByText("Leave", { exact: true }).last().click()
+  await page.waitForTimeout(400)
+  if (!name) return
+  await page.getByText("Select employee...").click()
+  await page.getByRole("option", { name }).click()
+  await page.getByText(/^Available:/).waitFor()
+  await page.waitForTimeout(500)
+}
+const pickCategory = async (page, name) => {
+  await page.getByText("Select category...").click()
+  await page.waitForTimeout(300)
+  await page.getByRole("option", { name }).click()
+}
+/** A plain working day before today, `n` weeks ago at most. */
+const before = (n) => [n, n + 1, n + 2].find((d) => ![0, 3, 6].includes(new Date(`${at(-d).slice(0, 10)}T12:00:00+08:00`).getUTCDay()))
+
 export default {
   async seed() {
     await seed()
@@ -55,8 +76,8 @@ export default {
         { text: "Tap Add Employee.", do: [{ tap: "first:Add Employee", then: "form", how: "up", on: "Add" }] },
         { text: "Type their full name, the email they'll sign in with, and their job.", do: [{ show: "who", on: "name", look: ["Full Name*", "Job Role*"] }, { ring: "css:input[type=email]", on: "email", pad: 5 }] },
         { text: "Choose their department and employment status.", do: [{ show: "work", on: "department", look: ["Department", "Employment Status"] }] },
-        { text: "Then their access. Switch on only what their work needs.", do: [{ show: "rights", on: "access", look: ["System Access Rights", "Sales"] }] },
-        { text: "Tap Add Employee. The ERP shows their first password only once.", do: [{ tap: "Add Employee", then: "added", how: "down", on: "Add" }] },
+        { text: "Then their access. Switch on only what their work needs.", do: [{ show: "rights", on: "access", look: ["System Access Rights", "Access to the SOR Register"] }] },
+        { text: "Tap Add Employee. The ERP shows their first password only once.", do: [{ tap: "Add Employee", then: "added", how: "down", on: "Add", look: "Nina Demo" }] },
         { text: "So copy it right away, and give it only to them.", pause: 1.2, do: [{ rows: [["First password", "Shown once, right after you add them"], ["Copy it", "Before you close the message"], ["Give it to them", "And to no one else"]], on: "copy" }] },
       ],
       async record({ open, shot }) {
@@ -84,7 +105,7 @@ export default {
           await page.waitForTimeout(300)
           await shot(page, "work")
           await scrollTo(field(page, "System Access Rights"), 0.03)
-          await form.getByText("Sales", { exact: true }).last().click()
+          await form.getByText("Access to the SOR Register").click()
           await page.waitForTimeout(500)
           await shot(page, "rights")
           await form.getByRole("button", { name: "Add Employee" }).last().click()
@@ -127,7 +148,7 @@ export default {
         await page.getByPlaceholder("Search by name or email").first().fill("Leo")
         await page.waitForTimeout(900)
         await shot(page, "found")
-        await page.getByText("leo@demo.local").first().click()
+        await page.getByText("Leo Demo").first().click()
         await page.getByText("System Access Rights").waitFor()
         await page.waitForTimeout(800)
         await shot(page, "form")
@@ -193,6 +214,166 @@ export default {
         await page.waitForTimeout(1300)
         await mark(page.getByText("Ben Demo").first().locator("xpath=ancestor::tr"), "ben")
         await shot(page, "balances")
+      },
+    },
+    "help-file-for-someone": {
+      number: "25.4",
+      title: "How do I file time off for an employee?",
+      level: "everyday",
+      cover: 3,
+      action: timeOff,
+      steps: [
+        "On Time Off & Overtime, press File for Employee. On a phone, the button says File.",
+        "Pick the kind: Overtime, Offset, Leave or Undertime. Then choose the employee.",
+        "The form shows the hours they have left, and picks their department head by itself. You can change the head.",
+        "Fill in the rest and press the File button at the bottom.",
+        "Their department head answers first, then HR approves it, like any other request.",
+      ],
+      lines: [
+        { text: "Someone can't file their own leave? HR can file it for them.", do: [{ show: "page" }] },
+        { text: "Tap File, then choose Leave.", do: [{ tap: "css:.file", then: "leave", how: "up", on: "File" }, { ring: "Leave", on: "Leave", pad: 5 }] },
+        { text: "Choose the employee.", do: [{ tap: "Select employee...", then: "names", on: "Choose" }] },
+        { text: "The ERP shows the hours they have left, and picks their department head.", do: [{ show: "chosen" }, { ring: "Available:*", on: "hours", pad: 8 }, { ring: ["Department head*", "Auto-routed*"], on: "head", pad: 6 }] },
+        { text: "Fill in the rest: the category, the date, and the reason.", do: [{ show: "filled", on: "category", look: ["Category*", "Leave date*"] }, { look: "Reason*", on: "reason" }] },
+        { text: "Tap File leave. The department head answers first, then HR.", pause: 1, do: [{ tap: "File leave", then: "filed", how: "down", on: "File" }] },
+      ],
+      async record({ open, shot }) {
+        await noRequests()
+        const page = await open("finn", "/hr/offsets", "Everyone’s in")
+        await page.waitForTimeout(1200)
+        await mark(page.getByRole("button", { name: "File for Employee" }), "file")
+        await shot(page, "page")
+        await fileFor(page)
+        await shot(page, "leave")
+        await page.getByText("Select employee...").click()
+        await page.waitForTimeout(500)
+        await shot(page, "names")
+        await page.getByRole("option", { name: "Ben Demo" }).click()
+        await page.getByText(/^Available:/).waitFor()
+        await page.waitForTimeout(600)
+        await shot(page, "chosen")
+        await pickCategory(page, /Vacation/)
+        await inWindow(page).locator("input[type=date]").first().fill(at(workday(3)).slice(0, 10))
+        await page.getByPlaceholder("Reason for taking leave").fill("Family matter in the province")
+        await page.waitForTimeout(500)
+        await scrollTo(inWindow(page).getByText(/^Pay/).first(), 0.1)
+        await shot(page, "filled")
+        await page.getByRole("button", { name: "File leave" }).click()
+        await page.getByText(/application submitted/).waitFor()
+        await page.waitForTimeout(500)
+        await withNotice(page)
+        await shot(page, "filed")
+      },
+    },
+    "help-record-absence": {
+      number: "25.5",
+      title: "Someone was absent. How does HR record it?",
+      level: "everyday",
+      cover: 3,
+      action: timeOff,
+      steps: [
+        "On Time Off & Overtime, press File for Employee, then Leave, and choose the employee.",
+        "Press Without pay (LWOP). LWOP means leave without pay.",
+        "Pick the day they were absent, the category and the reason.",
+        "Tick Record as absent (already approved). It's then approved right away, with no department head to ask.",
+        "Press File leave. The employee gets a notice, and it shows in Request History.",
+      ],
+      lines: [
+        { text: "Was someone absent, with no leave filed? HR can record it as leave without pay.", do: [{ show: "page" }] },
+        { text: "Tap File, then Leave, and choose the employee.", do: [{ tap: "css:.file", then: "chosen", how: "up", on: "File" }, { ring: "Ben Demo", on: "employee", pad: 6 }] },
+        { text: "Tap Without pay, and pick the day they were absent.", do: [{ tap: "Without pay (LWOP)", then: "without", on: "Without" }, { show: "day", on: "day", look: "Leave date*" }] },
+        { text: "Now tick Record as absent. It's approved right away, and no head has to answer.", do: [{ tap: "Record as absent*", then: "ticked", on: "Record" }, { ring: "Record as absent*", on: "approved", pad: 8 }] },
+        { text: "Type the reason, and tap File leave.", do: [{ show: "ready", on: "reason", look: "Reason*" }, { tap: "File leave", then: "history", how: "down", on: "File" }] },
+        { text: "It's now in Request History, and the employee gets a notice.", pause: 1, do: [{ ring: "css:.absent", on: "History", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        await noRequests()
+        const page = await open("finn", "/hr/offsets", "Everyone’s in")
+        await page.waitForTimeout(1200)
+        await mark(page.getByRole("button", { name: "File for Employee" }), "file")
+        await shot(page, "page")
+        await fileFor(page, "Ben Demo")
+        await shot(page, "chosen")
+        await page.getByText("Without pay (LWOP)").click()
+        await page.waitForTimeout(500)
+        await shot(page, "without")
+        await inWindow(page).locator("input[type=date]").first().fill(at(-before(4)).slice(0, 10))
+        await pickCategory(page, /Emergency|Sick|Other/)
+        await page.waitForTimeout(400)
+        await scrollTo(inWindow(page).getByText(/^Category/).first(), 0.1)
+        await shot(page, "day")
+        await page.getByText("Record as absent (already approved)").click()
+        await page.waitForTimeout(500)
+        await shot(page, "ticked")
+        await page.getByPlaceholder("Reason for taking leave").fill("Did not come to work and did not call")
+        await page.waitForTimeout(300)
+        await shot(page, "ready")
+        await page.getByRole("button", { name: "File leave" }).click()
+        await page.getByText(/recorded as approved/).waitFor()
+        await page.waitForTimeout(800)
+        await views(page, "Request History")
+        await mark(page.getByText("Ben Demo").first().locator("xpath=ancestor::tr"), "absent")
+        await shot(page, "history")
+      },
+    },
+    "help-print-many-forms": {
+      number: "25.6",
+      title: "How do I print many leave forms at once?",
+      level: "everyday",
+      cover: 3,
+      action: timeOff,
+      steps: [
+        "On Time Off & Overtime, open Document Center. It lists the approved requests of the month you choose.",
+        "Step 1: tick each form you want to print.",
+        "Step 2: set the order. Four forms fit on one sheet. Drag a form by its dots to move it.",
+        "Step 3: check the paper, then press Print. For a file, choose Save as PDF in the print window.",
+        "A printed form then says Already printed. You can still print it again.",
+      ],
+      lines: [
+        { text: "You can print many leave and overtime forms in one go.", do: [{ show: "page" }] },
+        { text: "Open this list, and choose Document Center.", do: [{ tap: "css:.views", then: "menu", on: "Open", look: "Calendar" }, { tap: "Document Center", then: "center", on: "Document" }] },
+        { text: "First, tick the forms you want. Only approved ones are here.", do: [{ tap: "css:.tick", then: "ticked", on: "tick", look: ["Ana Demo", "Leo Demo"] }] },
+        { text: "Next is the order. Four forms fit on one sheet, and you can drag them.", do: [{ show: "order", on: "order", look: "Set the order" }, { ring: "css:.tray", on: "drag", pad: 5 }] },
+        { text: "Then check the paper, and tap Print.", do: [{ show: "check", on: "check", look: "Check and print" }, { tap: "Print", then: "paper", how: "up", on: "Print", look: "css:.forms" }] },
+        { text: "Each form then says Already printed, so you know it's done.", pause: 1, do: [{ show: "printed", how: "down", on: "form", look: ["Ana Demo", "Leo Demo"] }, { ring: "first:Already printed", on: "Already", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        await noRequests()
+        await leave("ana", { day: -before(5) })
+        await leave("ben", { day: -before(6), head: "cara", reason: "Trip to the province" })
+        await leave("leo", { day: -before(7), head: "cara", reason: "Dentist" })
+        await put("sil_leaves set status = 'APPROVED', head_status = 'APPROVED'", [])
+        await inTheMorning()
+        const page = await open("finn", "/hr/offsets", "Everyone’s in")
+        await page.waitForTimeout(1200)
+        await mark(page.getByRole("combobox").first(), "views")
+        await shot(page, "page")
+        await views(page)
+        await shot(page, "menu")
+        await page.getByRole("option", { name: "Document Center" }).click()
+        await page.getByText("Leo Demo").first().waitFor()
+        await page.waitForTimeout(700)
+        await mark(page.getByRole("checkbox").first(), "tick")
+        await shot(page, "center")
+        for (const i of [0, 1, 2]) await page.getByRole("checkbox").nth(i).click()
+        await page.waitForTimeout(3000)
+        await shot(page, "ticked")
+        await scrollTo(page.getByText("Set the order"), 0.12)
+        await mark(page.locator("ol").last(), "tray")
+        await shot(page, "order")
+        const html = await page.locator("iframe").first().getAttribute("srcdoc")
+        await scrollTo(page.getByText("Check and print"), 0.12)
+        await shot(page, "check")
+        const forms = { x: 98, y: 4, width: 800, height: 1050 }
+        const sheet = await paper(page, html, forms, { forms: [98, 4, 800, 1050] })
+        await shot(sheet, "paper")
+        await page.getByRole("button", { name: "Print", exact: true }).click()
+        await page.waitForTimeout(4000)
+        await page.bringToFront()
+        await scrollTo(page.getByText("Choose records"), 0.15)
+        await page.getByText("Already printed").first().waitFor()
+        await page.waitForTimeout(500)
+        await shot(page, "printed")
       },
     },
   },

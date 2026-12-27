@@ -107,7 +107,7 @@
           "on": "Raise"
         },
         {
-          "ring": "TGIPAS_* · Coast Rescue (sample)*",
+          "ring": "css:.number",
           "on": "number",
           "pad": 6
         }

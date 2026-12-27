@@ -21,7 +21,7 @@ const officeHours = () =>
         [at(-LAST, 9, 20)],
       )
     await c.query(
-      "with o as (select id, row_number() over (order by created_at, id) n from purchase_request_messages) update purchase_request_messages x set created_at = $1::timestamptz + o.n * interval '4 minutes' from o where o.id = x.id",
+      "with o as (select id, row_number() over (order by created_at, coalesce(metadata->>'event', '') <> 'opened', id) n from purchase_request_messages) update purchase_request_messages x set created_at = $1::timestamptz + o.n * interval '4 minutes' from o where o.id = x.id",
       [at(-LAST, 9, 20)],
     )
   })
@@ -48,6 +48,27 @@ const TAPE = [
   ["Packing tape", 24, "roll", "Clear, 2 inches wide"],
   ["Shipping box", 50, "pc", "Medium"],
 ]
+/** Odoo's number for each product of the made-up deals. */
+const ODOO = { "Full body harness": 701, "Anchor point": 702, "Safety helmet": 703, "First aid cabinet": 704, Stretcher: 705 }
+/** The request of a deal, with Ana and Dan on it, its products known to Odoo, each at one status. */
+const dealRequest = async (deal, { yes = true, status = "not_checked", free = null } = {}) => {
+  const { id } = await db(async (c) => {
+    await c.query("delete from sales_opportunity_items where opportunity_id = $1 and created_at > (select min(created_at) from sales_opportunity_items where opportunity_id = $1) + interval '5 minutes'", [S[deal]])
+    for (const [name, number] of Object.entries(ODOO)) await c.query("update sales_opportunity_items set odoo_product_id = $1 where product_name = $2 and opportunity_id = $3", [number, name, S[deal]])
+    const made = (await c.query("insert into purchase_requests (opportunity_id, buyer_id, created_by, access_until, requesters) values ($1, $2, $3, 'terminal', '[]') returning id", [S[deal], S.P.dan, S.P.ana])).rows[0]
+    for (const [who, side] of [["ana", "sales"], ["dan", "purchasing"]])
+      await c.query("insert into purchase_request_members (request_id, employee_id, side, added_by) values ($1, $2, $3, $2) on conflict do nothing", [made.id, S.P[who], side])
+    await c.query("update purchase_request_items set status = $2 where request_id = $1", [made.id, status])
+    if (free) {
+      const products = Object.fromEntries(Object.entries(free).map(([name, n]) => [ODOO[name], { type: "product", free: n, on_hand: n, onHand: n, name }]))
+      await c.query("insert into sor_stock_snapshots (opportunity_id, fetched_at, fetched_by, data) values ($1, $2, $3, $4)", [S[deal], at(-LAST, 9), S.P.dan, JSON.stringify({ products })])
+    }
+    return made
+  })
+  if (yes) await approve(id)
+  await officeHours()
+  return id
+}
 const itemsOf = (id) => db(async (c) => Object.fromEntries((await c.query("select id, name from purchase_request_items where request_id = $1", [id])).rows.map((r) => [r.name, r.id])))
 
 /** The window of one request. */
@@ -120,9 +141,7 @@ export default {
         await shot(page, "typed")
         await form.getByRole("button", { name: "Send to Purchasing" }).click()
         await page.getByText(/ of 1 ready/).first().waitFor()
-        await page.waitForTimeout(6000)
-        await officeHours()
-        await again(page)
+        await page.waitForTimeout(6500)
         await shot(page, "sent")
       },
     },
@@ -203,7 +222,7 @@ export default {
         { text: "To purchase: it has to be bought. Still canvassing: they're comparing suppliers.", do: [{ rows: [["To purchase", "It has to be bought", "#ffb224"], ["Still canvassing", "Comparing suppliers", "#6e56cf"]], says: ["To", "Still"], on: "To" }] },
         { text: "Purchased: it's ordered. Received: it's here.", do: [{ rows: [["Purchased", "Ordered", "#0091ff"], ["Received", "It's here", "#30a46c"]], says: ["Purchased", "Received"], on: "Purchased" }] },
         { text: "Cannot source means they couldn't find it. Cancelled means it was dropped.", do: [{ rows: [["Cannot source", "They couldn't find it", "#e5484d"], ["Cancelled", "It was dropped", "#8e8c99"]], says: ["Cannot", "Cancelled"], on: "Cannot" }] },
-        { text: "The count at the top is what's ready now. Finished items fold away. Tap show to see them.", pause: 1, do: [{ show: "page", on: "count", look: "css:.x-ready" }, { ring: "css:.x-ready", on: "top", pad: 2 }, { tap: "show", then: "done", on: "Tap", look: "css:.x-done" }] },
+        { text: "The count at the top is what's ready now. Finished items fold away. Tap show to see them.", pause: 1, do: [{ show: "page", on: "count", look: "css:.x-ready" }, { ring: "css:.x-ready", on: "top", pad: 2 }, { tap: "show", then: "done", on: "Tap", look: "Marker pen" }] },
       ],
       async record({ open, shot }) {
         await clean()
@@ -221,8 +240,209 @@ export default {
         await shot(page, "page")
         await inWindow(page).getByRole("button", { name: "show", exact: true }).click()
         await page.waitForTimeout(600)
-        await mark(inWindow(page).locator("[data-testid=requested-section-other]"), "x-done")
+        await scrollTo(inWindow(page).getByText("Marker pen", { exact: true }).first(), 0.6)
         await shot(page, "done")
+      },
+    },
+    "help-ask-several-products": {
+      number: "18.4",
+      title: "Can I ask for several products at once?",
+      level: "everyday",
+      action,
+      steps: [
+        "Open the request and press Ask for a product. Anyone on the request can.",
+        "Type a few letters and pick the product from Odoo's list. Set the quantity.",
+        "Press Add another product for the next one. If Odoo doesn't have it, type it in your own words and describe it.",
+        "Press Send requests. They all go in together, under Other requests, as Not checked.",
+      ],
+      lines: [
+        { text: "Need a few more things on this request? Add them all at once.", do: [{ show: "page" }] },
+        { text: "Tap Ask for a product.", do: [{ tap: "Ask for a product", then: "form", how: "up", on: "Tap" }] },
+        { text: "Type a few letters, then pick the product from Odoo's list.", do: [{ show: "list", on: "Type" }, { tap: "*Rescue rope 50 m", then: "picked", on: "pick" }] },
+        { text: "For the next one, tap Add another product.", do: [{ tap: "Add another product", then: "two", on: "tap", look: "css:.x-second" }] },
+        { text: "Not in Odoo? Just type it in your own words, and describe it.", do: [{ show: "words", on: "Just", look: "css:.x-second" }] },
+        { text: "Tap Send 2 requests. Both are now under Other requests.", pause: 1, do: [{ tap: "Send 2 requests", then: "sent", how: "down", on: "Tap", look: "css:.x-other" }, { ring: "css:.x-other", on: "Other", pad: 2 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await dealRequest("tower")
+        functions["odoo-product-search"] = ({ query }) => ({
+          success: true,
+          products: /^rescue rope$/i.test(query) ? [{ id: 801, name: "Rescue rope 50 m", code: "RR50" }, { id: 802, name: "Rescue rope 100 m", code: "RR100" }] : [],
+        })
+        const page = await openRequest(open, "ana", id)
+        await toTop(page)
+        await shot(page, "page")
+        await page.getByRole("button", { name: "Ask for a product" }).click()
+        await page.waitForTimeout(800)
+        await shot(page, "form")
+        const form = inWindow(page)
+        await form.getByRole("combobox", { name: "What do you need?" }).fill("rescue rope")
+        await page.getByRole("option").first().waitFor()
+        await page.waitForTimeout(300)
+        await shot(page, "list")
+        await page.getByRole("option").first().getByRole("button").dispatchEvent("mousedown")
+        await form.locator("input[type=number]").fill("4")
+        await page.waitForTimeout(500)
+        await shot(page, "picked")
+        await form.getByRole("button", { name: "Add another product" }).click()
+        await page.waitForTimeout(500)
+        const second = form.locator("fieldset").nth(1)
+        await mark(second, "x-second")
+        await scrollTo(second, 0.12)
+        await page.waitForTimeout(300)
+        await shot(page, "two")
+        await second.getByRole("combobox", { name: "What do you need?" }).fill("Bag for the rope")
+        await second.locator("input[type=number]").fill("4")
+        await second.locator("textarea").fill("Waterproof, with shoulder straps")
+        await page.waitForTimeout(800)
+        await shot(page, "words")
+        await form.getByRole("button", { name: "Send 2 requests" }).click()
+        await page.getByText("Bag for the rope").first().waitFor()
+        await page.waitForTimeout(6500)
+        const other = inWindow(page).locator("[data-testid=requested-section-other]")
+        await mark(other, "x-other")
+        await scrollTo(other, 0.25)
+        await page.waitForTimeout(300)
+        await shot(page, "sent")
+        delete functions["odoo-product-search"]
+      },
+    },
+    "help-request-for-project": {
+      number: "18.5",
+      title: "How do I say which project it's for?",
+      level: "everyday",
+      action,
+      steps: [
+        "Press New Purchase Request and find the box For a project (optional).",
+        "Type the SOR number, the SO number or the project's name, then press Pick.",
+        "For now, only Purchasing and the people on the Warehouse list can search here. Anyone else: write the project's number in What is it for?",
+        "The deal's own team sees it on that SOR, in the PMS tab, under Direct requests for this project. The project's list of products stays the same.",
+      ],
+      lines: [
+        { text: "Are you buying something for a project? You can say which one.", do: [{ show: "form" }] },
+        { text: "Under For a project, type its number or its name.", do: [{ show: "found", on: "Under", look: "css:.x-project" }, { ring: "css:.x-project", on: "type", pad: 6 }] },
+        { text: "When it shows up, tap Pick.", do: [{ tap: "Pick", then: "picked", on: "tap", look: "css:.x-project" }] },
+        { text: "Only Purchasing and the Warehouse list can search here. If you can't, write the project's number up here instead.", do: [{ ring: "css:.x-what", on: "up", pad: 6 }] },
+        { text: "Fill in the rest, and tap Send to Purchasing.", do: [{ show: "filled", on: "Fill" }, { tap: "Send to Purchasing", then: "sor", how: "side", on: "Send", look: "css:.x-direct" }] },
+        { text: "The deal's team now sees it on the project. The project's own list of products stays the same.", pause: 1, do: [{ person: "Ana, on the deal's team", on: "team" }, { ring: "css:.x-direct", on: "sees", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const page = await open("ben", "/purchasing", "New Purchase Request")
+        await page.getByRole("button", { name: "New Purchase Request" }).click()
+        await page.waitForTimeout(800)
+        const form = inWindow(page)
+        const marks = async () => {
+          await mark(form.getByText("For a project (optional)").locator("xpath=ancestor::div[contains(@class,'space-y-1.5')][1]"), "x-project")
+          await mark(form.getByPlaceholder(/Printer toner/), "x-what")
+        }
+        await form.getByPlaceholder(/Printer toner/).fill("Straps to tie the boxes")
+        await marks()
+        await shot(page, "form")
+        await form.getByPlaceholder(/SOR number/).fill("Fall protection")
+        await form.getByRole("button", { name: "Pick" }).waitFor()
+        await page.waitForTimeout(400)
+        await marks()
+        await shot(page, "found")
+        await form.getByRole("button", { name: "Pick" }).click()
+        await page.waitForTimeout(400)
+        await marks()
+        await shot(page, "picked")
+        await form.getByPlaceholder("What do you need?").fill("Cargo strap")
+        await form.locator("input[type=number]").fill("6")
+        await page.waitForTimeout(300)
+        await marks()
+        await shot(page, "filled")
+        await form.getByRole("button", { name: "Send to Purchasing" }).click()
+        await page.getByText(/ of 1 ready/).first().waitFor()
+        const sor = await open("ana", `/sors?record=${S.tower}`, "Fall protection")
+        await sor.waitForTimeout(3000)
+        await inWindow(sor).getByText("PMS", { exact: true }).first().click()
+        const direct = sor.locator("section[aria-label='Direct requests for this project']")
+        await direct.waitFor()
+        await sor.waitForTimeout(1500)
+        await scrollTo(direct, 0.35)
+        await mark(direct, "x-direct")
+        await sor.waitForTimeout(300)
+        await shot(sor, "sor")
+      },
+    },
+    "help-edit-purchase-item": {
+      number: "18.6",
+      title: "Can I change or remove something I asked for?",
+      level: "everyday",
+      action,
+      steps: [
+        "Open the request and press the item, so its details open.",
+        "Press Edit to change the product, the quantity or the description, then Save.",
+        "Press Remove if you don't need it anymore, and press Remove again to confirm.",
+        "The Chat keeps a line about each change, and the Buyer gets a notice.",
+        "Products under From the S0 are changed on the S0, not here.",
+      ],
+      lines: [
+        { text: "Asked for the wrong number? Tap the item to open it.", do: [{ show: "page" }, { tap: "Packing tape", then: "item", on: "Tap", look: "css:.x-buttons" }] },
+        { text: "Tap Edit, change it, and tap Save.", do: [{ tap: "css:.x-edit", then: "edit", how: "up", on: "Edit", look: "css:.x-qty" }, { tap: "Save", then: "saved", how: "down", on: "Save", look: "css:.x-item" }] },
+        { text: "Don't need the other one anymore? Open it, and tap Remove.", do: [{ show: "second", on: "Open", look: "css:.x-buttons" }, { tap: "css:.x-remove", then: "sure", on: "Remove", look: "css:[role=dialog]:last-of-type" }] },
+        { text: "Tap Remove once more, and it's off the list.", do: [{ tap: "css:.x-yes", then: "gone", on: "Remove", look: "css:.x-list" }] },
+        { text: "The Buyer gets a notice, and the chat says what changed.", pause: 1, do: [{ show: "chat", how: "up", on: "chat", look: "css:.x-last" }, { ring: "css:.x-last", on: "changed", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await ask("ben", "Tape and boxes for the warehouse", TAPE, { yes: true, buyer: true })
+        await officeHours()
+        const page = await openRequest(open, "ben", id)
+        const row = (name) => inWindow(page).locator("[data-testid=requested-item]", { hasText: name })
+        const list = async () => {
+          const section = inWindow(page).locator("[data-testid=requested-section-other]")
+          await mark(section, "x-list")
+          await scrollTo(section, 0.1)
+          await page.waitForTimeout(300)
+        }
+        const buttons = async (name) => {
+          const group = inWindow(page).getByRole("group", { name: `Change ${name}` })
+          await scrollTo(group, 0.6)
+          await mark(group, "x-buttons")
+          await mark(group.getByRole("button", { name: "Edit" }), "x-edit")
+          await mark(group.getByRole("button", { name: "Remove" }), "x-remove")
+          await page.waitForTimeout(300)
+        }
+        await list()
+        await shot(page, "page")
+        await row("Packing tape").getByText("Packing tape").first().click()
+        await page.waitForTimeout(700)
+        await buttons("Packing tape")
+        await shot(page, "item")
+        await inWindow(page).getByRole("group", { name: "Change Packing tape" }).getByRole("button", { name: "Edit" }).click()
+        await page.waitForTimeout(900)
+        await inWindow(page).locator("input[type=number]").fill("36")
+        await mark(inWindow(page).locator("input[type=number]"), "x-qty")
+        await shot(page, "edit")
+        await inWindow(page).getByRole("button", { name: "Save" }).click()
+        await inWindow(page).getByText("×36 roll").first().waitFor()
+        await page.waitForTimeout(6500)
+        await list()
+        await mark(row("Packing tape"), "x-item")
+        await shot(page, "saved")
+        await row("Packing tape").getByText("Packing tape").first().click()
+        await row("Shipping box").getByText("Shipping box").first().click()
+        await page.waitForTimeout(700)
+        await buttons("Shipping box")
+        await shot(page, "second")
+        await inWindow(page).getByRole("group", { name: "Change Shipping box" }).getByRole("button", { name: "Remove" }).click()
+        await page.waitForTimeout(700)
+        await mark(page.getByRole("button", { name: "Remove", exact: true }).last(), "x-yes")
+        await shot(page, "sure")
+        await page.getByRole("button", { name: "Remove", exact: true }).last().click()
+        await inWindow(page).getByText(/of 1 ready/).waitFor()
+        await page.waitForTimeout(6500)
+        await list()
+        await shot(page, "gone")
+        await officeHours()
+        await again(page)
+        await chat(page)
+        await mark(page.locator("[data-testid=request-message]").last(), "x-last")
+        await shot(page, "chat")
       },
     },
   },

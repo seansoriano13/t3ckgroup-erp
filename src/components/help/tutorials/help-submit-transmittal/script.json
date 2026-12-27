@@ -14,13 +14,10 @@
     "The people who check it get a notice, and the slip shows Waiting on Warehouse.",
     "Still raising the slip? Submit is at the bottom of the form, too. If it's grey, the words above it say what's missing."
   ],
-  "end": 18.6,
+  "end": 20.71,
   "lines": [
     {
       "text": "Your slip is still a draft. Nobody checks it until you submit it.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.565,
       "do": [
         {
           "show": "draft"
@@ -30,46 +27,63 @@
           "on": "draft",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.565
     },
     {
-      "text": "Tap the bar at the bottom, then tap Submit.",
-      "pause": 0.8,
-      "at": 4.715,
-      "dur": 2.517,
+      "text": "Are the lines right? Tap the bar at the bottom.",
       "do": [
+        {
+          "ring": [
+            "Full body harness",
+            "Anchor point"
+          ],
+          "on": "lines",
+          "pad": 12
+        },
         {
           "tap": "css:.movebar",
           "then": "moves",
           "how": "up",
-          "on": "bar"
-        },
+          "on": "bar",
+          "look": "css:.submit"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.715,
+      "dur": 2.525
+    },
+    {
+      "text": "Then tap Submit.",
+      "pause": 1,
+      "do": [
         {
           "tap": "css:.submit",
           "then": "sent",
           "how": "down",
           "on": "Submit"
         }
-      ]
+      ],
+      "at": 8.04,
+      "dur": 1.096
     },
     {
       "text": "Now it's waiting on the Warehouse. They check it first.",
-      "pause": 0.8,
-      "at": 8.032,
-      "dur": 2.858,
       "do": [
         {
           "ring": "Waiting on Warehouse",
           "on": "waiting",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.136,
+      "dur": 2.858
     },
     {
       "text": "If you picked only Technical, it goes straight to them.",
-      "pause": 0.8,
-      "at": 11.69,
-      "dur": 2.676,
       "do": [
         {
           "look": "css:.checking",
@@ -80,13 +94,14 @@
           "on": "Technical",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.794,
+      "dur": 2.676
     },
     {
       "text": "They get a notice, so you don't need to message them.",
       "pause": 1,
-      "at": 15.166,
-      "dur": 2.438,
       "do": [
         {
           "person": "Ben, Warehouse",
@@ -102,7 +117,9 @@
           "on": "notice",
           "pad": 2
         }
-      ]
+      ],
+      "at": 17.27,
+      "dur": 2.438
     }
   ]
 }

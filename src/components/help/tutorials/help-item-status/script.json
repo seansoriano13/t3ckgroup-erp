@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "Every item in a request has its own status. Here is what they mean.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.924,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.924
     },
     {
       "text": "Not checked: nobody has looked yet. Available: we already have it in the warehouse.",
-      "pause": 0.8,
-      "at": 5.074,
-      "dur": 4.681,
       "do": [
         {
           "rows": [
@@ -52,13 +49,13 @@
           ],
           "on": "Not"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.074,
+      "dur": 4.681
     },
     {
       "text": "To purchase: it has to be bought. Still canvassing: they're comparing suppliers.",
-      "pause": 0.8,
-      "at": 10.555,
-      "dur": 4.585,
       "do": [
         {
           "rows": [
@@ -79,13 +76,13 @@
           ],
           "on": "To"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.555,
+      "dur": 4.585
     },
     {
       "text": "Purchased: it's ordered. Received: it's here.",
-      "pause": 0.8,
-      "at": 15.94,
-      "dur": 2.584,
       "do": [
         {
           "rows": [
@@ -106,13 +103,13 @@
           ],
           "on": "Purchased"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.94,
+      "dur": 2.584
     },
     {
       "text": "Cannot source means they couldn't find it. Cancelled means it was dropped.",
-      "pause": 0.8,
-      "at": 19.324,
-      "dur": 3.883,
       "do": [
         {
           "rows": [
@@ -133,13 +130,14 @@
           ],
           "on": "Cannot"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 19.324,
+      "dur": 3.883
     },
     {
       "text": "The count at the top is what's ready now. Finished items fold away. Tap show to see them.",
       "pause": 1,
-      "at": 24.007,
-      "dur": 4.974,
       "do": [
         {
           "show": "page",
@@ -155,9 +153,11 @@
           "tap": "show",
           "then": "done",
           "on": "Tap",
-          "look": "css:.x-done"
+          "look": "Marker pen"
         }
-      ]
+      ],
+      "at": 24.007,
+      "dur": 4.974
     }
   ]
 }

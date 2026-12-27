@@ -107,7 +107,7 @@ export default {
       lines: [
         { text: "Someone on your team finished a task, and it needs your grade.", do: [{ show: "list" }, { person: "Hugo, department head", on: "team" }] },
         { text: "Open Task Approvals, and tap the task.", do: [{ ring: "css:.this", on: "Approvals", pad: 0 }, { tap: ROOF, then: "work", how: "up", on: "tap" }] },
-        { text: "First, read what was done, and check each step.", do: [{ ring: ["Work logged", "Take pictures"], on: "read", pad: 10 }] },
+        { text: "First, read what was done, and check each step.", do: [{ ring: ["Checked the anchors*", "Take pictures"], on: "read", pad: 10 }] },
         { text: "Then pick a grade from one to five. Five is the best.", do: [{ ring: ["1", "5"], on: "one", pad: 10 }, { tap: "4", then: "graded", on: "best" }] },
         { text: "Add your remarks. They tell the person what was good, or what to do better.", do: [{ show: "remarks", on: "Add", look: "css:textarea" }, { ring: "css:textarea", on: "tell", pad: 6 }] },
         { text: "Tap Approve. Now it goes to HR, who verifies it.", pause: 1, do: [{ tap: "Approve", then: "done", how: "down", on: "Approve", look: "Success" }] },
@@ -192,7 +192,7 @@ export default {
         { text: "When a head grades a task, it comes to HR to be verified.", do: [{ show: "list" }, { person: "Finn, HR", on: "HR" }] },
         { text: "Open Task Approvals, and tap the task.", do: [{ tap: ROOF, then: "open", how: "up", on: "tap" }] },
         { text: "Here's the grade the head gave, and the remarks.", do: [{ ring: "css:.grade", on: "grade", pad: 6 }, { ring: "css:.remarks", on: "remarks", pad: 6 }] },
-        { text: "Go down, and check what was done.", do: [{ show: "work", on: "down" }, { ring: ["Work logged", "Take pictures"], on: "check", pad: 10 }] },
+        { text: "Go down, and check what was done.", do: [{ show: "work", on: "down" }, { ring: ["Checked the anchors*", "Take pictures"], on: "check", pad: 10 }] },
         { text: "Is it all right? Tap Verify and sign. The task is finished.", do: [{ tap: "Verify & sign", then: "done", how: "down", on: "Verify", look: "Success" }] },
         { text: "If something's wrong, type what to fix, and tap Return instead.", pause: 1, do: [{ show: "wrong", how: "up", on: "wrong", look: "css:textarea" }, { ring: "css:textarea", on: "type", pad: 6 }, { ring: "Return", on: "Return", pad: 6 }] },
       ],

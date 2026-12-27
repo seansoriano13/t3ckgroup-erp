@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "Someone on your team finished a task, and it needs your grade.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.034,
       "do": [
         {
           "show": "list"
@@ -30,13 +27,13 @@
           "person": "Hugo, department head",
           "on": "team"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.034
     },
     {
       "text": "Open Task Approvals, and tap the task.",
-      "pause": 0.8,
-      "at": 4.184,
-      "dur": 2.301,
       "do": [
         {
           "ring": "css:.this",
@@ -49,29 +46,29 @@
           "how": "up",
           "on": "tap"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.184,
+      "dur": 2.301
     },
     {
       "text": "First, read what was done, and check each step.",
-      "pause": 0.8,
-      "at": 7.285,
-      "dur": 2.432,
       "do": [
         {
           "ring": [
-            "Work logged",
+            "Checked the anchors*",
             "Take pictures"
           ],
           "on": "read",
           "pad": 10
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.285,
+      "dur": 2.432
     },
     {
       "text": "Then pick a grade from one to five. Five is the best.",
-      "pause": 0.8,
-      "at": 10.517,
-      "dur": 3.094,
       "do": [
         {
           "ring": [
@@ -86,13 +83,13 @@
           "then": "graded",
           "on": "best"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.517,
+      "dur": 3.094
     },
     {
       "text": "Add your remarks. They tell the person what was good, or what to do better.",
-      "pause": 0.8,
-      "at": 14.411,
-      "dur": 4.006,
       "do": [
         {
           "show": "remarks",
@@ -104,13 +101,14 @@
           "on": "tell",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.411,
+      "dur": 4.006
     },
     {
       "text": "Tap Approve. Now it goes to HR, who verifies it.",
       "pause": 1,
-      "at": 19.217,
-      "dur": 3.37,
       "do": [
         {
           "tap": "Approve",
@@ -119,7 +117,9 @@
           "on": "Approve",
           "look": "Success"
         }
-      ]
+      ],
+      "at": 19.217,
+      "dur": 3.37
     }
   ]
 }

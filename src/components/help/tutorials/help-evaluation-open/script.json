@@ -14,6 +14,7 @@
     "With no SOR: press New evaluation from an S0. Type the S0 number, pick the Sales in-charge and the Purchasing in-charge, then press Start evaluation.",
     "If that S0 already has an evaluation, that one opens."
   ],
+  "end": 26.58,
   "lines": [
     {
       "text": "Does your deal have an SOR? Open it, and tap PMS.",
@@ -26,7 +27,10 @@
           "then": "pms",
           "on": "tap"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.59
     },
     {
       "text": "Tap Open S0 Evaluation.",
@@ -38,7 +42,10 @@
           "on": "Open"
         }
       ],
-      "say": "Tap Open S zero Evaluation."
+      "say": "Tap Open S zero Evaluation.",
+      "pause": 0.8,
+      "at": 4.74,
+      "dur": 2.1
     },
     {
       "text": "No SOR yet, only an S0 number? Go to the S0 Evaluation page, and tap New evaluation from an S0.",
@@ -56,7 +63,10 @@
           "look": "css:.number-box"
         }
       ],
-      "say": "No SOR yet, only an S zero number? Go to the S zero Evaluation page, and tap New evaluation from an S zero."
+      "say": "No SOR yet, only an S zero number? Go to the S zero Evaluation page, and tap New evaluation from an S zero.",
+      "pause": 0.8,
+      "at": 7.64,
+      "dur": 8.849
     },
     {
       "text": "Type the number, and pick who is in charge for Sales and for Purchasing.",
@@ -70,7 +80,10 @@
           "look": "css:.people-box",
           "on": "pick"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.289,
+      "dur": 4.198
     },
     {
       "text": "Tap Start evaluation. The items come from Odoo.",
@@ -83,7 +96,9 @@
           "on": "Start",
           "look": "Lines were pulled*"
         }
-      ]
+      ],
+      "at": 22.287,
+      "dur": 3.095
     }
   ]
 }

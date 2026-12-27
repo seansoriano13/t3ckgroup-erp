@@ -1,0 +1,122 @@
+{
+  "module": "hr",
+  "number": "25.4",
+  "title": "How do I file time off for an employee?",
+  "level": "everyday",
+  "cover": 3,
+  "action": {
+    "label": "Open Time Off & Overtime",
+    "to": "/hr/offsets"
+  },
+  "steps": [
+    "On Time Off & Overtime, press File for Employee. On a phone, the button says File.",
+    "Pick the kind: Overtime, Offset, Leave or Undertime. Then choose the employee.",
+    "The form shows the hours they have left, and picks their department head by itself. You can change the head.",
+    "Fill in the rest and press the File button at the bottom.",
+    "Their department head answers first, then HR approves it, like any other request."
+  ],
+  "end": 22.73,
+  "lines": [
+    {
+      "text": "Someone can't file their own leave? HR can file it for them.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.604,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Tap File, then choose Leave.",
+      "pause": 0.8,
+      "at": 4.754,
+      "dur": 1.575,
+      "do": [
+        {
+          "tap": "css:.file",
+          "then": "leave",
+          "how": "up",
+          "on": "File"
+        },
+        {
+          "ring": "Leave",
+          "on": "Leave",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Choose the employee.",
+      "pause": 0.8,
+      "at": 7.129,
+      "dur": 1.157,
+      "do": [
+        {
+          "tap": "Select employee...",
+          "then": "names",
+          "on": "Choose"
+        }
+      ]
+    },
+    {
+      "text": "The ERP shows the hours they have left, and picks their department head.",
+      "pause": 0.8,
+      "at": 9.086,
+      "dur": 4.451,
+      "do": [
+        {
+          "show": "chosen"
+        },
+        {
+          "ring": "Available:*",
+          "on": "hours",
+          "pad": 8
+        },
+        {
+          "ring": [
+            "Department head*",
+            "Auto-routed*"
+          ],
+          "on": "head",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Fill in the rest: the category, the date, and the reason.",
+      "pause": 0.8,
+      "at": 14.337,
+      "dur": 2.948,
+      "do": [
+        {
+          "show": "filled",
+          "on": "category",
+          "look": [
+            "Category*",
+            "Leave date*"
+          ]
+        },
+        {
+          "look": "Reason*",
+          "on": "reason"
+        }
+      ]
+    },
+    {
+      "text": "Tap File leave. The department head answers first, then HR.",
+      "pause": 1,
+      "at": 18.085,
+      "dur": 3.643,
+      "do": [
+        {
+          "tap": "File leave",
+          "then": "filed",
+          "how": "down",
+          "on": "File"
+        }
+      ]
+    }
+  ]
+}

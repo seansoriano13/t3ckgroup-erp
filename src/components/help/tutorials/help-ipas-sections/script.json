@@ -109,7 +109,7 @@
       "do": [
         {
           "ring": "css:.s6",
-          "on": "signed",
+          "on": "has",
           "pad": 0
         },
         {

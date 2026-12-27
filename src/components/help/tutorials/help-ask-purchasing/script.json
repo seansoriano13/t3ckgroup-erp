@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "Do you need something for work? Ask Purchasing to buy it. Anyone can.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.025,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.025
     },
     {
       "text": "Tap New Purchase Request.",
-      "pause": 0.8,
-      "at": 5.175,
-      "dur": 1.531,
       "do": [
         {
           "tap": "New Purchase Request",
@@ -39,13 +36,13 @@
           "how": "up",
           "on": "New"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.175,
+      "dur": 1.531
     },
     {
       "text": "Say what it's for. Then type the product, how many, and the unit.",
-      "pause": 0.8,
-      "at": 7.506,
-      "dur": 3.469,
       "do": [
         {
           "show": "typed",
@@ -56,26 +53,26 @@
           "on": "product",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.506,
+      "dur": 3.469
     },
     {
       "text": "In Details, add the brand, the size, or a link, so they buy the right one.",
-      "pause": 0.8,
-      "at": 11.775,
-      "dur": 4.475,
       "do": [
         {
           "ring": "css:.x-details",
           "on": "Details",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.775,
+      "dur": 4.475
     },
     {
       "text": "Now tap Send to Purchasing.",
-      "pause": 0.8,
-      "at": 17.05,
-      "dur": 1.592,
       "do": [
         {
           "tap": "Send to Purchasing",
@@ -83,20 +80,23 @@
           "how": "up",
           "on": "Send"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.05,
+      "dur": 1.592
     },
     {
       "text": "Purchasing gets a notice, and so do the people who approve requests.",
       "pause": 1,
-      "at": 19.442,
-      "dur": 3.946,
       "do": [
         {
           "ring": "Next move*",
           "on": "approve",
           "pad": 4
         }
-      ]
+      ],
+      "at": 19.442,
+      "dur": 3.946
     }
   ]
 }

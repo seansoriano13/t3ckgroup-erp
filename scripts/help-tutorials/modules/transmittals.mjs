@@ -62,7 +62,7 @@ export async function slip({ upTo = "submitted", technical = true, lines = [HARN
   return id
 }
 
-/** The films are made at any hour: a time outside the working day reads as ten in the morning. */
+/** The films are made at any hour: a time outside the working day reads as ten in the morning. No amount is shown, even a made-up one. */
 export const daytime = (page) =>
   page.evaluate(() => {
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
@@ -70,7 +70,7 @@ export const daytime = (page) =>
       const next = node.nodeValue.replace(/\b(\d{1,2}):(\d\d)(:\d\d)? ?(AM|PM)/g, (all, h, m, s, half) => {
         const hour = (Number(h) % 12) + (half === "PM" ? 12 : 0)
         return hour >= 8 && hour < 18 ? all : `${h.length > 1 ? "10" : 10}:${m}${s ?? ""} AM`
-      })
+      }).replace(/([€₱$]|PHP|USD)\s?\d[\d,]*(?:\.\d+)?/g, (amount) => amount.replace(/\d/g, "•"))
       if (next !== node.nodeValue) node.nodeValue = next
     }
   })
@@ -216,9 +216,10 @@ export default {
         await clean()
         const { id } = await one("select id from ipas where number = $1", [IPAS])
         const page = await open("dan", `/purchasing/ipas/${id}`, "P90501")
+        await page.waitForTimeout(4000)
         await bar(page).click()
-        await page.waitForTimeout(900)
-        const raise = inWindow(page).locator("a,button").filter({ hasText: "Raise a Transmittal" }).last()
+        await page.waitForTimeout(1500)
+        const raise = page.getByRole("button", { name: "Raise a Transmittal", exact: true }).last()
         await scrollTo(raise, 0.5)
         await page.waitForTimeout(300)
         await mark(raise, "raise")
@@ -267,7 +268,8 @@ export default {
       ],
       lines: [
         line("Your slip is still a draft. Nobody checks it until you submit it.", [{ show: "draft" }, { ring: "Draft", on: "draft", pad: 6 }]),
-        line("Tap the bar at the bottom, then tap Submit.", [{ tap: "css:.movebar", then: "moves", how: "up", on: "bar" }, { tap: "css:.submit", then: "sent", how: "down", on: "Submit" }]),
+        line("Are the lines right? Tap the bar at the bottom.", [{ ring: ["Full body harness", "Anchor point"], on: "lines", pad: 12 }, { tap: "css:.movebar", then: "moves", how: "up", on: "bar", look: "css:.submit" }]),
+        line("Then tap Submit.", [{ tap: "css:.submit", then: "sent", how: "down", on: "Submit" }], { pause: 1 }),
         line("Now it's waiting on the Warehouse. They check it first.", [{ ring: "Waiting on Warehouse", on: "waiting", pad: 6 }]),
         line("If you picked only Technical, it goes straight to them.", [{ look: "css:.checking", on: "only" }, { ring: "css:.checking", on: "Technical", pad: 4 }]),
         line("They get a notice, so you don't need to message them.", [{ person: "Ben, Warehouse", on: "They" }, { show: "notice", how: "side", on: "They" }, { ring: "css:.note", on: "notice", pad: 2 }], { pause: 1 }),

@@ -1,0 +1,119 @@
+{
+  "module": "ipas",
+  "number": "21.3",
+  "title": "What does this IPAS need from me?",
+  "level": "basic",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Open the IPAS. Your move is at the bottom on a phone, and at the side on a computer.",
+    "A yellow box is something you can do now. Its button takes you to the right place.",
+    "The other boxes show Who has to do them.",
+    "1. Get it ready is the work. 2. Sign the final IPAS opens when all of that is done."
+  ],
+  "end": 20.94,
+  "lines": [
+    {
+      "text": "Not sure what an order needs from you? Look at the bottom of its IPAS.",
+      "do": [
+        {
+          "show": "record"
+        },
+        {
+          "ring": "css:.bar",
+          "on": "bottom",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.633
+    },
+    {
+      "text": "Tap Your move. A yellow box is something you can do now.",
+      "do": [
+        {
+          "tap": "css:.bar",
+          "then": "move",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "ring": "css:.files",
+          "on": "yellow",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.783,
+      "dur": 3.093
+    },
+    {
+      "text": "This one says which files are missing.",
+      "do": [
+        {
+          "ring": "css:.files",
+          "on": "files",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.676,
+      "dur": 1.853
+    },
+    {
+      "text": "Tap its button, and it takes you to the right place.",
+      "do": [
+        {
+          "tap": "Attach in 5 · Documents",
+          "then": "documents",
+          "how": "up",
+          "on": "Tap",
+          "look": "css:.place"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.329,
+      "dur": 2.494
+    },
+    {
+      "text": "The other boxes tell you who does the rest.",
+      "do": [
+        {
+          "show": "others",
+          "how": "down",
+          "on": "other",
+          "look": "css:.logistics"
+        },
+        {
+          "ring": "css:.logistics",
+          "on": "who",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.623,
+      "dur": 2.273
+    },
+    {
+      "text": "When all of it is done, the signing opens.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "signing",
+          "on": "all",
+          "look": "css:.signing"
+        },
+        {
+          "ring": "css:.signing",
+          "on": "signing",
+          "pad": 6
+        }
+      ],
+      "at": 17.696,
+      "dur": 2.246
+    }
+  ]
+}

@@ -1,0 +1,118 @@
+{
+  "module": "sors",
+  "number": "13.2",
+  "title": "How do I register an SOR?",
+  "level": "basic",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "In SORS, press Register SOR. You see this button only if you may register one.",
+    "Pick the Sale Type. It decides which fields and stages the SOR has.",
+    "Is there an Odoo quotation already? Type its number under Sales Reference. If not, leave it blank.",
+    "Pick the Lead Source, and type the Company, Contact Person and Project.",
+    "Under Product List, press Add Item for each product, if you know them already.",
+    "Check the Deal Owner, then press Register. The new SOR opens with its own number."
+  ],
+  "end": 28.38,
+  "lines": [
+    {
+      "text": "Did a client ask about a project? Register it before you send any quotation.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.568
+    },
+    {
+      "text": "Tap Register SOR. Then pick the Sale Type first.",
+      "do": [
+        {
+          "tap": "Register SOR",
+          "then": "form",
+          "how": "up",
+          "on": "Register"
+        },
+        {
+          "ring": "Client Project",
+          "on": "Type",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.718,
+      "dur": 3.434
+    },
+    {
+      "text": "No quotation in Odoo yet? Leave the Sales Reference blank.",
+      "do": [
+        {
+          "show": "details",
+          "on": "No",
+          "look": "Sales reference"
+        },
+        {
+          "ring": "Sales reference",
+          "on": "Reference",
+          "pad": 10
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.952,
+      "dur": 3.71
+    },
+    {
+      "text": "Say where the lead came from. Then type the company, the contact person, and the project.",
+      "do": [
+        {
+          "show": "filled",
+          "on": "Say",
+          "look": "Lead source*"
+        },
+        {
+          "look": "Contact person*",
+          "on": "company"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.462,
+      "dur": 4.954
+    },
+    {
+      "text": "The Deal Owner is you, unless you pick someone else. Tap Register.",
+      "do": [
+        {
+          "show": "owner",
+          "on": "Owner",
+          "look": "Deal owner*"
+        },
+        {
+          "tap": "Register",
+          "then": "sor",
+          "how": "up",
+          "on": "Register"
+        }
+      ],
+      "pause": 0.8,
+      "at": 20.216,
+      "dur": 3.758
+    },
+    {
+      "text": "The SOR opens, with its own number.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "SOR-206",
+          "on": "number",
+          "pad": 6
+        }
+      ],
+      "at": 24.774,
+      "dur": 2.611
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "module": "purchase-requests",
+  "number": "18.6",
+  "title": "Can I change or remove something I asked for?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Open the request and press the item, so its details open.",
+    "Press Edit to change the product, the quantity or the description, then Save.",
+    "Press Remove if you don't need it anymore, and press Remove again to confirm.",
+    "The Chat keeps a line about each change, and the Buyer gets a notice.",
+    "Products under From the S0 are changed on the S0, not here."
+  ],
+  "end": 18.15,
+  "lines": [
+    {
+      "text": "Asked for the wrong number? Tap the item to open it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.861,
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "tap": "Packing tape",
+          "then": "item",
+          "on": "Tap",
+          "look": "css:.x-buttons"
+        }
+      ]
+    },
+    {
+      "text": "Tap Edit, change it, and tap Save.",
+      "pause": 0.8,
+      "at": 4.011,
+      "dur": 2.069,
+      "do": [
+        {
+          "tap": "css:.x-edit",
+          "then": "edit",
+          "how": "up",
+          "on": "Edit",
+          "look": "css:.x-qty"
+        },
+        {
+          "tap": "Save",
+          "then": "saved",
+          "how": "down",
+          "on": "Save",
+          "look": "css:.x-item"
+        }
+      ]
+    },
+    {
+      "text": "Don't need the other one anymore? Open it, and tap Remove.",
+      "pause": 0.8,
+      "at": 6.88,
+      "dur": 3.274,
+      "do": [
+        {
+          "show": "second",
+          "on": "Open",
+          "look": "css:.x-buttons"
+        },
+        {
+          "tap": "css:.x-remove",
+          "then": "sure",
+          "on": "Remove",
+          "look": "css:[role=dialog]:last-of-type"
+        }
+      ]
+    },
+    {
+      "text": "Tap Remove once more, and it's off the list.",
+      "pause": 0.8,
+      "at": 10.954,
+      "dur": 2.35,
+      "do": [
+        {
+          "tap": "css:.x-yes",
+          "then": "gone",
+          "on": "Remove",
+          "look": "css:.x-list"
+        }
+      ]
+    },
+    {
+      "text": "The Buyer gets a notice, and the chat says what changed.",
+      "pause": 1,
+      "at": 14.104,
+      "dur": 3.05,
+      "do": [
+        {
+          "show": "chat",
+          "how": "up",
+          "on": "chat",
+          "look": "css:.x-last"
+        },
+        {
+          "ring": "css:.x-last",
+          "on": "changed",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

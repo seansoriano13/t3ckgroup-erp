@@ -14,6 +14,7 @@
     "Sales, Purchasing and Technical fill it in. Then a decider picks Go, Revise or No-go, with a reason.",
     "S0 is the start of a sale order's number in Odoo, like S01237."
   ],
+  "end": 24.12,
   "lines": [
     {
       "text": "A client asks for a price. Should we bid, and for how much? That's what the S0 Evaluation is for.",
@@ -29,12 +30,12 @@
       "say": "A client asks for a price. Should we bid, and for how much? That's what the S zero Evaluation is for."
     },
     {
-      "text": "ABC is the client's budget. We can't offer more than that.",
+      "text": "ABC is the client's budget. The client can't accept an offer above it.",
       "do": [
         {
           "ring": "css:.the-abc",
           "on": "ABC",
-          "pad": 6
+          "pad": 10
         }
       ]
     },
@@ -44,7 +45,7 @@
         {
           "ring": "css:.the-floor",
           "on": "floor",
-          "pad": 6
+          "pad": 10
         }
       ]
     },
@@ -72,7 +73,7 @@
           "on": "decider"
         },
         {
-          "ring": "css:[aria-label=Decide]",
+          "ring": "css:.choices",
           "on": "Go",
           "pad": 8
         }

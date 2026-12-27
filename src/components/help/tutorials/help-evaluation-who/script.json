@@ -15,6 +15,7 @@
     "Specs: Technical checks each product, then the evaluation is approved.",
     "Press People to see or change who is in charge of each part."
   ],
+  "end": 29.19,
   "lines": [
     {
       "text": "Many people fill in one S0 Evaluation. The steps show whose turn it is.",
@@ -23,19 +24,22 @@
           "show": "steps"
         },
         {
-          "ring": "css:ol[aria-label=Steps]",
+          "ring": "css:.steps",
           "on": "steps",
           "pad": 6
         }
       ],
-      "say": "Many people fill in one S zero Evaluation. The steps show whose turn it is."
+      "say": "Many people fill in one S zero Evaluation. The steps show whose turn it is.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.986
     },
     {
       "text": "Purchasing types what the items cost us, and the other costs.",
       "do": [
         {
           "ring": "css:.step-costs",
-          "on": "items",
+          "on": "Purchasing",
           "pad": 3
         },
         {
@@ -43,7 +47,10 @@
           "on": "other",
           "pad": 3
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.136,
+      "dur": 3.391
     },
     {
       "text": "Sales types the client's budget, and our offer.",
@@ -53,7 +60,10 @@
           "on": "Sales",
           "pad": 3
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.327,
+      "dur": 2.679
     },
     {
       "text": "Technical checks that the products fit what the client asked for.",
@@ -63,7 +73,10 @@
           "on": "Technical",
           "pad": 3
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.806,
+      "dur": 3.247
     },
     {
       "text": "Final Acquire is our planned cost. The ERP works it out, and a decider can change it.",
@@ -73,7 +86,10 @@
           "on": "Final",
           "pad": 3
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.853,
+      "dur": 5.995
     },
     {
       "text": "To see who is in charge of each part, go up and tap People.",
@@ -88,7 +104,9 @@
           "then": "people",
           "on": "tap"
         }
-      ]
+      ],
+      "at": 24.648,
+      "dur": 3.34
     }
   ]
 }
