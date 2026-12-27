@@ -1,0 +1,96 @@
+{
+  "module": "facilities",
+  "number": "10.9",
+  "title": "Someone already reported it. Do I report it again?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open Facilities",
+    "to": "/facilities"
+  },
+  "steps": [
+    "An area has one report at a time. Yours joins the one that is there.",
+    "Press the area, then Add to the report. Add a photo or a note if it helps.",
+    "Facilities sees everyone who reported it.",
+    "All of you get a notice when it's clean."
+  ],
+  "end": 19.76,
+  "lines": [
+    {
+      "text": "The comfort room floor is wet, but Ben has reported it already.",
+      "do": [
+        {
+          "show": "list",
+          "look": "Comfort rooms"
+        },
+        {
+          "ring": "Comfort rooms",
+          "on": "Ben",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.672
+    },
+    {
+      "text": "Add yours to the same report. Tap the area, then Add to the report.",
+      "do": [
+        {
+          "tap": "Comfort rooms",
+          "then": "area",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "tap": "Add to the report",
+          "then": "form",
+          "on": "then",
+          "look": "Note (optional)"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.822,
+      "dur": 4.07
+    },
+    {
+      "text": "Write what you saw, and send it.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "Write",
+          "look": "css:textarea"
+        },
+        {
+          "tap": "Send report",
+          "then": "sent",
+          "on": "send"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.692,
+      "dur": 1.609
+    },
+    {
+      "text": "Now both names are on it, so Facilities knows it bothers more people.",
+      "do": [
+        {
+          "ring": "css:.both-names",
+          "on": "names",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.101,
+      "dur": 3.882
+    },
+    {
+      "text": "When it's clean, you both get a notice.",
+      "pause": 1,
+      "do": [],
+      "at": 16.783,
+      "dur": 1.973
+    }
+  ]
+}

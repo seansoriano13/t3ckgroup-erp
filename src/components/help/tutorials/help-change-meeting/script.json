@@ -1,0 +1,88 @@
+{
+  "module": "calendar",
+  "number": "6.9",
+  "title": "How do I change or cancel my meeting?",
+  "level": "everyday",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "On the Calendar, press My Activities and find it. Or press it on its day.",
+    "Press Edit, change what you need, and press Save changes. If it was approved, the others in it get a notice.",
+    "A meeting in a room goes back to HR after you change it. The room stays held for you.",
+    "Press Cancel to call it off. The room is free at once. This can't be undone.",
+    "Only the person who filed it can change it. HR can cancel it before it starts, with a reason."
+  ],
+  "end": 20.27,
+  "lines": [
+    {
+      "text": "Your meeting has to move. Open My Activities on the Calendar.",
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.55
+    },
+    {
+      "text": "Find it, and tap Edit.",
+      "do": [
+        {
+          "tap": "css:button.edit-demo",
+          "then": "form",
+          "how": "up",
+          "on": "Edit"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.7,
+      "dur": 1.456
+    },
+    {
+      "text": "Change the time, and tap Save changes. If it uses a room, HR approves it again.",
+      "do": [
+        {
+          "show": "time",
+          "on": "time",
+          "look": "Start*"
+        },
+        {
+          "tap": "Save changes",
+          "on": "Save"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.956,
+      "dur": 5.266
+    },
+    {
+      "text": "Is it off? Tap Cancel instead, and the room is free at once.",
+      "do": [
+        {
+          "show": "list",
+          "how": "down",
+          "on": "off"
+        },
+        {
+          "tap": "css:button.cancel-demo",
+          "then": "sure",
+          "on": "Cancel",
+          "look": "Cancel this Activity?"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.022,
+      "dur": 3.478
+    },
+    {
+      "text": "Only the one who filed it can change it.",
+      "pause": 1,
+      "do": [],
+      "at": 17.3,
+      "dur": 1.966
+    }
+  ]
+}

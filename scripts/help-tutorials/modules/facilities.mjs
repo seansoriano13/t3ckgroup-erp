@@ -5,7 +5,7 @@ const TODAY = at(0).slice(0, 10)
 const WEEKDAY = new Date(Date.now() + 8 * 36e5).getUTCDay() || 7
 
 /** A made-up morning: some areas are clean, one has a report, one was skipped, one isn't due today. */
-const morning = () =>
+export const morning = () =>
   db(async (client) => {
     const id = await people(client)
     const areas = Object.fromEntries((await client.query("select id, name from public.facility_areas")).rows.map((r) => [r.name, r.id]))

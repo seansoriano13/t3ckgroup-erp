@@ -1,11 +1,11 @@
 import { button } from "../screen.mjs"
 import { seed } from "../seed.mjs"
 
-const REEL = "facilities-report"
+export const REEL = "facilities-report"
 /** The reel on show: the others wait above and below it. */
-const onShow = (page) => page.locator(`[data-reel="${REEL}"]`)
+export const onShow = (page) => page.locator(`[data-reel="${REEL}"]`)
 /** Opens a reel and holds it still at `seconds`, so every picture of it shows a full screen. */
-async function openReel(page, seconds = 9) {
+export async function openReel(page, seconds = 9) {
   await page.waitForTimeout(3000)
   const bar = await onShow(page).getByRole("slider").boundingBox()
   await page.mouse.click(bar.x + (bar.width * seconds) / 45, bar.y + bar.height / 2)

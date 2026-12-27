@@ -1,4 +1,19 @@
 [
+  {
+    "date": "2026-12-28",
+    "time": "01:01",
+    "title": "Watch what's new, and how to do things",
+    "version": "1.114.0",
+    "changes": [
+      "Release Notes: watch short reels of what changed, each under a minute, with captions and a voice you can turn on.",
+      "Help: 143 short videos show you how, from signing in to tricky cases like a returned task or a room that is taken. Open Help from the bottom of the side menu, or press the ? beside a page's title for the videos about that page.",
+      "Help: search by what you want to do, like \"file leave\". Every video has its steps in writing, and the older written answers are still there.",
+      "Save a video, share it with coworkers, or comment and mention someone with @. Everyone in the company can read comments.",
+      "On a phone: Log Task's checklist now has room to type each step, and My Requests shows the button to withdraw a request.",
+      "Super Admins: Activity Log has a new Reels tab that shows who watched each video and how far they got."
+    ],
+    "link": "/release-notes?reel=holidays-in-leave"
+  },
     {
     "date": "2026-12-27",
     "time": "11:30",

@@ -1,0 +1,86 @@
+{
+  "module": "release-notes",
+  "number": "11.5",
+  "title": "Who can read my comment on a reel?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open Release Notes",
+    "to": "/release-notes"
+  },
+  "steps": [
+    "Everyone in the company can read a comment on a reel.",
+    "To take yours back, press Remove under it, then Remove again. Its words are deleted for everyone.",
+    "If someone replied, the replies stay, and yours says Comment removed.",
+    "For something private, use Ask IT privately at the top of the comments."
+  ],
+  "end": 20.84,
+  "lines": [
+    {
+      "text": "You wrote a comment on a reel. The whole company can read it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.061,
+      "do": [
+        {
+          "show": "mine",
+          "look": "My mistake*"
+        }
+      ]
+    },
+    {
+      "text": "Not what you wanted? Tap Remove under your comment.",
+      "pause": 0.8,
+      "at": 4.211,
+      "dur": 2.737,
+      "do": [
+        {
+          "tap": "Remove",
+          "then": "sure",
+          "on": "Remove"
+        }
+      ]
+    },
+    {
+      "text": "Tap Remove again. Your words are deleted for everyone.",
+      "pause": 0.8,
+      "at": 7.748,
+      "dur": 3.266,
+      "do": [
+        {
+          "tap": "css:.sure-remove",
+          "then": "gone",
+          "on": "again",
+          "look": "Comment removed"
+        }
+      ]
+    },
+    {
+      "text": "Did someone reply? The reply stays, under Comment removed.",
+      "pause": 0.8,
+      "at": 11.814,
+      "dur": 3.392,
+      "do": [
+        {
+          "ring": "Comment removed",
+          "on": "stays",
+          "up": 1,
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Is it only for IT? Then use Ask IT privately.",
+      "pause": 1,
+      "at": 16.006,
+      "dur": 3.839,
+      "do": [
+        {
+          "ring": "Ask IT privately",
+          "on": "Ask",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

@@ -71,9 +71,13 @@ export function checkReel(reel, folder, { longest = 75 } = {}) {
   it("was recorded with made-up people and no way out of the page", () => {
     const html = Object.values(recording().screens).join(" ");
     expect(html).not.toMatch(/<script|<iframe|\son\w+=|javascript:/i);
+    // a box may hold the ERP's own example link, or a made-up one typed on film: neither can be followed
     expect(
-      html.replaceAll(/http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink)/g, ""),
-    ).not.toMatch(/https?:\/\//);
+      html
+        .replaceAll(/http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink)/g, "")
+        .replaceAll(/placeholder="[^"]*"/g, "")
+        .replaceAll(/value="https:\/\/meet\.sample\.demo\/[\w-]*"/g, ""),
+    ).not.toMatch(/https?:\/\/\w/);
     const words = html.replace(/<[^>]+>/g, " ");
     expect(words.replaceAll(/[\w.]+@demo\.local/g, "")).not.toMatch(
       /[\w.+-]+@[\w-]+\.[a-z]{2,}/i,

@@ -1,0 +1,105 @@
+{
+  "module": "facilities",
+  "number": "10.4",
+  "title": "Was it cleaned yesterday?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Facilities",
+    "to": "/facilities"
+  },
+  "steps": [
+    "In Facilities, press the left arrow for the day before, or pick a date.",
+    "Each area shows who cleaned it and when. Not cleaned means nobody ticked it that day.",
+    "Press an area to see its history.",
+    "Press Today to come back. Areas can't be ticked on an earlier day."
+  ],
+  "end": 17.22,
+  "lines": [
+    {
+      "text": "Was the reception cleaned yesterday? You can look it up.",
+      "do": [
+        {
+          "show": "today"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.851
+    },
+    {
+      "text": "Tap the left arrow for the day before.",
+      "do": [
+        {
+          "tap": "css:main button:has(.lucide-chevron-left)",
+          "then": "yesterday",
+          "on": "arrow"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.001,
+      "dur": 1.986
+    },
+    {
+      "text": "It shows who cleaned each area, and when.",
+      "do": [
+        {
+          "ring": "Reception",
+          "on": "each",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.787,
+      "dur": 2.005
+    },
+    {
+      "text": "Not cleaned means nobody ticked it that day.",
+      "do": [
+        {
+          "show": "missed",
+          "how": "down",
+          "on": "Not",
+          "look": "first:Not cleaned"
+        },
+        {
+          "ring": "first:Not cleaned",
+          "on": "nobody",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.592,
+      "dur": 2.414
+    },
+    {
+      "text": "Tap an area to read its history. And tap Today to come back.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "area",
+          "how": "up",
+          "on": "area"
+        },
+        {
+          "ring": "History",
+          "on": "history",
+          "up": 1,
+          "pad": 6
+        },
+        {
+          "show": "yesterday",
+          "how": "down",
+          "on": "Today"
+        },
+        {
+          "ring": "Today",
+          "on": "back",
+          "pad": 5
+        }
+      ],
+      "at": 12.806,
+      "dur": 3.411
+    }
+  ]
+}

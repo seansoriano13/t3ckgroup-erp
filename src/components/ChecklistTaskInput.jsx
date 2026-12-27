@@ -348,7 +348,7 @@ export default function ChecklistTaskInput({
                 onDragStart={(e) => handleDragStart(e, gIdx, iIdx)}
                 onDragOver={handleDragOver}
                 onDrop={(e) => handleDrop(e, gIdx, iIdx)}
-                className={`flex items-center gap-2.5 group transition-[color,background-color,border-color,box-shadow,opacity] rounded-xl p-2 bg-card/60 border border-border/40 hover:border-border hover:bg-card ${
+                className={`flex items-center max-sm:flex-wrap gap-2.5 group transition-[color,background-color,border-color,box-shadow,opacity] rounded-xl p-2 bg-card/60 border border-border/40 hover:border-border hover:bg-card ${
                   draggedItem?.gIdx === gIdx && draggedItem?.iIdx === iIdx
                     ? "opacity-40"
                     : ""
@@ -411,7 +411,7 @@ export default function ChecklistTaskInput({
                     }
                   }}
                   placeholder="List detailed condition..."
-                  containerClassName="flex-1 min-w-0" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent border-none outline-none text-foreground font-medium text-xs py-1 placeholder:text-muted-foreground transition-[color,background-color,border-color,box-shadow,opacity]"
+                  containerClassName="flex-1 min-w-0 max-sm:basis-[calc(100%-5rem)]" className="border-0 bg-transparent rounded-none px-0 py-0 shadow-none focus-visible:ring-0 h-auto bg-transparent border-none outline-none text-foreground font-medium text-xs py-1 placeholder:text-muted-foreground transition-[color,background-color,border-color,box-shadow,opacity]"
                 />
 
                 <Input
@@ -434,7 +434,7 @@ export default function ChecklistTaskInput({
                     handleItemFieldChange(gIdx, iIdx, "remarks", e.target.value)
                   }
                   placeholder="Remarks"
-                  containerClassName="w-32 shrink-0"
+                  containerClassName="w-32 shrink-0 max-sm:shrink max-sm:flex-1"
                   className="h-7 text-[11px]"
                 />
 
@@ -443,7 +443,7 @@ export default function ChecklistTaskInput({
                   variant="ghost"
                   size="icon-xs"
                   onClick={() => removeItem(gIdx, iIdx)}
-                  className="h-auto w-auto text-muted-foreground hover:text-destructive opacity-0 group-hover:opacity-100 shrink-0 p-1 rounded hover:bg-destructive/10"
+                  className="h-auto w-auto text-muted-foreground hover:text-destructive opacity-0 max-sm:opacity-100 group-hover:opacity-100 shrink-0 p-1 rounded hover:bg-destructive/10"
                 >
                   <X size={14} />
                 </Button>

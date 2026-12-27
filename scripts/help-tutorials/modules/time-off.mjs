@@ -5,19 +5,19 @@ const day = (days) => at(days).slice(0, 10)
 /** The next Tuesday that is still this month, or else tomorrow: a plain working day to file for. */
 const soon = () => [2, 1, 3].find((n) => ![0, 6].includes(new Date(`${day(n)}T12:00:00+08:00`).getUTCDay())) ?? 1
 
-async function openForm(page, kind) {
+export async function openForm(page, kind) {
   await button(page, /File Time Off/).click()
   await page.getByText("Date worked").waitFor()
   await page.waitForTimeout(500)
   if (kind) await inWindow(page).getByText(kind, { exact: true }).last().click()
   await page.waitForTimeout(300)
 }
-const category = async (page, name) => {
+export const category = async (page, name) => {
   await page.getByText("Select category...").click()
   await page.waitForTimeout(300)
   return page.getByRole("option", { name }).click()
 }
-const times = async (page, from, to) => {
+export const times = async (page, from, to) => {
   await page.locator("input[type=time]").nth(0).fill(from)
   await page.locator("input[type=time]").nth(1).fill(to)
 }

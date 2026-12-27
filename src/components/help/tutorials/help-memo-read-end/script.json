@@ -1,0 +1,88 @@
+{
+  "module": "memos",
+  "number": "7.7",
+  "title": "Why can't I sign the memo yet?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Memos",
+    "to": "/memos"
+  },
+  "steps": [
+    "The button says Read to the end to sign until you've scrolled to the end of the memo.",
+    "Scroll through the whole file and its pictures. The button then says Sign.",
+    "A big file can take a moment to load. Wait until you see its pages.",
+    "If the file can't be shown on your phone, press Download. Read it, and then you can sign."
+  ],
+  "end": 19.54,
+  "lines": [
+    {
+      "text": "You open a memo, but you can't sign it. The button is gray.",
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "ring": "Read to the end to sign",
+          "on": "button",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.293
+    },
+    {
+      "text": "It says what to do. Read to the end first.",
+      "do": [],
+      "pause": 0.8,
+      "at": 4.443,
+      "dur": 2.555
+    },
+    {
+      "text": "Scroll down through all of it, the pages and the pictures.",
+      "do": [
+        {
+          "show": "middle",
+          "on": "Scroll"
+        },
+        {
+          "show": "end",
+          "on": "pictures"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.798,
+      "dur": 3.196
+    },
+    {
+      "text": "Now the button says Sign.",
+      "do": [
+        {
+          "ring": "Sign",
+          "on": "Sign",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.794,
+      "dur": 1.441
+    },
+    {
+      "text": "Does the file not open on your phone? Tap Download, read it there, and then sign.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "top",
+          "on": "open"
+        },
+        {
+          "ring": "css:button:has(.lucide-download)",
+          "on": "Download",
+          "pad": 5
+        }
+      ],
+      "at": 14.035,
+      "dur": 4.5
+    }
+  ]
+}

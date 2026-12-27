@@ -1,0 +1,85 @@
+{
+  "module": "calendar",
+  "number": "6.11",
+  "title": "What's the bar at the top of the page?",
+  "level": "everyday",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "It shows your own approved Activity: from 15 minutes before it starts, until it ends.",
+    "After one ends, it tells you when the next one is today.",
+    "Press Join to open the meeting link, or View to see it on the Calendar.",
+    "Press the X to hide it. It comes back for your next Activity."
+  ],
+  "end": 20.85,
+  "lines": [
+    {
+      "text": "Sometimes a bar shows at the top of the ERP. It's about your next meeting.",
+      "do": [
+        {
+          "show": "soon"
+        },
+        {
+          "ring": "css:[role=region]",
+          "on": "bar",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.593
+    },
+    {
+      "text": "It comes fifteen minutes before the start, on any page you're on.",
+      "do": [],
+      "pause": 0.8,
+      "at": 5.743,
+      "dur": 3.254
+    },
+    {
+      "text": "Is it online? Tap Join, and the meeting opens.",
+      "do": [
+        {
+          "ring": "Join",
+          "on": "Join",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.797,
+      "dur": 2.918
+    },
+    {
+      "text": "Tap View to see the room, and who's in it.",
+      "do": [
+        {
+          "ring": "View",
+          "on": "View",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.515,
+      "dur": 2.049
+    },
+    {
+      "text": "While it's on, the bar is green. Tap the X if you don't need it.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "now",
+          "on": "green"
+        },
+        {
+          "ring": "css:[role=region] button:has(.lucide-x)",
+          "on": "X",
+          "pad": 5
+        }
+      ],
+      "at": 16.364,
+      "dur": 3.482
+    }
+  ]
+}

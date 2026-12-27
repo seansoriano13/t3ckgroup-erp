@@ -14,7 +14,9 @@ import pg from "pg"
 import { setStartingGroups } from "../lib/accessGroups.mjs"
 import { readChangelogVersion } from "./version.mjs"
 
-export const LOCAL_DB = "postgresql://postgres:postgres@127.0.0.1:54322/postgres"
+/** This computer's database; ERP_DB_PORT and ERP_API_PORT name another copy on it, so several can be filmed at once. */
+export const LOCAL_DB = `postgresql://postgres:postgres@127.0.0.1:${Number(process.env.ERP_DB_PORT) || 54322}/postgres`
+export const LOCAL_API = `http://127.0.0.1:${Number(process.env.ERP_API_PORT) || 54321}`
 export const DEMO_PASSWORD = "demo"
 export const demoEmail = (who) => `${who}@demo.local`
 

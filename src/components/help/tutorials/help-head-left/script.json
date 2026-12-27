@@ -1,0 +1,97 @@
+{
+  "module": "tasks",
+  "number": "3.16",
+  "title": "My head left the company. Who grades my task?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "You don't have to log it again.",
+    "When the head under Reported To has left, or isn't a head anymore, the task goes to the heads of your department.",
+    "Any one of them can grade it.",
+    "Is your task still Incomplete? Finish it and press Submit for Review. It goes to the same heads.",
+    "No head at all in your department? Ask HR."
+  ],
+  "end": 19.86,
+  "lines": [
+    {
+      "text": "You sent your task to a head who doesn't work here anymore.",
+      "do": [
+        {
+          "show": "task"
+        },
+        {
+          "ring": [
+            "Reported to",
+            "Cara Demo"
+          ],
+          "on": "head",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.96
+    },
+    {
+      "text": "It isn't stuck. It goes to the other heads of your department.",
+      "do": [
+        {
+          "person": "Hugo, department head",
+          "show": "hugo",
+          "how": "side",
+          "on": "goes",
+          "look": "Count the demo units"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.11,
+      "dur": 3.263
+    },
+    {
+      "text": "Hugo sees it in his approvals, and he can grade it.",
+      "do": [
+        {
+          "tap": "Count the demo units",
+          "then": "grade",
+          "how": "up",
+          "on": "Hugo",
+          "look": "Grade"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.173,
+      "dur": 2.857
+    },
+    {
+      "text": "You didn't submit it yet? Finish it, and submit it as usual.",
+      "do": [
+        {
+          "person": "Ana",
+          "show": "edit",
+          "how": "side",
+          "on": "Finish",
+          "look": "Submit for Review"
+        },
+        {
+          "ring": "Submit for Review",
+          "on": "submit",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.83,
+      "dur": 3.325
+    },
+    {
+      "text": "Is there no head in your department now? Ask HR.",
+      "pause": 1,
+      "do": [],
+      "at": 15.955,
+      "dur": 2.91
+    }
+  ]
+}

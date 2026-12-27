@@ -1,0 +1,95 @@
+{
+  "module": "memos",
+  "number": "7.6",
+  "title": "For HR: how do I print a memo with its signatures?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Memos",
+    "to": "/memos"
+  },
+  "steps": [
+    "Open the memo and press Print.",
+    "The first pages are the memo. After them comes the list of who signed, with their signatures, and who hasn't.",
+    "To keep a file, choose Save as PDF in the print window.",
+    "Nothing opens? Allow popups for the ERP in your browser, then press Print again."
+  ],
+  "end": 19.28,
+  "lines": [
+    {
+      "text": "Do you need the memo on paper, with everyone's signature?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.018,
+      "do": [
+        {
+          "person": "Finn, HR",
+          "show": "memo",
+          "on": "paper"
+        }
+      ]
+    },
+    {
+      "text": "Open it, and tap Print.",
+      "pause": 0.8,
+      "at": 4.168,
+      "dur": 1.437,
+      "do": [
+        {
+          "tap": "Print",
+          "on": "Print"
+        }
+      ]
+    },
+    {
+      "text": "First comes the memo. Then a list of who signed, with their signatures.",
+      "pause": 0.8,
+      "at": 6.405,
+      "dur": 4.094,
+      "do": [
+        {
+          "show": "first",
+          "how": "up",
+          "on": "First"
+        },
+        {
+          "show": "names",
+          "how": "up",
+          "on": "Then",
+          "look": "css:.signed"
+        },
+        {
+          "show": "signatures",
+          "how": "side",
+          "on": "signatures",
+          "look": "css:.signed"
+        }
+      ]
+    },
+    {
+      "text": "The ones who haven't signed are listed under them.",
+      "pause": 0.8,
+      "at": 11.299,
+      "dur": 2.493,
+      "do": [
+        {
+          "show": "names",
+          "how": "side",
+          "on": "ones",
+          "look": "css:.missing"
+        },
+        {
+          "ring": "css:.missing",
+          "on": "listed",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Want a file instead? Choose Save as PDF in the print window.",
+      "pause": 1,
+      "at": 14.592,
+      "dur": 3.692,
+      "do": []
+    }
+  ]
+}

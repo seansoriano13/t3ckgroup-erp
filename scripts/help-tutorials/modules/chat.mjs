@@ -2,7 +2,7 @@ import { button, inWindow, menu, picture } from "../screen.mjs"
 import { chat, groupTasks, notify, pdf, seed, upload } from "../seed.mjs"
 
 /** Opens the list of chats from the side menu, and one of them when it is named. */
-async function chats(open, name) {
+export async function chats(open, name) {
   const page = await open("ana", "/", "Needs me today")
   await menu(page).click()
   await page.waitForTimeout(800)
@@ -20,7 +20,7 @@ async function openList(page) {
 }
 
 /** Two chats, the same at the start of every tutorial. */
-async function conversations() {
+export async function conversations() {
   const tasks = await groupTasks()
   const plan = await upload("ben", "attachments", "Booth plan.pdf", "application/pdf", pdf("Booth plan", "Table on the left", "Two racks at the back"))
   await chat(tasks["Year-end stock count"], [["cara", "We start with the second shelf."], ["ben", "The first shelf is done."]])
@@ -42,15 +42,15 @@ export default {
       action: { label: "Open Group Tasks", to: "/group-tasks" },
       steps: [
         "Open the side menu, and press the chat icon at the top.",
-        "Every chat you're part of is listed, the newest first. A red dot means something is unread.",
-        "Each chat belongs to a record: a task, a deal, or a request.",
+        "The chats of your tasks and Group Tasks are listed, the newest first. A red dot means something is unread.",
+        "The chat of a purchase request, a deal or an IPAS is inside that record.",
         "Press Details at the top of a chat to open its record.",
       ],
       lines: [
         { text: "Someone sent you a message in the ERP. Where do you read it?", pause: 0.5, do: [{ show: "menu" }] },
         { text: "Open the side menu, and tap the chat icon. The number counts what's unread.", do: [{ tap: "css:button:has(.lucide-message-circle)", then: "list", how: "up", on: "chat" }] },
-        { text: "Here are all your chats, with the newest on top.", do: [{ look: "Prepare the client day", on: "chats" }] },
-        { text: "Every chat belongs to something: a task, a deal, or a request.", do: [{ ring: "Prepare the client day", on: "belongs", up: 2, pad: 6 }] },
+        { text: "Here are your task chats, with the newest on top.", do: [{ look: "Prepare the client day", on: "chats" }] },
+        { text: "Each one belongs to a task, or a Group Task.", do: [{ ring: "Prepare the client day", on: "belongs", up: 2, pad: 6 }] },
         { text: "Tap one to read it and answer.", do: [{ tap: "Prepare the client day", then: "chat", on: "Tap" }] },
         { text: "Details opens the task itself.", pause: 1, do: [{ ring: "Details", on: "Details", pad: 6 }] },
       ],

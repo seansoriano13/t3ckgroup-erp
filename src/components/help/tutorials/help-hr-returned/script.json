@@ -1,0 +1,94 @@
+{
+  "module": "tasks",
+  "number": "3.14",
+  "title": "HR returned my graded task. What do I press?",
+  "level": "tricky",
+  "cover": 2,
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "Your head graded it, and then HR returned it. Its status is Not Approved.",
+    "Read why under History, or in the notice in your bell.",
+    "Press Resubmit for Review. The old grade is taken off and the task is Incomplete again, so you can change it.",
+    "Fix it, then press Submit for Review. Your head grades it again, then HR checks it."
+  ],
+  "end": 23.19,
+  "lines": [
+    {
+      "text": "Your head already graded this task. Then HR sent it back.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.39,
+      "do": [
+        {
+          "show": "task"
+        }
+      ]
+    },
+    {
+      "text": "Look under History to see what HR needs.",
+      "pause": 0.8,
+      "at": 4.54,
+      "dur": 2.713,
+      "do": [
+        {
+          "show": "why",
+          "on": "History"
+        },
+        {
+          "ring": "Please add the pictures*",
+          "on": "needs",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Then tap Resubmit for Review. This opens the task again, so you can change it.",
+      "pause": 0.8,
+      "at": 8.053,
+      "dur": 4.799,
+      "do": [
+        {
+          "show": "task",
+          "on": "Then"
+        },
+        {
+          "tap": "Resubmit for Review",
+          "on": "Resubmit"
+        }
+      ]
+    },
+    {
+      "text": "The old grade is gone, and the task is Incomplete.",
+      "pause": 0.8,
+      "at": 13.652,
+      "dur": 2.977,
+      "do": [
+        {
+          "show": "open",
+          "how": "up",
+          "on": "gone"
+        },
+        {
+          "ring": "Incomplete",
+          "on": "Incomplete",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Fix it, and tap Submit for Review. It goes to your head first, and then to HR.",
+      "pause": 1,
+      "at": 17.429,
+      "dur": 4.759,
+      "do": [
+        {
+          "tap": "Submit for Review",
+          "on": "Submit"
+        }
+      ]
+    }
+  ]
+}

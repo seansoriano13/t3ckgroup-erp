@@ -1,0 +1,91 @@
+{
+  "module": "memos",
+  "number": "7.11",
+  "title": "For HR: why is my Word file refused?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Memos",
+    "to": "/memos"
+  },
+  "steps": [
+    "The ERP takes .docx and PDF files. A .doc file is Word's old kind, and it's refused.",
+    "Open it in Word, press Save As, and choose Word Document (.docx) or PDF.",
+    "From Google Docs, choose File, then Download, then Word or PDF.",
+    "Then upload the new file. It can be up to 100 MB."
+  ],
+  "end": 18.94,
+  "lines": [
+    {
+      "text": "You upload your memo, and the ERP refuses the file.",
+      "do": [
+        {
+          "person": "Finn, HR",
+          "show": "form",
+          "on": "upload"
+        },
+        {
+          "show": "refused",
+          "on": "refuses"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.399
+    },
+    {
+      "text": "Read the message. This is an old Word file, a dot doc.",
+      "do": [
+        {
+          "ring": "This is an old Word file*",
+          "on": "old",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.549,
+      "dur": 3.408
+    },
+    {
+      "text": "Open it in Word, and use Save As. Choose docx, or PDF, and upload that one.",
+      "do": [
+        {
+          "rows": [
+            [
+              "1. Open it in Word",
+              "Then File, Save As"
+            ],
+            [
+              "2. Choose .docx or PDF",
+              "Both work in the ERP"
+            ],
+            [
+              "3. Upload that one",
+              "The new file"
+            ]
+          ],
+          "says": [
+            "Open",
+            "Choose",
+            "upload"
+          ],
+          "on": "Open"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.757,
+      "dur": 5.191
+    },
+    {
+      "text": "Now it opens, and you see the pages as everyone will.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "works",
+          "on": "Now"
+        }
+      ],
+      "at": 14.748,
+      "dur": 3.194
+    }
+  ]
+}

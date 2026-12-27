@@ -1,0 +1,85 @@
+{
+  "module": "getting-started",
+  "number": "1.13",
+  "title": "Why does it say it can't reach the server?",
+  "level": "tricky",
+  "cover": 0,
+  "action": {
+    "label": "Open your Dashboard",
+    "to": "/"
+  },
+  "steps": [
+    "The page We can't reach the server right now means that the ERP can't read your account, often because of a weak connection.",
+    "You are still signed in, so don't press Sign out.",
+    "Check your internet. The ERP keeps trying by itself.",
+    "Press Try again if you don't want to wait.",
+    "If your coworkers see it too, tell IT."
+  ],
+  "end": 26.1,
+  "lines": [
+    {
+      "text": "Do you see this page? It means the ERP can't reach its server.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.087,
+      "do": [
+        {
+          "show": "problem"
+        }
+      ]
+    },
+    {
+      "text": "Don't worry. You're still signed in, and your saved work is safe.",
+      "pause": 0.8,
+      "at": 5.237,
+      "dur": 3.48,
+      "do": [
+        {
+          "ring": "You are still signed in*",
+          "on": "signed",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Check your internet first. The ERP keeps trying by itself.",
+      "pause": 0.8,
+      "at": 9.517,
+      "dur": 3.95,
+      "do": []
+    },
+    {
+      "text": "Don't want to wait? Tap Try again.",
+      "pause": 0.8,
+      "at": 14.267,
+      "dur": 1.985,
+      "do": [
+        {
+          "tap": "Try again",
+          "then": "home",
+          "on": "Try"
+        }
+      ]
+    },
+    {
+      "text": "Don't sign out. You'd have to sign in again, and that needs the server too.",
+      "pause": 0.8,
+      "at": 17.052,
+      "dur": 3.946,
+      "do": [
+        {
+          "show": "problem",
+          "on": "out",
+          "look": "Sign out"
+        }
+      ]
+    },
+    {
+      "text": "Is it the same for everyone around you? Then tell IT.",
+      "pause": 1,
+      "at": 21.798,
+      "dur": 3.305,
+      "do": []
+    }
+  ]
+}

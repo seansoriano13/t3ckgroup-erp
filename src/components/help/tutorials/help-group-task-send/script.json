@@ -1,0 +1,93 @@
+{
+  "module": "group-tasks",
+  "number": "4.11",
+  "title": "Can I close it when one part isn't needed?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "Yes. Heads, HR and Super Admins can: open the Group Task and press the name of that member.",
+    "Press the trash can beside the name, then Confirm Deletion.",
+    "If everyone who is left is done, the task goes to its Evaluator by itself.",
+    "The ratings can be submitted only when every member who is left is done."
+  ],
+  "end": 19.68,
+  "lines": [
+    {
+      "text": "Ana is done, but Ben's part isn't needed anymore.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.809,
+      "do": [
+        {
+          "show": "task"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "Ben's"
+        }
+      ]
+    },
+    {
+      "text": "If Ben stays on the list, the task keeps waiting.",
+      "pause": 0.8,
+      "at": 3.959,
+      "dur": 2.761,
+      "do": [
+        {
+          "ring": "Members*",
+          "on": "stays",
+          "up": 2,
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "So take Ben out. Tap the name, and then the trash can beside it.",
+      "pause": 0.8,
+      "at": 7.52,
+      "dur": 3.675,
+      "do": [
+        {
+          "show": "ben",
+          "on": "name"
+        },
+        {
+          "tap": "css:button.remove-member",
+          "then": "sure",
+          "on": "trash",
+          "look": "Confirm Deletion"
+        }
+      ]
+    },
+    {
+      "text": "Tap Confirm Deletion.",
+      "pause": 0.8,
+      "at": 11.995,
+      "dur": 1.414,
+      "do": [
+        {
+          "tap": "Confirm Deletion",
+          "then": "sent",
+          "how": "down",
+          "on": "Confirm"
+        }
+      ]
+    },
+    {
+      "text": "Only finished parts are left, so the task goes to its Evaluator by itself.",
+      "pause": 1,
+      "at": 14.209,
+      "dur": 4.475,
+      "do": [
+        {
+          "ring": "Awaiting Evaluation",
+          "on": "Evaluator",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

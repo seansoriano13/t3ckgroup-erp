@@ -1,0 +1,83 @@
+{
+  "module": "tasks",
+  "number": "3.15",
+  "title": "Why can't I delete my task?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "You can delete only your own task, and only while it's Incomplete. Press the trash can at the bottom of the task, then Confirm Deletion.",
+    "Already submitted, and not graded yet? Press Recall first. It becomes Incomplete, and the trash can comes back.",
+    "Graded or returned? Then there is no trash can, because it's part of the record. Ask your head or HR if it has to go."
+  ],
+  "end": 19.62,
+  "lines": [
+    {
+      "text": "You logged the same task twice, and want to delete one.",
+      "do": [
+        {
+          "show": "open"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.12
+    },
+    {
+      "text": "While it's Incomplete, there's a trash can at the bottom. Tap it.",
+      "do": [
+        {
+          "ring": "Incomplete",
+          "on": "Incomplete",
+          "pad": 5
+        },
+        {
+          "tap": "css:[role=dialog] button:has(.lucide-trash-2)",
+          "on": "trash"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.27,
+      "dur": 3.402
+    },
+    {
+      "text": "No trash can? Then the task is already with your head.",
+      "do": [
+        {
+          "show": "sent",
+          "how": "side",
+          "on": "No"
+        },
+        {
+          "ring": "Awaiting Approval",
+          "on": "already",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.472,
+      "dur": 2.932
+    },
+    {
+      "text": "Tap Recall to get it back. Now you can delete it.",
+      "do": [
+        {
+          "tap": "Recall",
+          "on": "Recall"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.204,
+      "dur": 2.774
+    },
+    {
+      "text": "Once it's graded, it stays. It's part of your record.",
+      "pause": 1,
+      "do": [],
+      "at": 15.778,
+      "dur": 2.846
+    }
+  ]
+}

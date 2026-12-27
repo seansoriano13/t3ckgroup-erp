@@ -1,0 +1,81 @@
+{
+  "module": "chat",
+  "number": "9.8",
+  "title": "Why can't I write in this chat?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "Its record was deleted or cancelled. The chat stays so you can still read it.",
+    "The message box says: Input disabled. The associated record has been deleted.",
+    "Write in the chat of the new task, or make a Group Task with the same people."
+  ],
+  "end": 17.98,
+  "lines": [
+    {
+      "text": "You open a chat, but there's no place to type.",
+      "do": [
+        {
+          "show": "closed"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.502
+    },
+    {
+      "text": "The task it belongs to was deleted. This bar at the top says so.",
+      "do": [
+        {
+          "ring": "Deleted Record:",
+          "on": "bar",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.652,
+      "dur": 3.91
+    },
+    {
+      "text": "You can still read everything that was said.",
+      "do": [
+        {
+          "look": "I sent the first draft*",
+          "on": "read"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.362,
+      "dur": 1.937
+    },
+    {
+      "text": "But nobody can add a message anymore.",
+      "do": [
+        {
+          "ring": "Input disabled.*",
+          "on": "add",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.099,
+      "dur": 2.106
+    },
+    {
+      "text": "Is the work going on in a new task? Write in that one.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "next",
+          "how": "side",
+          "on": "work"
+        }
+      ],
+      "at": 14.005,
+      "dur": 2.978
+    }
+  ]
+}

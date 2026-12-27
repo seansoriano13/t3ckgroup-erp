@@ -1,0 +1,91 @@
+{
+  "module": "group-tasks",
+  "number": "4.13",
+  "title": "Can I add someone after it's finished?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "Yes, if you're a head, in HR or a Super Admin. Press Add beside the members.",
+    "Pick the person, type their part, and press Add Member.",
+    "The task opens again and says Active, even if it was already rated or checked by HR.",
+    "When the new member is done, it goes to the Evaluator again, and then to HR."
+  ],
+  "end": 19.23,
+  "lines": [
+    {
+      "text": "The Group Task is finished, but someone else helped too.",
+      "do": [
+        {
+          "show": "task"
+        },
+        {
+          "ring": "Completed",
+          "on": "finished",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.755
+    },
+    {
+      "text": "Heads and HR can still add a member. Tap Add.",
+      "do": [
+        {
+          "tap": "css:button.add-member",
+          "then": "form",
+          "on": "Add",
+          "look": "Add New Member"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.905,
+      "dur": 2.889
+    },
+    {
+      "text": "Pick the person, type the part, and tap Add Member.",
+      "do": [
+        {
+          "show": "filled",
+          "on": "type"
+        },
+        {
+          "tap": "Add Member",
+          "then": "added",
+          "on": "Add",
+          "look": "Active"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.594,
+      "dur": 2.801
+    },
+    {
+      "text": "Now the whole task is Active again.",
+      "do": [
+        {
+          "show": "active",
+          "on": "Active"
+        },
+        {
+          "ring": "Active",
+          "on": "again",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.195,
+      "dur": 1.924
+    },
+    {
+      "text": "When the new member is done, it gets rated again, and HR checks it again.",
+      "pause": 1,
+      "do": [],
+      "at": 13.919,
+      "dur": 4.308
+    }
+  ]
+}

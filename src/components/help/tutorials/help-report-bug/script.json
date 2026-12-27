@@ -1,0 +1,108 @@
+{
+  "module": "getting-started",
+  "number": "1.10",
+  "title": "Something is broken. How do I tell IT?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Bug Reports",
+    "to": "/bug-reports"
+  },
+  "steps": [
+    "On the page with the problem, press the red bug at the top. On a PC, it's Report a bug at the bottom of the side menu.",
+    "Say what went wrong, and what you were doing.",
+    "Add a screenshot. On a PC, you can paste it straight into the box.",
+    "Press Send. IT also gets the page you were on.",
+    "IT may write back. You get a notice, and you can answer in My reports."
+  ],
+  "recap": [
+    "Tap the red bug",
+    "Say what went wrong",
+    "Add a screenshot",
+    "Send"
+  ],
+  "end": 25.83,
+  "lines": [
+    {
+      "text": "Something in the ERP doesn't work? Don't wait. Tell IT from the same page.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.871,
+      "do": [
+        {
+          "show": "calendar"
+        }
+      ]
+    },
+    {
+      "text": "Tap the red bug at the top.",
+      "pause": 0.8,
+      "at": 6.021,
+      "dur": 1.555,
+      "do": [
+        {
+          "tap": "css:header button:has(.lucide-bug)",
+          "then": "form",
+          "how": "up",
+          "on": "bug"
+        }
+      ]
+    },
+    {
+      "text": "Say what went wrong, and what you were doing. Then add a screenshot.",
+      "pause": 0.8,
+      "at": 8.376,
+      "dur": 3.501,
+      "do": [
+        {
+          "show": "words",
+          "on": "wrong",
+          "look": "css:textarea"
+        },
+        {
+          "show": "picture",
+          "on": "screenshot",
+          "look": "css:[role=dialog] img"
+        }
+      ]
+    },
+    {
+      "text": "Tap Send. IT sees which page you were on, too.",
+      "pause": 0.8,
+      "at": 12.677,
+      "dur": 3.389,
+      "do": [
+        {
+          "tap": "Send",
+          "on": "Send"
+        }
+      ]
+    },
+    {
+      "text": "IT can write back. Open My reports to read it and answer.",
+      "pause": 0.8,
+      "at": 16.866,
+      "dur": 3.877,
+      "do": [
+        {
+          "show": "report",
+          "how": "side",
+          "on": "back",
+          "look": "Fixed.*"
+        },
+        {
+          "ring": "Fixed.*",
+          "on": "read",
+          "up": 1,
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "So: the red bug, what went wrong, a screenshot, and Send.",
+      "pause": 1,
+      "at": 21.543,
+      "dur": 3.288,
+      "recap": true
+    }
+  ]
+}

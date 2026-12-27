@@ -1,0 +1,80 @@
+{
+  "module": "getting-started",
+  "number": "1.12",
+  "title": "Why can't I see a page that my coworker has?",
+  "level": "tricky",
+  "cover": 2,
+  "action": {
+    "label": "Open your Dashboard",
+    "to": "/"
+  },
+  "steps": [
+    "Your side menu shows only the pages you have access to, so two people can see different menus.",
+    "A link to a page you can't open says You don't have access to this page, and what it needs.",
+    "If you need it for your work, ask the person it names: HR or a Super Admin. Tell them which page, and why.",
+    "Got access just now? Refresh the page to see it."
+  ],
+  "end": 25.8,
+  "lines": [
+    {
+      "text": "Your coworker has a page in the menu, and you don't. That's normal.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.645,
+      "do": [
+        {
+          "show": "menu"
+        }
+      ]
+    },
+    {
+      "text": "The menu shows only what your job needs. Ana is in Sales, so she doesn't see the pages for HR.",
+      "pause": 0.8,
+      "at": 4.795,
+      "dur": 6.274,
+      "do": [
+        {
+          "ring": [
+            "Sales",
+            "Commission"
+          ],
+          "on": "Sales"
+        }
+      ]
+    },
+    {
+      "text": "If she opens a link to one, the ERP tells her that she has no access.",
+      "pause": 0.8,
+      "at": 11.869,
+      "dur": 4.344,
+      "do": [
+        {
+          "show": "closed",
+          "how": "side",
+          "on": "link",
+          "look": "You don't have access*"
+        }
+      ]
+    },
+    {
+      "text": "It also says who can give it: HR, or a Super Admin.",
+      "pause": 0.8,
+      "at": 17.013,
+      "dur": 3.647,
+      "do": [
+        {
+          "ring": "This page needs*",
+          "on": "who",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Need it for your work? Ask them, and say which page, and why.",
+      "pause": 1,
+      "at": 21.46,
+      "dur": 3.336,
+      "do": []
+    }
+  ]
+}

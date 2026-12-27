@@ -1,0 +1,111 @@
+{
+  "module": "profile",
+  "number": "2.5",
+  "title": "Why won't it take my banner link?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open My Profile",
+    "to": "/profile"
+  },
+  "steps": [
+    "The link must be a full web address that starts with https://. Save settings stays off until it is.",
+    "Copy the picture's own address: on a PC, right-click the picture and choose Copy image address.",
+    "Look at the preview. If the picture shows there, the link works.",
+    "Easier: press Upload, and use a picture from your phone or computer."
+  ],
+  "end": 23.2,
+  "lines": [
+    {
+      "text": "You pasted a link for your banner, and the ERP won't save it.",
+      "do": [
+        {
+          "show": "banner",
+          "look": "Dashboard banner"
+        },
+        {
+          "show": "bad",
+          "on": "won't"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.653
+    },
+    {
+      "text": "It needs the full address, from the very start. This one is missing the first part.",
+      "do": [
+        {
+          "ring": "Enter a web address*",
+          "on": "full",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.803,
+      "dur": 4.497
+    },
+    {
+      "text": "On a PC, right-click the picture, and choose Copy image address. Then paste it again.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Right-click the picture",
+              "On the page where you found it"
+            ],
+            [
+              "Copy image address",
+              "Not the address of the page"
+            ],
+            [
+              "Paste it here",
+              "The red line goes away"
+            ]
+          ],
+          "says": [
+            "right-click",
+            "Copy",
+            "paste"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.1,
+      "dur": 5.119
+    },
+    {
+      "text": "There's an easier way. Tap Upload, and use a picture from your phone.",
+      "pause": 0.9,
+      "do": [
+        {
+          "show": "banner",
+          "on": "easier",
+          "look": "Dashboard banner"
+        },
+        {
+          "tap": "css:button:has(.lucide-cloud-upload):nth(1)",
+          "on": "Upload"
+        }
+      ],
+      "at": 16.019,
+      "dur": 3.915
+    },
+    {
+      "text": "Then tap Save settings.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "chosen",
+          "on": "Then"
+        },
+        {
+          "tap": "Save settings",
+          "on": "Save"
+        }
+      ],
+      "at": 20.834,
+      "dur": 1.363
+    }
+  ]
+}

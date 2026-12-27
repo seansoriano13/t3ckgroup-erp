@@ -1,0 +1,80 @@
+{
+  "module": "time-off",
+  "number": "5.8",
+  "title": "How many leave hours do I have left?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "Your balances are at the top of My Requests: SIL and Offset, in hours.",
+    "It's in hours, not days. When you file, the form counts how many hours your leave uses.",
+    "The number goes down when HR approves a request, not when you file it.",
+    "In the form, Available is your balance minus what is still waiting for an answer."
+  ],
+  "end": 24.8,
+  "lines": [
+    {
+      "text": "How much leave do you have left? It's at the top of My Requests.",
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "ring": "css:dl[data-balances]",
+          "on": "top",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.326
+    },
+    {
+      "text": "SIL is your paid leave. Offset is overtime that HR saved for you.",
+      "do": [
+        {
+          "ring": "css:dl[data-balances]",
+          "on": "SIL",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.476,
+      "dur": 4.616
+    },
+    {
+      "text": "It's in hours, not days. The form counts how many your leave uses.",
+      "do": [],
+      "pause": 0.8,
+      "at": 9.892,
+      "dur": 3.876
+    },
+    {
+      "text": "This number goes down when HR approves your request, not when you file it.",
+      "do": [],
+      "pause": 0.8,
+      "at": 14.568,
+      "dur": 4.262
+    },
+    {
+      "text": "So look in the form, too. Available already takes off what's still waiting.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "form",
+          "how": "up",
+          "on": "form"
+        },
+        {
+          "ring": "Available:*",
+          "on": "Available",
+          "pad": 8
+        }
+      ],
+      "at": 19.63,
+      "dur": 4.173
+    }
+  ]
+}

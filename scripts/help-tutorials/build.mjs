@@ -6,6 +6,7 @@
  *   node --env-file=.env.local scripts/help-tutorials/build.mjs tasks help-log-a-task       # one tutorial
  *   node scripts/help-tutorials/build.mjs tasks --words                                     # words, voice and cover, no recording
  *
+ * A module may be split over files: tasks.mjs, tasks.more.mjs. Each is built by its own name.
  * Writes script.json, recording.json, voice.mp3 and cover.webp in src/components/help/tutorials/<id>/.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -32,7 +33,7 @@ for (const [id, tutorial] of chosen) {
   const before = existsSync(fileOf(id)) && JSON.parse(readFileSync(fileOf(id), "utf8"))
   const same = before && existsSync(join(TUTORIALS_DIR, id, "voice.mp3")) && said(before) === said({ lines })
   mkdirSync(join(TUTORIALS_DIR, id), { recursive: true })
-  const script = { module: name, ...about, end: before?.end, lines: lines.map((line, i) => (same ? { ...line, pause: line.pause ?? 0.8, at: before.lines[i].at, dur: before.lines[i].dur } : line)) }
+  const script = { module: name.split(".")[0], ...about, end: before?.end, lines: lines.map((line, i) => (same ? { ...line, pause: line.pause ?? 0.8, at: before.lines[i].at, dur: before.lines[i].dur } : line)) }
   if (!same) toSpeak[id] = script
   writeFileSync(fileOf(id), `${JSON.stringify(script, null, 2)}\n`)
 }

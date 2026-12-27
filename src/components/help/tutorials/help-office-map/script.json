@@ -1,0 +1,97 @@
+{
+  "module": "facilities",
+  "number": "10.5",
+  "title": "How do I use the 3D office map?",
+  "level": "everyday",
+  "cover": 1,
+  "action": {
+    "label": "Open Facilities",
+    "to": "/facilities"
+  },
+  "steps": [
+    "In Facilities, press Map. On a PC, the map stands beside the list.",
+    "Each room has the same mark as in the list: clean, not yet, or needs cleaning.",
+    "Drag to turn it. Use plus and minus to come closer, and the round arrow to start over.",
+    "Press a room to open it, like in the list.",
+    "Pick another floor above the map, or see both together."
+  ],
+  "end": 19.1,
+  "lines": [
+    {
+      "text": "Not sure where a room is? Look at the map.",
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.09
+    },
+    {
+      "text": "In Facilities, tap Map. Each room shows if it's clean.",
+      "do": [
+        {
+          "tap": "Map",
+          "then": "map",
+          "on": "Map",
+          "look": "css:.office"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.24,
+      "dur": 3.321
+    },
+    {
+      "text": "Drag to turn it. Plus and minus bring it closer, or farther away.",
+      "do": [
+        {
+          "show": "turned",
+          "on": "Drag",
+          "look": "css:.office"
+        },
+        {
+          "ring": "css:.zooms",
+          "on": "Plus",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.361,
+      "dur": 3.831
+    },
+    {
+      "text": "Pick the floor up here, or see both at once.",
+      "do": [
+        {
+          "tap": "Both floors",
+          "then": "both",
+          "on": "both",
+          "look": "css:.office"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.992,
+      "dur": 2.282
+    },
+    {
+      "text": "Tap a room to open it. You can report it from there too.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "map",
+          "on": "Tap",
+          "look": "css:.office"
+        },
+        {
+          "tap": "css:.wet-room",
+          "then": "room",
+          "how": "up",
+          "on": "open"
+        }
+      ],
+      "at": 15.074,
+      "dur": 3.027
+    }
+  ]
+}

@@ -1,0 +1,80 @@
+{
+  "module": "getting-started",
+  "number": "1.8",
+  "title": "How do I show a coworker what I'm looking at?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "Open the task, request or deal you want to show.",
+    "Press Copy link, the chain at the top of its window.",
+    "Paste it in a chat or an email.",
+    "Your coworker taps it, signs in if needed, and the same window opens.",
+    "They can open it only if they have access to it."
+  ],
+  "end": 21.93,
+  "lines": [
+    {
+      "text": "Don't send a screenshot. Send a link to the very same window.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.498,
+      "do": [
+        {
+          "show": "list"
+        }
+      ]
+    },
+    {
+      "text": "Open what you want to show, like this task.",
+      "pause": 0.8,
+      "at": 4.648,
+      "dur": 2.301,
+      "do": [
+        {
+          "tap": "Quotation for Sample Harbor",
+          "then": "task",
+          "how": "up",
+          "on": "task"
+        }
+      ]
+    },
+    {
+      "text": "At the top, tap the chain. The link is copied.",
+      "pause": 0.8,
+      "at": 7.749,
+      "dur": 2.713,
+      "do": [
+        {
+          "tap": "css:button:has(.lucide-link-2)",
+          "then": "copied",
+          "on": "chain"
+        }
+      ]
+    },
+    {
+      "text": "Paste it in a chat. Hugo taps it, and the same task opens on his phone.",
+      "pause": 0.8,
+      "at": 11.262,
+      "dur": 4.505,
+      "do": [
+        {
+          "person": "Hugo, department head",
+          "show": "hugo",
+          "how": "side",
+          "on": "Hugo",
+          "look": "Quotation for Sample*"
+        }
+      ]
+    },
+    {
+      "text": "A link doesn't give access. If they can't open that task, the link won't help.",
+      "pause": 1,
+      "at": 16.567,
+      "dur": 4.367,
+      "do": []
+    }
+  ]
+}

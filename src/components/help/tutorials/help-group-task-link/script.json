@@ -1,0 +1,111 @@
+{
+  "module": "group-tasks",
+  "number": "4.6",
+  "title": "How do I link a record to a Group Task?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "Open the Group Task. At the top, under References, press Add.",
+    "Choose the kind: a Purchase Request, SOR, IPAS or Canvass.",
+    "Type at least two letters or digits of its number or title, and pick it.",
+    "Everyone in the task sees the link. Only those who may open the record can open it.",
+    "The person who created the task, heads, HR and Super Admins can add or remove a link. A task made by an SOR's stage already belongs to its SOR."
+  ],
+  "end": 21.02,
+  "lines": [
+    {
+      "text": "Is your Group Task about a Purchase Request or an SOR? Link it.",
+      "do": [
+        {
+          "show": "task"
+        },
+        {
+          "ring": "References",
+          "on": "Link",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.237
+    },
+    {
+      "text": "Under References, tap Add.",
+      "do": [
+        {
+          "tap": "css:button.add-reference",
+          "then": "picker",
+          "how": "up",
+          "on": "Add",
+          "look": "Add a Reference"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.387,
+      "dur": 1.687
+    },
+    {
+      "text": "Choose the kind of record. Type part of its number or title, and pick it.",
+      "do": [
+        {
+          "show": "kinds",
+          "on": "kind"
+        },
+        {
+          "show": "found",
+          "on": "Type",
+          "look": "Number or title"
+        },
+        {
+          "tap": "PR*",
+          "then": "linked",
+          "on": "pick"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.874,
+      "dur": 4.133
+    },
+    {
+      "text": "Now it's at the top of the task. One tap opens it.",
+      "do": [
+        {
+          "ring": "References",
+          "on": "top",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.807,
+      "dur": 2.971
+    },
+    {
+      "text": "Someone who can't open that record sees only that there is one.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "hidden",
+          "how": "side",
+          "on": "can't",
+          "look": "References"
+        },
+        {
+          "person": "Ben, warehouse",
+          "on": "can't"
+        },
+        {
+          "ring": "A Purchase Request you can't open",
+          "on": "sees",
+          "pad": 5
+        }
+      ],
+      "at": 16.578,
+      "dur": 3.444
+    }
+  ]
+}

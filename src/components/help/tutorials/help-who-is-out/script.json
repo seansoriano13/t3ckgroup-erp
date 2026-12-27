@@ -1,0 +1,97 @@
+{
+  "module": "calendar",
+  "number": "6.10",
+  "title": "Who's out today, and what's due?",
+  "level": "everyday",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "Press a day on the Calendar. Its list shows who has an approved leave, Offset or undertime.",
+    "Holidays are there too.",
+    "The due dates of your Group Tasks show on their day. Press one, then Open Group Task.",
+    "Don't see them? Press Filters and turn on Time Off or Due Dates under Layers."
+  ],
+  "end": 17.47,
+  "lines": [
+    {
+      "text": "Before you plan something, see who's out.",
+      "do": [
+        {
+          "show": "month"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.016
+    },
+    {
+      "text": "Tap a day. Under the month, you see who's on leave.",
+      "do": [
+        {
+          "show": "day",
+          "on": "Tap"
+        },
+        {
+          "ring": "css:.on-leave",
+          "on": "leave",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.166,
+      "dur": 2.73
+    },
+    {
+      "text": "The due dates of your Group Tasks are on the Calendar too.",
+      "do": [
+        {
+          "show": "due",
+          "on": "due"
+        },
+        {
+          "ring": "css:.due-task",
+          "on": "Calendar",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.696,
+      "dur": 2.856
+    },
+    {
+      "text": "Tap one, and you can go to the task.",
+      "do": [
+        {
+          "tap": "css:.due-task",
+          "then": "task",
+          "how": "up",
+          "on": "Tap",
+          "look": "Due Date"
+        },
+        {
+          "ring": "Open Group Task",
+          "on": "go",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.352,
+      "dur": 2.026
+    },
+    {
+      "text": "Something missing? Tap Filters, and check what's turned on.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "layers",
+          "how": "up",
+          "on": "Filters"
+        }
+      ],
+      "at": 13.178,
+      "dur": 3.29
+    }
+  ]
+}

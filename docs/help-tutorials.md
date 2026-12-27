@@ -11,7 +11,7 @@ People get there from Help at the foot of the side menu, Settings, and the "?" b
 | `src/components/help/modules.js` | The parts of Help, in order, with the pages whose "?" opens each |
 | `src/components/help/tutorials/<id>/` | One tutorial: `script.json`, `recording.json`, `voice.mp3`, `cover.webp`. All of it is written by the build |
 | `src/components/help/walk.js` | Plays a `script.json` |
-| `scripts/help-tutorials/modules/<module>.mjs` | **The source.** The words, what each line shows, the steps, and how to record the screens |
+| `scripts/help-tutorials/modules/<module>.mjs` | **The source.** The basics are in `<module>.mjs`, the everyday and tricky ones in `<module>.more.mjs`. The words, what each line shows, the steps, and how to record the screens |
 | `scripts/help-tutorials/seed.mjs`, `screen.mjs` | A sample working week for the made-up people, and short names for common presses |
 
 An id starts with `help-`. That is how the app tells it from a release reel: `reelPath.js` picks its address, and the Reels tab counts it under Help videos. Never rename one that staff have seen.
@@ -27,7 +27,7 @@ node scripts/help-tutorials/build.mjs time-off --words                          
 node scripts/help-tutorials/look.mjs time-off                                             # sheets of pictures in .scratch/help
 ```
 
-Run one build at a time: they share the database. A line's voice is made again only when its words change.
+Run one build at a time on one copy of the ERP: they share the database. To film several modules at once, run more copies of the ERP on your computer, and name one with `ERP_URL`, `ERP_API_PORT` and `ERP_DB_PORT`. A line's voice is made again only when its words change.
 
 What a line can show, and how a thing on the screen is named, is at the top of `walk.js`. `look.mjs` says when a name is not on its screen, and so does `help.test.jsx`.
 

@@ -1,0 +1,86 @@
+{
+  "module": "calendar",
+  "number": "6.5",
+  "title": "How do I file an online or hybrid meeting?",
+  "level": "everyday",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "In the new meeting form, choose the Meeting type: Online or Hybrid.",
+    "Paste the Meeting link. Make it first in Google Meet or Zoom, because the ERP doesn't make one.",
+    "Hybrid also needs a Venue, for the people who come to the office.",
+    "Under Guests, type the name and email of someone from outside the company. The ERP doesn't email them, so send the link yourself.",
+    "Coworkers find the link on the Calendar, and on the bar at the top of the page when it's time."
+  ],
+  "end": 22.93,
+  "lines": [
+    {
+      "text": "Is your meeting on Google Meet or Zoom? Tell the form.",
+      "do": [
+        {
+          "show": "form"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.077
+    },
+    {
+      "text": "Under Meeting type, choose Online, or Hybrid if some people come to the room.",
+      "do": [
+        {
+          "show": "types",
+          "on": "Meeting"
+        },
+        {
+          "show": "hybrid",
+          "on": "Hybrid",
+          "look": "Meeting type*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.227,
+      "dur": 4.385
+    },
+    {
+      "text": "Paste the link here. The ERP doesn't make one for you.",
+      "do": [
+        {
+          "show": "link",
+          "on": "Paste"
+        },
+        {
+          "ring": "Meeting link*",
+          "on": "here",
+          "up": 1,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.412,
+      "dur": 3.355
+    },
+    {
+      "text": "Is someone from outside coming? Add their name under Guests.",
+      "do": [
+        {
+          "show": "guests",
+          "on": "outside",
+          "look": "Guests (outside the company)"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.567,
+      "dur": 3.215
+    },
+    {
+      "text": "Send them the link yourself. The ERP only tells your coworkers.",
+      "pause": 1,
+      "do": [],
+      "at": 17.582,
+      "dur": 4.343
+    }
+  ]
+}

@@ -1,0 +1,85 @@
+{
+  "module": "calendar",
+  "number": "6.21",
+  "title": "Why don't I see an SOR's delivery date?",
+  "level": "tricky",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "The Calendar shows an SOR's dates, like its Date of Delivery, only to people who can open that SOR.",
+    "Can you open the SOR? Then press Filters and check that SOR dates is on, under Layers.",
+    "Still nothing? The date may be empty in the SOR.",
+    "Not in the deal's team? Ask the person who owns the deal."
+  ],
+  "end": 22.13,
+  "lines": [
+    {
+      "text": "Hugo sees a delivery date on the Calendar.",
+      "do": [
+        {
+          "person": "Hugo, department head",
+          "show": "hugo",
+          "on": "Hugo"
+        },
+        {
+          "ring": "css:.sor-date",
+          "on": "delivery",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.38
+    },
+    {
+      "text": "Ben opens the same day, and it isn't there.",
+      "do": [
+        {
+          "person": "Ben, in the warehouse",
+          "show": "ben",
+          "how": "side",
+          "on": "Ben",
+          "look": "css:.day-list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.53,
+      "dur": 2.446
+    },
+    {
+      "text": "That's normal. An SOR's dates show only to people who can open that SOR.",
+      "do": [],
+      "pause": 0.8,
+      "at": 6.776,
+      "dur": 5.689
+    },
+    {
+      "text": "Can you open it? Then check Filters. SOR dates must be on.",
+      "do": [
+        {
+          "show": "layers",
+          "how": "up",
+          "on": "Filters",
+          "look": "Layers"
+        },
+        {
+          "ring": "css:.sor-layer",
+          "on": "SOR",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.265,
+      "dur": 4.26
+    },
+    {
+      "text": "Not on that deal? Ask the one who owns it for the date.",
+      "pause": 1,
+      "do": [],
+      "at": 18.325,
+      "dur": 2.808
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "module": "getting-started",
+  "number": "1.9",
+  "title": "How do I make a list always open my way?",
+  "level": "everyday",
+  "cover": 2,
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "In My Tasks or Group Tasks, press Filters and set them the way you like.",
+    "Press Save filters as default.",
+    "The page opens that way every time, on this phone or computer.",
+    "Change your mind? Set new ones and press Update default, or press the X to clear it."
+  ],
+  "end": 23.29,
+  "lines": [
+    {
+      "text": "Do you set the same filters every morning? Save them once.",
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.186
+    },
+    {
+      "text": "In My Tasks, tap Filters, and choose what you want to see.",
+      "do": [
+        {
+          "tap": "css:main button:has(.lucide-sliders-horizontal)",
+          "then": "filters",
+          "how": "up",
+          "on": "Filters"
+        },
+        {
+          "show": "picked",
+          "on": "choose",
+          "look": "Incomplete"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.336,
+      "dur": 3.363
+    },
+    {
+      "text": "Then tap Save filters as default.",
+      "do": [
+        {
+          "tap": "Save filters as default",
+          "then": "saved",
+          "on": "Save"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.499,
+      "dur": 1.941
+    },
+    {
+      "text": "Now My Tasks opens like this every time.",
+      "do": [
+        {
+          "show": "next",
+          "on": "opens"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.24,
+      "dur": 2.354
+    },
+    {
+      "text": "Want it back to normal? Tap the X beside Default saved.",
+      "do": [
+        {
+          "show": "saved",
+          "on": "back",
+          "look": "Default saved"
+        },
+        {
+          "ring": "css:div:has(> .lucide-bookmark-check) > button",
+          "on": "X",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.394,
+      "dur": 3.443
+    },
+    {
+      "text": "It's kept on this phone or computer. Save it again on another one.",
+      "pause": 1,
+      "do": [],
+      "at": 18.637,
+      "dur": 3.655
+    }
+  ]
+}

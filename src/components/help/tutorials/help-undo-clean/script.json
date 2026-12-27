@@ -1,0 +1,84 @@
+{
+  "module": "facilities",
+  "number": "10.12",
+  "title": "Facilities staff: I ticked the wrong area. How do I undo it?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Facilities",
+    "to": "/facilities"
+  },
+  "steps": [
+    "Press the green check again. The area goes back to Not yet.",
+    "Or open the area and press Undo clean.",
+    "This works only today. After midnight, the day is closed.",
+    "Your cleaning task corrects itself, until your head grades it."
+  ],
+  "end": 16.89,
+  "lines": [
+    {
+      "text": "You ticked Reception, but you cleaned another room.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.543,
+      "do": [
+        {
+          "show": "list",
+          "look": "Reception"
+        },
+        {
+          "person": "Gina, facilities",
+          "on": "cleaned"
+        }
+      ]
+    },
+    {
+      "text": "Tap the same green check again.",
+      "pause": 0.8,
+      "at": 3.693,
+      "dur": 1.676,
+      "do": [
+        {
+          "tap": "css:button.undo-room",
+          "then": "undone",
+          "on": "green",
+          "look": "Reception"
+        }
+      ]
+    },
+    {
+      "text": "It says Not yet again.",
+      "pause": 0.8,
+      "at": 6.169,
+      "dur": 1.263,
+      "do": [
+        {
+          "ring": "Reception",
+          "on": "Not",
+          "up": 2,
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Now tick the right one. Your task for the day corrects itself.",
+      "pause": 0.8,
+      "at": 8.232,
+      "dur": 3.337,
+      "do": [
+        {
+          "tap": "css:button.right-room",
+          "then": "right",
+          "on": "tick",
+          "look": "Conference Room"
+        }
+      ]
+    },
+    {
+      "text": "You can only do this today. After midnight, the day is closed.",
+      "pause": 1,
+      "at": 12.369,
+      "dur": 3.525,
+      "do": []
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "module": "release-notes",
+  "number": "11.4",
+  "title": "Can I read the changes instead of watching?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Release Notes",
+    "to": "/release-notes"
+  },
+  "steps": [
+    "Yes. Below the reels, the Overview lists every change in one line, by area.",
+    "Press a line to go to its area. Press it again there to read more.",
+    "Or pick your area at the top (on a phone, press Overview), like Time Off & HR, to see only its changes.",
+    "In a reel, press Steps for the same thing in writing."
+  ],
+  "end": 19.88,
+  "lines": [
+    {
+      "text": "No time to watch, or no sound? You can read it all.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.006,
+      "do": [
+        {
+          "show": "notes"
+        }
+      ]
+    },
+    {
+      "text": "Below the reels, every change has one line, under its area.",
+      "pause": 0.8,
+      "at": 4.156,
+      "dur": 3.397,
+      "do": [
+        {
+          "show": "lines",
+          "how": "down",
+          "on": "Below"
+        }
+      ]
+    },
+    {
+      "text": "Tap a line to go to its area. Tap it there to read more.",
+      "pause": 0.8,
+      "at": 8.353,
+      "dur": 3.261,
+      "do": [
+        {
+          "tap": "css:button.one-change",
+          "then": "one",
+          "on": "line"
+        },
+        {
+          "tap": "css:.one-row",
+          "then": "opened",
+          "on": "there",
+          "look": "css:.one-row"
+        }
+      ]
+    },
+    {
+      "text": "Or pick your area at the top, and see only what changed there.",
+      "pause": 0.8,
+      "at": 12.414,
+      "dur": 3.207,
+      "do": [
+        {
+          "show": "areas",
+          "how": "down",
+          "on": "pick"
+        },
+        {
+          "tap": "css:.area-one",
+          "then": "area",
+          "on": "see"
+        }
+      ]
+    },
+    {
+      "text": "And in a reel, tap Steps to read what to do.",
+      "pause": 1,
+      "at": 16.421,
+      "dur": 2.458,
+      "do": [
+        {
+          "show": "reel",
+          "how": "side",
+          "on": "reel"
+        },
+        {
+          "tap": "Steps",
+          "then": "steps",
+          "on": "Steps",
+          "look": "The steps"
+        }
+      ]
+    }
+  ]
+}

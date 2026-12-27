@@ -1,0 +1,93 @@
+{
+  "module": "facilities",
+  "number": "10.11",
+  "title": "Facilities staff: the room is in use. What do I do?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open Facilities",
+    "to": "/facilities"
+  },
+  "steps": [
+    "Press the area, then Skip today. Type a reason if you can, like Client meeting.",
+    "Everyone sees that it was skipped, and why.",
+    "It counts as handled, so your day can still be finished.",
+    "Is the room free later? Press Mark clean. To take the skip back, press Undo skip."
+  ],
+  "end": 17.98,
+  "lines": [
+    {
+      "text": "The conference room has a meeting all day, so you can't clean it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.289,
+      "do": [
+        {
+          "show": "area"
+        },
+        {
+          "person": "Gina, facilities",
+          "on": "clean"
+        }
+      ]
+    },
+    {
+      "text": "Open it, and tap Skip today.",
+      "pause": 0.8,
+      "at": 4.439,
+      "dur": 1.723,
+      "do": [
+        {
+          "tap": "Skip today",
+          "then": "form",
+          "on": "Skip",
+          "look": "Reason (optional)"
+        }
+      ]
+    },
+    {
+      "text": "Type the reason, and tap Skip.",
+      "pause": 0.8,
+      "at": 6.962,
+      "dur": 1.765,
+      "do": [
+        {
+          "show": "typed",
+          "on": "reason",
+          "look": "Reason (optional)"
+        },
+        {
+          "tap": "Skip",
+          "then": "skipped",
+          "on": "tap"
+        }
+      ]
+    },
+    {
+      "text": "Now everyone can see why it isn't clean, and your day can still be finished.",
+      "pause": 0.8,
+      "at": 9.527,
+      "dur": 4.051,
+      "do": [
+        {
+          "ring": "Skipped by*",
+          "on": "why",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Is it free later? Clean it, and tap Mark clean.",
+      "pause": 1,
+      "at": 14.378,
+      "dur": 2.6,
+      "do": [
+        {
+          "ring": "Mark clean",
+          "on": "Mark",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

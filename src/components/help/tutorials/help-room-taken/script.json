@@ -1,0 +1,81 @@
+{
+  "module": "calendar",
+  "number": "6.13",
+  "title": "The room is taken. What do I do?",
+  "level": "tricky",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "The form says who has the room, and from when to when. You can't send it for that time.",
+    "Under the room, see what's booked on that day, and pick a free time.",
+    "Or pick another Venue, or make it an Online meeting.",
+    "A request that waits for HR holds the room too.",
+    "Need that time? Ask the person who booked it."
+  ],
+  "end": 18.19,
+  "lines": [
+    {
+      "text": "You pick a room and a time, but you can't send it.",
+      "do": [
+        {
+          "show": "clash"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.547
+    },
+    {
+      "text": "The form tells you why: someone has the room already.",
+      "do": [
+        {
+          "ring": "Conference Room is already held*",
+          "on": "someone",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.697,
+      "dur": 2.9
+    },
+    {
+      "text": "Here you see everything booked in that room on that day.",
+      "do": [
+        {
+          "show": "booked",
+          "on": "everything"
+        },
+        {
+          "ring": "css:.booked",
+          "on": "room",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.397,
+      "dur": 2.583
+    },
+    {
+      "text": "Pick a time that's free, and the message goes away.",
+      "do": [
+        {
+          "show": "free",
+          "on": "free",
+          "look": "Start*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.78,
+      "dur": 2.7
+    },
+    {
+      "text": "Or choose another room, or make it an online meeting.",
+      "pause": 1,
+      "do": [],
+      "at": 14.28,
+      "dur": 2.911
+    }
+  ]
+}

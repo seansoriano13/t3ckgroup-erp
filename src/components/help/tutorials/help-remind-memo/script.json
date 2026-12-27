@@ -1,0 +1,91 @@
+{
+  "module": "memos",
+  "number": "7.5",
+  "title": "For HR: who hasn't signed yet?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Memos",
+    "to": "/memos"
+  },
+  "steps": [
+    "Open the memo and go down to Signatures. It counts who has signed.",
+    "Press Not yet to see only those who haven't.",
+    "Press Remind all. Each of them gets a notice, and the page keeps when you last reminded them.",
+    "Press Export to download the list for Excel."
+  ],
+  "end": 18.68,
+  "lines": [
+    {
+      "text": "You posted a memo last week. Did everyone sign it?",
+      "do": [
+        {
+          "person": "Finn, HR",
+          "show": "memo",
+          "on": "posted"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.944
+    },
+    {
+      "text": "Open it, and go down to Signatures. It counts them for you.",
+      "do": [
+        {
+          "look": "Signatures",
+          "on": "down"
+        },
+        {
+          "ring": "2 of 9 signed",
+          "on": "counts",
+          "up": 1,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.094,
+      "dur": 3.33
+    },
+    {
+      "text": "Tap Not yet to see who's missing.",
+      "do": [
+        {
+          "tap": "Not yet (7)",
+          "then": "missing",
+          "on": "Not",
+          "look": "Not yet (7)"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.224,
+      "dur": 1.756
+    },
+    {
+      "text": "Then tap Remind all. Each one gets a notice.",
+      "do": [
+        {
+          "tap": "Remind all",
+          "then": "reminded",
+          "on": "Remind",
+          "look": "Remind all"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.78,
+      "dur": 2.751
+    },
+    {
+      "text": "It keeps the time, so you don't remind them twice in one day.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Last reminded*",
+          "on": "time",
+          "pad": 6
+        }
+      ],
+      "at": 14.331,
+      "dur": 3.347
+    }
+  ]
+}

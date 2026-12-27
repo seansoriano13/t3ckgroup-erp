@@ -1,0 +1,103 @@
+{
+  "module": "getting-started",
+  "number": "1.7",
+  "title": "How do I get notices when the ERP is closed?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Settings",
+    "to": "/settings"
+  },
+  "steps": [
+    "Press your name at the top of the side menu, then Settings.",
+    "Turn on Desktop Notifications.",
+    "Your browser asks if the ERP may send notifications. Choose Allow.",
+    "It works on this device only. Turn it on again on your other phone or computer.",
+    "No such switch? That browser can't show them. Try Chrome or Edge, on a computer or an Android phone."
+  ],
+  "end": 23.52,
+  "lines": [
+    {
+      "text": "The bell only helps when the ERP is open. You can get notices when it's closed, too.",
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "look": "css:header button:has(.lucide-bell)",
+          "on": "bell"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.635
+    },
+    {
+      "text": "Open Settings, and turn on Desktop Notifications.",
+      "do": [
+        {
+          "show": "settings",
+          "how": "side",
+          "on": "Settings",
+          "look": "Desktop Notifications"
+        },
+        {
+          "tap": "css:[role=switch]:nth(1)",
+          "on": "turn"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.785,
+      "dur": 3.089
+    },
+    {
+      "text": "Your browser asks if you allow it. Choose Allow.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Show notifications?",
+              "Your browser asks this once"
+            ],
+            [
+              "Allow",
+              "Choose this one"
+            ]
+          ],
+          "says": [
+            "asks",
+            "Choose"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.674,
+      "dur": 2.704
+    },
+    {
+      "text": "Now you hear when someone mentions you, gives you a task, or answers your request.",
+      "do": [
+        {
+          "show": "on",
+          "on": "Now",
+          "look": "Desktop Notifications"
+        },
+        {
+          "ring": "Desktop Notifications",
+          "on": "mentions",
+          "up": 3,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.178,
+      "dur": 4.376
+    },
+    {
+      "text": "It's for this device only. Do it again on your other one.",
+      "pause": 1,
+      "do": [],
+      "at": 19.354,
+      "dur": 3.166
+    }
+  ]
+}

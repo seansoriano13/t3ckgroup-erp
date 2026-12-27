@@ -46,3 +46,29 @@ export async function sign(page) {
   for (let i = 1; i <= 70; i++) await page.mouse.move(...at(i / 70))
   await page.mouse.up()
 }
+
+/** Keeps the notices that are on the screen now in the recording, which leaves them out otherwise. */
+export const withNotice = (page) => page.evaluate(() => document.querySelectorAll("[data-rht-toaster]").forEach((el) => el.removeAttribute("data-rht-toaster")))
+/** The dark theme sits on the page's root, which a recording does not have, so it goes on the body. */
+export const inDark = (page) => page.evaluate(() => document.body.classList.add("dark", "bg-background", "text-foreground"))
+/**
+ * A printed form (its HTML), as a page the size of the phone. `clip` is the part of the paper to show and
+ * `marks` names places on it, `{ signatures: [x, y, width, height] }` in the paper's own pixels, for `css:.signatures`.
+ */
+export async function paper(page, html, clip, marks = {}) {
+  const sheet = await page.context().browser().newPage({ viewport: { width: 1000, height: 1400 }, deviceScaleFactor: 2.4 })
+  await sheet.setContent(html)
+  await sheet.waitForTimeout(700)
+  const picture = (await sheet.screenshot({ type: "jpeg", quality: 90, clip })).toString("base64")
+  await sheet.context().close()
+  const zoom = 390 / clip.width
+  const shown = await page.context().newPage()
+  await shown.setContent(
+    `<meta name="viewport" content="width=device-width,initial-scale=1"><body style="margin:0;background:#fff"><div id="paper" style="width:390px;height:${Math.min(844, clip.height * zoom)}px"></div>${Object.entries(marks)
+      .map(([name, [x, y, w, h]]) => `<i class="${name}" style="position:absolute;left:${(x - clip.x) * zoom}px;top:${(y - clip.y) * zoom}px;width:${w * zoom}px;height:${h * zoom}px"></i>`)
+      .join("")}</body>`,
+  )
+  await shown.evaluate((data) => (document.querySelector("#paper").attachShadow({ mode: "open" }).innerHTML = `<img src="data:image/jpeg;base64,${data}" style="width:390px;display:block">`), picture)
+  await shown.waitForTimeout(400)
+  return shown
+}

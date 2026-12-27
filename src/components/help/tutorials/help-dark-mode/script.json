@@ -1,0 +1,75 @@
+{
+  "module": "getting-started",
+  "number": "1.16",
+  "title": "How do I switch to dark mode?",
+  "level": "everyday",
+  "cover": 2,
+  "action": {
+    "label": "Open Settings",
+    "to": "/settings"
+  },
+  "steps": [
+    "Press your name at the top of the side menu, then Settings.",
+    "Turn on Theme Mode for dark. Turn it off for light.",
+    "It's kept on this phone or computer. Your coworkers' screens don't change."
+  ],
+  "end": 15.69,
+  "lines": [
+    {
+      "text": "Is the screen too bright at night? Make it dark.",
+      "do": [
+        {
+          "show": "light"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.469
+    },
+    {
+      "text": "In Settings, tap the switch beside Theme Mode.",
+      "do": [
+        {
+          "tap": "css:[role=switch]:nth(0)",
+          "then": "dark",
+          "on": "switch"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.619,
+      "dur": 2.559
+    },
+    {
+      "text": "The whole ERP turns dark, on every page.",
+      "do": [
+        {
+          "show": "tasks",
+          "how": "side",
+          "on": "every",
+          "look": "Quotation for Sample Harbor"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.978,
+      "dur": 3.118
+    },
+    {
+      "text": "Tap it again to go back to light. It only changes your own screen.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "dark",
+          "on": "Tap",
+          "look": "Theme Mode"
+        },
+        {
+          "tap": "css:[role=switch]:nth(0)",
+          "then": "light",
+          "on": "light"
+        }
+      ],
+      "at": 10.896,
+      "dur": 3.789
+    }
+  ]
+}

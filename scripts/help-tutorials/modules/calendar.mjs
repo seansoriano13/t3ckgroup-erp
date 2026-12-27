@@ -3,7 +3,7 @@ import { activities, at, groupTasks, seed } from "../seed.mjs"
 
 const day = (days) => at(days).slice(0, 10)
 /** Presses a day of the month on show. */
-const pressDay = (page, days) => page.locator("main").getByRole("button", { name: new RegExp(`\\b${Number(day(days).slice(8))}\\b`) }).last().click()
+export const pressDay = (page, days) => page.locator("main").getByRole("button", { name: new RegExp(`\\b${Number(day(days).slice(8))}\\b`) }).last().click()
 const pick = async (page, label, option) => {
   await inWindow(page).getByRole("combobox").nth(label).click()
   await page.waitForTimeout(300)

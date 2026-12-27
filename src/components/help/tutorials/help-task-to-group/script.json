@@ -1,0 +1,103 @@
+{
+  "module": "tasks",
+  "number": "3.10",
+  "title": "A task needs more people. Do I start again?",
+  "level": "everyday",
+  "cover": 2,
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "For heads, HR and Super Admins. A head can do it for their own department and for tasks that report to them. Not one? Ask your head to do it.",
+    "Open the task while it's Incomplete or Not Approved. Press More, then Convert to Group Task.",
+    "The person who logged it is the first member. Tick who else should join.",
+    "Press Convert. The task leaves My Tasks, and becomes a Group Task with the same details, checklist and chat.",
+    "A task that came from an SOR's stage can't be converted."
+  ],
+  "end": 24.27,
+  "lines": [
+    {
+      "text": "One person logged it, but it needs a team. You don't have to start again.",
+      "do": [
+        {
+          "person": "Hugo, department head",
+          "show": "task",
+          "on": "One"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.954
+    },
+    {
+      "text": "Heads and HR can turn it into a Group Task. Open it, and tap More.",
+      "do": [
+        {
+          "tap": "More",
+          "then": "more",
+          "on": "More"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.104,
+      "dur": 4.269
+    },
+    {
+      "text": "Then tap Convert to Group Task.",
+      "do": [
+        {
+          "tap": "Convert to Group Task",
+          "then": "people",
+          "how": "up",
+          "on": "Convert"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.173,
+      "dur": 1.811
+    },
+    {
+      "text": "The one who logged it is in already. Tick the others, and tap Convert.",
+      "do": [
+        {
+          "show": "picked",
+          "on": "Tick",
+          "look": "Ben Demo"
+        },
+        {
+          "tap": "Convert",
+          "then": "group",
+          "how": "up",
+          "on": "Convert"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.784,
+      "dur": 3.989
+    },
+    {
+      "text": "The details, the checklist, and the chat all move with it.",
+      "do": [
+        {
+          "look": "Inspect the Sample*",
+          "on": "details"
+        },
+        {
+          "look": "Send the report",
+          "on": "checklist"
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.573,
+      "dur": 2.897
+    },
+    {
+      "text": "Not a head? Ask yours to do it.",
+      "pause": 1,
+      "do": [],
+      "at": 21.27,
+      "dur": 2.005
+    }
+  ]
+}

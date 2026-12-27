@@ -1,0 +1,96 @@
+{
+  "module": "calendar",
+  "number": "6.14",
+  "title": "One of my repeat dates is booked. Now what?",
+  "level": "tricky",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "The form says in red how many dates are already booked, and marks them in the list.",
+    "Press Skip this date to leave it out. Changed your mind? Press Add back.",
+    "Or pick Another Venue for that date only.",
+    "Do this for every booked date, then press Send request."
+  ],
+  "end": 18.32,
+  "lines": [
+    {
+      "text": "You repeat a meeting every week, and one date is already booked.",
+      "do": [
+        {
+          "show": "booked"
+        },
+        {
+          "ring": "css:.booked-row",
+          "on": "one",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.291
+    },
+    {
+      "text": "You can't send it like this. You have two choices.",
+      "do": [
+        {
+          "ring": [
+            "Skip this date",
+            "css:.booked-row [role=combobox]"
+          ],
+          "on": "choices",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.441,
+      "dur": 2.658
+    },
+    {
+      "text": "Tap Skip this date, and that week has no meeting.",
+      "do": [
+        {
+          "tap": "Skip this date",
+          "then": "skipped",
+          "on": "Skip",
+          "look": "Skipped"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.899,
+      "dur": 2.684
+    },
+    {
+      "text": "Or pick another room, only for that date.",
+      "do": [
+        {
+          "show": "booked",
+          "on": "another"
+        },
+        {
+          "ring": "Another Venue",
+          "on": "room",
+          "up": 1,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.383,
+      "dur": 2.336
+    },
+    {
+      "text": "The other weeks stay the same. Now you can send it.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "skipped",
+          "on": "other",
+          "look": "Skipped"
+        }
+      ],
+      "at": 14.519,
+      "dur": 2.804
+    }
+  ]
+}

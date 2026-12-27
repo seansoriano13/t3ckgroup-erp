@@ -9,25 +9,28 @@
   },
   "steps": [
     "Open the side menu, and press the chat icon at the top.",
-    "Every chat you're part of is listed, the newest first. A red dot means something is unread.",
-    "Each chat belongs to a record: a task, a deal, or a request.",
+    "The chats of your tasks and Group Tasks are listed, the newest first. A red dot means something is unread.",
+    "The chat of a purchase request, a deal or an IPAS is inside that record.",
     "Press Details at the top of a chat to open its record."
   ],
-  "end": 23.39,
+  "end": 22.06,
   "lines": [
     {
       "text": "Someone sent you a message in the ERP. Where do you read it?",
       "pause": 0.5,
+      "at": 0.35,
+      "dur": 3.658,
       "do": [
         {
           "show": "menu"
         }
-      ],
-      "at": 0.35,
-      "dur": 3.658
+      ]
     },
     {
       "text": "Open the side menu, and tap the chat icon. The number counts what's unread.",
+      "pause": 0.8,
+      "at": 4.508,
+      "dur": 4.512,
       "do": [
         {
           "tap": "css:button:has(.lucide-message-circle)",
@@ -35,25 +38,25 @@
           "how": "up",
           "on": "chat"
         }
-      ],
-      "pause": 0.8,
-      "at": 4.508,
-      "dur": 4.512
+      ]
     },
     {
-      "text": "Here are all your chats, with the newest on top.",
+      "text": "Here are your task chats, with the newest on top.",
+      "pause": 0.8,
+      "at": 9.82,
+      "dur": 2.625,
       "do": [
         {
           "look": "Prepare the client day",
           "on": "chats"
         }
-      ],
-      "pause": 0.8,
-      "at": 9.82,
-      "dur": 2.534
+      ]
     },
     {
-      "text": "Every chat belongs to something: a task, a deal, or a request.",
+      "text": "Each one belongs to a task, or a Group Task.",
+      "pause": 0.8,
+      "at": 13.245,
+      "dur": 2.691,
       "do": [
         {
           "ring": "Prepare the client day",
@@ -61,36 +64,33 @@
           "up": 2,
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 13.154,
-      "dur": 4.103
+      ]
     },
     {
       "text": "Tap one to read it and answer.",
+      "pause": 0.8,
+      "at": 16.736,
+      "dur": 1.626,
       "do": [
         {
           "tap": "Prepare the client day",
           "then": "chat",
           "on": "Tap"
         }
-      ],
-      "pause": 0.8,
-      "at": 18.057,
-      "dur": 1.626
+      ]
     },
     {
       "text": "Details opens the task itself.",
       "pause": 1,
+      "at": 19.162,
+      "dur": 1.903,
       "do": [
         {
           "ring": "Details",
           "on": "Details",
           "pad": 6
         }
-      ],
-      "at": 20.483,
-      "dur": 1.903
+      ]
     }
   ]
 }

@@ -1,0 +1,79 @@
+{
+  "module": "facilities",
+  "number": "10.10",
+  "title": "I reported the wrong area. What now?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Facilities",
+    "to": "/facilities"
+  },
+  "steps": [
+    "Press the area, then Take back my report.",
+    "If you were the only one, the report closes and the area goes back to how it was.",
+    "If others reported it too, only yours goes away.",
+    "You can report it again any time."
+  ],
+  "end": 20.1,
+  "lines": [
+    {
+      "text": "You reported an area, but it was already clean, or it was the wrong one.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.653,
+      "do": [
+        {
+          "show": "area"
+        },
+        {
+          "person": "Ben, in the warehouse",
+          "on": "reported"
+        }
+      ]
+    },
+    {
+      "text": "Open it, and tap Take back my report.",
+      "pause": 0.8,
+      "at": 4.803,
+      "dur": 2.287,
+      "do": [
+        {
+          "tap": "Take back my report",
+          "then": "taken",
+          "on": "Take"
+        }
+      ]
+    },
+    {
+      "text": "Your report is gone, and the area goes back to how it was.",
+      "pause": 0.8,
+      "at": 7.89,
+      "dur": 3.295,
+      "do": [
+        {
+          "ring": "Not yet",
+          "on": "back",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Did someone else report it too? Then theirs stays.",
+      "pause": 0.8,
+      "at": 11.985,
+      "dur": 2.667,
+      "do": []
+    },
+    {
+      "text": "The history keeps both: that you reported it, and that you took it back.",
+      "pause": 1,
+      "at": 15.452,
+      "dur": 3.653,
+      "do": [
+        {
+          "look": "History",
+          "on": "history"
+        }
+      ]
+    }
+  ]
+}

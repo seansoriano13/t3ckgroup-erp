@@ -1,9 +1,9 @@
 import { button, scrollTo } from "../screen.mjs"
 import { at, groupTasks, seed } from "../seed.mjs"
 
-const tick = (page, words) => page.getByText(words, { exact: true }).locator("xpath=preceding::button[1]").click()
+export const tick = (page, words) => page.getByText(words, { exact: true }).locator("xpath=preceding::button[1]").click()
 /** Picks a day, and a time when it asks for one, in the form's own date window. */
-async function pickDate(page, placeholder, day, time) {
+export async function pickDate(page, placeholder, day, time) {
   await page.getByPlaceholder(placeholder).click()
   await page.waitForTimeout(400)
   if (new Date(day).getMonth() !== new Date().getMonth()) await page.locator(".react-datepicker__navigation--next").click()
@@ -14,7 +14,7 @@ async function pickDate(page, placeholder, day, time) {
   if (await page.locator(".react-datepicker").isVisible()) await page.getByPlaceholder("Group Task Title").click()
   await page.waitForTimeout(300)
 }
-async function fillNew(page) {
+export async function fillNew(page) {
   await page.locator("main").getByRole("button", { name: /create|new|add/i }).first().click()
   await page.getByPlaceholder("Group Task Title").waitFor()
   await page.waitForTimeout(600)

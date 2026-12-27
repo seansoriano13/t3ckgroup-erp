@@ -1,0 +1,95 @@
+{
+  "module": "files",
+  "number": "8.5",
+  "title": "Why can't I find a file in Files?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Files",
+    "to": "/files"
+  },
+  "steps": [
+    "Files lists only the files from records you can open. A file from someone else's record isn't listed for you.",
+    "Check the name first: try one short word, and set the module back to All modules.",
+    "Files from a plain task or a leave request aren't listed here. Open that task or request to see them.",
+    "Ask the person who attached it to add you to that record, or to send you the file in a chat."
+  ],
+  "end": 21.07,
+  "lines": [
+    {
+      "text": "Ben says he attached the booth plan, but Cara can't find it.",
+      "do": [
+        {
+          "show": "none"
+        },
+        {
+          "person": "Cara, operations",
+          "on": "Cara"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.376
+    },
+    {
+      "text": "Files only lists what comes from records that you can open.",
+      "do": [
+        {
+          "ring": "Files people attached*",
+          "on": "only",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.526,
+      "dur": 3.252
+    },
+    {
+      "text": "Ana is in that Group Task, so she sees the file. Cara isn't in it.",
+      "do": [
+        {
+          "person": "Ana, sales",
+          "show": "ana",
+          "how": "side",
+          "on": "Ana",
+          "look": "Booth plan.pdf"
+        },
+        {
+          "ring": "Prepare the client day",
+          "on": "Task",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.578,
+      "dur": 4.007
+    },
+    {
+      "text": "Try a shorter word first, with All modules.",
+      "do": [
+        {
+          "person": "Cara, operations",
+          "show": "short",
+          "how": "side",
+          "on": "Try",
+          "look": "css:main input"
+        },
+        {
+          "ring": "All modules",
+          "on": "All",
+          "up": 1,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.385,
+      "dur": 2.534
+    },
+    {
+      "text": "Still nothing? Ask the person who attached it to send it to you.",
+      "pause": 1,
+      "do": [],
+      "at": 16.719,
+      "dur": 3.349
+    }
+  ]
+}

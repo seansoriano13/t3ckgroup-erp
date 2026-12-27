@@ -1,0 +1,82 @@
+{
+  "module": "group-tasks",
+  "number": "4.14",
+  "title": "The team changed. Does the Group Task change?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "No. Adding a Team or Employee Group copies the people who are in it at that moment.",
+    "Someone who joins the team later is not added, and someone who leaves it stays a member.",
+    "A head, HR or a Super Admin can add or remove a member in the task itself."
+  ],
+  "end": 20.61,
+  "lines": [
+    {
+      "text": "You added a whole team, and then a new person joined it.",
+      "do": [
+        {
+          "show": "task"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.992
+    },
+    {
+      "text": "That person isn't in the Group Task. It keeps the people from the day you made it.",
+      "do": [
+        {
+          "ring": "Members*",
+          "on": "keeps",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.142,
+      "dur": 4.326
+    },
+    {
+      "text": "Someone who left the team also stays in the task.",
+      "do": [],
+      "pause": 0.8,
+      "at": 9.268,
+      "dur": 2.755
+    },
+    {
+      "text": "So change it by hand. Tap Add for the new person.",
+      "do": [
+        {
+          "tap": "css:button.add-member",
+          "then": "form",
+          "on": "Add",
+          "look": "Add New Member"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.823,
+      "dur": 2.93
+    },
+    {
+      "text": "To take someone out, tap their name, and then the trash can.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "ben",
+          "on": "name"
+        },
+        {
+          "ring": "css:[role=dialog] .lucide-trash-2",
+          "on": "trash",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "at": 16.553,
+      "dur": 3.059
+    }
+  ]
+}

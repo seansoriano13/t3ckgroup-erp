@@ -1,0 +1,100 @@
+{
+  "module": "tasks",
+  "number": "3.6",
+  "title": "How do I log many tasks quickly?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "In Log Task, tick Create more at the bottom.",
+    "Fill in the first task and press Log Task. It's saved, and the form stays open, empty again.",
+    "Report To stays the same. Fill in the next one.",
+    "On your last one, untick Create more before you press Log Task, or just press Cancel after it."
+  ],
+  "end": 23.89,
+  "lines": [
+    {
+      "text": "Did you do five things today? You don't have to open the form five times.",
+      "do": [
+        {
+          "show": "form"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.992
+    },
+    {
+      "text": "At the bottom of Log Task, tick Create more.",
+      "do": [
+        {
+          "tap": "Create more",
+          "then": "more",
+          "on": "Create"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.142,
+      "dur": 2.399
+    },
+    {
+      "text": "Fill in the first one, and tap Log Task.",
+      "do": [
+        {
+          "show": "filled",
+          "on": "first",
+          "look": "css:[role=dialog] input"
+        },
+        {
+          "tap": "Log Task",
+          "then": "empty",
+          "on": "Log"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.341,
+      "dur": 2.26
+    },
+    {
+      "text": "It's saved, and the form is empty again for the next one.",
+      "do": [
+        {
+          "look": "New task",
+          "on": "empty"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.401,
+      "dur": 3.023
+    },
+    {
+      "text": "Your head stays filled in. Just type, pick a category, and go on.",
+      "do": [
+        {
+          "ring": "Report to*",
+          "on": "head",
+          "up": 1,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.224,
+      "dur": 3.861
+    },
+    {
+      "text": "Finished? Close the form. Each task is in your list.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "list",
+          "how": "down",
+          "on": "list"
+        }
+      ],
+      "at": 19.885,
+      "dur": 3.001
+    }
+  ]
+}
