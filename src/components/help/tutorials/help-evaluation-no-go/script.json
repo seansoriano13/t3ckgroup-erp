@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "The decider said No-go. The deal's sales team is told, but the deal stays open until someone closes it.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 6.335,
       "do": [
         {
           "show": "nogo"
@@ -34,13 +31,13 @@
           "on": "stays",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 6.335
     },
     {
       "text": "Only the Deal Owner can close it. Tap Move to Closed Lost.",
-      "pause": 0.8,
-      "at": 7.485,
-      "dur": 3.514,
       "do": [
         {
           "tap": "Move to Closed Lost",
@@ -48,13 +45,13 @@
           "how": "up",
           "on": "Tap"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.485,
+      "dur": 3.514
     },
     {
       "text": "Pick the reason. The decider's words are already in the note, and you can change them.",
-      "pause": 0.8,
-      "at": 11.799,
-      "dur": 4.688,
       "do": [
         {
           "ring": "css:.reasons",
@@ -66,13 +63,14 @@
           "on": "note",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.799,
+      "dur": 4.688
     },
     {
       "text": "Tap Mark as Lost. The deal moves to Lost.",
       "pause": 1.2,
-      "at": 17.287,
-      "dur": 2.729,
       "do": [
         {
           "tap": "css:.lose",
@@ -85,7 +83,9 @@
           "on": "Lost",
           "pad": 6
         }
-      ]
+      ],
+      "at": 17.287,
+      "dur": 2.729
     }
   ]
 }

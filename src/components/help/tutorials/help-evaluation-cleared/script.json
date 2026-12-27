@@ -9,7 +9,7 @@
   },
   "steps": [
     "A decision is for the numbers it was made on.",
-    "When a Final Offer, a quantity or a Final Acquire changes after a Revise or No-go, the decision is cleared.",
+    "When a line's Final Offer, its quantity or a Final Acquire changes after a Revise or No-go, the decision is cleared.",
     "Bid decision then says No decision yet, and names what changed.",
     "A decider looks at the new numbers and decides again.",
     "A Go can't be cleared like this: the sheet is locked until a decider unlocks it."
@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "This bid was sent back with a Revise. Now it says No decision yet. What happened?",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.66,
       "do": [
         {
           "show": "before"
@@ -43,13 +40,13 @@
           "on": "yet",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.66
     },
     {
       "text": "A decision is only for the price it was made on. Sales typed a new offer, so the ERP cleared it.",
-      "pause": 0.8,
-      "at": 5.81,
-      "dur": 6.368,
       "do": [
         {
           "show": "typed",
@@ -62,13 +59,13 @@
           "on": "offer",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.81,
+      "dur": 6.368
     },
     {
       "text": "The card says what changed. It can also be a quantity, or a Final Acquire.",
-      "pause": 0.8,
-      "at": 12.978,
-      "dur": 4.358,
       "do": [
         {
           "show": "after",
@@ -81,13 +78,14 @@
           "on": "changed",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.978,
+      "dur": 4.358
     },
     {
       "text": "Nothing is wrong. A decider just looks at the new numbers, and decides again.",
       "pause": 1,
-      "at": 18.136,
-      "dur": 4.438,
       "do": [
         {
           "show": "again",
@@ -103,7 +101,9 @@
           "on": "decides",
           "pad": 6
         }
-      ]
+      ],
+      "at": 18.136,
+      "dur": 4.438
     }
   ]
 }

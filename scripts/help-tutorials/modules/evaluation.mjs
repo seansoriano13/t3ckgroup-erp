@@ -819,7 +819,7 @@ export default {
       lines: [
         { text: "Is a price or a cost missing on your screen? That's on purpose. It depends on your part in the deal.", do: [{ show: "sales" }, { person: "Ana, sales", on: "price" }] },
         { text: "When there's no SOR yet, Sales sees the client's budget and our offer, but no costs.", do: [{ ring: "css:.budget", on: "budget", pad: 8 }, { ring: "css:.our-offer", on: "offer", pad: 8 }] },
-        { text: "Purchasing sees the costs and the budget, but not our offer.", do: [{ show: "buyer", how: "side", on: "Purchasing" }, { person: "Dan, purchasing", on: "Purchasing" }, { ring: "css:.our-cost", on: "costs", pad: 8 }] },
+        { text: "Purchasing sees the costs and the budget, but not our offer.", do: [{ show: "buyer", how: "side", on: "Purchasing" }, { person: "Dan, purchasing", on: "Purchasing" }, { ring: "css:.item-cost", on: "costs", pad: 6 }] },
         { text: "Once it's on an SOR, the deal's sales team and Purchasing see both.", do: [{ show: "both", how: "side", on: "SOR" }, { ring: "css:.our-cost", on: "team", pad: 8 }, { ring: "css:.our-offer", on: "both", pad: 8 }] },
         { text: "Technical checks only the products, so there's no money on that screen.", pause: 1, do: [{ show: "technical", how: "side", on: "Technical" }, { person: "Leo, technical", on: "Technical" }] },
       ],
@@ -844,7 +844,9 @@ export default {
         await shot(ana, "sales")
         const dan = await openSheet(open, "dan", matrix)
         await lines(dan, "Costs")
-        await mark(dan.getByTestId("corridor-part").first(), "our-cost")
+        await mark(dan.getByTestId("corridor-part").first(), "item-cost")
+        await scrollTo(dan.getByTestId("corridor-line").first(), 0.09)
+        await dan.waitForTimeout(300)
         await shot(dan, "buyer")
         const both = await openSheet(open, "dan", harbor)
         await lines(both, "Offers")
@@ -910,7 +912,7 @@ export default {
         "Open it and press Link to a SOR. The person who started it, its Sales in-charge or a decider can do this.",
         "Search by SOR number, SO number or project, then press Add beside the SOR.",
         "The SOR must have no evaluation yet, and it must be on the same S0, or have no S0 number.",
-        "If it says SORs couldn't be searched, ask a Super Admin to link it for you.",
+        "It says SORs couldn't be searched? For now, the search works only for people with Purchasing access, so ask IT for help.",
         "Press Link to this SOR. From then on, the SOR's own team can open it. The two people named before no longer get in just by being named.",
       ],
       lines: [

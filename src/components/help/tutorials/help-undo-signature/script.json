@@ -15,9 +15,13 @@
     "Undo the latest signature first. A step can't be undone while a later one is signed.",
     "Anyone who may sign a step may undo it. Undoing a Check by opens a closed slip again."
   ],
+  "end": 21.75,
   "lines": [
     {
       "text": "You signed too early. If it was just now, tap Undo in the notice.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.773,
       "do": [
         {
           "show": "notice"
@@ -31,10 +35,16 @@
     },
     {
       "text": "The notice stays for about ten seconds.",
+      "pause": 0.8,
+      "at": 4.923,
+      "dur": 1.996,
       "do": []
     },
     {
       "text": "Is it gone? Open the slip, and tap the bar at the bottom.",
+      "pause": 0.8,
+      "at": 7.719,
+      "dur": 3.241,
       "do": [
         {
           "show": "slip",
@@ -51,6 +61,9 @@
     },
     {
       "text": "Open the step you signed, and tap Undo.",
+      "pause": 0.8,
+      "at": 11.76,
+      "dur": 2.264,
       "do": [
         {
           "tap": "css:.step",
@@ -68,6 +81,9 @@
     },
     {
       "text": "Type the reason, then tap Undo signature.",
+      "pause": 0.8,
+      "at": 14.824,
+      "dur": 2.529,
       "do": [
         {
           "show": "why",
@@ -90,6 +106,8 @@
     {
       "text": "It's your turn again. Your ratings are still there.",
       "pause": 1,
+      "at": 18.153,
+      "dur": 2.596,
       "do": [
         {
           "look": "Waiting on Warehouse",

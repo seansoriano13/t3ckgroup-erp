@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "Labor, delivery and permits cost money too. They go in the Other costs step.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.297,
       "do": [
         {
           "show": "blank"
@@ -35,13 +32,13 @@
           "on": "Other",
           "pad": 3
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.297
     },
     {
       "text": "Do you know the amount? Type it, and the ERP works out the percent.",
-      "pause": 0.8,
-      "at": 5.447,
-      "dur": 4.022,
       "do": [
         {
           "ring": "css:.amount-box",
@@ -57,13 +54,13 @@
           "on": "percent",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.447,
+      "dur": 4.022
     },
     {
       "text": "Or type a percent of the client's budget, and the ERP works out the amount.",
-      "pause": 0.8,
-      "at": 10.269,
-      "dur": 4.642,
       "do": [
         {
           "ring": "css:.percent-box",
@@ -79,13 +76,13 @@
           "on": "amount",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.269,
+      "dur": 4.642
     },
     {
       "text": "The range shows what's usual. It turns orange when your cost is outside it.",
-      "pause": 0.8,
-      "at": 15.711,
-      "dur": 4.369,
       "do": [
         {
           "show": "above",
@@ -96,13 +93,14 @@
           "on": "orange",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.711,
+      "dur": 4.369
     },
     {
       "text": "Need one more? Go to the bottom, and tap Add a cost under.",
       "pause": 1,
-      "at": 20.88,
-      "dur": 3.245,
       "do": [
         {
           "show": "bottom",
@@ -113,7 +111,9 @@
           "on": "tap",
           "pad": 6
         }
-      ]
+      ],
+      "at": 20.88,
+      "dur": 3.245
     }
   ]
 }

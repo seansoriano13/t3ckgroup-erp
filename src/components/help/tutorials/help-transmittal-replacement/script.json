@@ -14,9 +14,13 @@
     "If the form says it's more than what's left, type why, like Replacement for the bent ones.",
     "Submit it. The new slip goes through the same checks."
   ],
+  "end": 20.41,
   "lines": [
     {
       "text": "The damaged items were NA on the first slip. Now the replacement is here.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.654,
       "say": "The damaged items were N.A. on the first slip. Now the replacement is here.",
       "do": [
         {
@@ -32,6 +36,9 @@
     },
     {
       "text": "Leave the old slip as it is. Raise a new one.",
+      "pause": 0.8,
+      "at": 5.804,
+      "dur": 2.701,
       "do": [
         {
           "show": "list",
@@ -48,6 +55,9 @@
     },
     {
       "text": "NA doesn't count as delivered. So all forty are still open.",
+      "pause": 0.8,
+      "at": 9.305,
+      "dur": 3.903,
       "say": "N.A. doesn't count as delivered. So all forty are still open.",
       "do": [
         {
@@ -63,6 +73,9 @@
     },
     {
       "text": "Tap the item to put it on the new slip.",
+      "pause": 0.8,
+      "at": 14.008,
+      "dur": 2.047,
       "do": [
         {
           "tap": "css:.pick",
@@ -80,6 +93,8 @@
     {
       "text": "Submit it, and it goes through the same checks again.",
       "pause": 1,
+      "at": 16.855,
+      "dur": 2.552,
       "do": [
         {
           "show": "sent",

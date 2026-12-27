@@ -138,9 +138,10 @@ const toTop = async (page) => {
 }
 const mark = (locator, name) => locator.evaluate((el, n) => el.classList.add(n), name)
 /** One item of the open request: its row, its details opened or closed, its status button. */
-const row = (page, name) => inWindow(page).locator("[data-testid=requested-item]", { has: page.getByText(name, { exact: true }) }).first()
+const named = (name) => new RegExp(`^(Asked as: )?${name}$`)
+const row = (page, name) => inWindow(page).locator("[data-testid=requested-item]", { has: page.getByText(named(name)) }).first()
 const press = async (page, name) => {
-  await row(page, name).getByText(name, { exact: true }).first().click()
+  await row(page, name).getByText(named(name)).first().click()
   await page.waitForTimeout(800)
 }
 /** An item with its details open, its buttons on the screen and named for the finger. */
@@ -952,6 +953,172 @@ export default {
         await db((c) => c.query("select purchase_request_sync_po_facts($1, $2, $3)", [demoEmail("dan"), id, JSON.stringify([{ ...facts, item_id: item }])]))
         await officeHours()
         await shot(await show(), "bought")
+      },
+    },
+    "help-short-stock": {
+      number: "18.15",
+      title: "It's Available, but the stock is short. Now what?",
+      level: "tricky",
+      action,
+      steps: [
+        "Each item from the S0 shows how many are free in the warehouse, from the last stock check.",
+        "If you choose Available and there aren't enough, the ERP asks why.",
+        "Type a short reason and press Mark Available. The Chat keeps it, and the item shows a warning like Now 12 free of 30.",
+        "No good reason? Press Keep it, then choose To purchase.",
+      ],
+      lines: [
+        { text: "This item needs 30, but only 12 are free in the warehouse.", do: [{ show: "page" }, { ring: "css:.x-item", on: "only", pad: 2 }] },
+        { text: "You can still mark it Available. The ERP just asks you why.", do: [{ show: "menu", on: "mark", look: "css:.x-menu" }, { tap: "Available", then: "ask", on: "Available", look: "css:.x-ask" }] },
+        { text: "Maybe more are coming back tomorrow. Type your reason, then tap Mark Available.", do: [{ show: "typed", on: "Type", look: "css:.x-ask" }, { tap: "Mark Available", then: "short", on: "Mark", look: "css:.x-item" }] },
+        { text: "The item keeps a warning, and the chat keeps your reason.", do: [{ ring: "css:.x-warn", on: "warning", pad: 6 }, { show: "chat", how: "up", on: "chat", look: "css:.x-last" }] },
+        { text: "No good reason? Then pick To purchase instead, so somebody buys the rest.", pause: 1, do: [{ show: "menu", how: "down", on: "pick", look: "css:.x-menu" }, { ring: "To purchase", on: "purchase", pad: 2 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await dealRequest("tower", { free: { "Full body harness": 12, "Anchor point": 55, "Safety helmet": 31 } })
+        const page = await openRequest(open, "dan", id)
+        const status = statusOf(page, "Full body harness")
+        const item = async () => {
+          await scrollTo(row(page, "Full body harness"), 0.35)
+          await mark(row(page, "Full body harness"), "x-item")
+          await page.waitForTimeout(300)
+        }
+        await item()
+        await shot(page, "page")
+        await status.click()
+        await page.waitForTimeout(600)
+        await mark(page.getByRole("menu"), "x-menu")
+        await shot(page, "menu")
+        await page.getByRole("menu").getByRole("button", { name: "Available", exact: true }).click()
+        await page.waitForTimeout(800)
+        const window = inWindow(page)
+        await mark(window, "x-ask")
+        await shot(page, "ask")
+        await window.locator("textarea").fill("18 more come back from a job tomorrow")
+        await page.waitForTimeout(300)
+        await shot(page, "typed")
+        await window.getByRole("button", { name: "Mark Available" }).click()
+        await page.getByText("1 of 3 ready").first().waitFor()
+        await page.waitForTimeout(11000)
+        await inWindow(page).getByRole("button", { name: "show", exact: true }).click()
+        await page.waitForTimeout(700)
+        await press(page, "Full body harness")
+        await item()
+        await mark(row(page, "Full body harness").getByText("Now 12 free of 30").first(), "x-warn")
+        await shot(page, "short")
+        await officeHours()
+        await again(page)
+        await chat(page)
+        await mark(page.locator("[data-testid=request-message]").last(), "x-last")
+        await shot(page, "chat")
+      },
+    },
+    "help-replace-product": {
+      number: "18.16",
+      title: "How do I replace a product with another one?",
+      level: "tricky",
+      action,
+      steps: [
+        "Only Purchasing can replace a product, and only before it is Received or Cancelled.",
+        "Open the item and press Replace. Pick the new product from Odoo, or type it.",
+        "Type why, then press Replace product. If you already have its P0, you can add the number here.",
+        "The old item is Cancelled, with your reason. The new one joins Other requests, with the same quantity.",
+        "The S0 still lists the old product until Sales changes it there.",
+      ],
+      lines: [
+        { text: "The supplier doesn't have it, but there's something just as good.", do: [{ show: "page" }] },
+        { text: "Open the item, and tap Replace.", do: [{ show: "item", on: "Open", look: "css:.x-buttons" }, { tap: "css:.x-replace", then: "form", how: "up", on: "Replace" }] },
+        { text: "Pick the new product, and say why. Then tap Replace product.", do: [{ show: "filled", on: "Pick" }, { tap: "Replace product", then: "new", how: "down", on: "tap", look: "css:.x-list" }] },
+        { text: "The new one is here, under Other requests, with the same quantity.", do: [{ ring: "css:.x-list", on: "here", pad: 2 }] },
+        { text: "The old one is cancelled, with your reason beside it.", do: [{ show: "old", on: "old", look: "css:.x-old" }, { ring: "css:.x-old", on: "cancelled", pad: 2 }] },
+        { text: "The S0 still lists the old product, so ask Sales to change it there.", pause: 1, do: [{ ring: "css:.x-s0", on: "still", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await dealRequest("tower", { status: "to_purchase" })
+        functions["odoo-product-search"] = ({ query }) => ({ success: true, products: /helmet with/i.test(query) ? [{ id: 811, name: "Helmet with chin strap", code: null }] : [] })
+        const page = await openRequest(open, "dan", id)
+        await toList(page)
+        await shot(page, "page")
+        await press(page, "Safety helmet")
+        await opened(page, "Safety helmet")
+        await shot(page, "item")
+        await inWindow(page).getByRole("group", { name: "Purchasing actions for Safety helmet" }).getByRole("button", { name: "Replace" }).click()
+        await page.waitForTimeout(900)
+        await shot(page, "form")
+        await page.getByPlaceholder(/Search Odoo/).fill("Helmet with")
+        await page.getByRole("option").first().waitFor()
+        await page.getByRole("option").first().getByRole("button").dispatchEvent("mousedown")
+        await inWindow(page).locator("textarea").fill("The supplier has no stock of the first one")
+        await page.waitForTimeout(500)
+        await shot(page, "filled")
+        await page.getByRole("button", { name: "Replace product" }).click()
+        await page.getByText("Helmet with chin strap").first().waitFor()
+        await page.waitForTimeout(6500)
+        await officeHours()
+        await again(page)
+        await toList(page, "other", 0.3)
+        await shot(page, "new")
+        await press(page, "Safety helmet")
+        await mark(row(page, "Safety helmet"), "x-old")
+        await scrollTo(row(page, "Safety helmet"), 0.2)
+        await mark(row(page, "Safety helmet").getByText(/^S0 still lists/).first(), "x-s0")
+        await page.waitForTimeout(300)
+        await shot(page, "old")
+        delete functions["odoo-product-search"]
+      },
+    },
+    "help-is-this-yours": {
+      number: "18.17",
+      title: "\"Is this from your purchase request?\" What do I answer?",
+      level: "tricky",
+      action,
+      steps: [
+        "The ERP asks this when a new product on the S0 looks the same as something already ordered under Other requests.",
+        "Press Is this yours? and compare the two: the product and the quantity.",
+        "Same product, ordered only once: press Yes, same product. The P0 and its delivery move to the S0 line, and the other request closes.",
+        "You need both, or it's something else: press No, they are different. Both stay.",
+        "Purchasing and the sales side can answer.",
+      ],
+      lines: [
+        { text: "You see this question on an item: Is this yours? Here's what it means.", do: [{ show: "page" }, { ring: "css:.x-yours", on: "question", pad: 6 }] },
+        { text: "Someone already asked for this product, and it's ordered. Now it's on the S0 too.", do: [{ tap: "css:.x-yours", then: "ask", how: "up", on: "already" }] },
+        { text: "Is it the same thing, ordered just once? Tap Yes, same product.", do: [{ ring: "css:.x-yes", on: "Yes", pad: 4 }] },
+        { text: "Do you need both? Tap No, they are different. Then both stay.", do: [{ ring: "css:.x-no", on: "No", pad: 4 }] },
+        { text: "After a yes, the P0 moves to the S0 line, so nobody buys it twice.", pause: 1, do: [{ tap: "css:.x-yes", then: "merged", how: "down", on: "yes", look: "css:.x-item" }, { ring: "css:.x-item", on: "moves", pad: 2 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await dealRequest("tower", { status: "available" })
+        await rpc("ana", "purchase_request_add_items", { p_request_id: id, p_items: [{ name: "Rescue rope 50 m", quantity: 4, unit: "roll", purpose: "client", odoo_product_id: 801 }] })
+        await db((c) => c.query("update purchase_request_items set odoo_product_id = 801 where request_id = $1 and name = 'Rescue rope 50 m'", [id]))
+        ODOO["Rescue rope 50 m"] = 801
+        const attach = odoo([order("P90516", "North Supply (sample)", [["Rescue rope 50 m", 4]])])
+        await attach({ itemIds: [(await itemsOf(id))["Rescue rope 50 m"]], poNumber: "P90516" })
+        await officeHours()
+        await db((c) => c.query("insert into sales_opportunity_items (opportunity_id, product_name, unit, quantity, unit_price, sort_order, odoo_product_id, created_at) values ($1, 'Rescue rope 50 m', 'roll', 4, 21000, 9, 801, now() + interval '1 hour')", [S.tower]))
+        const page = await openRequest(open, "ana", id)
+        const line = () => inWindow(page).locator("[data-testid=requested-section-s0] [data-testid=requested-item]", { hasText: "Rescue rope" }).first()
+        await line().getByText("Rescue rope 50 m").first().click()
+        await page.waitForTimeout(700)
+        await scrollTo(line(), 0.3)
+        await mark(page.getByRole("button", { name: /yours\? Compare/ }), "x-yours")
+        await page.waitForTimeout(300)
+        await shot(page, "page")
+        await page.getByRole("button", { name: /yours\? Compare/ }).click()
+        await page.waitForTimeout(900)
+        await mark(page.getByRole("button", { name: "Yes, same product" }), "x-yes")
+        await mark(page.getByRole("button", { name: "No, they are different" }), "x-no")
+        await shot(page, "ask")
+        await page.getByRole("button", { name: "Yes, same product" }).click()
+        await inWindow(page).getByText(/on P90516/).first().waitFor()
+        await page.waitForTimeout(6500)
+        await officeHours()
+        await again(page)
+        await mark(line(), "x-item")
+        await scrollTo(line(), 0.3)
+        await page.waitForTimeout(300)
+        await shot(page, "merged")
       },
     },
   },

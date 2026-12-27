@@ -1,7 +1,7 @@
 {
   "module": "evaluation",
   "number": "14.5",
-  "title": "How do I type what each item costs, and where it comes from?",
+  "title": "How do I add each item's cost and source?",
   "level": "everyday",
   "action": {
     "label": "Open S0 Evaluation",
@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Purchasing types what each item costs. Tap the Costs step.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.584,
       "do": [
         {
           "show": "top"
@@ -35,13 +32,13 @@
           "on": "Costs",
           "look": "css:.cost-box"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.584
     },
     {
       "text": "Type the supplier's price for one piece. It saves when you leave the box.",
-      "pause": 0.8,
-      "at": 4.734,
-      "dur": 4.111,
       "do": [
         {
           "ring": "css:.cost-box",
@@ -52,13 +49,13 @@
           "show": "typed",
           "on": "saves"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.734,
+      "dur": 4.111
     },
     {
       "text": "Where does the item come from? Tap its name.",
-      "pause": 0.8,
-      "at": 9.645,
-      "dur": 2.475,
       "do": [
         {
           "tap": "css:.line-name",
@@ -66,13 +63,13 @@
           "how": "side",
           "on": "Tap"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.645,
+      "dur": 2.475
     },
     {
       "text": "Go down to Purchasing. Under Source, pick Local or Import.",
-      "pause": 0.8,
-      "at": 12.92,
-      "dur": 3.864,
       "do": [
         {
           "show": "source",
@@ -88,20 +85,23 @@
           "show": "picked",
           "on": "Import"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.92,
+      "dur": 3.864
     },
     {
       "text": "And if you made a canvass, the winner's price fills in the cost by itself.",
       "pause": 1,
-      "at": 17.584,
-      "dur": 3.739,
       "do": [
         {
           "ring": "css:.acquire-box",
           "on": "price",
           "pad": 10
         }
-      ]
+      ],
+      "at": 17.584,
+      "dur": 3.739
     }
   ]
 }

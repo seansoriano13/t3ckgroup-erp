@@ -14,9 +14,13 @@
     "It's too late once a check is signed. Cancel is no longer under More.",
     "Then you can edit the slip instead. Or ask the person who signed to undo the signature first, then cancel."
   ],
+  "end": 20.93,
   "lines": [
     {
       "text": "You raised a slip by mistake. Tap More at the top, then Cancel.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.62,
       "do": [
         {
           "show": "slip"
@@ -36,6 +40,9 @@
     },
     {
       "text": "Type the reason, and tap Cancel Transmittal.",
+      "pause": 0.8,
+      "at": 4.77,
+      "dur": 2.576,
       "do": [
         {
           "show": "why",
@@ -56,6 +63,9 @@
     },
     {
       "text": "Its number is never used again.",
+      "pause": 0.8,
+      "at": 8.146,
+      "dur": 1.929,
       "do": [
         {
           "ring": "css:.why",
@@ -66,6 +76,9 @@
     },
     {
       "text": "But once the first check is signed, it's too late. Cancel isn't there anymore.",
+      "pause": 0.8,
+      "at": 10.875,
+      "dur": 4.141,
       "do": [
         {
           "show": "late",
@@ -82,6 +95,8 @@
     {
       "text": "Then you can edit the slip, or ask the person who signed to undo it first.",
       "pause": 1,
+      "at": 15.816,
+      "dur": 4.114,
       "do": [
         {
           "ring": "css:.edit",

@@ -1,6 +1,6 @@
 import { buying, cost, sales } from "../business.mjs"
 import { inWindow, menu, scrollTo, withNotice } from "../screen.mjs"
-import { as, at, db, leave, noRequests, pdf, people, put, remove, rpc, seed, task, ticks, upload, workday } from "../seed.mjs"
+import { activities, as, at, db, leave, noRequests, pdf, people, put, remove, rpc, seed, task, ticks, upload, workday } from "../seed.mjs"
 
 const all = { label: "Open All Approvals", to: "/approvals/all" }
 const tasks = { label: "Open Task Approvals", to: "/approvals/tasks" }
@@ -393,7 +393,7 @@ export default {
         { text: "Go to Approved hours, and type the right number.", do: [{ show: "typed", on: "type", look: "css:.hours" }, { ring: "css:.hours", on: "right", pad: 6 }] },
         { text: "If you leave it empty, all the hours are approved.", do: [] },
         { text: "Choose pay or Offset, and tap Approve.", do: [{ tap: "Pay as overtime", then: "paid", on: "pay" }, { tap: "Approve", on: "Approve", then: "seen", how: "side", look: "css:.mine" }] },
-        { text: "Ana sees both. What she asked for is crossed out, with the approved hours beside it.", pause: 1, do: [{ person: "Ana, who filed it", on: "both" }, { ring: "css:.mine", on: "crossed", pad: 8 }] },
+        { text: "Ana sees both. The three hours are crossed out, with the approved hours beside them.", pause: 1, do: [{ person: "Ana, who filed it", on: "both" }, { ring: "css:.mine", on: "crossed", pad: 8 }] },
       ],
       async record({ open, shot }) {
         await overtime()
@@ -557,7 +557,7 @@ export default {
         { text: "Now press a number from one to five. That's the grade.", do: [{ show: "open", on: "Now", look: "css:.four" }, { ring: "Keys 1–5", on: "number", pad: 8 }, { tap: "css:.four", then: "graded", on: "That's", look: "css:.four" }] },
         { text: "Press Enter, and it's approved. The next task opens by itself.", do: [{ show: "next", how: "side", on: "next" }] },
         { text: "Do you want to return it? Type the reason, click outside the box, and press X.", do: [{ rows: [["Type what to fix", "In the remarks"], ["Click outside the box", "So X isn't typed"], ["X", "Return the task"]], says: ["Type", "outside", "X"] }] },
-        { text: "HR can press V to verify.", pause: 1, do: [{ rows: [["V", "HR verifies the task"]], says: ["V"] }] },
+        { text: "Are you in HR? Press V to verify the task.", pause: 1, do: [{ rows: [["V", "HR verifies the task"]], says: ["HR"], on: "HR" }] },
       ],
       async record({ open, shot }) {
         await clear()
@@ -618,6 +618,365 @@ export default {
         await waiting.click()
         await phone.waitForTimeout(2500)
         await shot(phone, "tasks")
+      },
+    },
+    "help-overdue-approvals": {
+      number: "12.10",
+      title: "What does Overdue mean in my approvals?",
+      level: "tricky",
+      action: all,
+      steps: [
+        "A request is Overdue when it has waited 48 hours or more. Weekends count, too.",
+        "It counts from the day it was filed or sent. For a task that HR verifies, it counts from the head's grade.",
+        "Press Overdue to see only those. Active shows the ones that have waited less than 48 hours.",
+        "Nothing is approved or declined by itself. It stays in your list until someone answers.",
+      ],
+      lines: [
+        { text: "One of these has waited too long. How do you find it?", do: [{ show: "list" }, { person: "Hugo, department head", on: "find" }] },
+        { text: "Tap Overdue. It shows everything that has waited two days or more.", do: [{ tap: "Overdue", then: "late", on: "Overdue" }, { ring: "css:.late", on: "waited", pad: 0 }] },
+        { text: "That's forty-eight hours from when it was sent, and the weekend counts, too.", do: [{ ring: "css:.late", on: "hours", pad: 0 }] },
+        { text: "The ERP doesn't approve it by itself. It waits until someone answers.", do: [{ show: "late", on: "waits" }] },
+        { text: "So answer these first. Someone may be waiting to make plans.", pause: 1, do: [{ tap: "8 hrs SIL leave", then: "open", how: "up", on: "first" }] },
+      ],
+      async record({ open, shot }) {
+        await clear()
+        await leave("ana", { day: workday(3) })
+        await put("sil_leaves set created_at = $1", [at(-3, 14)])
+        await submitted("ana", ROOF)
+        const phone = await page(open, "hugo", "/approvals/all")
+        await shot(phone, "list")
+        await phone.getByText("Overdue", { exact: true }).first().click()
+        await phone.waitForTimeout(900)
+        await stillTabs(phone)
+        await row(phone, "SIL leave", "late")
+        await shot(phone, "late")
+        await openRow(phone, "8 hrs SIL leave")
+        await shot(phone, "open")
+      },
+    },
+    "help-return-or-decline": {
+      number: "12.11",
+      title: "Return or Decline: which one do I press?",
+      level: "tricky",
+      action: all,
+      steps: [
+        "Press Return when something must be fixed. The person fixes it and sends it again, and it comes back for approval.",
+        "Press Decline when the answer is no. An Activity ends there.",
+        "Both need a reason, so type it first. The person can read it.",
+        "Tasks have only Return. Time off and overtime have only Decline.",
+        "For time off, a department head's decline still goes to HR. HR gives the last answer.",
+      ],
+      lines: [
+        { text: "Here you can return it, or decline it. What's the difference?", do: [{ show: "open", look: "Decline" }, { person: "Finn, HR", on: "you" }, { ring: "Return", on: "return", pad: 6 }, { ring: "Decline", on: "decline", pad: 6 }] },
+        { text: "Return means, fix this first. The person changes it, sends it again, and it comes back to you.", do: [{ rows: [["Return", "Something must be fixed"], ["They fix it", "And send it again"], ["It comes back", "You answer again"]], says: ["Return", "changes", "back"] }] },
+        { text: "Decline means no. For an Activity, that's the end.", do: [{ rows: [["Decline", "The answer is no"]], says: ["Decline"], on: "Decline" }] },
+        { text: "Both need a reason. Type it first, and then you can tap them.", do: [{ show: "why", on: "reason", look: "css:textarea" }, { ring: "css:textarea", on: "Type", pad: 6 }, { ring: "Return", on: "tap", pad: 6 }] },
+        { text: "Tasks can only be returned. Time off can only be declined, and then HR still gives the last answer.", pause: 1, do: [{ rows: [["Tasks", "Only Return"], ["Time off", "Only Decline"], ["After a head's decline", "HR still answers"]], says: ["Tasks", "off", "HR"], on: "Tasks" }] },
+      ],
+      async record({ open, shot }) {
+        await clear()
+        await activities()
+        await put("meeting_requests set created_at = $1 where purpose = 'Product demo for Sample Harbor'", [at(-1, 15)])
+        await db((client) => client.query("update public.meeting_requests set status = 'PENDING_HR' where purpose = 'Product demo for Sample Harbor'"))
+        const phone = await page(open, "finn", "/approvals/all")
+        await openRow(phone, "Product demo for Sample Harbor")
+        await shot(phone, "open")
+        await phone.locator("textarea").last().fill("Please start at two. The room is taken at ten.")
+        await phone.waitForTimeout(400)
+        await shot(phone, "why")
+      },
+    },
+    "help-cant-approve-checklist": {
+      number: "12.12",
+      title: "I picked a grade. Why can't I approve the task?",
+      level: "tricky",
+      action: { label: "Open My Tasks", to: "/tasks" },
+      steps: [
+        "In the task's own window, Approve stays gray while a step in its checklist has no tick.",
+        "Go down to the checklist and see which step is open.",
+        "Ask the person who logged the task to finish the step and tick it.",
+        "Or type what's missing in the remarks, and press Return.",
+        "When you grade in Task Approvals, the button isn't gray. Look at the checklist there before you approve.",
+      ],
+      lines: [
+        { text: "You picked a grade, but you still can't tap Approve.", do: [{ show: "graded", look: "css:.approve" }, { person: "Hugo, department head", on: "picked" }, { ring: "css:.approve", on: "Approve", pad: 6 }] },
+        { text: "Go down to the checklist. One step has no tick yet.", do: [{ show: "list", on: "checklist", look: "Take pictures" }, { ring: "Take pictures", on: "step", pad: 10 }] },
+        { text: "Ask the person who logged the task to finish it, and tick it.", do: [{ ring: "css:.assignee", on: "person", pad: 8 }] },
+        { text: "Or send it back. Type what's missing, and tap Return.", do: [{ show: "why", on: "Type", look: "css:textarea" }, { ring: "Return", on: "Return", pad: 6 }] },
+        { text: "In Task Approvals, the button isn't gray. So check the steps there before you approve.", pause: 1, do: [{ show: "sheet", how: "side", on: "Approvals", look: "Take pictures" }, { ring: "Take pictures", on: "steps", pad: 10 }] },
+      ],
+      async record({ open, shot }) {
+        await clear()
+        await submitted("ana", ROOF, { status: "INCOMPLETE", checklist: ticks(["Measure the roof", true], ["Take pictures", false]) })
+        const phone = await page(open, "hugo", "/tasks", ROOF)
+        await openRow(phone, ROOF)
+        await phone.waitForTimeout(800)
+        await phone.getByRole("button", { name: "4", exact: true }).last().click()
+        await phone.waitForTimeout(400)
+        const approve = phone.getByRole("button", { name: /^Approve with/ }).last()
+        await mark(approve, "approve")
+        await mark(phone.getByText("Assignee", { exact: true }).last().locator("xpath=.."), "assignee")
+        await shot(phone, "graded")
+        await scrollTo(phone.getByText("Checklist", { exact: true }).last(), 0.15)
+        await phone.waitForTimeout(400)
+        await shot(phone, "list")
+        await scrollTo(approve, 0.6)
+        await phone.getByPlaceholder(/Leave feedback/).fill("Please add the pictures first.")
+        await phone.waitForTimeout(400)
+        await shot(phone, "why")
+        const sheet = await page(open, "hugo", "/approvals/tasks")
+        await openRow(sheet, ROOF)
+        await scrollTo(sheet.getByText("Work logged").first(), 0.06)
+        await sheet.waitForTimeout(400)
+        await shot(sheet, "sheet")
+      },
+    },
+    "help-head-is-away": {
+      number: "12.14",
+      title: "HR: the head is away. Can I approve the leave?",
+      level: "tricky",
+      action: timeOff,
+      steps: [
+        "Yes. HR can answer for the department head. In Time Off & Overtime, under Approvals, open the request.",
+        "While the step Department head is waiting, press Approve. That's the head's answer, and it's saved with your name.",
+        "The request is now at HR's step. Open it again and press Approve once more.",
+        "If the head already said no, type your reason first. HR can't approve over a head's no without one.",
+        "You can't answer your own request.",
+      ],
+      lines: [
+        { text: "Ana asked for a day off, but the head is away. HR can still go ahead.", do: [{ show: "open" }, { person: "Finn, HR", on: "HR" }] },
+        { text: "The request is waiting for the department head. You can answer for them.", do: [{ show: "steps", on: "waiting", look: "Steps" }, { ring: "css:.head", on: "head", pad: 6 }, { ring: "Approve", on: "answer", pad: 6 }] },
+        { text: "Tap Approve. Your name is saved on the head's step.", do: [{ tap: "Approve", then: "second", on: "Tap", look: "Steps" }, { ring: "css:.head", on: "name", pad: 6 }] },
+        { text: "Now it's at HR's step. Open it again, and tap Approve once more.", do: [{ ring: "Approve", on: "Approve", pad: 6 }] },
+        { text: "Did the head say no? You can still approve it, but type your reason first.", pause: 1, do: [{ show: "no", how: "side", on: "head", look: "Steps" }, { ring: "css:.head", on: "no", pad: 6 }, { ring: "css:textarea", on: "reason", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const steps = async (phone) => {
+          await openRow(phone, "8 hrs SIL leave")
+          await mark(phone.getByRole("list", { name: "Steps" }).locator("li").first(), "head")
+        }
+        const down = async (phone) => {
+          await scrollTo(phone.getByText("Steps", { exact: true }).first(), 0.12)
+          await phone.waitForTimeout(400)
+        }
+        await clear()
+        await filed("ana", { day: workday(2) })
+        const phone = await page(open, "finn", "/approvals/leaves")
+        await steps(phone)
+        await shot(phone, "open")
+        await down(phone)
+        await shot(phone, "steps")
+        await press(phone, /^Approve/)
+        await phone.waitForTimeout(2500)
+        await answeredYesterday("sil_leaves")
+        const again = await page(open, "finn", "/approvals/leaves")
+        await steps(again)
+        await down(again)
+        await shot(again, "second")
+        await clear()
+        await filed("ana", { day: workday(2) })
+        const [one] = await rpc("hugo", "approval_waiting_for_me")
+        await rpc("hugo", "approval_answer", { p_type: one.type_key, p_record: one.record_id, p_step: "head", p_answer: "declined", p_reason: "Two of us are away." })
+        await answeredYesterday("sil_leaves")
+        const no = await page(open, "finn", "/approvals/leaves")
+        await steps(no)
+        await no.locator("textarea").last().fill("I found someone to cover that day.")
+        await down(no)
+        await shot(no, "no")
+      },
+    },
+    "help-no-lunch-break": {
+      number: "12.15",
+      title: "HR: the person had no lunch break. How do I count the hour?",
+      level: "tricky",
+      action: hrPage,
+      steps: [
+        "Do this before you approve. Under Human Resources, open Time Off & Overtime, and choose Pending.",
+        "Open the request and go down to Meal Break. It's there only if a meal hour was taken off.",
+        "Type why there was no break.",
+        "Press Keep the hour in. The hours go up, and your reason is saved on the request.",
+        "You can do it once for each request, and only while it's pending.",
+        "Then approve it as usual.",
+      ],
+      lines: [
+        { text: "Ana worked from eight to five, and the ERP counted eight hours. The lunch hour was taken off.", do: [{ show: "open", look: "Request" }, { person: "Finn, HR", on: "ERP" }, { ring: "Hours", up: 1, on: "eight", pad: 6 }] },
+        { text: "But there was no lunch break that day. HR can put the hour back.", do: [{ show: "meal", on: "break", look: "css:textarea" }, { ring: "css:.meal", on: "back", pad: 8 }] },
+        { text: "Under Meal Break, type the reason.", do: [{ show: "why", on: "type", look: "css:textarea" }, { ring: "css:textarea", on: "reason", pad: 6 }] },
+        { text: "Tap Keep the hour in. Now it's nine hours.", do: [{ tap: "Keep the hour in", then: "nine", on: "Keep", look: "css:.hours-now" }, { ring: "css:.hours-now", on: "nine", pad: 6 }] },
+        { text: "Do this before you approve. After that, it can't be changed here.", pause: 1, do: [{ ring: "Approve as Offset", on: "before", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await clear()
+        const id = await db(people)
+        const saturday = [2, 3, 4, 5, 6, 7, 8].find((n) => new Date(at(-n, 12)).getUTCDay() === 6)
+        await as("ana", "POST", "overtime_requests", { employee_id: id.ana, date: at(-saturday).slice(0, 10), start_time: "08:00", end_time: "17:00", hours: 8, reason: "Set up the booth for the client day.", status: "PENDING", head_id: id.hugo })
+        await put("overtime_requests set created_at = $1", [at(-1, 9)])
+        await headSaysYes("overtime")
+        await answeredYesterday("overtime_requests")
+        const phone = await page(open, "finn", "/hr/offsets")
+        await phone.getByText("Ana Demo").last().click()
+        await phone.waitForTimeout(1500)
+        await scrollTo(phone.getByText("Request", { exact: true }).last(), 0.06)
+        await phone.waitForTimeout(400)
+        await shot(phone, "open")
+        await scrollTo(phone.getByText("Meal Break", { exact: true }).last(), 0.12)
+        await mark(phone.getByText("Meal Break", { exact: true }).last().locator("xpath=ancestor::section[1]"), "meal")
+        await phone.waitForTimeout(400)
+        await shot(phone, "meal")
+        await phone.locator("textarea").last().fill("The client arrived at noon, so there was no break.")
+        await phone.waitForTimeout(400)
+        await shot(phone, "why")
+        await phone.getByRole("button", { name: "Keep the hour in" }).click()
+        await phone.getByText(/^Meal hour kept in\. Reason/).waitFor()
+        await scrollTo(phone.getByText("Request", { exact: true }).last(), 0.06)
+        await mark(inWindow(phone).getByText("Hours", { exact: true }).first().locator("xpath=.."), "hours-now")
+        await phone.waitForTimeout(600)
+        await shot(phone, "nine")
+      },
+    },
+    "help-undo-time-off": {
+      number: "12.16",
+      title: "HR: how do I undo an answer on time off?",
+      level: "tricky",
+      action: hrPage,
+      steps: [
+        "Under Human Resources, open Time Off & Overtime. Choose Request History, and open the request.",
+        "Press Undo decision, then Undo Decision again to confirm.",
+        "Only the person who gave the answer, or a Super Admin, can undo it.",
+        "The request is Pending again, and SIL or Offset hours go back to the balance. SIL goes back only to a regular employee.",
+        "Overtime saved as Offset can't be undone once those hours are used.",
+        "Tell the person yourself. The ERP doesn't send them a notice about an undo.",
+      ],
+      lines: [
+        { text: "You approved a leave by mistake. You can undo it.", do: [{ show: "history" }, { person: "Finn, HR", on: "You" }] },
+        { text: "Open Request History, and tap the request.", do: [{ ring: "Request History", on: "History", pad: 6 }, { tap: "Ana Demo", then: "open", how: "up", on: "tap" }] },
+        { text: "At the bottom, tap Undo decision. It asks you once more, so confirm it.", do: [{ tap: "Undo decision", then: "sure", on: "Undo", look: "css:.sure" }, { ring: "css:.sure", on: "confirm", pad: 6 }] },
+        { text: "Now it's pending again, and the hours are back in the balance.", do: [{ show: "pending", how: "side", on: "pending", look: "Balance impact" }, { ring: "css:.balance", on: "balance", pad: 8 }] },
+        { text: "Tell the person, too. The ERP doesn't send them a notice.", pause: 1, do: [{ ring: "css:.who", on: "person", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await clear()
+        await filed("ana", { day: workday(2) })
+        await headSaysYes("sil_leave")
+        const [one] = await rpc("finn", "approval_waiting_for_me")
+        await rpc("finn", "approval_answer", { p_type: one.type_key, p_record: one.record_id, p_step: "hr", p_answer: "approved" })
+        await answeredYesterday("sil_leaves")
+        await put("sil_leaves set hr_processed_at = $1", [at(-1, 18)])
+        const phone = await open("finn", "/hr/offsets", "File")
+        await phone.waitForTimeout(2000)
+        await phone.getByText("Calendar", { exact: true }).last().click()
+        await phone.waitForTimeout(600)
+        await phone.getByText("Request History", { exact: true }).last().click()
+        await phone.getByText("Ana Demo").first().waitFor()
+        await phone.waitForTimeout(1200)
+        await shot(phone, "history")
+        await phone.getByText("Ana Demo").first().click()
+        await phone.waitForTimeout(1500)
+        await shot(phone, "open")
+        await inWindow(phone).getByRole("button", { name: "Undo decision" }).click()
+        await phone.waitForTimeout(900)
+        const sure = phone.getByRole("button", { name: "Undo Decision", exact: true }).last()
+        await mark(sure, "sure")
+        await withNotice(phone)
+        await shot(phone, "sure")
+        await sure.click()
+        await phone.waitForTimeout(3000)
+        const back = await page(open, "finn", "/hr/offsets")
+        await back.getByText("Ana Demo").last().click()
+        await back.waitForTimeout(1500)
+        await mark(inWindow(back).getByText("Ana Demo", { exact: true }).nth(1).locator("xpath=../.."), "who")
+        await mark(back.getByText("Balance impact", { exact: true }).last().locator("xpath=ancestor::section[1]"), "balance")
+        await scrollTo(back.getByText("Balance impact", { exact: true }).last(), 0.25)
+        await back.waitForTimeout(400)
+        await shot(back, "pending")
+      },
+    },
+    "help-answered-already": {
+      number: "12.17",
+      title: "Why does it say someone already answered this?",
+      level: "tricky",
+      action: all,
+      steps: [
+        "Someone else who may answer it was faster, while you had it open. Your answer isn't saved, and theirs stays.",
+        "The request leaves your list.",
+        "To see who answered a leave, HR can open it in Request History, in Time Off & Overtime under Human Resources.",
+        "An old notice can also open a task that someone graded already. It then says that the request isn't waiting on you any more.",
+        "If you don't agree with the answer, talk to the person who gave it.",
+      ],
+      lines: [
+        { text: "You open a request, and tap Approve.", do: [{ show: "open" }, { person: "Finn, HR", on: "open" }, { tap: "Approve", then: "error", how: "down", on: "Approve", look: "Error" }] },
+        { text: "But it says that someone already answered this. Did you do something wrong?", do: [{ ring: "someone already answered this*", on: "someone", pad: 10 }] },
+        { text: "No. Two people can answer the same request, and the other one was faster.", do: [] },
+        { text: "Nothing is counted twice. Their answer stays, and yours isn't saved.", do: [{ show: "error", on: "stays" }] },
+        { text: "To see who answered, HR can open it in Request History.", pause: 1, do: [{ show: "who", how: "side", on: "History", look: "css:.answer" }, { ring: "css:.answer", on: "Request", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await clear()
+        await filed("ana", { day: workday(2) })
+        await headSaysYes("sil_leave")
+        await answeredYesterday("sil_leaves")
+        const phone = await page(open, "finn", "/approvals/leaves")
+        await openRow(phone, "8 hrs SIL leave")
+        await shot(phone, "open")
+        const [one] = await rpc("finn", "approval_waiting_for_me")
+        await rpc("ivy", "approval_answer", { p_type: one.type_key, p_record: one.record_id, p_step: "hr", p_answer: "approved" })
+        await press(phone, /^Approve/)
+        await phone.getByText(/someone already answered/).waitFor()
+        await phone.waitForTimeout(1200)
+        await withNotice(phone)
+        await shot(phone, "error")
+        await answeredYesterday("sil_leaves")
+        await put("sil_leaves set hr_processed_at = $1", [at(-1, 18)])
+        const hr = await open("finn", "/hr/offsets", "File")
+        await hr.waitForTimeout(2000)
+        await hr.getByText("Calendar", { exact: true }).last().click()
+        await hr.waitForTimeout(600)
+        await hr.getByText("Request History", { exact: true }).last().click()
+        await hr.getByText("Ana Demo").first().waitFor()
+        await hr.waitForTimeout(1000)
+        await hr.getByText("Ana Demo").first().click()
+        await hr.waitForTimeout(1800)
+        await mark(inWindow(hr).getByText(/Approved by Ivy Demo/).first().locator("xpath=../.."), "answer")
+        await shot(hr, "who")
+      },
+    },
+    "help-grade-own-task": {
+      number: "12.20",
+      title: "Why can't I grade my own task?",
+      level: "tricky",
+      action: { label: "Open My Tasks", to: "/tasks" },
+      steps: [
+        "Nobody can grade or verify their own task, also when they're a head or in HR. It never shows in their own approvals.",
+        "Open the task. Reported To shows the head who grades it.",
+        "When you log a task, pick another head under Report To, not yourself.",
+        "If you picked yourself, only a Super Admin can grade it.",
+        "In HR, someone else in HR verifies your task.",
+      ],
+      lines: [
+        { text: "You're a head, and you did a task yourself. Why can't you grade it?", do: [{ show: "task" }, { person: "Hugo, department head", on: "head" }] },
+        { text: "Nobody grades their own work. So it isn't in your approvals.", do: [{ show: "empty", how: "side", on: "approvals" }, { ring: "Queue is clear", on: "your", pad: 10 }] },
+        { text: "Open the task. Reported To shows who grades it. Here, it's Ivy.", do: [{ show: "details", how: "side", on: "Open", look: "css:.reported" }, { ring: "css:.reported", on: "Reported", pad: 8 }] },
+        { text: "Ivy gets it in the approvals list, and gives the grade.", do: [{ show: "ivy", how: "side", on: "Ivy" }, { person: "Ivy, general manager", on: "Ivy" }, { ring: "css:.this", on: "list", pad: 0 }] },
+        { text: "So when you log a task, report it to another head, not to yourself.", do: [{ show: "details", how: "side", on: "log", look: "css:.reported" }, { person: "Hugo, department head", on: "log" }, { ring: "css:.reported", on: "report", pad: 8 }] },
+        { text: "In HR it's the same. Someone else in HR verifies your task.", pause: 1, do: [] },
+      ],
+      async record({ open, shot }) {
+        await clear()
+        await submitted("hugo", "Plan the client day", { head: "ivy", words: "Made the list of guests and the program." })
+        const phone = await page(open, "hugo", "/tasks", "Plan the client day")
+        await openRow(phone, "Plan the client day")
+        await phone.waitForTimeout(800)
+        await shot(phone, "task")
+        const reported = phone.getByText("Reported To", { exact: true }).last()
+        await mark(reported.locator("xpath=.."), "reported")
+        await scrollTo(reported, 0.4)
+        await phone.waitForTimeout(400)
+        await shot(phone, "details")
+        const empty = await page(open, "hugo", "/approvals/tasks", "Queue is clear")
+        await shot(empty, "empty")
+        const ivy = await page(open, "ivy", "/approvals/all", "Hugo Demo")
+        await row(ivy, "Plan the client day", "this")
+        await shot(ivy, "ivy")
       },
     },
   },

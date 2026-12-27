@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Did a deal earn what we planned? The S0 Evaluation page tells you.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.206,
       "do": [
         {
           "show": "list"
@@ -30,13 +27,13 @@
           "on": "planned"
         }
       ],
-      "say": "Did a deal earn what we planned? The S zero Evaluation page tells you."
+      "say": "Did a deal earn what we planned? The S zero Evaluation page tells you.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.206
     },
     {
       "text": "Planned is what we expected to earn. Actual uses the real cost of what we bought.",
-      "pause": 0.8,
-      "at": 5.356,
-      "dur": 4.918,
       "do": [
         {
           "ring": "css:.planned",
@@ -48,26 +45,26 @@
           "on": "Actual",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.356,
+      "dur": 4.918
     },
     {
       "text": "A red row means we're earning less than planned.",
-      "pause": 0.8,
-      "at": 11.074,
-      "dur": 2.488,
       "do": [
         {
           "ring": "css:.the-row",
           "on": "red",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.074,
+      "dur": 2.488
     },
     {
       "text": "For the details, open the deal and tap Overview. Then go down to Planned vs Actual.",
-      "pause": 0.8,
-      "at": 14.362,
-      "dur": 5.494,
       "do": [
         {
           "tap": "css:.the-row",
@@ -81,13 +78,14 @@
           "on": "Overview",
           "look": "css:.compare"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.362,
+      "dur": 5.494
     },
     {
       "text": "The difference is in red. Draft means the order's papers aren't finished, so this can still change.",
       "pause": 1,
-      "at": 20.656,
-      "dur": 5.486,
       "do": [
         {
           "ring": "css:.difference",
@@ -99,7 +97,9 @@
           "on": "Draft",
           "pad": 8
         }
-      ]
+      ],
+      "at": 20.656,
+      "dur": 5.486
     }
   ]
 }

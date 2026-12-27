@@ -1,0 +1,76 @@
+{
+  "module": "approvals",
+  "number": "12.10",
+  "title": "What does Overdue mean in my approvals?",
+  "level": "tricky",
+  "action": {
+    "label": "Open All Approvals",
+    "to": "/approvals/all"
+  },
+  "steps": [
+    "A request is Overdue when it has waited 48 hours or more. Weekends count, too.",
+    "It counts from the day it was filed or sent. For a task that HR verifies, it counts from the head's grade.",
+    "Press Overdue to see only those. Active shows the ones that have waited less than 48 hours.",
+    "Nothing is approved or declined by itself. It stays in your list until someone answers."
+  ],
+  "lines": [
+    {
+      "text": "One of these has waited too long. How do you find it?",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "find"
+        }
+      ]
+    },
+    {
+      "text": "Tap Overdue. It shows everything that has waited two days or more.",
+      "do": [
+        {
+          "tap": "Overdue",
+          "then": "late",
+          "on": "Overdue"
+        },
+        {
+          "ring": "css:.late",
+          "on": "waited",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "That's forty-eight hours from when it was sent, and the weekend counts, too.",
+      "do": [
+        {
+          "ring": "css:.late",
+          "on": "hours",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "The ERP doesn't approve it by itself. It waits until someone answers.",
+      "do": [
+        {
+          "show": "late",
+          "on": "waits"
+        }
+      ]
+    },
+    {
+      "text": "So answer these first. Someone may be waiting to make plans.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "8 hrs SIL leave",
+          "then": "open",
+          "how": "up",
+          "on": "first"
+        }
+      ]
+    }
+  ]
+}

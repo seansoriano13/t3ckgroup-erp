@@ -1,7 +1,7 @@
 {
   "module": "ipas",
   "number": "21.12",
-  "title": "What are Compliance Requirements, and what do I do with them?",
+  "title": "What do I do with Compliance Requirements?",
   "level": "everyday",
   "action": {
     "label": "Open IPAS",
@@ -24,7 +24,7 @@
           "show": "question"
         },
         {
-          "ring": "css:.block",
+          "ring": "css:.compliance",
           "on": "government",
           "pad": 4
         }
@@ -40,7 +40,7 @@
           "tap": "css:.yes",
           "then": "kinds",
           "on": "Yes",
-          "look": "css:.block"
+          "look": "css:.compliance"
         }
       ],
       "pause": 0.8,
@@ -53,13 +53,13 @@
         {
           "show": "ticked",
           "on": "Tick",
-          "look": "css:.block"
+          "look": "css:.compliance"
         },
         {
           "tap": "css:.save",
           "then": "open",
           "on": "Save",
-          "look": "css:.block"
+          "look": "css:.compliance"
         }
       ],
       "pause": 0.8,
@@ -72,13 +72,13 @@
         {
           "show": "attached",
           "on": "attach",
-          "look": "css:.block"
+          "look": "css:.compliance"
         },
         {
           "tap": "css:.mark",
           "then": "date",
           "on": "Mark",
-          "look": "css:.block"
+          "look": "css:.compliance"
         }
       ],
       "pause": 0.8,
@@ -98,7 +98,7 @@
           "tap": "css:.again",
           "then": "done",
           "on": "Mark",
-          "look": "css:.block"
+          "look": "css:.compliance"
         }
       ],
       "at": 16.028,

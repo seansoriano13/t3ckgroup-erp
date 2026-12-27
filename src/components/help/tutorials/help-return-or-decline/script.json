@@ -1,0 +1,133 @@
+{
+  "module": "approvals",
+  "number": "12.11",
+  "title": "Return or Decline: which one do I press?",
+  "level": "tricky",
+  "action": {
+    "label": "Open All Approvals",
+    "to": "/approvals/all"
+  },
+  "steps": [
+    "Press Return when something must be fixed. The person fixes it and sends it again, and it comes back for approval.",
+    "Press Decline when the answer is no. An Activity ends there.",
+    "Both need a reason, so type it first. The person can read it.",
+    "Tasks have only Return. Time off and overtime have only Decline.",
+    "For time off, a department head's decline still goes to HR. HR gives the last answer."
+  ],
+  "lines": [
+    {
+      "text": "Here you can return it, or decline it. What's the difference?",
+      "do": [
+        {
+          "show": "open",
+          "look": "Decline"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "you"
+        },
+        {
+          "ring": "Return",
+          "on": "return",
+          "pad": 6
+        },
+        {
+          "ring": "Decline",
+          "on": "decline",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Return means, fix this first. The person changes it, sends it again, and it comes back to you.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Return",
+              "Something must be fixed"
+            ],
+            [
+              "They fix it",
+              "And send it again"
+            ],
+            [
+              "It comes back",
+              "You answer again"
+            ]
+          ],
+          "says": [
+            "Return",
+            "changes",
+            "back"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Decline means no. For an Activity, that's the end.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Decline",
+              "The answer is no"
+            ]
+          ],
+          "says": [
+            "Decline"
+          ],
+          "on": "Decline"
+        }
+      ]
+    },
+    {
+      "text": "Both need a reason. Type it first, and then you can tap them.",
+      "do": [
+        {
+          "show": "why",
+          "on": "reason",
+          "look": "css:textarea"
+        },
+        {
+          "ring": "css:textarea",
+          "on": "Type",
+          "pad": 6
+        },
+        {
+          "ring": "Return",
+          "on": "tap",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tasks can only be returned. Time off can only be declined, and then HR still gives the last answer.",
+      "pause": 1,
+      "do": [
+        {
+          "rows": [
+            [
+              "Tasks",
+              "Only Return"
+            ],
+            [
+              "Time off",
+              "Only Decline"
+            ],
+            [
+              "After a head's decline",
+              "HR still answers"
+            ]
+          ],
+          "says": [
+            "Tasks",
+            "off",
+            "HR"
+          ],
+          "on": "Tasks"
+        }
+      ]
+    }
+  ]
+}

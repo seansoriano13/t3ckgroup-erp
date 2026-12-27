@@ -487,9 +487,7 @@ export default {
         await openSection(after, 3)
         await scrollTo(head(after, 3), 0.03)
         await after.waitForTimeout(1500)
-        const row = inWindow(after).getByTestId("ipas-payment-row")
-        console.log("paid rows", await row.count(), await row.first().evaluate((el) => el.outerHTML.slice(0, 200)))
-        await mark(row.first(), "paid")
+        await mark(inWindow(after).getByTestId("paid-summary-liners").getByRole("listitem").first(), "paid")
         await shot(after, "costs")
       },
     },
@@ -777,7 +775,7 @@ export default {
     },
     "help-ipas-compliance": {
       number: "21.12",
-      title: "What are Compliance Requirements, and what do I do with them?",
+      title: "What do I do with Compliance Requirements?",
       level: "everyday",
       action,
       steps: [
@@ -789,19 +787,26 @@ export default {
         "An open one doesn't stop the filing, but the ERP warns about it.",
       ],
       lines: [
-        { text: "Some goods need a government paper, like one from the FDA.", do: [{ show: "question" }, { ring: "css:.block", on: "government", pad: 4 }] },
-        { text: "In Documents, the ERP asks about it. Tap Yes or No.", do: [{ tap: "css:.yes", then: "kinds", on: "Yes", look: "css:.block" }] },
-        { text: "Tick the ones it needs, and tap Save kinds.", do: [{ show: "ticked", on: "Tick", look: "css:.block" }, { tap: "css:.save", then: "open", on: "Save", look: "css:.block" }] },
-        { text: "When the paper comes, attach it, then tap Mark done.", do: [{ show: "attached", on: "attach", look: "css:.block" }, { tap: "css:.mark", then: "date", on: "Mark", look: "css:.block" }] },
-        { text: "Check the date, and tap Mark done again. That's it.", pause: 1, do: [{ ring: "css:.day", on: "date", pad: 6 }, { tap: "css:.again", then: "done", on: "Mark", look: "css:.block" }] },
+        { text: "Some goods need a government paper, like one from the FDA.", do: [{ show: "question" }, { ring: "css:.compliance", on: "government", pad: 4 }] },
+        { text: "In Documents, the ERP asks about it. Tap Yes or No.", do: [{ tap: "css:.yes", then: "kinds", on: "Yes", look: "css:.compliance" }] },
+        { text: "Tick the ones it needs, and tap Save kinds.", do: [{ show: "ticked", on: "Tick", look: "css:.compliance" }, { tap: "css:.save", then: "open", on: "Save", look: "css:.compliance" }] },
+        { text: "When the paper comes, attach it, then tap Mark done.", do: [{ show: "attached", on: "attach", look: "css:.compliance" }, { tap: "css:.mark", then: "date", on: "Mark", look: "css:.compliance" }] },
+        { text: "Check the date, and tap Mark done again. That's it.", pause: 1, do: [{ ring: "css:.day", on: "date", pad: 6 }, { tap: "css:.again", then: "done", on: "Mark", look: "css:.compliance" }] },
       ],
       async record({ open, shot }) {
-        await orders()
-        const page = await record(open, "dan")
+        const { a } = await orders()
+        await remove("ipas_documents where ipas_id = $1", [a.id])
+        let page = await record(open, "dan")
         await openSection(page, 5)
+        // Opened again after each save, for an office hour in its History
+        const again = async () => {
+          await officeHours()
+          page = await record(open, "dan")
+          await openSection(page, 5)
+        }
         const block = () => inWindow(page).getByRole("region", { name: "Compliance Requirements" }).last()
         const keep = async (name) => {
-          await mark(block(), "block")
+          await mark(block(), "compliance")
           await scrollTo(block(), 0.2)
           await shot(page, name)
         }
@@ -816,19 +821,22 @@ export default {
         await keep("ticked")
         await block().getByRole("button", { name: "Save kinds" }).click()
         await page.waitForTimeout(6500)
+        await again()
         await keep("open")
         await block().locator("input[type=file]").first().setInputFiles({ name: "FDA paper.pdf", mimeType: "application/pdf", buffer: pdf("Sample paper", "Sample only") })
-        await page.waitForTimeout(7000)
+        await page.waitForTimeout(4000)
+        await again()
         await mark(block().getByRole("button", { name: "Mark FDA done" }), "mark")
         await keep("attached")
         await block().getByRole("button", { name: "Mark FDA done" }).click()
         await page.waitForTimeout(700)
         await mark(block().locator("input[type=date]").locator("xpath=ancestor::div[2]"), "day")
-        const again = block().getByRole("button", { name: /^(Mark done|Save)/ }).last()
-        await mark(again, "again")
+        const press = block().getByRole("button", { name: /^(Mark done|Save)/ }).last()
+        await mark(press, "again")
         await keep("date")
-        await again.click()
-        await page.waitForTimeout(6500)
+        await press.click()
+        await page.waitForTimeout(4000)
+        await again()
         await keep("done")
       },
     },

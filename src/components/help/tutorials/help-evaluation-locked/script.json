@@ -17,9 +17,6 @@
   "lines": [
     {
       "text": "You need to fix a price, but you can't type in the boxes. The bid got a Go, so the sheet is locked.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 5.636,
       "do": [
         {
           "show": "boxes"
@@ -38,13 +35,13 @@
           "on": "locked",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.636
     },
     {
       "text": "Only a decider or a Super Admin can unlock it. Tell them what must change.",
-      "pause": 0.8,
-      "at": 6.786,
-      "dur": 4.493,
       "do": [
         {
           "show": "decider",
@@ -55,13 +52,13 @@
           "person": "Cara, a decider",
           "on": "decider"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.786,
+      "dur": 4.493
     },
     {
       "text": "The decider types why, and taps Unlock the sheet. Then Unlock, to confirm.",
-      "pause": 0.8,
-      "at": 12.079,
-      "dur": 4.607,
       "do": [
         {
           "show": "why",
@@ -81,20 +78,23 @@
           "on": "confirm",
           "look": "css:.the-card"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.079,
+      "dur": 4.607
     },
     {
       "text": "The numbers can change again. But the Go is gone, so someone must decide again.",
       "pause": 1,
-      "at": 17.486,
-      "dur": 4.57,
       "do": [
         {
           "ring": "css:.the-cleared",
           "on": "gone",
           "pad": 8
         }
-      ]
+      ],
+      "at": 17.486,
+      "dur": 4.57
     }
   ]
 }

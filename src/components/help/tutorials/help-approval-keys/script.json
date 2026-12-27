@@ -15,7 +15,7 @@
     "HR: press V or Enter to verify.",
     "While you're typing remarks, press Ctrl and Enter to approve or verify."
   ],
-  "end": 26.47,
+  "end": 27.52,
   "lines": [
     {
       "text": "On a PC, you can grade tasks without the mouse.",
@@ -124,10 +124,10 @@
       ]
     },
     {
-      "text": "HR can press V to verify.",
+      "text": "Are you in HR? Press V to verify the task.",
       "pause": 1,
       "at": 23.525,
-      "dur": 1.948,
+      "dur": 2.99,
       "do": [
         {
           "rows": [
@@ -137,8 +137,9 @@
             ]
           ],
           "says": [
-            "V"
-          ]
+            "HR"
+          ],
+          "on": "HR"
         }
       ]
     }

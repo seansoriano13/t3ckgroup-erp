@@ -1,0 +1,99 @@
+{
+  "module": "approvals",
+  "number": "12.14",
+  "title": "HR: the head is away. Can I approve the leave?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Time Off & Overtime",
+    "to": "/approvals/leaves"
+  },
+  "steps": [
+    "Yes. HR can answer for the department head. In Time Off & Overtime, under Approvals, open the request.",
+    "While the step Department head is waiting, press Approve. That's the head's answer, and it's saved with your name.",
+    "The request is now at HR's step. Open it again and press Approve once more.",
+    "If the head already said no, type your reason first. HR can't approve over a head's no without one.",
+    "You can't answer your own request."
+  ],
+  "lines": [
+    {
+      "text": "Ana asked for a day off, but the head is away. HR can still go ahead.",
+      "do": [
+        {
+          "show": "open"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "HR"
+        }
+      ]
+    },
+    {
+      "text": "The request is waiting for the department head. You can answer for them.",
+      "do": [
+        {
+          "show": "steps",
+          "on": "waiting",
+          "look": "Steps"
+        },
+        {
+          "ring": "css:.head",
+          "on": "head",
+          "pad": 6
+        },
+        {
+          "ring": "Approve",
+          "on": "answer",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap Approve. Your name is saved on the head's step.",
+      "do": [
+        {
+          "tap": "Approve",
+          "then": "second",
+          "on": "Tap",
+          "look": "Steps"
+        },
+        {
+          "ring": "css:.head",
+          "on": "name",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Now it's at HR's step. Open it again, and tap Approve once more.",
+      "do": [
+        {
+          "ring": "Approve",
+          "on": "Approve",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Did the head say no? You can still approve it, but type your reason first.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "no",
+          "how": "side",
+          "on": "head",
+          "look": "Steps"
+        },
+        {
+          "ring": "css:.head",
+          "on": "no",
+          "pad": 6
+        },
+        {
+          "ring": "css:textarea",
+          "on": "reason",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

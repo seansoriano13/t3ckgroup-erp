@@ -1,0 +1,94 @@
+{
+  "module": "approvals",
+  "number": "12.12",
+  "title": "I picked a grade. Why can't I approve the task?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "In the task's own window, Approve stays gray while a step in its checklist has no tick.",
+    "Go down to the checklist and see which step is open.",
+    "Ask the person who logged the task to finish the step and tick it.",
+    "Or type what's missing in the remarks, and press Return.",
+    "When you grade in Task Approvals, the button isn't gray. Look at the checklist there before you approve."
+  ],
+  "lines": [
+    {
+      "text": "You picked a grade, but you still can't tap Approve.",
+      "do": [
+        {
+          "show": "graded",
+          "look": "css:.approve"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "picked"
+        },
+        {
+          "ring": "css:.approve",
+          "on": "Approve",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Go down to the checklist. One step has no tick yet.",
+      "do": [
+        {
+          "show": "list",
+          "on": "checklist",
+          "look": "Take pictures"
+        },
+        {
+          "ring": "Take pictures",
+          "on": "step",
+          "pad": 10
+        }
+      ]
+    },
+    {
+      "text": "Ask the person who logged the task to finish it, and tick it.",
+      "do": [
+        {
+          "ring": "css:.assignee",
+          "on": "person",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Or send it back. Type what's missing, and tap Return.",
+      "do": [
+        {
+          "show": "why",
+          "on": "Type",
+          "look": "css:textarea"
+        },
+        {
+          "ring": "Return",
+          "on": "Return",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "In Task Approvals, the button isn't gray. So check the steps there before you approve.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "sheet",
+          "how": "side",
+          "on": "Approvals",
+          "look": "Take pictures"
+        },
+        {
+          "ring": "Take pictures",
+          "on": "steps",
+          "pad": 10
+        }
+      ]
+    }
+  ]
+}

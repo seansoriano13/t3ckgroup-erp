@@ -91,10 +91,10 @@
       ]
     },
     {
-      "text": "Ana sees both. What she asked for is crossed out, with the approved hours beside it.",
+      "text": "Ana sees both. The three hours are crossed out, with the approved hours beside them.",
       "pause": 1,
       "at": 20.666,
-      "dur": 4.815,
+      "dur": 4.813,
       "do": [
         {
           "person": "Ana, who filed it",
