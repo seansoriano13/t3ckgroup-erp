@@ -1,7 +1,7 @@
 import { functions } from "../../release-reels/recorder.mjs"
 import { buying, date } from "../business.mjs"
 import { inWindow, scrollTo } from "../screen.mjs"
-import { at, db, people, put, rpc } from "../seed.mjs"
+import { at, db, pdf, people, put, remove, rpc } from "../seed.mjs"
 
 const action = { label: "Open IPAS", to: "/purchasing/ipas" }
 
@@ -48,10 +48,24 @@ export const hideAmounts = async (page) => {
       for (const box of document.querySelectorAll("input[inputmode=decimal]")) box.value = box.value.replace(/\d/g, "•")
     })
 }
+/** A sheet's height is a share of the window, and the player's window is not a phone: this keeps the phone's height. */
+const keepHeights = (page) =>
+  page.evaluate(() => {
+    for (const el of document.querySelectorAll("[class*='vh']")) {
+      const { maxHeight } = getComputedStyle(el)
+      if (/max-h-\S*vh/.test(el.className) && maxHeight.endsWith("px")) el.style.maxHeight = maxHeight
+      if (/(^|[\s:])h-\S*vh/.test(el.className)) el.style.height = `${el.offsetHeight}px`
+    }
+  })
+/** What was just done gets an office hour, on the page and in the ERP. */
+export const officeHours = async () => {
+  for (const [table, column] of [["ipas_events", "created_at"], ["ipas_messages", "created_at"], ["ipas_payment_asks", "asked_at"], ["ipas_payment_asks", "closed_at"], ["ipas_signoffs", "signed_at"]])
+    await put(`${table} set ${column} = $1 where ${column} > now() - interval '15 minutes' and ${column} < now() + interval '1 minute'`, [at(0, 10, 5)])
+}
 /** The same tutorials, with every screen's amounts hidden before it is kept. */
 const withoutAmounts = (tutorials) =>
   Object.fromEntries(
-    Object.entries(tutorials).map(([key, { record, ...rest }]) => [key, { ...rest, record: ({ shot, ...tools }) => record({ ...tools, shot: async (page, name) => (await hideAmounts(page), shot(page, name)) }) }]),
+    Object.entries(tutorials).map(([key, { record, ...rest }]) => [key, { ...rest, record: ({ shot, ...tools }) => record({ ...tools, shot: async (page, name) => (await hideAmounts(page), await keepHeights(page), shot(page, name)) }) }]),
   )
 /** Gives something a class of its own, so a move can point at it with `css:.name`. */
 export const mark = (target, name) => target.evaluate((el, c) => el.classList.add(c), name)
@@ -247,7 +261,7 @@ export default {
       lines: [
         { text: "The Status says where the order is now.", do: [{ show: "record" }, { ring: "css:.status", on: "where", pad: 4 }] },
         { text: "Tap it, and pick the step the order has reached.", do: [{ tap: "css:.status", then: "list", on: "Tap" }, { tap: "css:.pick", then: "after", on: "step", look: "css:.status" }] },
-        { text: "It saves at once, and the chat keeps a note of it.", do: [{ ring: "css:.status", on: "saves", pad: 4 }, { show: "chat", on: "chat", look: "css:.line" }, { ring: "css:.line", on: "note", pad: 6 }] },
+        { text: "It saves at once, and the chat keeps a note of it.", do: [{ ring: "css:.status", on: "saves", pad: 4 }, { show: "chat", on: "chat", look: "css:.line" }, { ring: "css:.line", on: "keeps", pad: 6 }] },
         { text: "Not sure what a step means? Tap the question mark.", do: [{ show: "after", on: "sure", look: "css:.ask" }, { tap: "css:.ask", then: "guide", how: "up", on: "question" }] },
         { text: "Customs is a normal step, not a problem.", do: [{ ring: "css:.customs", on: "normal", pad: 2 }] },
         { text: "And you can't pick Done. It comes by itself when the order is filed.", pause: 1, do: [{ ring: "css:.done", on: "Done", pad: 2 }] },
@@ -256,6 +270,7 @@ export default {
         const { a } = await orders()
         await rpc("dan", "ipas_set_status", { p_ipas_id: a.id, p_step: "ordered", p_reached_on: date(-2) })
         await put("ipas_messages set created_at = $1", [at(-1, 15, 5)])
+        await put("ipas_events set created_at = $1", [at(-1, 15, 5)])
         const page = await record(open, "dan")
         const status = () => inWindow(page).getByRole("button", { name: /Status/ }).filter({ hasText: /Status/ }).first()
         const name = async () => {
@@ -280,12 +295,131 @@ export default {
         await shot(page, "guide")
         await page.keyboard.press("Escape")
         await page.waitForTimeout(500)
-        await put("ipas_messages set created_at = $1 where created_at > now() - interval '5 minutes'", [at(0, 10, 5)])
+        await officeHours()
         const again = await record(open, "dan")
         const line = again.getByText(/Shipped \/ Picked Up/).last()
         await mark(line, "line")
         await scrollTo(line, 0.4)
         await shot(again, "chat")
+      },
+    },
+    "help-ipas-ask-payment": {
+      number: "21.5",
+      title: "How do I ask for a payment?",
+      level: "everyday",
+      action,
+      steps: [
+        "Open the IPAS, then 2 · Payments, and press Add payment.",
+        "Pick For payment (not paid yet).",
+        "Pick what it's for: Down payment, Balance or Full payment. Type the amount, or a % of the order.",
+        "Set the Priority, and press Save all.",
+        "It stays under For payment until someone records it as paid, or you withdraw it.",
+        "For a charge such as Brokerage Fee, open Not asked yet and press Ask for payment beside it.",
+      ],
+      lines: [
+        { text: "Does the supplier need to be paid? Ask for it in the IPAS.", do: [{ show: "payments" }] },
+        { text: "In Payments, tap Add payment.", do: [{ tap: "css:.add", then: "form", on: "Add", look: "css:.choice" }] },
+        { text: "Tap For payment, because it isn't paid yet.", do: [{ tap: "css:.choice", then: "chosen", on: "For", look: "css:.choice" }] },
+        { text: "Pick what it's for, and type the amount or the percent.", do: [{ show: "typed", on: "Pick", look: "css:.what" }, { ring: "css:.what", on: "for", pad: 6 }, { ring: "css:.percent", on: "percent", pad: 6 }] },
+        { text: "Say how urgent it is, and tap Save all.", do: [{ show: "urgent", on: "Say", look: "css:.priority" }, { ring: "css:.priority", on: "urgent", pad: 6 }, { tap: "css:.save", then: "asked", on: "Save", look: "css:.ask" }] },
+        { text: "Now it's in the list to pay. You can still change it, or take it back.", pause: 1, do: [{ ring: "css:.ask", on: "list", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        await orders()
+        await remove("ipas_payment_asks where purpose <> 'charge'", [])
+        const page = await record(open, "dan")
+        await openSection(page, 2)
+        await mark(inWindow(page).getByRole("button", { name: "Add payment" }), "add")
+        await shot(page, "payments")
+        await inWindow(page).getByRole("button", { name: "Add payment" }).click()
+        await page.waitForTimeout(1200)
+        const choice = inWindow(page).getByText("For payment (not paid yet)").first()
+        await mark(choice.locator("xpath=ancestor::*[self::label or self::button][1]"), "choice")
+        await scrollTo(choice, 0.35)
+        await shot(page, "form")
+        await choice.click()
+        await page.waitForTimeout(700)
+        await scrollTo(choice, 0.35)
+        await shot(page, "chosen")
+        const box = (label) => inWindow(page).getByText(label, { exact: true }).last().locator("xpath=ancestor::div[.//input or .//button][1]")
+        await inWindow(page).getByLabel(/^% of order/i).last().fill("50")
+        await page.waitForTimeout(500)
+        await mark(box("What for"), "what")
+        await mark(inWindow(page).getByLabel(/^% of order/i).last().locator("xpath=ancestor::div[2]"), "percent")
+        await scrollTo(box("What for"), 0.12)
+        await shot(page, "typed")
+        await mark(box("Priority"), "priority")
+        await mark(inWindow(page).getByRole("button", { name: /^Save all/ }), "save")
+        await scrollTo(box("Priority"), 0.35)
+        await shot(page, "urgent")
+        await inWindow(page).getByRole("button", { name: /^Save all/ }).click()
+        await page.waitForTimeout(7000)
+        await officeHours()
+        const after = await record(open, "dan")
+        await openSection(after, 2)
+        await mark(after.getByTestId("payment-queue-row").filter({ hasText: "Down payment" }), "ask")
+        await shot(after, "asked")
+      },
+    },
+    "help-ipas-record-paid": {
+      number: "21.6",
+      title: "How do I record a payment, with its proof?",
+      level: "everyday",
+      action,
+      steps: [
+        "Open the IPAS, then 2 · Payments. Find what you paid and press Record as paid.",
+        "Fill the date, the amount and the Method.",
+        "If the order is in another currency, add the Pesos taken from the bank. You can add it later, when the bank's paper comes.",
+        "Attach the proof of payment and press Save as paid.",
+        "It leaves the list to pay, and you find it in 3 · Costs.",
+      ],
+      lines: [
+        { text: "You paid something for an order. Now record it.", do: [{ show: "payments" }, { person: "Ella, Finance" }] },
+        { text: "Find it in Payments, and tap Record as paid.", do: [{ tap: "css:.pay", then: "form", on: "Record", look: "css:.date" }] },
+        { text: "Check the date and the amount, and pick how you paid.", do: [{ show: "filled", on: "Check", look: ["css:.date", "css:.amount"] }, { ring: ["css:.date", "css:.amount"], on: "date", pad: 6 }, { ring: "css:.method", on: "how", pad: 6 }] },
+        { text: "Paid in dollars? Type the pesos the bank took, now or later.", do: [{ ring: "css:.pesos", on: "pesos", pad: 6 }] },
+        { text: "Attach the proof, and tap Save as paid.", do: [{ show: "proof", on: "Attach", look: "css:.proof" }, { ring: "css:.proof", on: "proof", pad: 6 }, { tap: "css:.save", then: "costs", how: "up", on: "Save", look: "css:.paid" }] },
+        { text: "It leaves the list to pay, and moves to Costs.", pause: 1, do: [{ ring: "css:.paid", on: "Costs", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        await orders()
+        const page = await record(open, "ella")
+        await openSection(page, 2)
+        const press = inWindow(page).getByRole("button", { name: "Record as paid: Down payment" })
+        await mark(press, "pay")
+        await shot(page, "payments")
+        await press.click()
+        await page.waitForTimeout(1000)
+        const form = inWindow(page).locator("form[aria-label^='Record']")
+        const field = (label) => form.getByLabel(label).first().locator("xpath=ancestor::div[2]")
+        await mark(field(/^Date paid/), "date")
+        await scrollTo(field(/^Date paid/), 0.12)
+        await shot(page, "form")
+        await form.getByRole("combobox").first().click()
+        await page.getByRole("option", { name: "Bank TT", exact: true }).click()
+        await form.getByLabel(/^Pesos taken/).fill("121500")
+        await page.evaluate(() => document.activeElement?.blur())
+        await page.waitForTimeout(500)
+        await mark(field(/^Amount paid/), "amount")
+        await mark(field(/^Pesos taken/), "pesos")
+        await mark(form.getByRole("combobox").first().locator("xpath=ancestor::div[2]"), "method")
+        await scrollTo(field(/^Date paid/), 0.12)
+        await shot(page, "filled")
+        await form.locator("input[type=file]").first().setInputFiles({ name: "Bank slip.pdf", mimeType: "application/pdf", buffer: pdf("Bank slip", "Sample only") })
+        await page.waitForTimeout(2500)
+        const save = form.getByRole("button", { name: "Save as paid" })
+        await mark(save, "save")
+        await mark(form.getByText(/^Proof/).first().locator("xpath=ancestor::div[2]"), "proof")
+        await scrollTo(save, 0.6)
+        await shot(page, "proof")
+        await save.click()
+        await page.waitForTimeout(6500)
+        await officeHours()
+        const after = await record(open, "ella")
+        await openSection(after, 3)
+        await mark(inWindow(after).getByText(/^Down payment/).last().locator("xpath=ancestor::*[self::li or self::tr or self::div][2]"), "paid")
+        await scrollTo(head(after, 3), 0.03)
+        await shot(after, "costs")
       },
     },
   }),

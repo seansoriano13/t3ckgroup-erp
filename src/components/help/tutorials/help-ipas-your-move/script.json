@@ -67,7 +67,7 @@
       "text": "Tap its button, and it takes you to the right place.",
       "do": [
         {
-          "tap": "Attach in 5 · Documents",
+          "tap": "css:.attach",
           "then": "documents",
           "how": "up",
           "on": "Tap",

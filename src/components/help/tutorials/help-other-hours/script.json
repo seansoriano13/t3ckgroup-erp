@@ -1,0 +1,111 @@
+{
+  "module": "approvals",
+  "number": "12.7",
+  "title": "HR: can I approve fewer or more hours than asked?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Time Off & Overtime",
+    "to": "/approvals/leaves"
+  },
+  "steps": [
+    "This works for overtime, undertime and Offset, when the request is at HR's step.",
+    "Open the request. When has the times the person asked for.",
+    "Under Approved hours, type the hours you approve. Leave it empty to approve all the hours asked for.",
+    "For overtime, also choose how the hours are credited.",
+    "Press Approve. The person sees the approved hours in My Requests, except for undertime."
+  ],
+  "end": 26.48,
+  "lines": [
+    {
+      "text": "Ana asked for three hours of overtime, but an hour of it was dinner.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.871,
+      "do": [
+        {
+          "show": "open",
+          "look": "Request"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "asked"
+        }
+      ]
+    },
+    {
+      "text": "HR can approve other hours than the person asked for. It can be fewer, or more.",
+      "pause": 0.8,
+      "at": 5.021,
+      "dur": 4.941,
+      "do": [
+        {
+          "ring": "css:.hours",
+          "on": "other",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Go to Approved hours, and type the right number.",
+      "pause": 0.8,
+      "at": 10.762,
+      "dur": 2.643,
+      "do": [
+        {
+          "show": "typed",
+          "on": "type",
+          "look": "css:.hours"
+        },
+        {
+          "ring": "css:.hours",
+          "on": "right",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "If you leave it empty, all the hours are approved.",
+      "pause": 0.8,
+      "at": 14.205,
+      "dur": 2.618,
+      "do": []
+    },
+    {
+      "text": "Choose pay or Offset, and tap Approve.",
+      "pause": 0.8,
+      "at": 17.623,
+      "dur": 2.243,
+      "do": [
+        {
+          "tap": "Pay as overtime",
+          "then": "paid",
+          "on": "pay"
+        },
+        {
+          "tap": "Approve",
+          "on": "Approve",
+          "then": "seen",
+          "how": "side",
+          "look": "css:.mine"
+        }
+      ]
+    },
+    {
+      "text": "Ana sees both. What she asked for is crossed out, with the approved hours beside it.",
+      "pause": 1,
+      "at": 20.666,
+      "dur": 4.815,
+      "do": [
+        {
+          "person": "Ana, who filed it",
+          "on": "both"
+        },
+        {
+          "ring": "css:.mine",
+          "on": "crossed",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

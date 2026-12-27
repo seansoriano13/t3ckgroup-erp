@@ -1,0 +1,106 @@
+{
+  "module": "sors",
+  "number": "13.9",
+  "title": "How do I log a follow-up on an SOR?",
+  "level": "everyday",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "Some stages remind you to follow up with the client every few days.",
+    "Open the SOR, press This stage, and go down to Follow-up. It shows when the next reminder is due.",
+    "Press Log follow-up and type what happened.",
+    "Press Choose file and add your proof, like a picture of the chat. Most stages ask for one.",
+    "Press Log follow-up. The next reminder counts from now, and the note is in Notes."
+  ],
+  "end": 20.78,
+  "lines": [
+    {
+      "text": "You called the client. Now log it, so the reminder stops.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.245,
+      "do": [
+        {
+          "show": "stage",
+          "look": "css:.due"
+        }
+      ]
+    },
+    {
+      "text": "In This stage, go down to Follow-up. Here's when it's due.",
+      "pause": 0.8,
+      "at": 4.395,
+      "dur": 3.116,
+      "do": [
+        {
+          "ring": "css:.due",
+          "on": "due",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap Log follow-up. Type what happened.",
+      "pause": 0.8,
+      "at": 8.311,
+      "dur": 2.307,
+      "do": [
+        {
+          "tap": "Log follow-up",
+          "then": "form",
+          "on": "Tap"
+        },
+        {
+          "show": "typed",
+          "on": "Type"
+        }
+      ]
+    },
+    {
+      "text": "Then add a file as proof, like a screenshot of your chat.",
+      "pause": 0.8,
+      "at": 11.418,
+      "dur": 3.116,
+      "do": [
+        {
+          "show": "proof",
+          "on": "file"
+        },
+        {
+          "ring": "Client reply.pdf",
+          "on": "proof",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Tap Log follow-up again.",
+      "pause": 0.8,
+      "at": 15.334,
+      "dur": 1.463,
+      "do": [
+        {
+          "tap": "Log follow-up",
+          "then": "done",
+          "on": "Tap",
+          "look": "css:.due"
+        }
+      ]
+    },
+    {
+      "text": "The next reminder now counts from today.",
+      "pause": 1,
+      "at": 17.597,
+      "dur": 2.18,
+      "do": [
+        {
+          "ring": "css:.due",
+          "on": "reminder",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

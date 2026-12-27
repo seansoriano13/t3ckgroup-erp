@@ -14,9 +14,13 @@
     "The new stage may start work of its own, so check This stage again.",
     "Moved it by mistake? Press the Stage button, then Revert to last stage. The one who moved it, the Deal Owner and Super Admins can do this."
   ],
+  "end": 22.65,
   "lines": [
     {
       "text": "Is this sale ready for its next stage?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.008,
       "do": [
         {
           "show": "sor"
@@ -25,6 +29,9 @@
     },
     {
       "text": "Look beside the stage. Clear to move means nothing is missing.",
+      "pause": 0.8,
+      "at": 3.158,
+      "dur": 3.493,
       "do": [
         {
           "ring": "Clear to move",
@@ -35,6 +42,9 @@
     },
     {
       "text": "If it says Blocked, open This stage, and finish what's listed there.",
+      "pause": 0.8,
+      "at": 7.451,
+      "dur": 3.642,
       "do": [
         {
           "ring": "This stage",
@@ -45,6 +55,9 @@
     },
     {
       "text": "Now tap the Stage button, then the stage you want.",
+      "pause": 0.8,
+      "at": 11.893,
+      "dur": 2.757,
       "do": [
         {
           "tap": "css:.stage-chip",
@@ -61,6 +74,9 @@
     },
     {
       "text": "It moves right away.",
+      "pause": 0.8,
+      "at": 15.45,
+      "dur": 1.177,
       "do": [
         {
           "ring": "css:.stage-chip",
@@ -72,6 +88,8 @@
     {
       "text": "Was it a mistake? Tap the Stage button again, then Revert to last stage.",
       "pause": 1,
+      "at": 17.427,
+      "dur": 4.226,
       "do": [
         {
           "tap": "css:.stage-chip",

@@ -36,12 +36,9 @@
       "text": "Are the lines right? Tap the bar at the bottom.",
       "do": [
         {
-          "ring": [
-            "Full body harness",
-            "Anchor point"
-          ],
+          "ring": "css:.lines",
           "on": "lines",
-          "pad": 12
+          "pad": 4
         },
         {
           "tap": "css:.movebar",

@@ -1,7 +1,7 @@
 import { functions } from "../../release-reels/recorder.mjs"
 import { sales } from "../business.mjs"
-import { inWindow, scrollTo } from "../screen.mjs"
-import { at, db, people, put, remove, seed, task } from "../seed.mjs"
+import { inWindow, scrollTo, withNotice } from "../screen.mjs"
+import { at, db, pdf, people, put, remove, seed, task } from "../seed.mjs"
 
 const action = { label: "Open SORS", to: "/sors" }
 const FIRST_NUMBER = 200
@@ -27,6 +27,31 @@ export const fresh = async () => {
       await c.query("update public.sor_stage_visits set entered_at = $2, left_at = $3 where id = $1", [id, at(-3 - 5 * (last - sequence), 10), left_at && at(-3 - 5 * (last - sequence - 1), 10)])
   })
   return deals
+}
+/** What a stage of the sample Sales Flow asks for, in the flow and in the version of it that the deals run. */
+export const asks = (stage, { conditions = [], fields = [], followUp } = {}) =>
+  db(async (c) => {
+    await c.query("set session_replication_role = replica")
+    const old = at(-60)
+    await c.query("delete from public.stage_conditions where stage_id = $1", [stage])
+    for (const [i, [kind, label, config = {}]] of conditions.entries())
+      await c.query("insert into public.stage_conditions (stage_id, kind, label, is_required, sort_order, config, created_at) values ($1, $2, $3, true, $4, $5, $6)", [stage, kind, label, i, JSON.stringify(config), old])
+    for (const [i, [label, type]] of fields.entries())
+      await c.query("insert into public.flow_stage_fields (stage_id, label, source, field_type, is_required, sort_order, created_at) values ($1, $2, 'custom', $3, true, $4, $5)", [stage, label, type, i, old])
+    const cadence = followUp ? [{ id: stage, enabled: true, everyDays: followUp, proofRequired: true, recipients: [{ type: "role", role: "deal_owner" }] }] : []
+    await c.query(
+      `update public.flow_snapshots set snapshot_data = snapshot_data || jsonb_build_object('followUps', $1::jsonb,
+         'conditions', coalesce((select jsonb_agg(to_jsonb(x)) from public.stage_conditions x), '[]'), 'stageFields', coalesce((select jsonb_agg(to_jsonb(x)) from public.flow_stage_fields x), '[]'))
+       where id = (select flow_snapshot_id from public.sales_opportunities where client_name = 'Sample Clinic')`,
+      [JSON.stringify(cadence)],
+    )
+  })
+/** Moves the open SOR through its own Stage button. */
+const move = async (page, to) => {
+  await page.getByRole("button", { name: /^Stage:/ }).click()
+  await page.waitForTimeout(900)
+  await page.locator("li").filter({ hasText: new RegExp(`^${to}$`) }).click()
+  await page.waitForTimeout(6000)
 }
 /** One SOR's window, on one of its tabs. */
 export const openSor = async (open, who, id, tab) => {
@@ -91,6 +116,12 @@ async function withoutAmounts(page, work) {
       if (next !== node.nodeValue) back.push([node, "nodeValue", node.nodeValue]) && (node.nodeValue = next)
     }
     for (const el of document.querySelectorAll("[title]")) if (dots(el.title) !== el.title) back.push([el, "title", el.title]) && (el.title = dots(el.title))
+    // A width that follows the screen would follow the screen the video plays on
+    for (const el of document.querySelectorAll('[class*="vw"]')) {
+      const width = `${el.getBoundingClientRect().width}px`
+      back.push([el.style, "width", el.style.width])
+      el.style.width = width
+    }
     for (const strip of document.querySelectorAll("*")) {
       const by = strip.scrollLeft
       const first = by > 0 && strip.firstElementChild
@@ -171,7 +202,7 @@ export default {
         { text: "Tap Register SOR. Then pick the Sale Type first.", do: [{ tap: "Register SOR", then: "form", how: "up", on: "Register" }, { ring: "Client Project", on: "Type", pad: 8 }] },
         { text: "No quotation in Odoo yet? Leave the Sales Reference blank.", do: [{ show: "details", on: "No", look: "Sales reference" }, { ring: "Sales reference", on: "Reference", pad: 10 }] },
         { text: "Say where the lead came from. Then type the company, the contact person, and the project.", do: [{ show: "filled", on: "Say", look: "Lead source*" }, { look: "Contact person*", on: "company" }] },
-        { text: "The Deal Owner is you, unless you pick someone else. Tap Register.", do: [{ show: "owner", on: "Owner", look: "Deal owner*" }, { tap: "Register", then: "sor", how: "up", on: "Register" }] },
+        { text: "The Deal Owner is you, unless you pick someone else. Tap Register.", do: [{ show: "owner", on: "Owner", look: "Deal owner*" }, { tap: "Register", then: "sor", how: "up", on: "Register", look: "SOR-206" }] },
         { text: "The SOR opens, with its own number.", pause: 1, do: [{ ring: "SOR-206", on: "number", pad: 6 }] },
       ],
       async record({ open, shot }) {
@@ -264,8 +295,8 @@ export default {
       ],
       lines: [
         { text: "Looking for your SORs? Start with My work.", do: [{ show: "mine" }, { ring: "css:.view", on: "work", pad: 5 }] },
-        { text: "On top are the ones that need you. Your move says what to do.", do: [{ ring: "Needs you", on: "top", up: 1, pad: 4 }, { ring: "css:.move", on: "move", pad: 8 }] },
-        { text: "Watching holds the others you're part of.", do: [{ ring: "Watching", on: "Watching", up: 1, pad: 4 }] },
+        { text: "On top are the ones that need you. Your move says what to do.", do: [{ ring: "Needs you*", on: "top", pad: 4 }, { ring: "css:.move", on: "move", pad: 8 }] },
+        { text: "Watching holds the others you're part of.", do: [{ ring: "Watching*", on: "Watching", pad: 4 }] },
         { text: "Tap My work, and pick List, to look for any sale you may open.", do: [{ tap: "css:.view", then: "views", on: "Tap" }, { tap: "List", then: "list", on: "List" }] },
         { text: "Type the client, the project, or the number.", do: [{ show: "found", on: "client", look: "css:.search" }] },
         { text: "Or pick Board, to see your sales stage by stage.", pause: 1, do: [{ show: "board", how: "side", on: "Board" }] },
@@ -395,6 +426,165 @@ export default {
         await goTab(page, "Products")
         await shot(page, "products")
         delete functions["sor-sales-reference"]
+      },
+    },
+    "help-sor-blocked": {
+      number: "13.7",
+      title: "What does a stage want before I can move?",
+      level: "everyday",
+      action,
+      steps: [
+        "Blocked and a number beside the stage means that many things are missing. Open This stage to see them.",
+        "A file: press Attach File, or pick one that is already in the SOR.",
+        "A tick: press the box, then Certify. It records your name, so tick it only when it's really done.",
+        "A person: pick a name and press Assign.",
+        "A field: type the answer and press Save.",
+        "When nothing is missing, it says Clear to move. Anything marked Optional can stay open.",
+      ],
+      lines: [
+        { text: "This sale says Blocked. So what's still missing?", do: [{ show: "blocked" }, { ring: "Blocked: 4", on: "Blocked", pad: 6 }] },
+        { text: "Open This stage. For a file, tap Attach File.", do: [{ tap: "This stage", then: "stage", on: "Open" }, { tap: "Attach File", then: "filed", on: "Attach", look: "Signed quotation" }] },
+        { text: "For a box, tap it only when it's done. It asks you to certify, and saves your name.", do: [{ tap: "css:.tick", then: "certify", on: "tap", look: "Certify*" }, { ring: "Certify", on: "certify", pad: 6 }] },
+        { text: "For a person, pick a name, and tap Assign.", do: [{ show: "person", on: "person", look: "css:.assign" }, { ring: "css:.assign", on: "Assign", pad: 6 }] },
+        { text: "For a field, type the answer, and tap Save.", do: [{ show: "field", on: "field", look: "css:.save-field" }, { ring: "css:.save-field", on: "Save", pad: 6 }] },
+        { text: "Now it's clear to move.", pause: 1, do: [{ show: "clear", how: "up", on: "Now" }, { ring: "first:Clear to move", on: "clear", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        await asks(deals.S.bid, {
+          conditions: [["attachment", "Signed quotation", { accepts: [] }], ["tickbox", "Prices checked with the supplier"], ["assignment", "Who will visit the site"]],
+          fields: [["Bid number of the client", "text"]],
+        })
+        const page = await openSor(open, "ana", deals.clinic)
+        await shot(page, "blocked")
+        await goTab(page, "This stage")
+        await shot(page, "stage")
+        await page.locator("[role=dialog] input[type=file]").first().setInputFiles({ name: "Signed quotation.pdf", mimeType: "application/pdf", buffer: pdf("Signed quotation", "Sample Clinic") })
+        await page.getByText(/Satisfied by/).first().waitFor()
+        await page.waitForTimeout(6000)
+        const tick = page.getByRole("button", { name: /^Certify Prices/ })
+        await mark(tick, "tick")
+        await shot(page, "filed")
+        await tick.click()
+        await page.waitForTimeout(900)
+        await withNotice(page)
+        await shot(page, "certify")
+        await page.getByRole("button", { name: "Certify", exact: true }).last().click()
+        await page.waitForTimeout(3500)
+        await page.getByText(/^Assign Member/).click()
+        await page.waitForTimeout(500)
+        await page.getByText("Leo Demo", { exact: true }).last().click()
+        await page.waitForTimeout(500)
+        const assign = page.getByRole("button", { name: "Assign", exact: true })
+        await mark(assign, "assign")
+        await scrollTo(assign, 0.5)
+        await page.waitForTimeout(300)
+        await shot(page, "person")
+        await assign.click()
+        await page.waitForTimeout(3000)
+        await page.getByPlaceholder(/^Enter bid number/).fill("SB-2026-14")
+        const save = inWindow(page).getByRole("button", { name: "Save", exact: true }).last()
+        await mark(save, "save-field")
+        await scrollTo(save, 0.5)
+        await page.waitForTimeout(300)
+        await shot(page, "field")
+        await save.click()
+        await page.waitForTimeout(6500)
+        await scrollTo(page.getByText(/^What blocks this stage$/i), 0.02)
+        await page.waitForTimeout(300)
+        await shot(page, "clear")
+      },
+    },
+    "help-sor-create-skip": {
+      number: "13.8",
+      title: "What do Create and Skip mean on an SOR?",
+      level: "everyday",
+      action,
+      steps: [
+        "Some stages make a task, a Group Task or an S0 Evaluation. Some of them ask one person first.",
+        "If that's you, the SOR says so under Needs attention. Press Go.",
+        "Read what will be made, and for whom.",
+        "Create makes it now. The people in it get it in their tasks.",
+        "Skip makes nothing this time. History keeps that you skipped it.",
+      ],
+      lines: [
+        { text: "This sale is now Awarded, and it's waiting for you.", do: [{ show: "summary" }, { ring: "css:.waits", on: "waiting", pad: 6 }] },
+        { text: "Tap Go.", do: [{ tap: "Go", then: "stage", on: "Go" }] },
+        { text: "The ERP can make the next task for you. Here, it's a Group Task to prepare the delivery.", do: [{ ring: "css:.offer", on: "Here", pad: 6 }] },
+        { text: "Tap Create, and it's made. The people in it get their parts right away.", do: [{ tap: "Create", then: "made", on: "Create", look: "css:.made" }, { ring: "css:.made", on: "people", pad: 6 }] },
+        { text: "Don't need it this time? Tap Skip, and nothing is made.", pause: 1, do: [{ show: "stage", on: "Don't" }, { ring: "Skip", on: "Skip", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        const page = await openSor(open, "ana", deals.clinic)
+        await move(page, "Awarded")
+        const waits = page.getByText(/waiting for your Create or Skip/)
+        await waits.waitFor()
+        await mark(waits, "waits")
+        await scrollTo(waits, 0.5)
+        await page.waitForTimeout(300)
+        await shot(page, "summary")
+        await page.getByRole("button", { name: "Go", exact: true }).first().click()
+        const create = page.getByRole("button", { name: "Create", exact: true })
+        await create.waitFor()
+        await page.waitForTimeout(1200)
+        await create.evaluate((el) => el.parentElement.parentElement.classList.add("offer"))
+        await shot(page, "stage")
+        await create.click()
+        const made = inWindow(page).getByText(/^Prepare the delivery/).last()
+        await page.waitForTimeout(8000)
+        await made.evaluate((el) => (el.closest("button") ?? el.parentElement).classList.add("made"))
+        await shot(page, "made")
+      },
+    },
+    "help-sor-follow-up": {
+      number: "13.9",
+      title: "How do I log a follow-up on an SOR?",
+      level: "everyday",
+      action,
+      steps: [
+        "Some stages remind you to follow up with the client every few days.",
+        "Open the SOR, press This stage, and go down to Follow-up. It shows when the next reminder is due.",
+        "Press Log follow-up and type what happened.",
+        "Press Choose file and add your proof, like a picture of the chat. Most stages ask for one.",
+        "Press Log follow-up. The next reminder counts from now, and the note is in Notes.",
+      ],
+      lines: [
+        { text: "You called the client. Now log it, so the reminder stops.", do: [{ show: "stage", look: "css:.due" }] },
+        { text: "In This stage, go down to Follow-up. Here's when it's due.", do: [{ ring: "css:.due", on: "due", pad: 6 }] },
+        { text: "Tap Log follow-up. Type what happened.", do: [{ tap: "Log follow-up", then: "form", on: "Tap" }, { show: "typed", on: "Type" }] },
+        { text: "Then add a file as proof, like a screenshot of your chat.", do: [{ show: "proof", on: "file" }, { ring: "Client reply.pdf", on: "proof", pad: 8 }] },
+        { text: "Tap Log follow-up again.", do: [{ tap: "Log follow-up", then: "done", on: "Tap", look: "css:.due" }] },
+        { text: "The next reminder now counts from today.", pause: 1, do: [{ ring: "css:.due", on: "reminder", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        await asks(deals.S.bid, { followUp: 4 })
+        const page = await openSor(open, "ana", deals.clinic, "This stage")
+        const due = async (on) => {
+          const line = on.getByText(/^Next reminder due/)
+          await scrollTo(line, 0.5)
+          await mark(line, "due")
+          await on.waitForTimeout(300)
+        }
+        await due(page)
+        await shot(page, "stage")
+        await page.getByRole("button", { name: "Log follow-up" }).click()
+        await page.waitForTimeout(700)
+        await shot(page, "form")
+        const form = inWindow(page)
+        await form.getByPlaceholder("What happened? (optional)").fill("Called the clinic. They will answer on Friday.")
+        await shot(page, "typed")
+        await form.locator("input[type=file]").setInputFiles({ name: "Client reply.pdf", mimeType: "application/pdf", buffer: pdf("Reply from the client") })
+        await page.waitForTimeout(500)
+        await shot(page, "proof")
+        await form.getByRole("button", { name: "Log follow-up" }).click()
+        await page.getByText(/Follow-up logged/).first().waitFor()
+        // As if it was logged in the morning
+        await put("sales_opportunity_logs set created_at = $2 where opportunity_id = $1 and metadata->>'event' = 'FOLLOW_UP_LOGGED'", [deals.clinic, at(0, 10, 15)])
+        const after = await openSor(open, "ana", deals.clinic, "This stage")
+        await due(after)
+        await shot(after, "done")
       },
     },
   }),

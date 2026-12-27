@@ -1,6 +1,6 @@
 import { CAST, demoEmail } from "../../release-reels/cast.mjs"
 import { functions } from "../../release-reels/recorder.mjs"
-import { inWindow, paper, scrollTo, withNotice } from "../screen.mjs"
+import { inWindow, scrollTo, withNotice } from "../screen.mjs"
 import { approveLeave, at, db, leave, noRequests, put, remove, seed, workday } from "../seed.mjs"
 
 const employees = { label: "Open HR Management", to: "/hr/management" }
@@ -47,6 +47,20 @@ const pickCategory = async (page, name) => {
   await page.getByText("Select category...").click()
   await page.waitForTimeout(300)
   await page.getByRole("option", { name }).click()
+}
+/** A recording leaves the paper in the Document Center's preview out, so a picture of it stands in its place. */
+const previewShown = async (page) => {
+  const frame = page.locator("iframe").first()
+  const data = (await frame.screenshot({ type: "jpeg", quality: 80 })).toString("base64")
+  await frame.evaluate((el, picture) => {
+    const { width, height } = el.getBoundingClientRect()
+    const shown = document.createElement("div")
+    shown.style.cssText = `width:${width}px;height:${height}px`
+    shown.attachShadow({ mode: "open" }).innerHTML = `<img src="data:image/jpeg;base64,${picture}" style="width:100%;display:block">`
+    el.style.display = "none"
+    el.after(shown)
+  }, data)
+  await page.waitForTimeout(300)
 }
 /** A plain working day before today, `n` weeks ago at most. */
 const before = (n) => [n, n + 1, n + 2].find((d) => ![0, 3, 6].includes(new Date(`${at(-d).slice(0, 10)}T12:00:00+08:00`).getUTCDay()))
@@ -234,7 +248,7 @@ export default {
         { text: "Tap File, then choose Leave.", do: [{ tap: "css:.file", then: "leave", how: "up", on: "File" }, { ring: "Leave", on: "Leave", pad: 5 }] },
         { text: "Choose the employee.", do: [{ tap: "Select employee...", then: "names", on: "Choose" }] },
         { text: "The ERP shows the hours they have left, and picks their department head.", do: [{ show: "chosen" }, { ring: "Available:*", on: "hours", pad: 8 }, { ring: ["Department head*", "Auto-routed*"], on: "head", pad: 6 }] },
-        { text: "Fill in the rest: the category, the date, and the reason.", do: [{ show: "filled", on: "category", look: ["Category*", "Leave date*"] }, { look: "Reason*", on: "reason" }] },
+        { text: "Fill in the rest: the category, the date, and the reason.", do: [{ show: "filled", on: "category", look: ["Category*", "Leave date*"] }, { look: ["Leave date*", "Reason*"], on: "reason" }] },
         { text: "Tap File leave. The department head answers first, then HR.", pause: 1, do: [{ tap: "File leave", then: "filed", how: "down", on: "File" }] },
       ],
       async record({ open, shot }) {
@@ -298,7 +312,7 @@ export default {
         await page.waitForTimeout(500)
         await shot(page, "without")
         await inWindow(page).locator("input[type=date]").first().fill(at(-before(4)).slice(0, 10))
-        await pickCategory(page, /Emergency|Sick|Other/)
+        await pickCategory(page, /Emergency/)
         await page.waitForTimeout(400)
         await scrollTo(inWindow(page).getByText(/^Category/).first(), 0.1)
         await shot(page, "day")
@@ -312,7 +326,7 @@ export default {
         await page.getByText(/recorded as approved/).waitFor()
         await page.waitForTimeout(800)
         await views(page, "Request History")
-        await mark(page.getByText("Ben Demo").first().locator("xpath=ancestor::tr"), "absent")
+        await mark(page.getByText("Ben Demo").first().locator("xpath=ancestor::li"), "absent")
         await shot(page, "history")
       },
     },
@@ -333,8 +347,8 @@ export default {
         { text: "You can print many leave and overtime forms in one go.", do: [{ show: "page" }] },
         { text: "Open this list, and choose Document Center.", do: [{ tap: "css:.views", then: "menu", on: "Open", look: "Calendar" }, { tap: "Document Center", then: "center", on: "Document" }] },
         { text: "First, tick the forms you want. Only approved ones are here.", do: [{ tap: "css:.tick", then: "ticked", on: "tick", look: ["Ana Demo", "Leo Demo"] }] },
-        { text: "Next is the order. Four forms fit on one sheet, and you can drag them.", do: [{ show: "order", on: "order", look: "Set the order" }, { ring: "css:.tray", on: "drag", pad: 5 }] },
-        { text: "Then check the paper, and tap Print.", do: [{ show: "check", on: "check", look: "Check and print" }, { tap: "Print", then: "paper", how: "up", on: "Print", look: "css:.forms" }] },
+        { text: "Next is the order. Four forms fit on one sheet, and you can drag them.", do: [{ show: "order", on: "order", look: "css:.order" }, { ring: "css:.tray", on: "drag", pad: 5 }] },
+        { text: "Then check the paper, and tap Print.", do: [{ show: "check", on: "check", look: "css:.check" }, { tap: "Print", on: "Print" }] },
         { text: "Each form then says Already printed, so you know it's done.", pause: 1, do: [{ show: "printed", how: "down", on: "form", look: ["Ana Demo", "Leo Demo"] }, { ring: "first:Already printed", on: "Already", pad: 5 }] },
       ],
       async record({ open, shot }) {
@@ -360,13 +374,12 @@ export default {
         await shot(page, "ticked")
         await scrollTo(page.getByText("Set the order"), 0.12)
         await mark(page.locator("ol").last(), "tray")
+        await mark(page.getByText("Set the order"), "order")
         await shot(page, "order")
-        const html = await page.locator("iframe").first().getAttribute("srcdoc")
+        await mark(page.getByText("Check and print"), "check")
         await scrollTo(page.getByText("Check and print"), 0.12)
+        await previewShown(page)
         await shot(page, "check")
-        const forms = { x: 98, y: 4, width: 800, height: 1050 }
-        const sheet = await paper(page, html, forms, { forms: [98, 4, 800, 1050] })
-        await shot(sheet, "paper")
         await page.getByRole("button", { name: "Print", exact: true }).click()
         await page.waitForTimeout(4000)
         await page.bringToFront()

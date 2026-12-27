@@ -1,0 +1,114 @@
+{
+  "module": "purchase-requests",
+  "number": "18.8",
+  "title": "I'm the Buyer. How do I work through a request?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "In Purchase Requests, find one with no Buyer and press Take. Now it's yours, and the person who asked is told.",
+    "Open it and check each item. Press its status to change it.",
+    "Already in the warehouse? Choose Available. Has to be bought? Choose To purchase.",
+    "Comparing suppliers is done in Canvass. Purchased and Received are never chosen by hand: they follow the P0 you attach.",
+    "Can't find it anywhere? Choose Cannot source. That closes the item."
+  ],
+  "end": 25.23,
+  "lines": [
+    {
+      "text": "You buy for the company. Requests with a Take button have no Buyer yet.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.862,
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "ring": "Take",
+          "on": "Take",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap Take, and it's yours. Then open it.",
+      "pause": 0.8,
+      "at": 5.012,
+      "dur": 2.37,
+      "do": [
+        {
+          "tap": "Take",
+          "then": "taken",
+          "on": "Take",
+          "look": "css:.x-row"
+        },
+        {
+          "tap": "Tape and boxes for the warehouse",
+          "then": "open",
+          "how": "up",
+          "on": "open"
+        }
+      ]
+    },
+    {
+      "text": "Check each item. Tap its status to change it.",
+      "pause": 0.8,
+      "at": 8.182,
+      "dur": 2.707,
+      "do": [
+        {
+          "tap": "css:.x-tape",
+          "then": "menu",
+          "on": "Tap"
+        }
+      ]
+    },
+    {
+      "text": "Is it in the warehouse? Pick Available. Do we have to buy it? Pick To purchase.",
+      "pause": 0.8,
+      "at": 11.689,
+      "dur": 4.155,
+      "do": [
+        {
+          "ring": "Available",
+          "on": "Available",
+          "pad": 2
+        },
+        {
+          "tap": "To purchase",
+          "then": "status",
+          "on": "purchase",
+          "look": "css:.x-tape"
+        }
+      ]
+    },
+    {
+      "text": "Purchased and Received are not here. They follow the P0 you attach later.",
+      "pause": 0.8,
+      "at": 16.644,
+      "dur": 4.416,
+      "do": [
+        {
+          "show": "menu2",
+          "on": "Purchased",
+          "look": "css:.x-menu"
+        }
+      ]
+    },
+    {
+      "text": "Can't find it anywhere? Pick Cannot source.",
+      "pause": 1,
+      "at": 21.86,
+      "dur": 2.368,
+      "do": [
+        {
+          "ring": "Cannot source",
+          "on": "Cannot",
+          "pad": 2
+        }
+      ]
+    }
+  ]
+}

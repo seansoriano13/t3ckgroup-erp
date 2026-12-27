@@ -14,7 +14,7 @@
     "The Chat keeps a line about each change, and the Buyer gets a notice.",
     "Products under From the S0 are changed on the S0, not here."
   ],
-  "end": 18.15,
+  "end": 20.65,
   "lines": [
     {
       "text": "Asked for the wrong number? Tap the item to open it.",
@@ -56,34 +56,33 @@
       ]
     },
     {
-      "text": "Don't need the other one anymore? Open it, and tap Remove.",
+      "text": "Don't need the boxes anymore? Open that item the same way.",
       "pause": 0.8,
       "at": 6.88,
-      "dur": 3.274,
+      "dur": 3.445,
       "do": [
         {
           "show": "second",
           "on": "Open",
           "look": "css:.x-buttons"
-        },
-        {
-          "tap": "css:.x-remove",
-          "then": "sure",
-          "on": "Remove",
-          "look": "css:[role=dialog]:last-of-type"
         }
       ]
     },
     {
-      "text": "Tap Remove once more, and it's off the list.",
+      "text": "Tap Remove. The ERP asks if you're sure, so tap Remove once more.",
       "pause": 0.8,
-      "at": 10.954,
-      "dur": 2.35,
+      "at": 11.125,
+      "dur": 4.672,
       "do": [
+        {
+          "tap": "css:.x-remove",
+          "then": "sure",
+          "on": "Remove"
+        },
         {
           "tap": "css:.x-yes",
           "then": "gone",
-          "on": "Remove",
+          "on": "once",
           "look": "css:.x-list"
         }
       ]
@@ -91,7 +90,7 @@
     {
       "text": "The Buyer gets a notice, and the chat says what changed.",
       "pause": 1,
-      "at": 14.104,
+      "at": 16.597,
       "dur": 3.05,
       "do": [
         {

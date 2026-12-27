@@ -19,20 +19,17 @@
   "lines": [
     {
       "text": "Was someone absent, with no leave filed? HR can record it as leave without pay.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 5.342,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.342
     },
     {
       "text": "Tap File, then Leave, and choose the employee.",
-      "pause": 0.8,
-      "at": 6.492,
-      "dur": 2.771,
       "do": [
         {
           "tap": "css:.file",
@@ -45,13 +42,13 @@
           "on": "employee",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.492,
+      "dur": 2.771
     },
     {
       "text": "Tap Without pay, and pick the day they were absent.",
-      "pause": 0.8,
-      "at": 10.063,
-      "dur": 2.712,
       "do": [
         {
           "tap": "Without pay (LWOP)",
@@ -63,13 +60,13 @@
           "on": "day",
           "look": "Leave date*"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.063,
+      "dur": 2.712
     },
     {
       "text": "Now tick Record as absent. It's approved right away, and no head has to answer.",
-      "pause": 0.8,
-      "at": 13.575,
-      "dur": 4.797,
       "do": [
         {
           "tap": "Record as absent*",
@@ -81,13 +78,13 @@
           "on": "approved",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.575,
+      "dur": 4.797
     },
     {
       "text": "Type the reason, and tap File leave.",
-      "pause": 0.8,
-      "at": 19.172,
-      "dur": 2.128,
       "do": [
         {
           "show": "ready",
@@ -100,20 +97,23 @@
           "how": "down",
           "on": "File"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 19.172,
+      "dur": 2.128
     },
     {
       "text": "It's now in Request History, and the employee gets a notice.",
       "pause": 1,
-      "at": 22.1,
-      "dur": 3.385,
       "do": [
         {
           "ring": "css:.absent",
           "on": "History",
           "pad": 5
         }
-      ]
+      ],
+      "at": 22.1,
+      "dur": 3.385
     }
   ]
 }

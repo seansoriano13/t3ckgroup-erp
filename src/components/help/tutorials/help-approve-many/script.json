@@ -1,0 +1,117 @@
+{
+  "module": "approvals",
+  "number": "12.6",
+  "title": "Can I approve many tasks at once?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Task Approvals",
+    "to": "/approvals/tasks"
+  },
+  "steps": [
+    "In Task Approvals, tick the box of each task.",
+    "Press one grade at the bottom. Every task you ticked gets that grade.",
+    "Press Approve. Use Return to send them all back with one reason.",
+    "Press Undo in the notice if it was a mistake.",
+    "Later, open Recently Approved, tick the tasks and press Undo. It works until HR verifies them."
+  ],
+  "end": 24.17,
+  "lines": [
+    {
+      "text": "Do many tasks wait for the same grade? Don't open them one by one.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.792,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "many"
+        }
+      ]
+    },
+    {
+      "text": "Tick the box of each one.",
+      "pause": 0.8,
+      "at": 4.942,
+      "dur": 1.325,
+      "do": [
+        {
+          "tap": "css:.box",
+          "then": "ticked",
+          "on": "Tick",
+          "look": "css:.box"
+        }
+      ]
+    },
+    {
+      "text": "At the bottom, pick one grade for all of them. Then tap Approve.",
+      "pause": 0.8,
+      "at": 7.067,
+      "dur": 3.649,
+      "do": [
+        {
+          "tap": "css:.four",
+          "then": "graded",
+          "on": "grade"
+        },
+        {
+          "tap": "Approve 3",
+          "then": "done",
+          "how": "down",
+          "on": "Approve",
+          "look": "Success"
+        }
+      ]
+    },
+    {
+      "text": "Was it a mistake? Tap Undo right away.",
+      "pause": 0.8,
+      "at": 11.516,
+      "dur": 2.269,
+      "do": [
+        {
+          "ring": "Undo",
+          "on": "Undo",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Too late for that? Open Recently Approved, tick the task, and tap Undo there.",
+      "pause": 0.8,
+      "at": 14.585,
+      "dur": 4.564,
+      "do": [
+        {
+          "show": "recent",
+          "how": "side",
+          "on": "Recently"
+        },
+        {
+          "ring": "Recently Approved*",
+          "on": "Approved",
+          "pad": 6
+        },
+        {
+          "tap": "css:.undo-box",
+          "then": "picked",
+          "on": "tick"
+        },
+        {
+          "ring": "Undo",
+          "on": "Undo",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "You can undo it until HR has verified the task.",
+      "pause": 1,
+      "at": 19.949,
+      "dur": 3.222,
+      "do": []
+    }
+  ]
+}

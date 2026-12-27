@@ -14,6 +14,7 @@
     "Board: the same SORs, stage by stage. Pick a Sales Flow first.",
     "Were you only called in to help? Then that SOR shows in My work, not in the List."
   ],
+  "end": 22.04,
   "lines": [
     {
       "text": "Looking for your SORs? Start with My work.",
@@ -26,15 +27,17 @@
           "on": "work",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.466
     },
     {
       "text": "On top are the ones that need you. Your move says what to do.",
       "do": [
         {
-          "ring": "Needs you",
+          "ring": "Needs you*",
           "on": "top",
-          "up": 1,
           "pad": 4
         },
         {
@@ -42,18 +45,23 @@
           "on": "move",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 3.616,
+      "dur": 3.366
     },
     {
       "text": "Watching holds the others you're part of.",
       "do": [
         {
-          "ring": "Watching",
+          "ring": "Watching*",
           "on": "Watching",
-          "up": 1,
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.782,
+      "dur": 2.067
     },
     {
       "text": "Tap My work, and pick List, to look for any sale you may open.",
@@ -68,7 +76,10 @@
           "then": "list",
           "on": "List"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.649,
+      "dur": 3.496
     },
     {
       "text": "Type the client, the project, or the number.",
@@ -78,7 +89,10 @@
           "on": "client",
           "look": "css:.search"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.945,
+      "dur": 2.379
     },
     {
       "text": "Or pick Board, to see your sales stage by stage.",
@@ -89,7 +103,9 @@
           "how": "side",
           "on": "Board"
         }
-      ]
+      ],
+      "at": 18.124,
+      "dur": 2.911
     }
   ]
 }

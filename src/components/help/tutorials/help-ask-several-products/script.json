@@ -17,20 +17,17 @@
   "lines": [
     {
       "text": "Need a few more things on this request? Add them all at once.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.159,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.159
     },
     {
       "text": "Tap Ask for a product.",
-      "pause": 0.8,
-      "at": 4.309,
-      "dur": 1.391,
       "do": [
         {
           "tap": "Ask for a product",
@@ -38,30 +35,30 @@
           "how": "up",
           "on": "Tap"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.309,
+      "dur": 1.391
     },
     {
       "text": "Type a few letters, then pick the product from Odoo's list.",
-      "pause": 0.8,
-      "at": 6.5,
-      "dur": 3.219,
       "do": [
         {
           "show": "list",
           "on": "Type"
         },
         {
-          "tap": "*Rescue rope 50 m",
+          "tap": "[RR50] Rescue rope 50 m",
           "then": "picked",
           "on": "pick"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.5,
+      "dur": 3.219
     },
     {
       "text": "For the next one, tap Add another product.",
-      "pause": 0.8,
-      "at": 10.519,
-      "dur": 2.285,
       "do": [
         {
           "tap": "Add another product",
@@ -69,26 +66,27 @@
           "on": "tap",
           "look": "css:.x-second"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.519,
+      "dur": 2.285
     },
     {
       "text": "Not in Odoo? Just type it in your own words, and describe it.",
-      "pause": 0.8,
-      "at": 13.604,
-      "dur": 3.301,
       "do": [
         {
           "show": "words",
           "on": "Just",
           "look": "css:.x-second"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.604,
+      "dur": 3.301
     },
     {
       "text": "Tap Send 2 requests. Both are now under Other requests.",
       "pause": 1,
-      "at": 17.705,
-      "dur": 3.432,
       "do": [
         {
           "tap": "Send 2 requests",
@@ -102,7 +100,9 @@
           "on": "Other",
           "pad": 2
         }
-      ]
+      ],
+      "at": 17.705,
+      "dur": 3.432
     }
   ]
 }

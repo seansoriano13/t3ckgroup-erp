@@ -1,0 +1,121 @@
+{
+  "module": "purchase-requests",
+  "number": "18.7",
+  "title": "How do I approve or decline a Purchase Request?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "If you are on the approvers list, you get a notice when a request comes in. Open it from the notice.",
+    "Read what they need. Then press Your move at the bottom of the screen.",
+    "Press Approve, and Approve again to confirm. One yes covers every item, even ones added later.",
+    "To say no, press Decline and type your reason. The person who asked and the Buyer are told.",
+    "You can change your answer later, in the same place. Declining does not block buying: the Buyer is asked first."
+  ],
+  "end": 26.01,
+  "lines": [
+    {
+      "text": "Someone wants to buy something, and it needs your yes. Read what they need first.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.267,
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "ring": "css:.x-list",
+          "on": "Read",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Then tap Your move, at the bottom.",
+      "pause": 0.8,
+      "at": 5.417,
+      "dur": 1.746,
+      "do": [
+        {
+          "tap": "css:.x-move",
+          "then": "move",
+          "how": "up",
+          "on": "Your",
+          "look": "Approve or decline this request."
+        }
+      ]
+    },
+    {
+      "text": "Tap Approve, then Approve again. Your yes covers every item, even ones added later.",
+      "pause": 0.8,
+      "at": 7.963,
+      "dur": 5.12,
+      "do": [
+        {
+          "tap": "css:.x-approve",
+          "then": "sure",
+          "on": "Approve"
+        },
+        {
+          "tap": "css:.x-yes",
+          "then": "yes",
+          "on": "again",
+          "look": "css:.x-step"
+        }
+      ]
+    },
+    {
+      "text": "Is it a no? Tap Decline instead, and type your reason.",
+      "pause": 0.8,
+      "at": 13.883,
+      "dur": 3.263,
+      "do": [
+        {
+          "show": "move",
+          "on": "no",
+          "look": "Decline"
+        },
+        {
+          "tap": "Decline",
+          "then": "decline",
+          "how": "up",
+          "on": "Decline"
+        },
+        {
+          "show": "reason",
+          "on": "type"
+        }
+      ]
+    },
+    {
+      "text": "The person who asked, and the Buyer, are told your answer and why.",
+      "pause": 0.8,
+      "at": 17.946,
+      "dur": 3.374,
+      "do": [
+        {
+          "tap": "css:.x-no",
+          "then": "no",
+          "how": "down",
+          "on": "told",
+          "look": "css:.x-step"
+        }
+      ]
+    },
+    {
+      "text": "Changed your mind? You can still change your answer here.",
+      "pause": 1,
+      "at": 22.12,
+      "dur": 2.888,
+      "do": [
+        {
+          "ring": "css:.x-other",
+          "on": "change",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

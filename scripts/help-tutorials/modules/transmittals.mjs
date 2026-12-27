@@ -120,6 +120,7 @@ const openSlip = async (open, who, id) => {
   await mark(bar(page), "movebar")
   return page
 }
+const markLines = (page) => mark(page.locator("[role=dialog] section").filter({ hasText: /Lines · \d/ }).last(), "lines")
 /** Opens the "Your move" sheet of a slip. */
 const openMoves = async (page) => {
   await bar(page).click()
@@ -183,7 +184,7 @@ export default {
         await mark(list.locator("tbody tr").first(), "slip")
         await shot(list, "list")
         const page = await openSlip(open, "dan", id)
-        await mark(page.locator("[role=dialog] section").filter({ hasText: "Lines · 2" }).last(), "lines")
+        await markLines(page)
         await shot(page, "slip")
         await openMoves(page)
         const rows = inWindow(page).locator("ol > li > button")
@@ -220,7 +221,7 @@ export default {
         await bar(page).click()
         await page.waitForTimeout(1500)
         const raise = page.getByRole("button", { name: "Raise a Transmittal", exact: true }).last()
-        await scrollTo(raise, 0.5)
+        await scrollTo(raise, 0.95) // the recording stands a little lower than the page
         await page.waitForTimeout(300)
         await mark(raise, "raise")
         await shot(page, "ipas")
@@ -268,7 +269,7 @@ export default {
       ],
       lines: [
         line("Your slip is still a draft. Nobody checks it until you submit it.", [{ show: "draft" }, { ring: "Draft", on: "draft", pad: 6 }]),
-        line("Are the lines right? Tap the bar at the bottom.", [{ ring: ["Full body harness", "Anchor point"], on: "lines", pad: 12 }, { tap: "css:.movebar", then: "moves", how: "up", on: "bar", look: "css:.submit" }]),
+        line("Are the lines right? Tap the bar at the bottom.", [{ ring: "css:.lines", on: "lines", pad: 4 }, { tap: "css:.movebar", then: "moves", how: "up", on: "bar", look: "css:.submit" }]),
         line("Then tap Submit.", [{ tap: "css:.submit", then: "sent", how: "down", on: "Submit" }], { pause: 1 }),
         line("Now it's waiting on the Warehouse. They check it first.", [{ ring: "Waiting on Warehouse", on: "waiting", pad: 6 }]),
         line("If you picked only Technical, it goes straight to them.", [{ look: "css:.checking", on: "only" }, { ring: "css:.checking", on: "Technical", pad: 4 }]),
@@ -277,6 +278,7 @@ export default {
       async record({ open, shot }) {
         const id = await slip({ upTo: "draft" })
         const page = await openSlip(open, "dan", id)
+        await markLines(page)
         await shot(page, "draft")
         await openMoves(page)
         const submit = inWindow(page).getByRole("button", { name: "Submit" }).last()

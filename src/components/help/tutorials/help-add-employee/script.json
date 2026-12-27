@@ -19,20 +19,17 @@
   "lines": [
     {
       "text": "Is someone new starting? Add them in HR Management.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.256,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.256
     },
     {
       "text": "Tap Add Employee.",
-      "pause": 0.8,
-      "at": 4.406,
-      "dur": 1.173,
       "do": [
         {
           "tap": "first:Add Employee",
@@ -40,13 +37,13 @@
           "how": "up",
           "on": "Add"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.406,
+      "dur": 1.173
     },
     {
       "text": "Type their full name, the email they'll sign in with, and their job.",
-      "pause": 0.8,
-      "at": 6.379,
-      "dur": 3.472,
       "do": [
         {
           "show": "who",
@@ -61,13 +58,13 @@
           "on": "email",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.379,
+      "dur": 3.472
     },
     {
       "text": "Choose their department and employment status.",
-      "pause": 0.8,
-      "at": 10.651,
-      "dur": 2.395,
       "do": [
         {
           "show": "work",
@@ -77,43 +74,45 @@
             "Employment Status"
           ]
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.651,
+      "dur": 2.395
     },
     {
       "text": "Then their access. Switch on only what their work needs.",
-      "pause": 0.8,
-      "at": 13.846,
-      "dur": 3.084,
       "do": [
         {
           "show": "rights",
           "on": "access",
           "look": [
             "System Access Rights",
-            "Sales"
+            "Access to the SOR Register"
           ]
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.846,
+      "dur": 3.084
     },
     {
       "text": "Tap Add Employee. The ERP shows their first password only once.",
-      "pause": 0.8,
-      "at": 17.73,
-      "dur": 4.329,
       "do": [
         {
           "tap": "Add Employee",
           "then": "added",
           "how": "down",
-          "on": "Add"
+          "on": "Add",
+          "look": "Nina Demo"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.73,
+      "dur": 4.329
     },
     {
       "text": "So copy it right away, and give it only to them.",
       "pause": 1.2,
-      "at": 22.859,
-      "dur": 2.675,
       "do": [
         {
           "rows": [
@@ -132,7 +131,9 @@
           ],
           "on": "copy"
         }
-      ]
+      ],
+      "at": 22.859,
+      "dur": 2.675
     }
   ]
 }
