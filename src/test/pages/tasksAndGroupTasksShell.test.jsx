@@ -81,8 +81,8 @@ describe("Group Tasks page on PageShell", () => {
   it("puts the main action in the header and keeps the one-line filter bar", async () => {
     renderWithProviders(<MemoryRouter><GroupTasksPage /></MemoryRouter>)
 
-    const header = (await screen.findByRole("heading", { name: /group\s*tasks/i })).closest("div").parentElement
-    expect(header).toContainElement(await inPage(/create group task/i))
+    await screen.findByRole("heading", { name: /group\s*tasks/i })
+    expect((await inPage(/create group task/i)).closest("[data-page-actions]")).not.toBeNull()
     expect(await inPage("Filters")).toBeInTheDocument()
     expect(await screen.findByRole("textbox", { name: /search group tasks/i })).toBeInTheDocument()
   })
