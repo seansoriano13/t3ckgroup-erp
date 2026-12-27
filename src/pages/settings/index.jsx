@@ -1,12 +1,10 @@
 import { Bell, Moon, Sun, LogOut, HelpCircle, Sparkles, ArrowRight, BookOpen } from "lucide-react";
 import { useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useCanManageMarkup } from "../../components/costing/useCostingMatrix";
-import FAQModal from "./_components/FAQModal";
 import ChangelogModal from "../../components/ChangelogModal";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { useRecordParam } from "@/hooks/useRecordParam";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import TabGroup from "@/components/ui/TabGroup";
 import { useAuth } from "../../context/AuthContext";
@@ -168,7 +166,7 @@ function GeneralPanel() {
               </div>
               <div>
                 <p className="font-bold text-foreground text-sm">FAQ Editor</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Edit the Help &amp; FAQ content shown to every role.</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Edit the written answers shown in Help.</p>
               </div>
             </div>
             <ArrowRight size={16} className="text-muted-foreground group-hover:text-foreground transition-colors" />
@@ -348,10 +346,8 @@ function SettingsNav({ tabs, activeTab, onChange }) {
 export default function SettingsPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  // Help & FAQ is `?help=1`, so a refresh reopens it.
-  const { recordId: helpParam, open: openHelp, close: closeHelp } = useRecordParam("help");
-  const showFAQ = helpParam === "1";
-  const setShowFAQ = (on) => (on ? openHelp("1") : closeHelp());
+  const navigate = useNavigate();
+  const openHelp = () => navigate("/help");
 
   // The Final Acquire list edits the Costing Matrix's markup presets, so it gets the Costing Matrix tab too (#269).
   // Only asked of someone who has neither Purchasing access nor Super Admin.
@@ -375,13 +371,16 @@ export default function SettingsPage() {
     }
   }, [requestedTab, requested, setSearchParams, askingMarkupAccess, checkingMarkupAccess]);
 
+  // The address the old Help & FAQ window had.
+  if (searchParams.get("help")) return <Navigate to="/help" replace />;
+
   return (
     <PageShell
       frame={laptopUp ? "centred" : "narrow"}
       title="Settings"
       description="Configure your portal experience."
       action={
-        <Button id="open-faq-btn" variant="outline" onClick={() => setShowFAQ(true)}>
+        <Button id="open-faq-btn" variant="outline" onClick={openHelp}>
           <HelpCircle size={15} />
           Help & FAQ
         </Button>
@@ -398,8 +397,6 @@ export default function SettingsPage() {
         )
       }
     >
-      <FAQModal isOpen={showFAQ} onClose={() => setShowFAQ(false)} />
-
       {/* Only the active panel is mounted, so an inactive tab issues no queries. */}
       <div className={laptopUp ? "grid grid-cols-[13rem_minmax(0,56rem)] items-start gap-8" : undefined}>
         {laptopUp && <SettingsNav tabs={visibleTabs} activeTab={activeTab} onChange={chooseTab} />}
@@ -410,7 +407,7 @@ export default function SettingsPage() {
           <div className="mt-8 flex items-center justify-center">
             <Button
               variant="link"
-              onClick={() => setShowFAQ(true)}
+              onClick={openHelp}
               className="h-auto gap-1.5 p-0 max-md:min-h-10 text-xs font-normal text-muted-foreground/60 hover:text-muted-foreground hover:no-underline"
             >
               <HelpCircle size={12} />

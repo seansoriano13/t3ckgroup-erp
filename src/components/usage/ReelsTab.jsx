@@ -11,9 +11,12 @@ import PageLoading from "@/components/ui/PageLoading";
 import QueryError from "@/components/ui/QueryError";
 import ReportFigure from "@/components/ui/ReportFigure";
 import SectionHeader from "@/components/ui/SectionHeader";
+import TabGroup from "@/components/ui/TabGroup";
 import { SortHead, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useTableSort } from "@/hooks/useTableSort";
+import { TUTORIALS } from "@/components/help/tutorials";
 import { REELS } from "@/components/release-notes/reels";
+import { reelPath } from "@/components/release-notes/reels/reelPath";
 import { releaseReelService } from "@/services/releaseReelService";
 import { formatWhen, formatWhenShort } from "@/lib/activityLog";
 import { manilaDate, manilaToday, parseManilaDate } from "@/lib/manilaDate";
@@ -23,22 +26,27 @@ import { DailyActiveChart, Meters, RankedBars, RetentionChart } from "./UsageCha
 
 const NUM = "text-right tabular-nums";
 const RANGES = [
-  { value: "all", label: "Since the first reel" },
+  { value: "all", label: "Since the start" },
   { value: "7", label: "Last 7 days" },
   { value: "30", label: "Last 30 days" },
   { value: "90", label: "Last 90 days" },
 ];
+/** The tab counts one kind of video at a time: they are watched for different reasons. */
+const KINDS = {
+  release: { label: "Release reels", videos: REELS, one: "reel", many: "reels" },
+  help: { label: "Help videos", videos: TUTORIALS, one: "help video", many: "help videos" },
+};
 const people = (n) => `${n} ${n === 1 ? "person" : "people"}`;
 
-function Headline({ summary: s, nameOf }) {
+function Headline({ summary: s, nameOf, kind }) {
   return (
     <ReportFigure
-      label="People who watched a reel"
+      label={`People who watched a ${kind.one}`}
       figure={s.watchers}
       note={`${formatPercent(s.adoption)} of ${people(s.staff)}`}
       stats={[
-        { label: "Watched to the end", value: formatPercent(s.finishedShare), sub: "of the reels people opened" },
-        { label: "Average watched", value: formatPercent(s.watchedShare), sub: "of a reel's length" },
+        { label: "Watched to the end", value: formatPercent(s.finishedShare), sub: `of the ${kind.many} people opened` },
+        { label: "Average watched", value: formatPercent(s.watchedShare), sub: "of its length" },
         { label: "Comments", value: s.comments },
         { label: "Saves", value: s.saves },
         { label: "Shares", value: s.shares },
@@ -58,10 +66,10 @@ function Headline({ summary: s, nameOf }) {
 
 const OFFER_LABELS = { whats_new: "What's New, when they open the ERP", dashboard: "The card on the Dashboard" };
 
-function GettingThere({ summary }) {
+function GettingThere({ summary, kind }) {
   return (
     <div className="grid gap-10 lg:grid-cols-2">
-      <section className="space-y-4">
+      {kind === KINDS.release && <section className="space-y-4">
         <SectionHeader title="When the ERP offers a reel" description="Of the people who saw the offer, how many pressed Watch." />
         <Meters
           rows={summary.offers.map((o) => ({
@@ -72,9 +80,9 @@ function GettingThere({ summary }) {
             tip: `${o.watched} of ${people(o.shown)} who saw it pressed Watch`,
           }))}
         />
-      </section>
+      </section>}
       <section className="space-y-4">
-        <SectionHeader title="How people get to a reel" description="Every time a reel was opened, by where from." />
+        <SectionHeader title={`How people get to a ${kind.one}`} description="Every time one was opened, by where from." />
         <RankedBars
           rows={summary.sources}
           label={(s) => s.label}
@@ -108,15 +116,15 @@ const REEL_COLUMNS = [
   ["shares", "Shares", (r) => r.shares],
 ];
 
-function EachReel({ summary }) {
+function EachReel({ summary, kind }) {
   const { sorted, sort, toggle } = useTableSort(summary.reels, REEL_SORT);
   return (
     <section className="space-y-3">
-      <SectionHeader title="Each reel" description="Every count is people, not presses, except comments and shares. Click a heading to sort." />
+      <SectionHeader title={`Each ${kind.one}`} description="Every count is people, not presses, except comments and shares. Click a heading to sort." />
       <Table tableId="reel-usage" scrollCue stackOnPhone>
         <TableHeader>
           <TableRow>
-            <SortHead id="title" phone="title" sortKey="title" sort={sort} onSort={toggle}>Reel</SortHead>
+            <SortHead id="title" phone="title" sortKey="title" sort={sort} onSort={toggle}>{kind === KINDS.help ? "Help video" : "Reel"}</SortHead>
             {REEL_COLUMNS.map(([key, label]) => (
               <SortHead key={key} id={key} phone="meta" sortKey={key} sort={sort} onSort={toggle} className={NUM}>{label}</SortHead>
             ))}
@@ -131,7 +139,7 @@ function EachReel({ summary }) {
                     {r.title} <span className="font-normal text-muted-foreground">(taken down)</span>
                   </>
                 ) : (
-                  <Link to={`/release-notes?reel=${r.id}`} className="hover:underline">{r.title}</Link>
+                  <Link to={reelPath(r.id)} className="hover:underline">{r.title}</Link>
                 )}
               </TableCell>
               {REEL_COLUMNS.map(([key, , show]) => (
@@ -145,19 +153,19 @@ function EachReel({ summary }) {
   );
 }
 
-function WherePeopleStop({ summary }) {
+function WherePeopleStop({ summary, kind }) {
   const seen = summary.reels.filter((r) => r.people > 0 && !r.retired);
   const [picked, setPicked] = useState(null);
   const reel = seen.find((r) => r.id === picked) ?? seen[0];
   if (!reel) return null;
   return (
     <section className="space-y-4">
-      <SectionHeader title="Where people stop" description="How many of the people who opened the reel were still watching at each moment. A sharp drop is where it loses them.">
+      <SectionHeader title="Where people stop" description="How many of the people who opened it were still watching at each moment. A sharp drop is where it loses them.">
         <FilterSelect
           options={seen.map((r) => ({ value: r.id, label: r.title }))}
           value={reel.id}
           onChange={setPicked}
-          label="Reel"
+          label={kind === KINDS.help ? "Help video" : "Reel"}
           allValue={seen[0].id}
           wrapperClassName="w-72 max-w-full"
         />
@@ -180,13 +188,13 @@ const ROSTER_SORT = {
   last: (p) => (p.last ? new Date(p.last) : null),
 };
 
-function WhoWatched({ summary }) {
+function WhoWatched({ summary, kind }) {
   const [filter, setFilter] = useState("all");
   const rows = useMemo(() => summary.roster.filter(ROSTER_FILTERS[filter].keep), [summary.roster, filter]);
   const { sorted, sort, toggle } = useTableSort(rows, ROSTER_SORT);
   return (
     <section className="space-y-3">
-      <SectionHeader title="Who watched" description="For the reels in the ERP now.">
+      <SectionHeader title="Who watched" description={`For the ${kind.many} in the ERP now.`}>
         <FilterSelect
           options={Object.entries(ROSTER_FILTERS).map(([value, { label, keep }]) => ({ value, label: `${label} (${summary.roster.filter(keep).length})` }))}
           value={filter}
@@ -210,7 +218,7 @@ function WhoWatched({ summary }) {
             <TableRow key={p.id}>
               <TableCell className="text-sm font-semibold">{p.name || "Unnamed"}</TableCell>
               <TableCell className="text-xs text-muted-foreground">{p.department || "None"}</TableCell>
-              <TableCell className={`${NUM} text-sm`}>{p.watched} of {REELS.length}</TableCell>
+              <TableCell className={`${NUM} text-sm`}>{p.watched} of {kind.videos.length}</TableCell>
               <TableCell className={`${NUM} text-sm`}>{p.finished}</TableCell>
               <TableCell className="text-xs whitespace-nowrap text-muted-foreground">{p.last ? formatWhen(p.last) : "Not yet"}</TableCell>
             </TableRow>
@@ -229,14 +237,14 @@ function WhoWatched({ summary }) {
 function LatestComments() {
   const { data = [], isError } = useQuery({ queryKey: ["releaseReelComments", "latest"], queryFn: () => releaseReelService.latestComments() });
   if (isError || data.length === 0) return null;
-  const titleOf = (id) => REELS.find((r) => r.id === id)?.title;
+  const titleOf = (id) => [...REELS, ...TUTORIALS].find((r) => r.id === id)?.title;
   return (
     <section className="space-y-3">
       <SectionHeader title="Latest comments" />
       <ul className="divide-y divide-border">
         {data.map((c) => (
           <li key={c.id}>
-            <Link to={`/release-notes?reel=${c.reel_id}&comment=${c.id}`} className="flex gap-3 rounded-lg px-2 py-3 hover:bg-muted/60">
+            <Link to={reelPath(c.reel_id, c.id)} className="flex gap-3 rounded-lg px-2 py-3 hover:bg-muted/60">
               <Avatar name={c.author?.name || "?"} src={c.author?.avatar_path} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block text-xs text-muted-foreground">
@@ -252,20 +260,22 @@ function LatestComments() {
   );
 }
 
-/** The Reels tab of the Activity Log (Super Admin only): who watches the release reels, how far, and how they got there. */
+/** The Reels tab of the Activity Log (Super Admin only): who watches the release reels and the help videos, how far, and how they got there. */
 export default function ReelsTab() {
   const [days, setDays] = useState("all");
+  const [kindId, setKind] = useState("release");
+  const kind = KINDS[kindId];
   const range = useMemo(() => {
     const to = manilaToday();
     return { from: days === "all" ? null : manilaDate(addDays(parseManilaDate(to), 1 - Number(days))), to };
   }, [days]);
   const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ["releaseReelReport", range.from, range.to],
-    queryFn: () => releaseReelService.report(range),
+    queryKey: ["releaseReelReport", kindId, range.from, range.to],
+    queryFn: () => releaseReelService.report(range, kindId),
     staleTime: 30_000,
     retry: false,
   });
-  const summary = useMemo(() => (data ? summarizeReels(data, REELS, range) : null), [data, range]);
+  const summary = useMemo(() => (data ? summarizeReels(data, kind.videos, range) : null), [data, kind, range]);
   const nameOf = useMemo(() => {
     const names = new Map((data?.people ?? []).map((p) => [p.id, p.name || "Unnamed"]));
     return (id) => names.get(id) ?? "Former employee";
@@ -273,21 +283,24 @@ export default function ReelsTab() {
 
   return (
     <div className="space-y-10">
-      <FilterSelect options={RANGES} value={days} onChange={setDays} label="Date range" wrapperClassName="w-56" />
+      <div className="flex flex-wrap items-center gap-3">
+        <TabGroup tabs={Object.entries(KINDS).map(([value, { label }]) => ({ value, label }))} activeTab={kindId} onChange={setKind} />
+        <FilterSelect options={RANGES} value={days} onChange={setDays} label="Date range" wrapperClassName="w-56" />
+      </div>
       {isLoading ? (
         <PageLoading label="reels" />
       ) : isError || !summary ? (
         <QueryError title="Could not load how reels are used" onRetry={refetch} />
       ) : (
         <>
-          <Headline summary={summary} nameOf={nameOf} />
+          <Headline summary={summary} nameOf={nameOf} kind={kind} />
           {summary.watchers === 0 && (
-            <EmptyState icon={Clapperboard} title="Nobody has watched a reel in this range" description="It shows here as soon as someone does." className="py-6" />
+            <EmptyState icon={Clapperboard} title={`Nobody has watched a ${kind.one} in this range`} description="It shows here as soon as someone does." className="py-6" />
           )}
-          <GettingThere summary={summary} />
-          <EachReel summary={summary} />
-          <WherePeopleStop summary={summary} />
-          <WhoWatched summary={summary} />
+          <GettingThere summary={summary} kind={kind} />
+          <EachReel summary={summary} kind={kind} />
+          <WherePeopleStop key={kindId} summary={summary} kind={kind} />
+          <WhoWatched summary={summary} kind={kind} />
           <LatestComments />
         </>
       )}

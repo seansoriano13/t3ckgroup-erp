@@ -1,0 +1,126 @@
+{
+  "module": "calendar",
+  "number": "6.1",
+  "title": "How do I read the Calendar?",
+  "level": "basic",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "Open Calendar in the side menu. It shows the whole company.",
+    "Each colored dot is something on that day. The colors are explained under the month.",
+    "Press a day to see its list. Press an item to open it.",
+    "Use the arrows to change the month, and Today to come back.",
+    "On a PC, press Gantt to see rooms and people side by side, across the weeks."
+  ],
+  "end": 26.44,
+  "lines": [
+    {
+      "text": "The Calendar shows what the whole company is doing.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "month"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.6
+    },
+    {
+      "text": "Each dot is something on that day. The colors are explained below the month.",
+      "do": [
+        {
+          "look": "Meeting",
+          "on": "dot"
+        },
+        {
+          "ring": [
+            "Meeting",
+            "Undertime",
+            "Pending"
+          ],
+          "on": "colors",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.45,
+      "dur": 4.063
+    },
+    {
+      "text": "Tap a day, and its list opens under the month.",
+      "do": [
+        {
+          "show": "day",
+          "on": "Tap"
+        },
+        {
+          "ring": "Product demo*",
+          "on": "list",
+          "up": 2,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.313,
+      "dur": 2.449
+    },
+    {
+      "text": "Tap an item to see where it is, who's in it, and what it's for.",
+      "do": [
+        {
+          "tap": "Product demo*",
+          "then": "item",
+          "how": "up",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.562,
+      "dur": 3.213
+    },
+    {
+      "text": "The arrows change the month. Today brings you back.",
+      "do": [
+        {
+          "show": "day",
+          "how": "down",
+          "on": "arrows"
+        },
+        {
+          "ring": "Today",
+          "on": "Today"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.575,
+      "dur": 2.735
+    },
+    {
+      "text": "On a PC, you also get a Gantt. It puts rooms and people side by side, so you can see who's free.",
+      "pause": 1,
+      "do": [
+        {
+          "rows": [
+            [
+              "Calendar",
+              "A month, and each day's list"
+            ],
+            [
+              "Gantt, on a PC",
+              "Rooms and people, side by side"
+            ]
+          ],
+          "says": [
+            "also",
+            "Gantt"
+          ],
+          "on": "PC"
+        }
+      ],
+      "at": 19.11,
+      "dur": 6.331
+    }
+  ]
+}

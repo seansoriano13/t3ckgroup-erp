@@ -30,6 +30,7 @@ export type Path =
   | `/flow-versions/:snapshotId`
   | `/group-tasks`
   | `/group-tasks/templates`
+  | `/help`
   | `/hr`
   | `/hr/management`
   | `/hr/offsets`

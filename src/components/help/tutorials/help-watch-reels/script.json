@@ -1,0 +1,102 @@
+{
+  "module": "release-notes",
+  "number": "11.1",
+  "title": "Where do I see what's new in the ERP?",
+  "level": "basic",
+  "action": {
+    "label": "Open Release Notes",
+    "to": "/release-notes"
+  },
+  "steps": [
+    "Open Release Notes in the side menu. The reels are at the top.",
+    "Press a reel. It plays with captions, so you don't need the sound.",
+    "Press the speaker at the top to turn the voice on or off.",
+    "Tap the reel to pause it. Swipe up for the next one.",
+    "Below the reels, every change is written down too, by area."
+  ],
+  "end": 23.38,
+  "lines": [
+    {
+      "text": "Something in the ERP looks different? Find out in under a minute.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "notes"
+        }
+      ],
+      "at": 0.35,
+      "dur": 3.872
+    },
+    {
+      "text": "Open Release Notes. Each reel shows one change.",
+      "do": [
+        {
+          "ring": "Watch what's new",
+          "on": "reel",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.722,
+      "dur": 3.025
+    },
+    {
+      "text": "Tap one to play it. It has captions, so you can watch without sound.",
+      "do": [
+        {
+          "tap": "Spotted a mess*",
+          "then": "reel",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "wide": true,
+          "on": "captions"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.547,
+      "dur": 3.925
+    },
+    {
+      "text": "Want the voice? Tap the button at the top.",
+      "do": [
+        {
+          "ring": "Tap for sound",
+          "on": "button",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.272,
+      "dur": 2.232
+    },
+    {
+      "text": "Tap to pause. Swipe up for the next one.",
+      "do": [
+        {
+          "wide": true,
+          "on": "Swipe"
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.304,
+      "dur": 2.301
+    },
+    {
+      "text": "Rather read? Every change is written below the reels.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "written",
+          "how": "down",
+          "on": "read"
+        }
+      ],
+      "at": 19.405,
+      "dur": 2.975
+    }
+  ]
+}

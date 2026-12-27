@@ -1,0 +1,143 @@
+{
+  "module": "time-off",
+  "number": "5.1",
+  "title": "Which time off should I file?",
+  "level": "basic",
+  "cover": 5,
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "Leave with pay (SIL): a day off that uses your paid leave hours.",
+    "Leave without pay (LWOP): a day off with no pay. No hours are used.",
+    "Offset: a day off that you pay for with overtime HR saved for you.",
+    "Undertime: you came late or left early.",
+    "Overtime: you worked more than your hours."
+  ],
+  "end": 31.04,
+  "lines": [
+    {
+      "text": "There are five things you can file. Here is how to choose.",
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "ring": "first:File Time Off / Overtime",
+          "on": "file",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.998
+    },
+    {
+      "text": "Taking a day off, and you have paid leave left? File Leave, with pay. It's called SIL.",
+      "do": [
+        {
+          "show": "leave",
+          "how": "up",
+          "on": "off"
+        },
+        {
+          "ring": "With pay (SIL)",
+          "on": "pay",
+          "up": 1
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.148,
+      "dur": 5.303
+    },
+    {
+      "text": "No paid leave left? Choose Without pay. That's LWOP.",
+      "do": [
+        {
+          "ring": "Without pay (LWOP)",
+          "on": "Without"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.251,
+      "dur": 3.219
+    },
+    {
+      "text": "Did HR save your overtime as hours off? Use them with an Offset.",
+      "do": [
+        {
+          "show": "offset",
+          "on": "Did"
+        },
+        {
+          "ring": "Available:*",
+          "on": "hours",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.27,
+      "dur": 4.076
+    },
+    {
+      "text": "Came late, or left early? That's undertime. Worked longer than your hours? That's overtime.",
+      "do": [
+        {
+          "show": "undertime",
+          "on": "Came"
+        },
+        {
+          "ring": "Undertime",
+          "on": "undertime",
+          "up": 1
+        },
+        {
+          "show": "overtime",
+          "on": "Worked"
+        },
+        {
+          "ring": "Overtime",
+          "on": "overtime",
+          "up": 1
+        }
+      ],
+      "pause": 0.8,
+      "at": 19.146,
+      "dur": 5.415
+    },
+    {
+      "text": "So: leave with pay, leave without pay, offset, undertime, or overtime.",
+      "pause": 1.2,
+      "do": [
+        {
+          "rows": [
+            [
+              "Leave with pay",
+              "SIL: uses your paid leave"
+            ],
+            [
+              "Leave without pay",
+              "LWOP: no hours used"
+            ],
+            [
+              "Offset",
+              "Uses overtime you saved"
+            ],
+            [
+              "Undertime",
+              "Late in, or early out"
+            ],
+            [
+              "Overtime",
+              "More than your hours"
+            ]
+          ],
+          "on": "leave"
+        }
+      ],
+      "at": 25.361,
+      "dur": 4.483
+    }
+  ]
+}

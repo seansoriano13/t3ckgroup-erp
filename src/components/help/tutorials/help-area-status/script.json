@@ -1,0 +1,102 @@
+{
+  "module": "facilities",
+  "number": "10.2",
+  "title": "What does each status mean?",
+  "level": "basic",
+  "action": {
+    "label": "Open Facilities",
+    "to": "/facilities"
+  },
+  "steps": [
+    "Clean: it was cleaned today.",
+    "Not yet: nobody has cleaned it today.",
+    "Needs cleaning: someone reported it, and nobody has fixed it yet.",
+    "Skipped: Facilities could not clean it, and said why.",
+    "Not due today: it isn't cleaned on this day of the week. Press the line at the bottom to see which ones."
+  ],
+  "end": 23.46,
+  "lines": [
+    {
+      "text": "Facilities has five statuses. Here is what each one means.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "at": 0.35,
+      "dur": 3.413
+    },
+    {
+      "text": "Clean means it's done for today. Not yet means nobody has cleaned it today.",
+      "do": [
+        {
+          "ring": "Reception",
+          "on": "Clean",
+          "up": 2,
+          "pad": 4
+        },
+        {
+          "ring": "Conference Room",
+          "on": "Not",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.263,
+      "dur": 4.329
+    },
+    {
+      "text": "Needs cleaning means someone reported it, and it isn't fixed yet.",
+      "do": [
+        {
+          "ring": "Comfort rooms",
+          "on": "Needs",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.392,
+      "dur": 3.486
+    },
+    {
+      "text": "Skipped means they couldn't clean it. The reason is there too.",
+      "do": [
+        {
+          "show": "lower",
+          "how": "side",
+          "on": "Skipped",
+          "look": "Stock room"
+        },
+        {
+          "ring": "Stock room",
+          "on": "couldn't",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.678,
+      "dur": 3.179
+    },
+    {
+      "text": "Not due today is a short list at the bottom. Those areas are cleaned on other days.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": [
+            "Not due today (*",
+            "Studio"
+          ],
+          "on": "due",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "at": 17.657,
+      "dur": 4.802
+    }
+  ]
+}

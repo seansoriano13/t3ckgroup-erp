@@ -1,0 +1,88 @@
+{
+  "module": "files",
+  "number": "8.2",
+  "title": "Where do I get a blank company form?",
+  "level": "basic",
+  "action": {
+    "label": "Open the forms",
+    "to": "/files?tab=forms"
+  },
+  "steps": [
+    "Open Files, then press Forms.",
+    "Search by the form's name, code or department.",
+    "Press Download. You get the current version, with its code and revision.",
+    "Some forms have no file, because the ERP prints them for you, already filled in."
+  ],
+  "end": 17.55,
+  "lines": [
+    {
+      "text": "Need a blank form to print or fill in? Don't use an old copy.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "files"
+        }
+      ],
+      "at": 0.35,
+      "dur": 3.367
+    },
+    {
+      "text": "Open Files, then tap Forms.",
+      "do": [
+        {
+          "tap": "Forms",
+          "then": "forms",
+          "on": "tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.217,
+      "dur": 1.787
+    },
+    {
+      "text": "Every company form is listed, with its code and revision.",
+      "do": [
+        {
+          "look": "Commission Computation Sheet",
+          "on": "Every"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.804,
+      "dur": 3.399
+    },
+    {
+      "text": "Type what you're looking for, like overtime.",
+      "do": [
+        {
+          "show": "found",
+          "on": "Type",
+          "look": "Overtime Request"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.003,
+      "dur": 2.136
+    },
+    {
+      "text": "Tap Download. It's always the current version.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Download",
+          "on": "Tap"
+        },
+        {
+          "ring": [
+            "TG-12",
+            "01"
+          ],
+          "on": "current",
+          "pad": 8
+        }
+      ],
+      "at": 13.939,
+      "dur": 2.608
+    }
+  ]
+}

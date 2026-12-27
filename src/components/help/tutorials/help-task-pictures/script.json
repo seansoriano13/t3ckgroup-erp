@@ -1,0 +1,98 @@
+{
+  "module": "tasks",
+  "number": "3.2",
+  "title": "How do I add pictures to a task?",
+  "level": "basic",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "In Log Task, press Attach images. In a task that you already logged, press Add Images.",
+    "Pick from your phone or computer, or take a photo. On a PC, you can also paste a screenshot with Ctrl+V.",
+    "A task can have up to 5 pictures, 5 MB each.",
+    "Press the X on a picture to take it out."
+  ],
+  "end": 22.17,
+  "lines": [
+    {
+      "text": "A picture is the easiest proof of your work.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "form"
+        },
+        {
+          "look": "Attach images",
+          "on": "picture"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.339
+    },
+    {
+      "text": "When you log a task, tap Attach images, and pick one or take a photo.",
+      "do": [
+        {
+          "tap": "Attach images",
+          "then": "one",
+          "on": "Attach",
+          "look": "css:img:nth(0)"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.189,
+      "dur": 4.126
+    },
+    {
+      "text": "Add more if you need them. You can have up to five, and each can be five megabytes.",
+      "do": [
+        {
+          "show": "two",
+          "on": "more"
+        },
+        {
+          "ring": "css:[role=dialog] img:nth(1)",
+          "on": "five",
+          "up": 1,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.115,
+      "dur": 4.52
+    },
+    {
+      "text": "On a PC, you can paste a screenshot too, with Control and V.",
+      "do": [
+        {
+          "ring": "or paste",
+          "on": "paste",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.435,
+      "dur": 3.622
+    },
+    {
+      "text": "Already logged the task? Open it, and tap Add Images.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "task",
+          "how": "side",
+          "on": "Open"
+        },
+        {
+          "ring": "Add Images*",
+          "on": "Add",
+          "up": 1,
+          "pad": 4
+        }
+      ],
+      "at": 17.857,
+      "dur": 3.318
+    }
+  ]
+}

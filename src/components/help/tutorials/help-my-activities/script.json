@@ -1,0 +1,75 @@
+{
+  "module": "calendar",
+  "number": "6.4",
+  "title": "Where are my meetings?",
+  "level": "basic",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "On the Calendar, press My Activities.",
+    "It lists every Activity that you filed, lead, or are invited to, with its status.",
+    "Press Edit to change one, or Cancel to call it off."
+  ],
+  "end": 17.68,
+  "lines": [
+    {
+      "text": "You filed a meeting, and you want to find it again.",
+      "pause": 0.4,
+      "do": [
+        {
+          "show": "month"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.644
+    },
+    {
+      "text": "You don't have to look through the days. Tap My Activities.",
+      "do": [
+        {
+          "tap": "My Activities",
+          "then": "list",
+          "how": "up",
+          "on": "My"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.394,
+      "dur": 2.952
+    },
+    {
+      "text": "Here is every one that you filed, lead, or are invited to, with its date and status.",
+      "do": [
+        {
+          "ring": "Product demo*",
+          "on": "every",
+          "up": 2,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.146,
+      "dur": 5.058
+    },
+    {
+      "text": "Plans changed? Tap Edit to move it, or Cancel to call it off.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "first:Edit",
+          "on": "Edit",
+          "pad": 6
+        },
+        {
+          "ring": "first:Cancel",
+          "on": "Cancel",
+          "pad": 6
+        }
+      ],
+      "at": 13.004,
+      "dur": 3.675
+    }
+  ]
+}

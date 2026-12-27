@@ -7,7 +7,7 @@ const size = (words) => words.reduce((n, w) => n + w.text.length + 1, -1)
 const LONGEST = 46
 
 /** Each word of a line with its moment, spread over the line's length by how long the word takes to say. */
-function timedWords({ text, at, dur }) {
+export function timedWords({ text, at, dur }) {
   const words = text.split(" ")
   const weights = words.map((w) => w.replace(/\W/g, "").length + 1.6 + (/[.?!]$/.test(w) ? 6 : /[,:]$/.test(w) ? 3 : 0))
   // The pause after the last word is silence after the line, not part of it.

@@ -10,16 +10,16 @@ import {
   Maximize2,
   BookOpen,
 } from "lucide-react";
-import { ICON_MAP } from "../faqData";
-import { loadFAQFromDB } from "../../../services/faqService";
+import { ICON_MAP } from "@/pages/settings/faqData";
+import { loadFAQFromDB } from "@/services/faqService";
 import { useNavigate } from "react-router";
-import { useAuth } from "../../../context/AuthContext";
+import { useAuth } from "@/context/AuthContext";
 import { Button } from "@/components/ui/button";
-import HighlightText from "../../../components/HighlightText";
-import { canEditFAQ as canEditFAQPredicate } from "../../../utils/faqAccess";
+import HighlightText from "@/components/HighlightText";
+import { canEditFAQ as canEditFAQPredicate } from "@/utils/faqAccess";
 import { Input } from "@/components/ui/input";
 import { CAPTION_BASE } from "@/lib/captionStyle";
-import { getPermissionContext } from "../../../utils/permissions";
+import { getPermissionContext } from "@/utils/permissions";
 
 // ─── Role helpers ──────────────────────────────────────────────────────────────
 const ROLE_LABELS = {
@@ -134,7 +134,7 @@ function CategorySidebar({ categories, activeId, onSelect }) {
 }
 
 // ─── Main modal ────────────────────────────────────────────────────────────────
-export default function FAQModal({ isOpen, onClose }) {
+export default function WrittenAnswers({ isOpen, onClose }) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const userRole = getUserRole(user);
@@ -170,7 +170,7 @@ export default function FAQModal({ isOpen, onClose }) {
         });
       })
       .catch((err) => {
-        console.error("[FAQModal] Failed to load FAQ data:", err);
+        console.error("[WrittenAnswers] Failed to load FAQ data:", err);
       })
       .finally(() => {
         if (!cancelled) setLoading(false);
@@ -219,10 +219,10 @@ export default function FAQModal({ isOpen, onClose }) {
             </div>
             <div>
               <h2 className="text-sm font-bold text-foreground leading-tight">
-                Help &amp; FAQ
+                Written answers
               </h2>
               <p className="text-[11px] text-muted-foreground leading-tight">
-                T3CKGROUP Task Monitoring System
+                The questions that have no video yet
               </p>
             </div>
           </div>
@@ -301,7 +301,7 @@ export default function FAQModal({ isOpen, onClose }) {
             ) : categories.length === 0 ? (
               <EmptyState
                 icon={HelpCircle}
-                title="No FAQ content yet"
+                title="No written answers yet"
                 description={canEditFAQ ? "Click Edit to add categories and questions." : "Check back later for updates."}
                 action={
                   canEditFAQ && (

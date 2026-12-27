@@ -16,7 +16,9 @@
   import { createStage } from "/src/components/release-notes/reels/stage.js"
   const folders = import.meta.glob("/src/components/release-notes/reels/*/reel.js")
   const id = new URLSearchParams(location.search).get("reel")
-  const { default: reel } = await folders[`/src/components/release-notes/reels/${id}/reel.js`]()
+  const reel = id.startsWith("help-")
+    ? (await import("/src/components/help/tutorials/index.js")).TUTORIALS.find((tutorial) => tutorial.id === id)
+    : (await folders[`/src/components/release-notes/reels/${id}/reel.js`]()).default
   await Promise.all([400, 500, 600, 700, 800].map((w) => document.fonts.load(`${w} 20px "Plus Jakarta Sans"`)))
   const box = document.querySelector("#reel")
   box.style.background = reel.bg

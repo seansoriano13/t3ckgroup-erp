@@ -1,4 +1,4 @@
-import { readFileSync, existsSync } from "node:fs"
+import { readFileSync } from "node:fs"
 import { join } from "node:path"
 import { useState } from "react"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
@@ -13,6 +13,7 @@ import ReelNudge from "./ReelNudge"
 import { threadsOf } from "./commentThreads"
 import { createViewLog } from "./viewLog"
 import { createStage } from "./stage"
+import { checkReel, drawInJsdom } from "@/test/reelChecks"
 
 const submit = vi.hoisted(() => vi.fn())
 vi.mock("@/services/bugReportService", () => ({ bugReportService: { submit } }))
@@ -44,13 +45,8 @@ const Providers = ({ children }) => {
 
 const folder = (reel) => join(import.meta.dirname, reel.id)
 const recordingOf = (reel) => JSON.parse(readFileSync(join(folder(reel), "recording.json"), "utf8"))
-const realAnimate = Element.prototype.animate
-const realRect = Element.prototype.getBoundingClientRect
-
-// jsdom draws nothing: every element gets a size, and an animation is a thing with a time.
+drawInJsdom()
 beforeEach(() => {
-  Element.prototype.animate = vi.fn(() => ({ pause() {}, cancel() {}, currentTime: 0 }))
-  Element.prototype.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 40, right: 390, bottom: 40 })
   HTMLMediaElement.prototype.play = vi.fn(async () => {})
   HTMLMediaElement.prototype.pause = vi.fn()
   vi.stubGlobal("fetch", async (url) => ({ ok: true, json: async () => recordingOf(REELS.find((reel) => url.includes(reel.id))) }))
@@ -61,8 +57,6 @@ beforeEach(() => {
   service.listComments.mockResolvedValue([])
 })
 afterEach(() => {
-  Element.prototype.animate = realAnimate
-  Element.prototype.getBoundingClientRect = realRect
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
 })
@@ -72,42 +66,7 @@ describe("each release reel", () => {
     expect(new Set(REELS.map((reel) => reel.id)).size).toBe(REELS.length)
   })
 
-  for (const reel of REELS) {
-    describe(reel.id, () => {
-      it("says what it is, who it is for, the steps, and where to go next", () => {
-        for (const field of ["title", "who", "bg", "ink", "cover"]) expect(reel[field], field).toBeTruthy()
-        expect(reel.steps.length).toBeGreaterThan(0)
-        expect(reel.action.label).toBeTruthy()
-        expect(reel.action.to).toMatch(/^\/(?!\/)/)
-        for (const file of ["recording.json", "script.json", "cover.webp"]) expect(existsSync(join(folder(reel), file)), file).toBe(true)
-        if (!reel.draft) expect(reel.voice, "a reel staff can see has its voice").toBeTruthy()
-      })
-
-      it("keeps to about a minute, with its lines in order", () => {
-        const { lines, end } = reel.script
-        lines.forEach((line, i) => i && expect(line.at).toBeGreaterThanOrEqual(lines[i - 1].at + lines[i - 1].dur))
-        expect(end).toBeGreaterThan(lines.at(-1).at + lines.at(-1).dur)
-        expect(end).toBeLessThanOrEqual(75)
-      })
-
-      it("finds every screen and button its play names", async () => {
-        const warn = vi.spyOn(console, "warn").mockImplementation(() => {})
-        const stage = await createStage(document.createElement("div"), reel, recordingOf(reel))
-        for (let t = 0; t <= stage.end; t += 1) stage.draw(t)
-        expect(warn.mock.calls).toEqual([])
-      })
-
-      it("was recorded with made-up people and no way out of the page", () => {
-        const { screens } = recordingOf(reel)
-        const html = Object.values(screens).join(" ")
-        expect(html).not.toMatch(/<script|<iframe|\son\w+=|javascript:/i)
-        expect(html.replaceAll("http://www.w3.org/2000/svg", "")).not.toMatch(/https?:\/\//)
-        const words = html.replace(/<[^>]+>/g, " ")
-        expect(words).not.toMatch(/[\w.+-]+@[\w-]+\.[a-z]{2,}/i)
-        expect(words.match(/₱\s?[\d,.]*[1-9][\d,.]*/g)).toBeNull()
-      })
-    })
-  }
+  for (const reel of REELS) describe(reel.id, () => checkReel(reel, folder(reel)))
 
   it("leaves the newer stage alone when an older one is taken down late", async () => {
     const host = document.createElement("div")

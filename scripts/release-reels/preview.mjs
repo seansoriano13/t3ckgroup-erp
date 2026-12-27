@@ -14,11 +14,11 @@ import { tmpdir } from "node:os"
 import { dirname, join, resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 import { createServer } from "vite"
-import { REELS_DIR, launch } from "./recorder.mjs"
+import { folderOf, launch } from "./recorder.mjs"
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "../..")
 const [id, mode, value] = process.argv.slice(2)
-if (!id || !existsSync(join(REELS_DIR, id, "reel.js"))) {
+if (!id || !existsSync(join(folderOf(id), "script.json"))) {
   console.error("Usage: node scripts/release-reels/preview.mjs <reel id> [--sheet seconds | --cover seconds]")
   process.exit(1)
 }
@@ -67,8 +67,8 @@ try {
       document.querySelector("#host").shadowRoot.querySelector(".caption").style.visibility = "hidden"
     }, Number(value))
     await page.screenshot({ path: join(work, "cover.png") })
-    ffmpeg("-i", join(work, "cover.png"), "-vf", "scale=452:-1", "-q:v", "82", join(REELS_DIR, id, "cover.webp"))
-    console.log(`Cover saved: ${join(REELS_DIR, id, "cover.webp")}`)
+    ffmpeg("-i", join(work, "cover.png"), "-vf", "scale=452:-1", "-q:v", "82", join(folderOf(id), "cover.webp"))
+    console.log(`Cover saved: ${join(folderOf(id), "cover.webp")}`)
   } else if (mode === "--sheet") {
     const every = Number(value) || 1.5
     const times = Array.from({ length: Math.ceil(end / every) }, (_, i) => +(i * every + 0.1).toFixed(2))
@@ -77,7 +77,7 @@ try {
     console.log(`Pictures saved: ${join(out, `${id}.png`)}`)
   } else {
     await shoot(Array.from({ length: Math.round(end * FPS) }, (_, i) => i / FPS), 4)
-    const voice = join(REELS_DIR, id, "voice.mp3")
+    const voice = join(folderOf(id), "voice.mp3")
     const sound = existsSync(voice) ? ["-i", voice, "-c:a", "aac", "-b:a", "96k"] : []
     ffmpeg("-framerate", String(FPS), "-i", join(work, "%05d.jpg"), ...sound, "-c:v", "libx264", "-pix_fmt", "yuv420p", "-crf", "20", "-movflags", "+faststart", join(out, `${id}.mp4`))
     console.log(`Video saved: ${join(out, `${id}.mp4`)}`)

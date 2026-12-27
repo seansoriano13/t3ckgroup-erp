@@ -138,3 +138,12 @@ everyone (it buries the notices that need an answer), and asking again each day.
 **Use is counted to improve reels, and only Super Admin reads it**, like the Usage tab. A view keeps which
 tenths of the reel played, so the Reels tab shows where people stop. An offer keeps whether the person
 pressed Watch, so the choice above can be judged by its numbers.
+
+## Amendment (2026-12-27): Help is made of the same videos
+
+The maintainer asked for the written Help & FAQ to become short tutorials for every module. They are the
+reels' own recordings, player, comments and counts, on a page of their own (`/help`), because a person
+looks for help by question and by page, not by release. A tutorial's moves are data played by one file
+(`walk.js`), since hundreds are planned and each would otherwise be code to keep. Its id starts with
+`help-`, which keeps the two kinds apart in the shared tables. The written questions stay, one button
+away, until a video covers them. How to make one: `docs/help-tutorials.md`.

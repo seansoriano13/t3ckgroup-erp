@@ -1,0 +1,124 @@
+{
+  "module": "calendar",
+  "number": "6.2",
+  "title": "How do I book a meeting and a room?",
+  "level": "basic",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "On the Calendar, press New Meeting.",
+    "Pick the Venue, then the date, the start and the end.",
+    "Press Add participants to invite coworkers. Add guests from outside by name.",
+    "Type what it's for, and press Send request.",
+    "The room is held for you right away. HR approves it, and everyone invited gets a notice."
+  ],
+  "recap": [
+    "New Meeting",
+    "Room, date and time",
+    "Who's coming, and why",
+    "Send request"
+  ],
+  "end": 25.8,
+  "lines": [
+    {
+      "text": "Need a room for a meeting? Book both at once.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "month"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.431
+    },
+    {
+      "text": "On the Calendar, tap New Meeting.",
+      "do": [
+        {
+          "tap": "New Meeting",
+          "then": "form",
+          "how": "up",
+          "on": "tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.281,
+      "dur": 1.792
+    },
+    {
+      "text": "Pick the room under Venue. Then the date, and the time.",
+      "do": [
+        {
+          "show": "venue",
+          "on": "room",
+          "look": "Venue*"
+        },
+        {
+          "show": "time",
+          "on": "date",
+          "look": "Start*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.873,
+      "dur": 2.903
+    },
+    {
+      "text": "The form shows what the room is already booked for that day.",
+      "do": [
+        {
+          "ring": [
+            "Conference room on this day",
+            "Nothing is held yet*"
+          ],
+          "on": "booked",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.576,
+      "dur": 3.003
+    },
+    {
+      "text": "Add the people who are coming, and write what it's for.",
+      "do": [
+        {
+          "show": "people",
+          "on": "people",
+          "look": "Participants*"
+        },
+        {
+          "show": "purpose",
+          "on": "write",
+          "look": "Purpose*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.379,
+      "dur": 2.662
+    },
+    {
+      "text": "Tap Send request. The room is held for you, while HR approves it.",
+      "do": [
+        {
+          "tap": "Send request",
+          "then": "sent",
+          "how": "down",
+          "on": "Send"
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.841,
+      "dur": 3.928
+    },
+    {
+      "text": "So: New Meeting, the room and time, the people, then send.",
+      "recap": true,
+      "pause": 1,
+      "at": 21.569,
+      "dur": 3.228
+    }
+  ]
+}

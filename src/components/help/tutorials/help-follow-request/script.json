@@ -1,0 +1,101 @@
+{
+  "module": "time-off",
+  "number": "5.5",
+  "title": "Where is my request now?",
+  "level": "basic",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "Open My Requests. Each request says who it waits on.",
+    "Your department head answers first, then HR.",
+    "When HR approves, the hours are taken from your balance, and you get a notice.",
+    "Pick another month at the top to see older or later requests."
+  ],
+  "end": 23.97,
+  "lines": [
+    {
+      "text": "You filed a request. Who has it now?",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "head"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.172
+    },
+    {
+      "text": "Open My Requests. The status tells you who it's waiting on. Here, it's Hugo, Ana's head.",
+      "do": [
+        {
+          "ring": "Waiting on*",
+          "on": "status",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.022,
+      "dur": 5.309
+    },
+    {
+      "text": "When Hugo approves it, it moves on, and waits for HR.",
+      "do": [
+        {
+          "show": "hr",
+          "on": "moves"
+        },
+        {
+          "ring": "With HR",
+          "on": "waits",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.131,
+      "dur": 3.442
+    },
+    {
+      "text": "When HR approves, it's done. The hours come off your balance.",
+      "do": [
+        {
+          "show": "done",
+          "on": "done"
+        },
+        {
+          "ring": "first:SIL",
+          "on": "balance",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.373,
+      "dur": 3.51
+    },
+    {
+      "text": "You get a notice each time someone answers.",
+      "do": [],
+      "pause": 0.8,
+      "at": 17.683,
+      "dur": 2.411
+    },
+    {
+      "text": "Looking for another month? Change it here.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": [
+            "Month",
+            "css:main button:has(.lucide-layout-grid)"
+          ],
+          "on": "Change",
+          "pad": 8
+        }
+      ],
+      "at": 20.894,
+      "dur": 2.077
+    }
+  ]
+}

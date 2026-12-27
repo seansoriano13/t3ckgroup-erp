@@ -1,0 +1,114 @@
+{
+  "module": "group-tasks",
+  "number": "4.3",
+  "title": "Who rates a Group Task?",
+  "level": "basic",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "The Evaluator rates the members when the work is done.",
+    "When you create the Group Task, press Add Evaluator and choose a person.",
+    "If you choose nobody, you are the one who rates it.",
+    "The task shows the name after Evaluated by.",
+    "When every member is done, the Evaluator gets a notice and finds it under To evaluate."
+  ],
+  "end": 26.81,
+  "lines": [
+    {
+      "text": "When a Group Task is done, one person rates the work. That's the Evaluator.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "look": "Prepare the client day",
+          "on": "rates"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.251
+    },
+    {
+      "text": "You choose that person when you create the task. Tap Add Evaluator, and pick a name.",
+      "do": [
+        {
+          "show": "form",
+          "how": "up",
+          "on": "create",
+          "look": "Add Evaluator"
+        },
+        {
+          "tap": "Add Evaluator",
+          "then": "names",
+          "on": "Add",
+          "look": "Add Evaluator"
+        },
+        {
+          "show": "picked",
+          "on": "name",
+          "look": "Cara Demo"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.401,
+      "dur": 4.596
+    },
+    {
+      "text": "Leave it empty, and it's you. The one who creates the task rates it.",
+      "do": [
+        {
+          "show": "form",
+          "on": "empty"
+        },
+        {
+          "ring": "Evaluator: who*",
+          "on": "you",
+          "up": 1,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.797,
+      "dur": 3.803
+    },
+    {
+      "text": "Not sure who it is? Open the task. The name is after Evaluated by.",
+      "do": [
+        {
+          "show": "task",
+          "how": "side",
+          "on": "Open"
+        },
+        {
+          "ring": "Evaluated by",
+          "on": "after",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.4,
+      "dur": 4.44
+    },
+    {
+      "text": "When every member is done, the Evaluator gets a notice, and finds it under To evaluate.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "list",
+          "on": "notice"
+        },
+        {
+          "ring": "To evaluate",
+          "on": "To",
+          "pad": 4
+        }
+      ],
+      "at": 20.64,
+      "dur": 5.17
+    }
+  ]
+}

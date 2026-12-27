@@ -17,6 +17,7 @@
  * Entries are grouped by module and kept one per type on purpose, so tickets that
  * fill different entries touch different lines.
  */
+import { reelPath } from "@/components/release-notes/reels/reelPath";
 import { getPermissionContext } from "./permissions";
 import { openRecordWindow } from "./recordLink";
 import { TRANSMITTAL_CHAT_QUERY } from "./transmittals";
@@ -144,11 +145,10 @@ const facilityAreaTarget = ({ notif, navigate }) =>
 const bugReportTarget = ({ notif, navigate }) =>
   navigate(`/bug-reports?record=${encodeURIComponent(notif.reference_id)}`);
 
-/** A release reel, and the comment when the reference carries one (`<reel>~<comment id>`). */
+/** A release reel or a help tutorial, and the comment when the reference carries one (`<reel>~<comment id>`). */
 const reelTarget = ({ notif, navigate }) => {
   const [reel, comment] = String(notif.reference_id).split("~");
-  const search = new URLSearchParams({ reel, ...(comment && { comment }) });
-  navigate(`/release-notes?${search}`, { state: { reelFrom: { source: "notification", key: notif.id } } });
+  navigate(reelPath(reel, comment), { state: { reelFrom: { source: "notification", key: notif.id } } });
 };
 
 const memoTarget = ({ notif, navigate }) => navigate(`/memos?record=${encodeURIComponent(notif.reference_id)}`);

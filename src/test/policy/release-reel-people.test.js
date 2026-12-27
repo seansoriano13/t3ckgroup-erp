@@ -166,6 +166,28 @@ describe("how reels are watched", () => {
         expect(past.data.watches.filter((w) => w.reel === REEL)).toEqual([])
     })
 
+    it("counts help tutorials apart from the reels, and a notice calls each by its name", async () => {
+        const help = "help-test-tutorial"
+        const clean = async () => {
+            for (const t of ["comments", "views"]) await sql().query(`delete from public.release_reel_${t} where reel_id = $1`, [help])
+        }
+        await clean()
+        expect((await view("ordinary", randomUUID(), { p_reel: help, p_source: "help" })).ok).toBe(true)
+        expect((await view("ordinary", randomUUID(), { p_reel: help, p_source: "page_help" })).ok).toBe(true)
+        await view("ordinary", randomUUID())
+        const reelsIn = async (p_kind) => new Set((await rpc("superAdmin", "release_reel_report", { p_kind })).data.watches.map((w) => w.reel))
+        const [release, tutorials] = [await reelsIn("release"), await reelsIn("help")]
+        expect([release.has(REEL), release.has(help)]).toEqual([true, false])
+        expect([tutorials.has(REEL), tutorials.has(help)]).toEqual([false, true])
+        expect((await rpc("superAdmin", "release_reel_report", { p_kind: "everything" })).code).toBe("22023")
+
+        await rpc("ordinary", "add_release_reel_comment", { p_reel: help, p_content: `@${await nameOf("head")} thanks`, p_parent: null, p_mentions: [ids.head] })
+        const [notice] = await noticesOf("head")
+        expect(notice.reference_id.startsWith(help)).toBe(true)
+        expect((await rows("select title from public.notifications where recipient_id = $1 and type = 'REEL_MENTION'", [ids.head]))[0].title).toMatch(/mentioned you on a help video$/)
+        await clean()
+    })
+
     it("service role still cleans up", async () => {
         expect((await serviceClient().from("release_reel_views").select("id").limit(1)).error).toBeNull()
     })

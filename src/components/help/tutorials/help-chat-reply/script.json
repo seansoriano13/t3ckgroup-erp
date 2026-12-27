@@ -1,0 +1,105 @@
+{
+  "module": "chat",
+  "number": "9.3",
+  "title": "How do I reply, react, or send a file?",
+  "level": "basic",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "On a phone, hold a message. On a computer, point at it and press the three dots.",
+    "Press an emoji to react, or Reply to answer that message. On a phone you can also swipe it.",
+    "To send a file, press the paper clip, or paste a picture into the box.",
+    "Press Send."
+  ],
+  "end": 19.92,
+  "lines": [
+    {
+      "text": "Want to answer one message in a busy chat?",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "chat"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.169
+    },
+    {
+      "text": "Hold the message. On a computer, tap the three dots beside it.",
+      "do": [
+        {
+          "tap": "Then I will bring*",
+          "then": "actions",
+          "on": "Hold",
+          "look": "Then I will bring*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.019,
+      "dur": 3.657
+    },
+    {
+      "text": "Pick an emoji to react.",
+      "do": [
+        {
+          "ring": [
+            "👍",
+            "😡"
+          ],
+          "on": "emoji",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.476,
+      "dur": 1.487
+    },
+    {
+      "text": "Or tap Reply. Your answer stays with that message.",
+      "do": [
+        {
+          "tap": "Reply",
+          "then": "reply",
+          "on": "tap"
+        },
+        {
+          "ring": "Replying to*",
+          "on": "answer",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.763,
+      "dur": 2.908
+    },
+    {
+      "text": "The paper clip adds a photo or a file. You can paste one too.",
+      "do": [
+        {
+          "show": "file",
+          "on": "clip",
+          "look": "css:textarea"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.471,
+      "dur": 3.627
+    },
+    {
+      "text": "Then tap Send.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Send",
+          "then": "sent",
+          "on": "Send"
+        }
+      ],
+      "at": 17.898,
+      "dur": 1.018
+    }
+  ]
+}

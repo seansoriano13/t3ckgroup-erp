@@ -1,5 +1,6 @@
 import BetaTag from "@/components/ui/BetaTag";
 import BugReportButton from "./BugReportButton";
+import HelpButton from "./help/HelpButton";
 import { RAIL_QUERY } from "@/hooks/useScreenBand";
 import { useReleaseNotesDot } from "@/hooks/useReleaseNotesDot";
 
@@ -683,7 +684,10 @@ export default function SideNav() {
             data-testid="sidenav-footer"
             className="sticky bottom-0 z-10 -mx-3 mt-auto border-t border-sidebar-border bg-sidebar px-3 pt-3 pb-4 laptop:pb-3"
           >
-            <BugReportButton collapsed={collapsed} />
+            <div className="grid gap-2">
+              <HelpButton collapsed={collapsed} />
+              <BugReportButton collapsed={collapsed} />
+            </div>
           </div>
         </div>
     </>

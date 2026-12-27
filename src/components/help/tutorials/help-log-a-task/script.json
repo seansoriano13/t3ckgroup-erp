@@ -1,0 +1,130 @@
+{
+  "module": "tasks",
+  "number": "3.1",
+  "title": "How do I log a task?",
+  "level": "basic",
+  "cover": 2,
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "Press the + at the top, then Log Task.",
+    "Type a title, and what you did or will do.",
+    "Pick a Category. The list is for your department.",
+    "Check Report To. Your department head is already there.",
+    "Press Log Task. It starts as Incomplete, so you can still change it."
+  ],
+  "recap": [
+    "Plus, then Log Task",
+    "Title and what you did",
+    "Category, and your head",
+    "Log Task"
+  ],
+  "end": 30.91,
+  "lines": [
+    {
+      "text": "A task is a record of your work. Your head reads it, and grades it.",
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.603
+    },
+    {
+      "text": "Tap the plus, then Log Task.",
+      "do": [
+        {
+          "tap": "css:header button:has(.lucide-plus)",
+          "then": "plus",
+          "on": "plus"
+        },
+        {
+          "tap": "Log Task",
+          "then": "form",
+          "how": "up",
+          "on": "Log"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.753,
+      "dur": 1.833
+    },
+    {
+      "text": "Give it a short title. Then write what you did, or what you will do.",
+      "do": [
+        {
+          "show": "title",
+          "on": "title"
+        },
+        {
+          "show": "words",
+          "on": "write"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.386,
+      "dur": 3.569
+    },
+    {
+      "text": "Pick a category. You see the ones for your department.",
+      "do": [
+        {
+          "tap": "Category*",
+          "then": "categories",
+          "on": "Pick",
+          "look": "S-QUOTE*"
+        },
+        {
+          "tap": "S-VISIT*",
+          "then": "category",
+          "on": "ones"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.755,
+      "dur": 2.71
+    },
+    {
+      "text": "Report To is the head who will grade it. Yours is already filled in.",
+      "do": [
+        {
+          "ring": "Report to*",
+          "on": "Report",
+          "up": 1,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.265,
+      "dur": 3.845
+    },
+    {
+      "text": "Tap Log Task, and it's saved. It starts as Incomplete, so you can still change it.",
+      "do": [
+        {
+          "tap": "Log Task",
+          "then": "logged",
+          "on": "Tap"
+        },
+        {
+          "ring": "first:Incomplete",
+          "on": "Incomplete"
+        }
+      ],
+      "pause": 0.8,
+      "at": 19.91,
+      "dur": 5.023
+    },
+    {
+      "text": "So: tap the plus, type a title, pick a category, and tap Log Task.",
+      "recap": true,
+      "pause": 1,
+      "at": 25.733,
+      "dur": 4.178
+    }
+  ]
+}

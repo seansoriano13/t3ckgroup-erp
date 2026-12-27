@@ -10,6 +10,7 @@ import { cn } from "@/lib/utils"
 import { bugReportService } from "@/services/bugReportService"
 import ReelComments from "./ReelComments"
 import ReelShare from "./ReelShare"
+import { reelPath } from "./reelPath"
 import { useStage } from "./useStage"
 import { createViewLog } from "./viewLog"
 
@@ -54,8 +55,8 @@ function AskForm({ reel, onSent }) {
     setSending(true)
     try {
       await bugReportService.submit({
-        description: `Question about the reel "${reel.title}":\n${question.trim()}`,
-        pageUrl: `/release-notes?reel=${reel.id}`,
+        description: `Question about the ${reel.tutorial ? "help video" : "reel"} "${reel.title}":\n${question.trim()}`,
+        pageUrl: reelPath(reel.id),
       })
       toast.success("Question sent. The answer will be in My reports.")
       onSent()
@@ -242,8 +243,8 @@ export default function ReelPlayer({
             <span className="grid size-9 place-items-center rounded-full bg-white p-1.5">
               <Image src="/favicon.svg" alt="" className="size-full object-contain" />
             </span>
-            ERP updates
-            <span className="rounded-md border border-white/70 px-1.5 text-xs">{reel.draft ? "Draft" : "New"}</span>
+            {reel.tutorial ? "ERP help" : "ERP updates"}
+            {(reel.draft || !reel.tutorial) && <span className="rounded-md border border-white/70 px-1.5 text-xs">{reel.draft ? "Draft" : "New"}</span>}
           </div>
           <h2 className="mt-2 text-sm leading-snug font-medium text-pretty">{reel.title}</h2>
           <p className="text-xs text-white/85">{reel.who}</p>
@@ -266,7 +267,7 @@ export default function ReelPlayer({
               Watch again
             </Button>
             <Button type="button" onClick={onNext} className="h-12 w-52 bg-white/20 font-semibold text-white hover:bg-white/30">
-              {isLast ? "Back to Release Notes" : "Next reel"}
+              {isLast ? (reel.tutorial ? "Done" : "Back to Release Notes") : reel.tutorial ? "Next one" : "Next reel"}
             </Button>
             <Button
               type="button"
@@ -330,12 +331,12 @@ export default function ReelPlayer({
               </Sheet>
             )}
             {sheet === "ask" && (
-              <Sheet title="Ask about this change" onClose={() => setSheet(null)}>
+              <Sheet title={reel.tutorial ? "Ask about this" : "Ask about this change"} onClose={() => setSheet(null)}>
                 <AskForm reel={reel} onSent={() => setSheet(null)} />
               </Sheet>
             )}
             {sheet === "share" && (
-              <Sheet title="Share this reel" onClose={() => setSheet(null)}>
+              <Sheet title={reel.tutorial ? "Share this" : "Share this reel"} onClose={() => setSheet(null)}>
                 <ReelShare reel={reel} onSent={() => setSheet(null)} />
               </Sheet>
             )}
