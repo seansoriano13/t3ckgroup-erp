@@ -1,0 +1,121 @@
+{
+  "module": "approvals",
+  "number": "12.1",
+  "title": "What is waiting for my approval?",
+  "level": "basic",
+  "action": {
+    "label": "Open All Approvals",
+    "to": "/approvals/all"
+  },
+  "steps": [
+    "Open the menu and press All, under Approvals. You see it if you're a head, in HR, or on a list of approvers.",
+    "Everything that waits for your answer is there. The one that has waited longest is first.",
+    "Each row says what it is, who asked, and how long it has been waiting.",
+    "To see one kind only, press Type. On a phone, it's under Filters.",
+    "Press a row to read it and answer."
+  ],
+  "end": 22.87,
+  "lines": [
+    {
+      "text": "Are people waiting for your answer? They're all in one list.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.126,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "people"
+        }
+      ]
+    },
+    {
+      "text": "Open the menu, and go down to Approvals. Tap All.",
+      "pause": 0.8,
+      "at": 4.276,
+      "dur": 3.191,
+      "do": [
+        {
+          "show": "menu",
+          "how": "side",
+          "on": "menu"
+        },
+        {
+          "look": "Approvals",
+          "on": "Approvals"
+        },
+        {
+          "tap": "All",
+          "then": "list",
+          "on": "Tap"
+        }
+      ]
+    },
+    {
+      "text": "The one that has waited longest is first.",
+      "pause": 0.8,
+      "at": 8.267,
+      "dur": 2.084,
+      "do": [
+        {
+          "ring": "css:.oldest",
+          "on": "longest",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "Each one says what it is, who asked, and how long it's been waiting.",
+      "pause": 0.8,
+      "at": 11.151,
+      "dur": 3.543,
+      "do": [
+        {
+          "ring": "css:.leave",
+          "on": "what",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "Want to see only one kind? Tap Filters, and then Type.",
+      "pause": 0.8,
+      "at": 15.494,
+      "dur": 3.27,
+      "do": [
+        {
+          "tap": "Filters",
+          "then": "filters",
+          "how": "up",
+          "on": "Filters"
+        },
+        {
+          "tap": "Type",
+          "then": "types",
+          "how": "up",
+          "on": "Type"
+        }
+      ]
+    },
+    {
+      "text": "Tap one to open it, read it, and answer.",
+      "pause": 1,
+      "at": 19.564,
+      "dur": 2.305,
+      "do": [
+        {
+          "show": "list",
+          "on": "Tap"
+        },
+        {
+          "tap": "8 hrs SIL leave",
+          "then": "open",
+          "how": "up",
+          "on": "open"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "module": "approvals",
+  "number": "12.3",
+  "title": "How do I approve or decline time off?",
+  "level": "basic",
+  "action": {
+    "label": "Open Time Off & Overtime",
+    "to": "/approvals/leaves"
+  },
+  "steps": [
+    "Under Approvals, open Time Off & Overtime, and press the request.",
+    "Read the day, the hours and the reason.",
+    "To say yes, press Approve. It then goes to HR.",
+    "To say no, type your reason first, then press Decline. The person sees your reason.",
+    "HR gives the last answer, also after a decline."
+  ],
+  "end": 23.3,
+  "lines": [
+    {
+      "text": "Someone on your team wants a day off. They need your answer first.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.401,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "team"
+        }
+      ]
+    },
+    {
+      "text": "Open Time Off and Overtime, and tap the request.",
+      "pause": 0.8,
+      "at": 4.551,
+      "dur": 3.067,
+      "do": [
+        {
+          "tap": "8 hrs SIL leave",
+          "then": "open",
+          "how": "up",
+          "on": "tap"
+        }
+      ]
+    },
+    {
+      "text": "Check the day, the hours, and the reason.",
+      "pause": 0.8,
+      "at": 8.418,
+      "dur": 2.238,
+      "do": [
+        {
+          "ring": "Request",
+          "up": 1,
+          "on": "day",
+          "pad": 8
+        },
+        {
+          "ring": "Family errand",
+          "on": "reason",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "If it's fine, tap Approve.",
+      "pause": 0.8,
+      "at": 11.456,
+      "dur": 1.629,
+      "do": [
+        {
+          "ring": "Approve",
+          "on": "Approve",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Is it a no? Type your reason first. Then you can tap Decline.",
+      "pause": 0.8,
+      "at": 13.885,
+      "dur": 3.434,
+      "do": [
+        {
+          "show": "why",
+          "on": "Type",
+          "look": "css:textarea"
+        },
+        {
+          "ring": "css:textarea",
+          "on": "reason",
+          "pad": 6
+        },
+        {
+          "ring": "Decline",
+          "on": "Decline",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Either way, it goes to HR next. HR gives the last answer.",
+      "pause": 1,
+      "at": 18.119,
+      "dur": 4.183,
+      "do": [
+        {
+          "show": "hr",
+          "how": "side",
+          "on": "HR",
+          "look": "Steps"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "HR"
+        },
+        {
+          "ring": "Department head",
+          "up": 1,
+          "on": "last",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

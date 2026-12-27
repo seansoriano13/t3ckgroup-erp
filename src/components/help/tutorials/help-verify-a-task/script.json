@@ -1,0 +1,126 @@
+{
+  "module": "approvals",
+  "number": "12.4",
+  "title": "HR: how do I verify a graded task?",
+  "level": "basic",
+  "action": {
+    "label": "Open Task Approvals",
+    "to": "/approvals/tasks"
+  },
+  "steps": [
+    "In Task Approvals, HR sees the tasks that a head has already graded.",
+    "Open one. Head grade and Head remarks show what the head said.",
+    "Check the work, the checklist and the pictures.",
+    "Press Verify & sign. The task is finished.",
+    "If something is wrong, type what to fix and press Return. The task goes back to the person who did it."
+  ],
+  "end": 22.45,
+  "lines": [
+    {
+      "text": "When a head grades a task, it comes to HR to be verified.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.59,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "HR"
+        }
+      ]
+    },
+    {
+      "text": "Open Task Approvals, and tap the task.",
+      "pause": 0.8,
+      "at": 4.74,
+      "dur": 2.301,
+      "do": [
+        {
+          "tap": "Measure the roof at Sample Tower",
+          "then": "open",
+          "how": "up",
+          "on": "tap"
+        }
+      ]
+    },
+    {
+      "text": "Here's the grade the head gave, and the remarks.",
+      "pause": 0.8,
+      "at": 7.841,
+      "dur": 2.476,
+      "do": [
+        {
+          "ring": "css:.grade",
+          "on": "grade",
+          "pad": 6
+        },
+        {
+          "ring": "css:.remarks",
+          "on": "remarks",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Go down, and check what was done.",
+      "pause": 0.8,
+      "at": 11.117,
+      "dur": 1.767,
+      "do": [
+        {
+          "show": "work",
+          "on": "down"
+        },
+        {
+          "ring": [
+            "Work logged",
+            "Take pictures"
+          ],
+          "on": "check",
+          "pad": 10
+        }
+      ]
+    },
+    {
+      "text": "Is it all right? Tap Verify and sign. The task is finished.",
+      "pause": 0.8,
+      "at": 13.684,
+      "dur": 3.512,
+      "do": [
+        {
+          "tap": "Verify & sign",
+          "then": "done",
+          "how": "down",
+          "on": "Verify",
+          "look": "Success"
+        }
+      ]
+    },
+    {
+      "text": "If something's wrong, type what to fix, and tap Return instead.",
+      "pause": 1,
+      "at": 17.996,
+      "dur": 3.449,
+      "do": [
+        {
+          "show": "wrong",
+          "how": "up",
+          "on": "wrong",
+          "look": "css:textarea"
+        },
+        {
+          "ring": "css:textarea",
+          "on": "type",
+          "pad": 6
+        },
+        {
+          "ring": "Return",
+          "on": "Return",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,231 @@
+import { inWindow, menu, scrollTo, withNotice } from "../screen.mjs"
+import { at, leave, noRequests, put, remove, seed, task, ticks, workday } from "../seed.mjs"
+
+const all = { label: "Open All Approvals", to: "/approvals/all" }
+const tasks = { label: "Open Task Approvals", to: "/approvals/tasks" }
+const timeOff = { label: "Open Time Off & Overtime", to: "/approvals/leaves" }
+const hrPage = { label: "Open Time Off & Overtime", to: "/hr/offsets" }
+const ROOF = "Measure the roof at Sample Tower"
+
+/** Nothing waits for anyone, so a video starts with only its own requests. */
+const clear = async () => {
+  await noRequests()
+  for (const table of ["task_activity", "tasks"]) await remove(table)
+}
+/** A task someone submitted `ago` days ago, in the afternoon. */
+const submitted = async (who, title, { ago = 1, hour = 15, ...rest } = {}) => {
+  const id = await task(who, title, rest)
+  await put("tasks set created_at = $1, start_at = $2, end_at = $3 where id = $4", [at(-ago, hour), at(-ago, 9), at(-ago, hour - 1), id])
+  return id
+}
+/** Time off someone filed yesterday afternoon. */
+const filed = async (who, options) => {
+  await leave(who, options)
+  await put(`${options?.table ?? "sil_leaves"} set created_at = $1 where status = 'PENDING'`, [at(-1, 16)])
+}
+/** One of the approval pages, once its rows are in. */
+const page = async (open, who, path, words = "Ana Demo") => {
+  const phone = await open(who, path, words)
+  await phone.waitForTimeout(1300)
+  return phone
+}
+/** Opens a row of the list. */
+const openRow = async (phone, words) => {
+  await phone.getByText(words).first().click()
+  await phone.waitForTimeout(1500)
+}
+/** Names something for the finger or the ring. */
+const mark = (target, name) => target.evaluate((el, as) => el.classList.add(as), name)
+/** The row that holds these words. */
+const row = (phone, words, name) => mark(phone.getByRole("row").filter({ hasText: words }).first(), name)
+const press = (phone, name) => inWindow(phone).getByRole("button", { name }).last().click()
+
+export default {
+  async seed() {
+    await seed()
+    await clear()
+  },
+  tutorials: {
+    "help-approvals-list": {
+      number: "12.1",
+      title: "What is waiting for my approval?",
+      level: "basic",
+      action: all,
+      steps: [
+        "Open the menu and press All, under Approvals. You see it if you're a head, in HR, or on a list of approvers.",
+        "Everything that waits for your answer is there. The one that has waited longest is first.",
+        "Each row says what it is, who asked, and how long it has been waiting.",
+        "To see one kind only, press Type. On a phone, it's under Filters.",
+        "Press a row to read it and answer.",
+      ],
+      lines: [
+        { text: "Are people waiting for your answer? They're all in one list.", do: [{ show: "list" }, { person: "Hugo, department head", on: "people" }] },
+        { text: "Open the menu, and go down to Approvals. Tap All.", do: [{ show: "menu", how: "side", on: "menu" }, { look: "Approvals", on: "Approvals" }, { tap: "All", then: "list", on: "Tap" }] },
+        { text: "The one that has waited longest is first.", do: [{ ring: "css:.oldest", on: "longest", pad: 0 }] },
+        { text: "Each one says what it is, who asked, and how long it's been waiting.", do: [{ ring: "css:.leave", on: "what", pad: 0 }] },
+        { text: "Want to see only one kind? Tap Filters, and then Type.", do: [{ tap: "Filters", then: "filters", how: "up", on: "Filters" }, { tap: "Type", then: "types", how: "up", on: "Type" }] },
+        { text: "Tap one to open it, read it, and answer.", pause: 1, do: [{ show: "list", on: "Tap" }, { tap: "8 hrs SIL leave", then: "open", how: "up", on: "open" }] },
+      ],
+      async record({ open, shot }) {
+        await clear()
+        await submitted("ana", ROOF)
+        await filed("ana", { day: workday(2) })
+        const phone = await page(open, "hugo", "/approvals/all")
+        await row(phone, ROOF, "oldest")
+        await row(phone, "SIL leave", "leave")
+        await shot(phone, "list")
+        await phone.getByRole("button", { name: /Filters/ }).first().click()
+        await phone.waitForTimeout(700)
+        await shot(phone, "filters")
+        await inWindow(phone).getByText("Type", { exact: true }).last().click()
+        await phone.waitForTimeout(700)
+        await shot(phone, "types")
+        const second = await page(open, "hugo", "/approvals/all")
+        await menu(second).click()
+        await second.waitForTimeout(800)
+        await scrollTo(second.getByText("Approvals", { exact: true }).last(), 0.4)
+        await second.waitForTimeout(300)
+        await shot(second, "menu")
+        const third = await page(open, "hugo", "/approvals/all")
+        await openRow(third, "8 hrs SIL leave")
+        await shot(third, "open")
+      },
+    },
+    "help-grade-a-task": {
+      number: "12.2",
+      title: "How do I grade a task?",
+      level: "basic",
+      action: tasks,
+      steps: [
+        "In Task Approvals, press the task to open it.",
+        "Read what was done, and check the checklist and the pictures.",
+        "Press a grade from 1 to 5. 5 is the best.",
+        "You can add remarks. The person who did the task can read them.",
+        "Press Approve. The task goes to HR, who verifies it.",
+        "To send it back instead, type what to fix and press Return.",
+      ],
+      lines: [
+        { text: "Someone on your team finished a task, and it needs your grade.", do: [{ show: "list" }, { person: "Hugo, department head", on: "team" }] },
+        { text: "Open Task Approvals, and tap the task.", do: [{ ring: "css:.this", on: "Approvals", pad: 0 }, { tap: ROOF, then: "work", how: "up", on: "tap" }] },
+        { text: "First, read what was done, and check each step.", do: [{ ring: ["Work logged", "Take pictures"], on: "read", pad: 10 }] },
+        { text: "Then pick a grade from one to five. Five is the best.", do: [{ ring: ["1", "5"], on: "one", pad: 10 }, { tap: "4", then: "graded", on: "best" }] },
+        { text: "Add your remarks. They tell the person what was good, or what to do better.", do: [{ show: "remarks", on: "Add", look: "css:textarea" }, { ring: "css:textarea", on: "tell", pad: 6 }] },
+        { text: "Tap Approve. Now it goes to HR, who verifies it.", pause: 1, do: [{ tap: "Approve", then: "done", how: "down", on: "Approve", look: "Success" }] },
+      ],
+      async record({ open, shot }) {
+        await clear()
+        await submitted("ana", ROOF, { checklist: ticks(["Measure the roof", true], ["Take pictures", true]) })
+        const phone = await page(open, "hugo", "/approvals/tasks")
+        await row(phone, ROOF, "this")
+        await shot(phone, "list")
+        await openRow(phone, ROOF)
+        await scrollTo(phone.getByText("Work logged").first(), 0.06)
+        await phone.waitForTimeout(400)
+        await shot(phone, "work")
+        await phone.getByRole("button", { name: "4", exact: true }).last().click()
+        await phone.waitForTimeout(400)
+        await shot(phone, "graded")
+        await phone.locator("textarea").last().fill("Clear pictures. Good work.")
+        await phone.waitForTimeout(400)
+        await shot(phone, "remarks")
+        await press(phone, /^Approve/)
+        await phone.getByText("Task approved.").waitFor()
+        await phone.waitForTimeout(900)
+        await withNotice(phone)
+        await shot(phone, "done")
+      },
+    },
+    "help-answer-time-off": {
+      number: "12.3",
+      title: "How do I approve or decline time off?",
+      level: "basic",
+      action: timeOff,
+      steps: [
+        "Under Approvals, open Time Off & Overtime, and press the request.",
+        "Read the day, the hours and the reason.",
+        "To say yes, press Approve. It then goes to HR.",
+        "To say no, type your reason first, then press Decline. The person sees your reason.",
+        "HR gives the last answer, also after a decline.",
+      ],
+      lines: [
+        { text: "Someone on your team wants a day off. They need your answer first.", do: [{ show: "list" }, { person: "Hugo, department head", on: "team" }] },
+        { text: "Open Time Off and Overtime, and tap the request.", do: [{ tap: "8 hrs SIL leave", then: "open", how: "up", on: "tap" }] },
+        { text: "Check the day, the hours, and the reason.", do: [{ ring: "Request", up: 1, on: "day", pad: 8 }, { ring: "Family errand", on: "reason", pad: 8 }] },
+        { text: "If it's fine, tap Approve.", do: [{ ring: "Approve", on: "Approve", pad: 6 }] },
+        { text: "Is it a no? Type your reason first. Then you can tap Decline.", do: [{ show: "why", on: "Type", look: "css:textarea" }, { ring: "css:textarea", on: "reason", pad: 6 }, { ring: "Decline", on: "Decline", pad: 6 }] },
+        { text: "Either way, it goes to HR next. HR gives the last answer.", pause: 1, do: [{ show: "hr", how: "side", on: "HR", look: "Steps" }, { person: "Finn, HR", on: "HR" }, { ring: "Department head", up: 1, on: "last", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await clear()
+        await filed("ana", { day: workday(2) })
+        const phone = await page(open, "hugo", "/approvals/leaves")
+        await shot(phone, "list")
+        await openRow(phone, "8 hrs SIL leave")
+        await shot(phone, "open")
+        const no = await page(open, "hugo", "/approvals/leaves")
+        await openRow(no, "8 hrs SIL leave")
+        await no.locator("textarea").last().fill("Two of us are already away that day.")
+        await no.waitForTimeout(400)
+        await shot(no, "why")
+        await press(phone, /^Approve/)
+        await phone.waitForTimeout(2500)
+        const hr = await page(open, "finn", "/approvals/leaves")
+        await openRow(hr, "8 hrs SIL leave")
+        await scrollTo(hr.getByText("Steps", { exact: true }).first(), 0.3)
+        await hr.waitForTimeout(400)
+        await shot(hr, "hr")
+      },
+    },
+    "help-verify-a-task": {
+      number: "12.4",
+      title: "HR: how do I verify a graded task?",
+      level: "basic",
+      action: tasks,
+      steps: [
+        "In Task Approvals, HR sees the tasks that a head has already graded.",
+        "Open one. Head grade and Head remarks show what the head said.",
+        "Check the work, the checklist and the pictures.",
+        "Press Verify & sign. The task is finished.",
+        "If something is wrong, type what to fix and press Return. The task goes back to the person who did it.",
+      ],
+      lines: [
+        { text: "When a head grades a task, it comes to HR to be verified.", do: [{ show: "list" }, { person: "Finn, HR", on: "HR" }] },
+        { text: "Open Task Approvals, and tap the task.", do: [{ tap: ROOF, then: "open", how: "up", on: "tap" }] },
+        { text: "Here's the grade the head gave, and the remarks.", do: [{ ring: "css:.grade", on: "grade", pad: 6 }, { ring: "css:.remarks", on: "remarks", pad: 6 }] },
+        { text: "Go down, and check what was done.", do: [{ show: "work", on: "down" }, { ring: ["Work logged", "Take pictures"], on: "check", pad: 10 }] },
+        { text: "Is it all right? Tap Verify and sign. The task is finished.", do: [{ tap: "Verify & sign", then: "done", how: "down", on: "Verify", look: "Success" }] },
+        { text: "If something's wrong, type what to fix, and tap Return instead.", pause: 1, do: [{ show: "wrong", how: "up", on: "wrong", look: "css:textarea" }, { ring: "css:textarea", on: "type", pad: 6 }, { ring: "Return", on: "Return", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await clear()
+        const id = await submitted("ana", ROOF, { checklist: ticks(["Measure the roof", true], ["Take pictures", true]) })
+        const head = await page(open, "hugo", "/approvals/tasks")
+        await openRow(head, ROOF)
+        await head.getByRole("button", { name: "4", exact: true }).last().click()
+        await head.locator("textarea").last().fill("Clear pictures. Good work.")
+        await press(head, /^Approve/)
+        await head.waitForTimeout(2500)
+        await put("tasks set evaluated_at = $1 where id = $2", [at(-1, 17), id])
+        const phone = await page(open, "finn", "/approvals/tasks")
+        await shot(phone, "list")
+        await openRow(phone, ROOF)
+        await mark(phone.getByText("Head grade", { exact: true }).first().locator("xpath=.."), "grade")
+        await mark(phone.getByText("Head remarks", { exact: true }).first().locator("xpath=.."), "remarks")
+        await shot(phone, "open")
+        const no = await page(open, "finn", "/approvals/tasks")
+        await openRow(no, ROOF)
+        await no.locator("textarea").last().fill("The pictures don't show the anchors.")
+        await no.waitForTimeout(400)
+        await shot(no, "wrong")
+        await scrollTo(phone.getByText("Work logged").first(), 0.06)
+        await phone.waitForTimeout(400)
+        await shot(phone, "work")
+        await press(phone, /^Verify/)
+        await phone.getByText("Task verified and signed.").waitFor()
+        await phone.waitForTimeout(900)
+        await withNotice(phone)
+        await shot(phone, "done")
+      },
+    },
+  },
+}

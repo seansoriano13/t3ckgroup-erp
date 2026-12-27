@@ -1,0 +1,138 @@
+{
+  "module": "hr",
+  "number": "25.1",
+  "title": "How do I add a new employee?",
+  "level": "basic",
+  "cover": 3,
+  "action": {
+    "label": "Open HR Management",
+    "to": "/hr/management"
+  },
+  "steps": [
+    "In HR Management, press Add Employee.",
+    "Type the full name and the email they will sign in with. Both are required.",
+    "Add the job title, department, company and employment status. Choosing Regular adds leave hours by itself, so check the SIL number.",
+    "Under System Access Rights, switch on only what they need. A right with a lock is one you can't give.",
+    "Press Add Employee. Their first password shows once. Copy it before you close it, and give it only to them."
+  ],
+  "end": 26.73,
+  "lines": [
+    {
+      "text": "Is someone new starting? Add them in HR Management.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.256,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Tap Add Employee.",
+      "pause": 0.8,
+      "at": 4.406,
+      "dur": 1.173,
+      "do": [
+        {
+          "tap": "first:Add Employee",
+          "then": "form",
+          "how": "up",
+          "on": "Add"
+        }
+      ]
+    },
+    {
+      "text": "Type their full name, the email they'll sign in with, and their job.",
+      "pause": 0.8,
+      "at": 6.379,
+      "dur": 3.472,
+      "do": [
+        {
+          "show": "who",
+          "on": "name",
+          "look": [
+            "Full Name*",
+            "Job Role*"
+          ]
+        },
+        {
+          "ring": "css:input[type=email]",
+          "on": "email",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Choose their department and employment status.",
+      "pause": 0.8,
+      "at": 10.651,
+      "dur": 2.395,
+      "do": [
+        {
+          "show": "work",
+          "on": "department",
+          "look": [
+            "Department",
+            "Employment Status"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Then their access. Switch on only what their work needs.",
+      "pause": 0.8,
+      "at": 13.846,
+      "dur": 3.084,
+      "do": [
+        {
+          "show": "rights",
+          "on": "access",
+          "look": [
+            "System Access Rights",
+            "Sales"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Tap Add Employee. The ERP shows their first password only once.",
+      "pause": 0.8,
+      "at": 17.73,
+      "dur": 4.329,
+      "do": [
+        {
+          "tap": "Add Employee",
+          "then": "added",
+          "how": "down",
+          "on": "Add"
+        }
+      ]
+    },
+    {
+      "text": "So copy it right away, and give it only to them.",
+      "pause": 1.2,
+      "at": 22.859,
+      "dur": 2.675,
+      "do": [
+        {
+          "rows": [
+            [
+              "First password",
+              "Shown once, right after you add them"
+            ],
+            [
+              "Copy it",
+              "Before you close the message"
+            ],
+            [
+              "Give it to them",
+              "And to no one else"
+            ]
+          ],
+          "on": "copy"
+        }
+      ]
+    }
+  ]
+}

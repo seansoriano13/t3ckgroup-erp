@@ -1,0 +1,102 @@
+{
+  "module": "purchase-requests",
+  "number": "18.1",
+  "title": "How do I ask Purchasing to buy something?",
+  "level": "basic",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Open Purchase Requests and press New Purchase Request.",
+    "Type what it is for, then the product, the quantity and the unit.",
+    "In Details, add the brand, the size or a link, so Purchasing buys the right one.",
+    "Need more than one thing? Press Add another item.",
+    "Press Send to Purchasing. Your request opens, so you can follow it."
+  ],
+  "end": 24.39,
+  "lines": [
+    {
+      "text": "Do you need something for work? Ask Purchasing to buy it. Anyone can.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.025,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Tap New Purchase Request.",
+      "pause": 0.8,
+      "at": 5.175,
+      "dur": 1.531,
+      "do": [
+        {
+          "tap": "New Purchase Request",
+          "then": "form",
+          "how": "up",
+          "on": "New"
+        }
+      ]
+    },
+    {
+      "text": "Say what it's for. Then type the product, how many, and the unit.",
+      "pause": 0.8,
+      "at": 7.506,
+      "dur": 3.469,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Say"
+        },
+        {
+          "ring": "css:.x-item",
+          "on": "product",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "In Details, add the brand, the size, or a link, so they buy the right one.",
+      "pause": 0.8,
+      "at": 11.775,
+      "dur": 4.475,
+      "do": [
+        {
+          "ring": "css:.x-details",
+          "on": "Details",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Now tap Send to Purchasing.",
+      "pause": 0.8,
+      "at": 17.05,
+      "dur": 1.592,
+      "do": [
+        {
+          "tap": "Send to Purchasing",
+          "then": "sent",
+          "how": "up",
+          "on": "Send"
+        }
+      ]
+    },
+    {
+      "text": "Purchasing gets a notice, and so do the people who approve requests.",
+      "pause": 1,
+      "at": 19.442,
+      "dur": 3.946,
+      "do": [
+        {
+          "ring": "Next move*",
+          "on": "approve",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

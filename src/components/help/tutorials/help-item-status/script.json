@@ -1,0 +1,163 @@
+{
+  "module": "purchase-requests",
+  "number": "18.3",
+  "title": "What does each item's status mean?",
+  "level": "basic",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Not checked: Purchasing has not looked at it yet. Available: it is already in the warehouse.",
+    "To purchase: it has to be bought. Still canvassing: they are comparing suppliers.",
+    "Purchased: it is on a confirmed order. Received: it arrived.",
+    "Cannot source: they could not find it. Cancelled: it was dropped.",
+    "The line at the top counts what is ready: Available and Received. Finished items fold away under done; press show to see them."
+  ],
+  "end": 29.98,
+  "lines": [
+    {
+      "text": "Every item in a request has its own status. Here is what they mean.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.924,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Not checked: nobody has looked yet. Available: we already have it in the warehouse.",
+      "pause": 0.8,
+      "at": 5.074,
+      "dur": 4.681,
+      "do": [
+        {
+          "rows": [
+            [
+              "Not checked",
+              "Nobody has looked yet",
+              "#8b8d98"
+            ],
+            [
+              "Available",
+              "Already in the warehouse",
+              "#12a594"
+            ]
+          ],
+          "says": [
+            "Not",
+            "Available"
+          ],
+          "on": "Not"
+        }
+      ]
+    },
+    {
+      "text": "To purchase: it has to be bought. Still canvassing: they're comparing suppliers.",
+      "pause": 0.8,
+      "at": 10.555,
+      "dur": 4.585,
+      "do": [
+        {
+          "rows": [
+            [
+              "To purchase",
+              "It has to be bought",
+              "#ffb224"
+            ],
+            [
+              "Still canvassing",
+              "Comparing suppliers",
+              "#6e56cf"
+            ]
+          ],
+          "says": [
+            "To",
+            "Still"
+          ],
+          "on": "To"
+        }
+      ]
+    },
+    {
+      "text": "Purchased: it's ordered. Received: it's here.",
+      "pause": 0.8,
+      "at": 15.94,
+      "dur": 2.584,
+      "do": [
+        {
+          "rows": [
+            [
+              "Purchased",
+              "Ordered",
+              "#0091ff"
+            ],
+            [
+              "Received",
+              "It's here",
+              "#30a46c"
+            ]
+          ],
+          "says": [
+            "Purchased",
+            "Received"
+          ],
+          "on": "Purchased"
+        }
+      ]
+    },
+    {
+      "text": "Cannot source means they couldn't find it. Cancelled means it was dropped.",
+      "pause": 0.8,
+      "at": 19.324,
+      "dur": 3.883,
+      "do": [
+        {
+          "rows": [
+            [
+              "Cannot source",
+              "They couldn't find it",
+              "#e5484d"
+            ],
+            [
+              "Cancelled",
+              "It was dropped",
+              "#8e8c99"
+            ]
+          ],
+          "says": [
+            "Cannot",
+            "Cancelled"
+          ],
+          "on": "Cannot"
+        }
+      ]
+    },
+    {
+      "text": "The count at the top is what's ready now. Finished items fold away. Tap show to see them.",
+      "pause": 1,
+      "at": 24.007,
+      "dur": 4.974,
+      "do": [
+        {
+          "show": "page",
+          "on": "count",
+          "look": "css:.x-ready"
+        },
+        {
+          "ring": "css:.x-ready",
+          "on": "top",
+          "pad": 2
+        },
+        {
+          "tap": "show",
+          "then": "done",
+          "on": "Tap",
+          "look": "css:.x-done"
+        }
+      ]
+    }
+  ]
+}

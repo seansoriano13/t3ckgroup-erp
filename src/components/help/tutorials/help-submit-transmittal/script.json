@@ -1,0 +1,108 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.3",
+  "title": "How do I submit a slip, and who checks it first?",
+  "level": "basic",
+  "steps": [
+    "Open your draft from the Transmittals page.",
+    "Read its lines once more, then press the Your move bar and press Submit.",
+    "The Warehouse checks it first. If Checking is only TCA Technical, Technical goes first.",
+    "The people who check it get a notice, and the slip shows Waiting on Warehouse.",
+    "Still raising the slip? Submit is at the bottom of the form, too. If it's grey, the words above it say what's missing."
+  ],
+  "end": 18.6,
+  "lines": [
+    {
+      "text": "Your slip is still a draft. Nobody checks it until you submit it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.565,
+      "do": [
+        {
+          "show": "draft"
+        },
+        {
+          "ring": "Draft",
+          "on": "draft",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap the bar at the bottom, then tap Submit.",
+      "pause": 0.8,
+      "at": 4.715,
+      "dur": 2.517,
+      "do": [
+        {
+          "tap": "css:.movebar",
+          "then": "moves",
+          "how": "up",
+          "on": "bar"
+        },
+        {
+          "tap": "css:.submit",
+          "then": "sent",
+          "how": "down",
+          "on": "Submit"
+        }
+      ]
+    },
+    {
+      "text": "Now it's waiting on the Warehouse. They check it first.",
+      "pause": 0.8,
+      "at": 8.032,
+      "dur": 2.858,
+      "do": [
+        {
+          "ring": "Waiting on Warehouse",
+          "on": "waiting",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "If you picked only Technical, it goes straight to them.",
+      "pause": 0.8,
+      "at": 11.69,
+      "dur": 2.676,
+      "do": [
+        {
+          "look": "css:.checking",
+          "on": "only"
+        },
+        {
+          "ring": "css:.checking",
+          "on": "Technical",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "They get a notice, so you don't need to message them.",
+      "pause": 1,
+      "at": 15.166,
+      "dur": 2.438,
+      "do": [
+        {
+          "person": "Ben, Warehouse",
+          "on": "They"
+        },
+        {
+          "show": "notice",
+          "how": "side",
+          "on": "They"
+        },
+        {
+          "ring": "css:.note",
+          "on": "notice",
+          "pad": 2
+        }
+      ]
+    }
+  ]
+}
