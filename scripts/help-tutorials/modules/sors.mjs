@@ -51,7 +51,7 @@ export const asks = (stage, { conditions = [], fields = [], followUp } = {}) =>
 const inTheMorning = async (open, id, on) => {
   await db(async (c) => {
     await c.query("set session_replication_role = replica")
-    await c.query("update public.sales_opportunity_logs set created_at = $2, metadata = case when metadata::text ~ 'uploadedAt' then regexp_replace(metadata::text, '\"uploadedAt\": *\"[^\"]*\"', format('\"uploadedAt\": \"%s\"', $2::text), 'g')::jsonb else metadata end where opportunity_id = $1 and created_at > now() - interval '1 hour'", [id, at(0, 10, 15)])
+    await c.query("update public.sales_opportunity_logs set created_at = $2::timestamptz, metadata = case when metadata::text ~ 'uploadedAt' then regexp_replace(metadata::text, '\"uploadedAt\": *\"[^\"]*\"', format('\"uploadedAt\": \"%s\"', $3::text), 'g')::jsonb else metadata end where opportunity_id = $1 and created_at > now() - interval '1 hour'", [id, at(0, 10, 15), at(0, 10, 15)])
     await c.query("update public.sor_condition_status set satisfied_at = $2 where opportunity_id = $1 and satisfied_at > now() - interval '1 hour'", [id, at(0, 10, 20)])
   })
   return openSor(open, "ana", id, on)
@@ -306,7 +306,7 @@ export default {
         await goTab(page, "This stage")
         await shot(page, "stage")
         await goTab(page, "Products")
-        await mark(inWindow(page).locator("button").filter({ hasText: /^PMS$/ }).first(), "tab-pms")
+        await mark(await tab(page, "PMS"), "tab-pms")
         await shot(page, "products")
         await goTab(page, "History")
         await shot(page, "history")
@@ -673,13 +673,13 @@ export default {
       steps: [
         "The Deal Team sees the whole SOR: the person who registered it, the Deal Owner, Support Sales and the Sales Director.",
         "Find them under Deal team, in the Summary tab.",
-        "People who are given a task, assigned or mentioned are called in. They see only the stage they were called into, and no prices.",
+        "People who are given a task, assigned or mentioned are called in. They see the stages they were called in for, and no prices.",
         "To change the team, press the pencil, pick another name under Team & Assignees, and press Save.",
         "Super Admins see every SOR. Some Sales Flows also let certain people see all of theirs.",
       ],
       lines: [
-        { text: "Who's working on this sale? Look for Deal team, in the Summary.", do: [{ show: "team", look: "css:.team" }, { ring: "css:.team", on: "team", pad: 8 }] },
-        { text: "The Deal Owner runs the sale. The others support it.", do: [{ rows: [["Deal Owner", "Runs the sale"], ["Support Sales", "Up to two people who help"], ["Sales Director", "Heads the sales team"]], on: ["Owner", "others", "support"] }] },
+        { text: "Who's working on this sale? Look for Deal team, in the Summary.", do: [{ show: "team", look: "css:.team" }, { ring: ["css:.team", "Sales Director"], on: "team", pad: 8 }] },
+        { text: "The Deal Owner runs the sale. The others support it.", do: [{ rows: [["Deal Owner", "Runs the sale"], ["Support Sales", "Up to two people who help"], ["Sales Director", "Heads the sales team"]], on: ["The", "others", "support"] }] },
         { text: "They all see the whole SOR, with the prices.", do: [{ show: "products", on: "all", look: "Unit price" }] },
         { text: "Leo was only called in to help. He sees his stage, but no prices.", do: [{ person: "Leo, technical team", show: "leo", on: "Leo" }, { show: "leo-products", how: "side", on: "prices", look: "Quantity" }] },
         { text: "To change the team, tap the pencil, and pick a name.", pause: 1, do: [{ person: "Ana, Deal Owner", show: "top", on: "change", look: "css:.edit-sor" }, { tap: "css:.edit-sor", then: "form", how: "up", on: "pencil", look: "Support Sales 1" }] },
@@ -782,7 +782,7 @@ export default {
             JSON.stringify({ attachments: [{ url: "https://example.com/bid.pdf", name: "Signed bid papers.pdf", type: "application/pdf", stageVisitId: visit.id }], stageVisitId: visit.id }),
             at(-6, 14, 5),
           ])
-          await c.query("insert into public.sales_opportunity_logs (opportunity_id, author_id, type, content, created_at) values ($1, $2, 'SYSTEM', 'S0 changed from S90113 to S90103', $3)", [deals.tower, id.hugo, at(-12, 11, 20)])
+          await c.query("insert into public.sales_opportunity_logs (opportunity_id, author_id, type, content, created_at) values ($1, $2, 'SYSTEM', 'S0 changed from S90113 to S90103', $3)", [deals.tower, id.hugo, at(-16, 11, 20)])
         })
         const page = await openSor(open, "ana", deals.tower)
         await shot(page, "summary")

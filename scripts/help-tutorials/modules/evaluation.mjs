@@ -1,7 +1,7 @@
 import { functions } from "../../release-reels/recorder.mjs"
 import { buying, cost, sales } from "../business.mjs"
 import { inWindow, paper, scrollTo } from "../screen.mjs"
-import { at, db, people, remove, seed } from "../seed.mjs"
+import { at, db, people, remove, rpc, seed } from "../seed.mjs"
 
 const action = { label: "Open S0 Evaluation", to: "/costing-matrix" }
 
@@ -20,7 +20,8 @@ async function withoutAmounts(page, work) {
       const next = dots(node.nodeValue)
       if (next !== node.nodeValue) back.push([node, "nodeValue", node.nodeValue]) && (node.nodeValue = next)
     }
-    for (const el of document.querySelectorAll("[title]")) if (dots(el.title) !== el.title) back.push([el, "title", el.title]) && (el.title = dots(el.title))
+    for (const [key, all] of [["title", "[title]"], ["placeholder", "[placeholder]"]])
+      for (const el of document.querySelectorAll(all)) if (dots(el[key]) !== el[key]) back.push([el, key, el[key]]) && (el[key] = dots(el[key]))
     for (const box of document.querySelectorAll("input"))
       if (/\d/.test(box.value) && /ABC \/|ABC total|Offer|Acquire|SRP|Amount|Marketing/.test(box.ariaLabel ?? "") && !/percent|discount/i.test(box.ariaLabel))
         back.push([box, "value", box.value]) && (box.value = box.value.replace(/\d/g, "•"))
@@ -106,11 +107,23 @@ const daytime = (page) =>
     }
   })
 const card = (page) => page.getByTestId("corridor-decision")
+/** Names on the Bid decision card, for the rings and the finger. */
+const nameTheCard = (page) =>
+  card(page).evaluate((el) => {
+    el.classList.add("the-card")
+    const names = {
+      "the-figures": "[data-testid=corridor-decision-figures]", "the-live": "[data-testid=corridor-decision-live]", "the-lock": "[data-testid=corridor-decision-locked]",
+      "the-cleared": "[data-testid=corridor-decision-cleared]", "the-why": "[data-testid=corridor-decision-why]", "the-reason": "textarea", choices: "[aria-label=Decide]",
+    }
+    for (const [name, where] of Object.entries(names)) el.querySelector(where)?.classList.add(name)
+    const checks = el.querySelector("ul:has(li button svg)")
+    checks?.parentElement.classList.add("the-checks")
+    checks?.querySelector("li:last-child")?.classList.add("the-specs")
+    for (const [i, button] of [...el.querySelectorAll("[aria-label=Decide] button")].entries()) button.classList.add(["pick-go", "pick-revise", "pick-no"][i])
+  })
 /** The Bid decision card, on the screen. */
 const toCard = async (page, place = 0.04) => {
   await scrollTo(card(page), place)
-  const choices = page.locator("[aria-label=Decide]")
-  if (await choices.count()) await mark(choices, "choices")
   await page.waitForTimeout(300)
 }
 /** Types into one of the sheet's boxes, which saves when it is left. */
@@ -150,6 +163,22 @@ const toTop = async (page) => {
 }
 /** Removes the evaluations that were started from an S0 alone. */
 const forget = () => remove("costing_matrices where opportunity_id is null")
+/** An evaluation started from an S0 alone, by Ana with Dan, with its figures in. Gives its id. */
+export async function alone() {
+  await forget()
+  const id = await db(people)
+  const made = await rpc("ana", "costing_standalone_open", { p_s0_number: "S090205", p_sales_incharge: id.ana, p_pms_incharge: id.dan, p_lines: [{ name: "Life jacket", quantity: 20, unit: "pc" }, { name: "Throw bag 20 m", quantity: 8, unit: "pc" }] })
+  const matrix = (made.data ?? made).matrix_id
+  await db(async (client) => {
+    await client.query("begin")
+    await client.query("set local session_replication_role = replica")
+    await client.query("update costing_components set status = 'source_out', source = 'local' where tender_line_id in (select id from costing_tender_lines where matrix_id = $1)", [matrix])
+    await client.query("insert into costing_tender_line_prices (tender_line_id, abc_unit, final_offer_unit) select id, 4400 + position * 100, 4000 + position * 100 from costing_tender_lines where matrix_id = $1 on conflict (tender_line_id) do update set abc_unit = excluded.abc_unit, final_offer_unit = excluded.final_offer_unit", [matrix])
+    await client.query("insert into costing_component_costs (component_id, acquire_unit, final_acquire_unit, odoo_unit) select c.id, 1700, 1700, 3400 from costing_components c join costing_tender_lines l on l.id = c.tender_line_id where l.matrix_id = $1 on conflict (component_id) do update set acquire_unit = 1700, final_acquire_unit = 1700, odoo_unit = 3400", [matrix])
+    await client.query("commit")
+  })
+  return matrix
+}
 /** Fills "New evaluation from an S0" as Ana, with Odoo's made-up order. `before` runs on the empty form. */
 export async function startNew(page, before) {
   functions["odoo-sor-lookup"] = () => ({ success: true, found: true, items: [{ product_name: "Life jacket", quantity: 20, unit: "pc", odoo_line_id: 9001 }, { product_name: "Throw bag 20 m", quantity: 8, unit: "pc", odoo_line_id: 9002 }] })
@@ -198,6 +227,7 @@ export default {
         await shot(page, "top")
         const cara = await openSheet(open, "cara", harbor)
         await cara.getByLabel("Reason for the decision").fill("The price is good.")
+        await nameTheCard(cara)
         await toCard(cara)
         await shot(cara, "decide")
       },
@@ -585,19 +615,11 @@ export default {
       async record({ open, shot }) {
         const { harbor } = await sheet()
         const page = await openSheet(open, "cara", harbor)
-        const named = async () => {
-          await mark(card(page), "the-card")
-          await card(page).evaluate((el) => {
-            el.querySelector("ul")?.parentElement.classList.add("the-checks")
-            el.querySelector("[data-testid=corridor-decision-figures]").classList.add("the-figures")
-            el.querySelector("textarea")?.classList.add("the-reason")
-            for (const [i, button] of [...el.querySelectorAll("[aria-label=Decide] button")].entries()) button.classList.add(["pick-go", "pick-revise", "pick-no"][i])
-          })
-        }
-        await named()
+        await nameTheCard(page)
         await toCard(page, 0.12)
         await shot(page, "ready")
         await page.getByLabel("Reason for the decision").fill("The price is good, and the client is ready.")
+        await nameTheCard(page)
         await toCard(page, 0.12)
         await shot(page, "reason")
         await card(page).getByRole("button", { name: /^Go:/ }).click()
@@ -610,8 +632,7 @@ export default {
         await page.getByTestId("corridor-decision-live").waitFor()
         await page.waitForTimeout(1500)
         await daytime(page)
-        await mark(card(page), "the-card")
-        await mark(page.getByTestId("corridor-decision-live"), "the-live")
+        await nameTheCard(page)
         await toCard(page, 0.25)
         await shot(page, "gone")
       },
@@ -647,7 +668,134 @@ export default {
         await withoutAmounts(printed, async () => (html = await printed.content()))
         await printed.close()
         await shot(await paper(page, html, { x: 40, y: 20, width: 470, height: 480 }, { items: [48, 165, 455, 90] }), "paper")
-        await shot(await paper(page, html, { x: 40, y: 490, width: 500, height: 240 }, { verdict: [48, 505, 480, 62], approved: [48, 605, 260, 105] }), "decision")
+        await shot(await paper(page, html, { x: 40, y: 290, width: 420, height: 460 }, { verdict: [48, 500, 405, 68], approved: [48, 605, 260, 105] }), "decision")
+      },
+    },
+    "help-evaluation-go-gray": {
+      number: "14.12",
+      title: "Why is the Go button gray?",
+      level: "tricky",
+      action,
+      steps: [
+        "The line under the buttons says why Go is off.",
+        "Every line needs a Final Offer first: Sales types the offer in the Offers step.",
+        "A Go waits for the specs to be approved: Technical checks each product, then someone on the evaluation list approves it.",
+        "Write a reason to decide: type your reason. All three buttons need one.",
+        "Revise and No-go don't wait for the specs.",
+      ],
+      lines: [
+        { text: "You're a decider, and Go is gray. The reason is written right under the buttons.", do: [{ show: "specs" }, { person: "Cara, a decider", on: "decider" }, { ring: "css:.pick-go", on: "gray", pad: 5 }, { ring: "css:.the-why", on: "under", pad: 8 }] },
+        { text: "This one waits for the specs. Technical checks the products, then the evaluation gets approved.", do: [{ ring: "css:.the-specs", on: "waits", pad: 2 }] },
+        { text: "It may also wait for Sales, if an item has no Final Offer yet.", do: [{ show: "offers", on: "Sales" }, { ring: "css:.the-why", on: "Final", pad: 8 }] },
+        { text: "Or you just need to type your reason. Without one, all three buttons stay gray.", do: [{ show: "words", on: "Or" }, { ring: "css:.the-reason", on: "type", pad: 6 }] },
+        { text: "Revise and No-go don't wait for the specs. A reason is enough.", pause: 1, do: [{ show: "specs", on: "Revise" }, { ring: ["css:.pick-revise", "css:.pick-no"], on: "wait", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const reason = "The price is good, and the client is ready."
+        const look = async (page, name, words) => {
+          if (words) await page.getByLabel("Reason for the decision").fill(words)
+          await nameTheCard(page)
+          await scrollTo(page.getByTestId("corridor-decision-why"), 0.75)
+          await page.waitForTimeout(300)
+          await shot(page, name)
+        }
+        const waiting = await sheet({ specs: false })
+        await look(await openSheet(open, "cara", waiting.harbor), "specs", reason)
+        const noOffer = await sheet({ change: ["update costing_tender_line_prices set final_offer_unit = null where tender_line_id = (select id from costing_tender_lines where matrix_id = $1 and position = 2)"] })
+        await look(await openSheet(open, "cara", noOffer.harbor), "offers")
+        const ready = await sheet()
+        await look(await openSheet(open, "cara", ready.harbor), "words")
+      },
+    },
+    "help-evaluation-locked": {
+      number: "14.13",
+      title: "The sheet is locked. Who can unlock it?",
+      level: "tricky",
+      action,
+      steps: [
+        "A Go locks the sheet, so the numbers stay as they were decided.",
+        "A decider or a Super Admin can unlock it. Ask one of them, and say what must change.",
+        "The decider goes to Bid decision, types the reason, and presses Unlock the sheet, then Unlock.",
+        "Unlocking clears the Go. After the change, a decider has to decide again.",
+      ],
+      lines: [
+        { text: "You need to fix a price, but you can't type in the boxes. The bid got a Go, so the sheet is locked.", do: [{ show: "boxes" }, { person: "Ana, sales", on: "price" }, { show: "locked", on: "Go", look: "css:.the-live" }, { ring: "css:.the-lock", on: "locked", pad: 8 }] },
+        { text: "Only a decider or a Super Admin can unlock it. Tell them what must change.", do: [{ show: "decider", how: "side", on: "decider" }, { person: "Cara, a decider", on: "decider" }] },
+        { text: "The decider types why, and taps Unlock the sheet. Then Unlock, to confirm.", do: [{ show: "why", on: "types", look: "css:.the-reason" }, { tap: "Unlock the sheet", then: "sure", how: "up", on: "taps" }, { tap: "css:.sure", then: "open", how: "down", on: "confirm", look: "css:.the-card" }] },
+        { text: "The numbers can change again. But the Go is gone, so someone must decide again.", pause: 1, do: [{ ring: "css:.the-cleared", on: "gone", pad: 8 }] },
+      ],
+      async record({ open, shot }) {
+        const { harbor } = await sheet({ verdict: "go" })
+        const ana = await openSheet(open, "ana", harbor)
+        await step(ana, "Offers").click()
+        await ana.waitForTimeout(400)
+        await scrollTo(ana.getByTestId("corridor-line").first(), 0.2)
+        await shot(ana, "boxes")
+        await nameTheCard(ana)
+        await toCard(ana, 0.25)
+        await shot(ana, "locked")
+        const cara = await openSheet(open, "cara", harbor)
+        await nameTheCard(cara)
+        await toCard(cara, 0.2)
+        await shot(cara, "decider")
+        await cara.getByLabel("Reason for unlocking").fill("The client asked for a lower price.")
+        await nameTheCard(cara)
+        await shot(cara, "why")
+        await cara.getByRole("button", { name: "Unlock the sheet" }).click()
+        await cara.getByText("Unlock this bid?").waitFor()
+        await cara.waitForTimeout(600)
+        const sure = cara.getByRole("button", { name: "Unlock", exact: true }).last()
+        await mark(sure, "sure")
+        await shot(cara, "sure")
+        await sure.click()
+        await cara.getByTestId("corridor-decision-cleared").waitFor()
+        await cara.waitForTimeout(1500)
+        await nameTheCard(cara)
+        await scrollTo(cara.getByTestId("corridor-decision-cleared"), 0.5)
+        await cara.waitForTimeout(300)
+        await shot(cara, "open")
+      },
+    },
+    "help-evaluation-cleared": {
+      number: "14.14",
+      title: "Why did the bid decision disappear?",
+      level: "tricky",
+      action,
+      steps: [
+        "A decision is for the numbers it was made on.",
+        "When a Final Offer, a quantity or a Final Acquire changes after a Revise or No-go, the decision is cleared.",
+        "Bid decision then says No decision yet, and names what changed.",
+        "A decider looks at the new numbers and decides again.",
+        "A Go can't be cleared like this: the sheet is locked until a decider unlocks it.",
+      ],
+      lines: [
+        { text: "This bid was sent back with a Revise. Now it says No decision yet. What happened?", do: [{ show: "before" }, { person: "Ana, sales", on: "bid" }, { ring: "css:.the-live", on: "Revise", pad: 8 }, { show: "after", on: "Now" }, { ring: "No decision yet", on: "yet", pad: 8 }] },
+        { text: "A decision is only for the price it was made on. Sales typed a new offer, so the ERP cleared it.", do: [{ show: "typed", how: "side", on: "typed", look: "css:.offer-box" }, { ring: "css:.offer-box", on: "offer", pad: 8 }] },
+        { text: "The card says what changed. It can also be a quantity, or a Final Acquire.", do: [{ show: "after", how: "side", on: "card", look: "css:.the-cleared" }, { ring: "css:.the-cleared", on: "changed", pad: 8 }] },
+        { text: "Nothing is wrong. A decider just looks at the new numbers, and decides again.", pause: 1, do: [{ show: "again", how: "side", on: "decider" }, { person: "Cara, a decider", on: "decider" }, { ring: "css:.choices", on: "decides", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const { harbor } = await sheet({ verdict: "revise", reason: "Please lower the price a little." })
+        const page = await openSheet(open, "ana", harbor)
+        await nameTheCard(page)
+        await toCard(page, 0.08)
+        await shot(page, "before")
+        await step(page, "Offers").click()
+        await type(page, "Final Offer / unit 1", "9300")
+        await box(page, "Final Offer / unit 1", "offer-box")
+        await scrollTo(page.getByTestId("corridor-line").first(), 0.25)
+        await page.waitForTimeout(300)
+        await shot(page, "typed")
+        await page.getByTestId("corridor-decision-cleared").waitFor()
+        await nameTheCard(page)
+        await toCard(page, 0.08)
+        await shot(page, "after")
+        const cara = await openSheet(open, "cara", harbor)
+        await cara.getByLabel("Reason for the decision").fill("The new price is good.")
+        await nameTheCard(cara)
+        await scrollTo(cara.getByTestId("corridor-decision-why"), 0.75)
+        await cara.waitForTimeout(300)
+        await shot(cara, "again")
       },
     },
   }),

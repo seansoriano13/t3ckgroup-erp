@@ -1,10 +1,10 @@
-import { matchP0ToItems, lacksRowForProduct, pickedLineIds } from "../../../supabase/functions/_shared/p0Matching.ts"
+import { lacksRowForProduct, pickedLineIds } from "../../../supabase/functions/_shared/p0Matching.ts"
 import { buildAttachOffer } from "../../../supabase/functions/_shared/p0Offer.ts"
 import { p0Facts, rankP0Suggestions } from "../../../supabase/functions/_shared/p0Suggestions.ts"
 import { demoEmail } from "../../release-reels/cast.mjs"
 import { functions } from "../../release-reels/recorder.mjs"
 import { buying, wipeBuying } from "../business.mjs"
-import { inWindow, scrollTo } from "../screen.mjs"
+import { inWindow, scrollTo, withNotice } from "../screen.mjs"
 import { at, db, people, rpc, seed } from "../seed.mjs"
 
 const action = { label: "Open Purchase Requests", to: "/purchasing" }
@@ -72,6 +72,54 @@ const dealRequest = async (deal, { yes = true, status = "not_checked", free = nu
 }
 const itemsOf = (id) => db(async (c) => Object.fromEntries((await c.query("select id, name from purchase_request_items where request_id = $1", [id])).rows.map((r) => [r.name, r.id])))
 
+/** An order as the ERP reads it from Odoo. */
+const order = (name, supplier, lines, { state = "purchase", origin = "S90103" } = {}) => ({
+  name,
+  supplier,
+  state,
+  origin,
+  date_order: at(-LAST).slice(0, 10),
+  date_planned: at(12).slice(0, 10),
+  currency: "PHP",
+  lines: lines.map(([product, quantity, received = 0], i) => ({ id: 91000 + i, product_id: ODOO[product] ?? 890 + i, product_name: product, quantity, received, price_unit: 1000 })),
+})
+/** Odoo with these orders in it: it suggests them, and attaching one does what the ERP's own server function does. */
+const odoo = (orders) => {
+  const attach = async ({ itemIds, poNumber, orderEarly = false, orderEarlyReason = null }) => {
+    const p0 = orders.find((o) => o.name === poNumber)
+    if (!p0) return { success: false, message: `No Odoo purchase order found matching "${poNumber}".` }
+    return db(async (c) => {
+      const q = async (sql, values) => (await c.query(sql, values)).rows
+      let items
+      const results = []
+      for (const itemId of itemIds) {
+        items = await q("select id, name, quantity::float, status, odoo_product_id, po_number from purchase_request_items where request_id = (select request_id from purchase_request_items where id = $1)", [itemId])
+        const self = items.find((i) => i.id === itemId)
+        const picked = pickedLineIds(p0, self, items)
+        const facts = p0Facts(p0, self.odoo_product_id, picked, self.quantity)
+        try {
+          const [item] = await q("select * from purchase_request_item_attach_po($1, $2, $3, $4, $5, $6, $7)", [demoEmail("dan"), itemId, poNumber, JSON.stringify(facts), orderEarly, orderEarlyReason, picked])
+          await q("update purchase_request_items set bought_product_id = $2 where id = $1", [itemId, facts.bought_product_id])
+          results.push({ itemId, ok: true, status: item.status, item, warning: lacksRowForProduct(p0, self) ? "This P0 has no line for this product. It may be the wrong P0." : null })
+        } catch (error) {
+          return { success: false, message: error.message.replace(/^[a-z_]+: /, ""), code: error.hint }
+        }
+      }
+      return { success: true, results, items }
+    })
+  }
+  functions["odoo-po-suggest"] = ({ reference, productId }) => ({ success: true, ...rankP0Suggestions({ reference, productId, p0s: orders }) })
+  functions["odoo-po-sync"] = () => ({ success: true, changed: 0 })
+  functions["odoo-po-verify"] = async (body) => {
+    const answer = await attach({ ...body, itemIds: body.itemIds ?? [body.itemId] })
+    if (!answer.success || body.itemIds) return answer
+    const [{ item, warning }] = answer.results
+    const offer = buildAttachOffer(orders.find((o) => o.name === body.poNumber), answer.items, body.itemId)
+    return { success: true, item, offer, ...(warning ? { warning } : {}) }
+  }
+  return attach
+}
+
 /** The window of one request. */
 const openRequest = async (open, who, id) => {
   const page = await open(who, `/purchasing?request=${id}`, "Requested Items")
@@ -89,6 +137,28 @@ const toTop = async (page) => {
   await page.waitForTimeout(200)
 }
 const mark = (locator, name) => locator.evaluate((el, n) => el.classList.add(n), name)
+/** One item of the open request: its row, its details opened or closed, its status button. */
+const row = (page, name) => inWindow(page).locator("[data-testid=requested-item]", { has: page.getByText(name, { exact: true }) }).first()
+const press = async (page, name) => {
+  await row(page, name).getByText(name, { exact: true }).first().click()
+  await page.waitForTimeout(800)
+}
+/** An item with its details open, its buttons on the screen and named for the finger. */
+const opened = async (page, name, share = 0.62) => {
+  const group = inWindow(page).getByRole("group", { name: `Purchasing actions for ${name}` })
+  await scrollTo(group, share)
+  await mark(group, "x-buttons")
+  for (const [button, as] of [["Attach P0", "x-attach"], ["Replace", "x-replace"]]) await mark(group.getByRole("button", { name: button }), as)
+  await page.waitForTimeout(300)
+}
+const statusOf = (page, name) => inWindow(page).locator(`[aria-label='Change status of ${name}']`)
+/** The list of items, from its heading down. */
+const toList = async (page, key = "s0", share = 0.12) => {
+  const section = inWindow(page).locator(`[data-testid=requested-section-${key}]`)
+  await mark(section, "x-list")
+  await scrollTo(section, share)
+  await page.waitForTimeout(300)
+}
 const chat = async (page) => {
   // A page opened again keeps its chat open.
   if (!(await page.locator("[data-testid=request-message]").count())) await inWindow(page).getByRole("button", { name: "Chat", exact: true }).click()
@@ -572,6 +642,168 @@ export default {
         await page.waitForTimeout(600)
         await mark(page.getByRole("menu"), "x-menu")
         await shot(page, "menu2")
+      },
+    },
+    "help-attach-p0": {
+      number: "18.9",
+      title: "I'm the Buyer. How do I attach the P0?",
+      level: "everyday",
+      action,
+      steps: [
+        "In Odoo, write the project's S0 number (or the request's PR number) in the order's Source Document, so the ERP can find it.",
+        "Open the request, press the item, and press Attach P0.",
+        "Press Choose beside the right P0. Not in the list? Type its number at the bottom.",
+        "Press Attach. If the P0 also covers other items, tick them and attach it to those too.",
+        "A confirmed P0 makes the item Purchased. When Odoo says everything arrived, it becomes Received.",
+      ],
+      lines: [
+        { text: "You made the order in Odoo. Now connect it to the request.", do: [{ show: "page" }] },
+        { text: "Tap the item to open it, then tap Attach P0.", do: [{ tap: "Full body harness", then: "item", on: "Tap", look: "css:.x-buttons" }, { tap: "css:.x-attach", then: "dialog", how: "up", on: "Attach" }] },
+        { text: "Here are the orders in Odoo that name this project. Choose yours.", do: [{ tap: "css:.x-choose", then: "chosen", on: "Choose", look: "css:.x-choose" }] },
+        { text: "Not in the list? Type its number here.", do: [{ ring: "css:.x-type", on: "number", pad: 6 }] },
+        { text: "Tap Attach. If it covers other items too, attach it to those as well.", do: [{ tap: "Attach P90511", then: "offer", on: "Tap" }, { tap: "Attach to 1 item", then: "done", on: "well", look: "css:.x-list" }] },
+        { text: "They're Purchased now. When Odoo says they arrived, they become Received.", pause: 1, do: [{ ring: "css:.x-list", on: "Purchased", pad: 2 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await dealRequest("tower", { status: "to_purchase" })
+        odoo([order("P90511", "North Supply (sample)", [["Full body harness", 30], ["Anchor point", 40]]), order("P90498", "Bay Trading (sample)", [["Tool bag", 5]])])
+        const page = await openRequest(open, "dan", id)
+        await toList(page)
+        await shot(page, "page")
+        await press(page, "Full body harness")
+        await opened(page, "Full body harness")
+        await shot(page, "item")
+        await inWindow(page).getByRole("button", { name: "Attach P0" }).first().click()
+        await page.getByRole("button", { name: "Choose P90511" }).waitFor()
+        await page.waitForTimeout(600)
+        await mark(page.getByRole("button", { name: "Choose P90511" }), "x-choose")
+        await shot(page, "dialog")
+        await page.getByRole("button", { name: "Choose P90511" }).click()
+        await mark(page.getByPlaceholder("P01234"), "x-type")
+        await page.waitForTimeout(300)
+        await shot(page, "chosen")
+        await page.getByRole("button", { name: "Attach P90511" }).click()
+        await page.getByText("covers these other items too").waitFor()
+        await page.waitForTimeout(6500)
+        await shot(page, "offer")
+        await page.getByRole("button", { name: "Attach to 1 item" }).click()
+        await page.getByRole("button", { name: "Done" }).waitFor()
+        await page.waitForTimeout(600)
+        await page.getByRole("button", { name: "Done" }).click()
+        await page.waitForTimeout(6500)
+        await again(page)
+        await toList(page)
+        await shot(page, "done")
+      },
+    },
+    "help-change-many-items": {
+      number: "18.10",
+      title: "Can I change many items at once?",
+      level: "everyday",
+      action,
+      steps: [
+        "Tick the small box beside each item. A bar appears on top.",
+        "Press the status you want. The bar offers only what fits every ticked item.",
+        "Made a mistake? Press Undo in the green notice. It stays for about ten seconds.",
+        "Cannot source and Cancelled ask for one reason, kept in the Chat for every item.",
+      ],
+      lines: [
+        { text: "Ten items to update? You don't have to open them one by one.", do: [{ show: "page" }] },
+        { text: "Tick the small box beside each one. A bar shows up on top.", do: [{ tap: "css:.x-tick", then: "ticked", on: "Tick", look: "css:.x-list" }, { ring: "css:.x-bar", on: "bar", pad: 4 }] },
+        { text: "Tap the new status, and all of them change together.", do: [{ tap: "css:.x-buy", then: "changed", on: "Tap", look: "css:.x-list" }] },
+        { text: "Oops, wrong one? Tap Undo in the notice, within ten seconds.", do: [{ tap: "Undo", then: "back", on: "Undo", look: "css:.x-list" }] },
+        { text: "If you cancel many items, the ERP asks for one reason, and the chat keeps it.", pause: 1, do: [{ show: "reason", how: "up", on: "cancel", look: "css:.x-why" }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await dealRequest("tower")
+        const page = await openRequest(open, "dan", id)
+        const tick = async () => {
+          for (const name of ["Full body harness", "Anchor point", "Safety helmet"]) await page.getByRole("checkbox", { name: `Select ${name}` }).click()
+          await page.waitForTimeout(500)
+        }
+        await toList(page, "s0", 0.4)
+        await mark(page.getByRole("checkbox", { name: /^Select / }).first(), "x-tick")
+        await shot(page, "page")
+        await tick()
+        const bar = page.getByRole("region", { name: "Change many lines" })
+        await mark(bar, "x-bar")
+        await mark(bar.getByRole("button", { name: "To purchase" }), "x-buy")
+        await toList(page, "s0", 0.4)
+        await shot(page, "ticked")
+        await bar.getByRole("button", { name: "To purchase" }).click()
+        await page.getByRole("button", { name: "Undo" }).waitFor()
+        await page.waitForTimeout(600)
+        await toList(page, "s0", 0.4)
+        await withNotice(page)
+        await shot(page, "changed")
+        await page.getByRole("button", { name: "Undo" }).click()
+        await inWindow(page).getByText(/3 have not been checked/).waitFor()
+        await page.waitForTimeout(6500)
+        await toList(page, "s0", 0.4)
+        await shot(page, "back")
+        await tick()
+        await bar.getByRole("button", { name: "Cancelled" }).click()
+        await page.waitForTimeout(700)
+        await inWindow(page).locator("textarea").fill("The client no longer needs these")
+        await mark(inWindow(page), "x-why")
+        await shot(page, "reason")
+      },
+    },
+    "help-request-members": {
+      number: "18.11",
+      title: "How do I add someone to a Purchase Request?",
+      level: "everyday",
+      action,
+      steps: [
+        "Only Purchasing people on the request, and the Super Admin, can add or remove members. Anyone else: ask the Buyer.",
+        "Open the request and press the button with the two people. Members opens.",
+        "Press Add member and pick the person. They can now see the request, use its Chat and ask for products.",
+        "They get no notice when you add them, so tell them, or mention them in the Chat with @.",
+        "To take someone off, press the x beside their name, then Remove. The Buyer can't be removed.",
+      ],
+      lines: [
+        { text: "Should a coworker follow this request too? Add them to it.", do: [{ show: "page" }] },
+        { text: "Tap the button with the two people, then tap Add member.", do: [{ tap: "css:.x-members", then: "members", how: "up", on: "Tap", look: "css:.x-people" }, { tap: "Add member", then: "adding", on: "Add", look: "css:.x-people" }] },
+        { text: "Pick their name. Now they can see the request and use its chat.", do: [{ show: "names", on: "Pick", look: "Gina Demo" }, { tap: "Gina Demo", then: "added", on: "name", look: "css:.x-people" }] },
+        { text: "They don't get a notice, so tell them.", do: [{ ring: "css:.x-gina", on: "They", pad: 4 }] },
+        { text: "To take someone off, tap the X beside the name.", do: [{ tap: "css:.x-off", then: "sure", on: "X" }] },
+        { text: "Only Purchasing on this request, or the Super Admin, can do this.", pause: 1, do: [{ ring: "css:.x-yes", on: "do", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await ask("ben", "Tape and boxes for the warehouse", TAPE, { yes: true, buyer: true })
+        await officeHours()
+        const page = await openRequest(open, "dan", id)
+        await toTop(page)
+        await mark(inWindow(page).getByRole("button", { name: "Members" }), "x-members")
+        await shot(page, "page")
+        await inWindow(page).getByRole("button", { name: "Members" }).click()
+        await page.getByRole("button", { name: "Add member" }).waitFor()
+        await page.waitForTimeout(1000)
+        const panel = page.locator("section[aria-label=Members]")
+        const marks = () => mark(panel, "x-people")
+        await marks()
+        await shot(page, "members")
+        await page.getByRole("button", { name: "Add member" }).click()
+        await page.waitForTimeout(500)
+        await marks()
+        await shot(page, "adding")
+        await panel.getByRole("combobox").click()
+        await page.waitForTimeout(600)
+        await shot(page, "names")
+        await page.getByRole("option", { name: "Gina Demo" }).click()
+        await panel.getByText("Gina Demo").waitFor()
+        await page.waitForTimeout(1000)
+        await marks()
+        await mark(page.locator("[data-testid=request-member]", { hasText: "Gina" }), "x-gina")
+        await mark(page.getByRole("button", { name: "Remove Gina Demo" }), "x-off")
+        await shot(page, "added")
+        await page.getByRole("button", { name: "Remove Gina Demo" }).click()
+        await page.waitForTimeout(800)
+        await mark(page.getByRole("button", { name: "Remove", exact: true }), "x-yes")
+        await shot(page, "sure")
       },
     },
   },

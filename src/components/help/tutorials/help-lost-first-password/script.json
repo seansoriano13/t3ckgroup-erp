@@ -1,0 +1,106 @@
+{
+  "module": "hr",
+  "number": "25.12",
+  "title": "A new employee lost their first password. Now what?",
+  "level": "tricky",
+  "cover": 2,
+  "action": {
+    "label": "Open HR Management",
+    "to": "/hr/management"
+  },
+  "steps": [
+    "Nobody can look the password up again. It showed only once.",
+    "The employee can press Forgot password? on the sign-in page. The ERP emails them a link to set their own.",
+    "Or a Super Admin opens HR Management and presses the key on their card, then Reissue. The old password stops working right away.",
+    "The new password also shows only once. Copy it, and give it only to them.",
+    "No key on the card? They have already set their own password, so Forgot password? is the way."
+  ],
+  "lines": [
+    {
+      "text": "A new employee lost their first password. No one can look it up again.",
+      "do": [
+        {
+          "show": "list"
+        }
+      ]
+    },
+    {
+      "text": "They can fix it themselves. On the sign-in page, they tap Forgot password.",
+      "do": [
+        {
+          "show": "login",
+          "how": "side",
+          "on": "sign-in",
+          "look": "Forgot password*"
+        },
+        {
+          "ring": "Forgot password*",
+          "on": "Forgot",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Or a Super Admin can make a new one. In HR Management, tap the key on their card.",
+      "do": [
+        {
+          "show": "card",
+          "how": "side",
+          "on": "In",
+          "look": "Leo Demo"
+        },
+        {
+          "tap": "css:.key",
+          "then": "ask",
+          "on": "key",
+          "look": "Reissue password*"
+        }
+      ]
+    },
+    {
+      "text": "Tap Reissue. The old password stops working right away.",
+      "do": [
+        {
+          "tap": "Reissue",
+          "on": "Reissue"
+        }
+      ]
+    },
+    {
+      "text": "The new one also shows only once. Copy it, and give it only to them.",
+      "do": [
+        {
+          "rows": [
+            [
+              "New password",
+              "Shown once"
+            ],
+            [
+              "Copy it",
+              "Before you close the message"
+            ],
+            [
+              "Give it to them",
+              "And to no one else"
+            ]
+          ],
+          "on": "new"
+        }
+      ]
+    },
+    {
+      "text": "No key on the card? Then they already set their own password.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "none",
+          "on": "key",
+          "look": [
+            "Leo Demo",
+            "css:.buttons"
+          ]
+        }
+      ]
+    }
+  ]
+}

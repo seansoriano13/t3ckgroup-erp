@@ -1,0 +1,90 @@
+{
+  "module": "hr",
+  "number": "25.11",
+  "title": "What is the warning about upcoming leave?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open HR Management",
+    "to": "/hr/management"
+  },
+  "steps": [
+    "It shows when you move someone out of Regular, or lower their SIL or Offset hours, while they have approved leave today or later.",
+    "Save Anyway: your change is saved, and the leave stays approved.",
+    "Cancel: nothing is saved.",
+    "Should the leave not push through? Press Cancel first. In Time Off & Overtime, open the leave in Request History and press Undo decision. Then decline it.",
+    "Change the employee after that. If you change the status first, the hours don't come back by themselves."
+  ],
+  "lines": [
+    {
+      "text": "You change someone's status, or lower their leave hours, and this warning comes up.",
+      "do": [
+        {
+          "show": "form",
+          "look": "Employment Status"
+        },
+        {
+          "show": "warning",
+          "on": "warning",
+          "look": "Employee Has Upcoming*"
+        }
+      ]
+    },
+    {
+      "text": "It means they already have approved leave coming up.",
+      "do": [
+        {
+          "ring": "Ben Demo still has*",
+          "on": "approved",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Tap Save Anyway, and your change is saved. The leave stays approved.",
+      "do": [
+        {
+          "ring": "Save Anyway",
+          "on": "Save",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Should the leave not push through? Then tap Cancel.",
+      "do": [
+        {
+          "tap": "first:Cancel",
+          "on": "Cancel"
+        }
+      ]
+    },
+    {
+      "text": "Open the leave in Request History, and tap Undo decision. You can then decline it.",
+      "do": [
+        {
+          "show": "leave",
+          "how": "side",
+          "on": "Open"
+        },
+        {
+          "ring": "Undo decision",
+          "on": "Undo",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "After that, change the employee.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "form",
+          "how": "side",
+          "on": "change",
+          "look": "Employment Status"
+        }
+      ]
+    }
+  ]
+}

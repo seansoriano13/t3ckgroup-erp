@@ -15,6 +15,7 @@
     "The second signature closes the slip, and its maker gets a notice.",
     "A slip with only typed lines, with nothing from an order, doesn't need the Odoo step."
   ],
+  "end": 21.41,
   "lines": [
     {
       "text": "The checks are signed. First, someone must receive the goods in Odoo.",
@@ -31,7 +32,10 @@
           "on": "Odoo",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.038
     },
     {
       "text": "Then record it here. The receipt number is optional.",
@@ -48,7 +52,10 @@
           "on": "number",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.188,
+      "dur": 2.839
     },
     {
       "text": "Tap Sign, and confirm.",
@@ -63,7 +70,10 @@
           "on": "confirm",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.827,
+      "dur": 1.404
     },
     {
       "text": "Now the Check by list signs. That's two different people.",
@@ -83,7 +93,10 @@
           "on": "two",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.031,
+      "dur": 2.963
     },
     {
       "text": "The person who made the slip can't be one of them.",
@@ -93,7 +106,10 @@
           "on": "made",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.794,
+      "dur": 2.412
     },
     {
       "text": "When the second one signs, the slip closes.",
@@ -115,7 +131,9 @@
           "on": "signs",
           "look": "Closed"
         }
-      ]
+      ],
+      "at": 18.006,
+      "dur": 2.407
     }
   ]
 }

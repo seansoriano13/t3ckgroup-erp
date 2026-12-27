@@ -1,0 +1,105 @@
+{
+  "module": "approvals",
+  "number": "12.9",
+  "title": "Why do purchase requests and bids wait in my list too?",
+  "level": "everyday",
+  "action": {
+    "label": "Open All Approvals",
+    "to": "/approvals/all"
+  },
+  "steps": [
+    "All shows every kind of approval that asks for you: time off, tasks, Activities, purchase requests, IPAS sign-offs and bids.",
+    "What you see depends on your job. Activities go to HR. Purchase requests, sign-offs and bids go to the people on their lists of approvers.",
+    "Press one to open it. The window shows its details and the reason you're asked.",
+    "For a purchase request, see the items, then press Approve, or type a reason and press Decline.",
+    "A bid is decided in its S0 Evaluation. Open it from the S0 Evaluation page, or press Open full on a PC."
+  ],
+  "lines": [
+    {
+      "text": "Your list isn't only for tasks and time off.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Cara, department head",
+          "on": "list"
+        }
+      ]
+    },
+    {
+      "text": "A purchase request can be here, and a bid, too.",
+      "do": [
+        {
+          "ring": "css:.request",
+          "on": "purchase",
+          "pad": 0
+        },
+        {
+          "ring": "css:.bid",
+          "on": "bid",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "You only get the ones that need you. Someone else may see other kinds.",
+      "do": [
+        {
+          "show": "list",
+          "on": "Someone"
+        }
+      ]
+    },
+    {
+      "text": "Tap one. It shows what it's for, and why you're asked.",
+      "do": [
+        {
+          "tap": "Request approval",
+          "then": "request",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "ring": "css:.items",
+          "on": "for",
+          "pad": 8
+        },
+        {
+          "ring": "Why you’re seeing this.",
+          "up": 1,
+          "on": "why",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Then answer it, the same way as the others.",
+      "do": [
+        {
+          "ring": "Approve",
+          "on": "answer",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "A bid is different. You decide it on its S0 Evaluation page.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "bid",
+          "how": "side",
+          "on": "bid",
+          "look": "Steps"
+        },
+        {
+          "ring": "Why you’re seeing this.",
+          "up": 1,
+          "on": "decide",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

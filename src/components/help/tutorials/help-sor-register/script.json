@@ -94,7 +94,8 @@
           "tap": "Register",
           "then": "sor",
           "how": "up",
-          "on": "Register"
+          "on": "Register",
+          "look": "SOR-206"
         }
       ],
       "pause": 0.8,

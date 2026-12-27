@@ -1,0 +1,97 @@
+{
+  "module": "evaluation",
+  "number": "14.14",
+  "title": "Why did the bid decision disappear?",
+  "level": "tricky",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "A decision is for the numbers it was made on.",
+    "When a Final Offer, a quantity or a Final Acquire changes after a Revise or No-go, the decision is cleared.",
+    "Bid decision then says No decision yet, and names what changed.",
+    "A decider looks at the new numbers and decides again.",
+    "A Go can't be cleared like this: the sheet is locked until a decider unlocks it."
+  ],
+  "lines": [
+    {
+      "text": "This bid was sent back with a Revise. Now it says No decision yet. What happened?",
+      "do": [
+        {
+          "show": "before"
+        },
+        {
+          "person": "Ana, sales",
+          "on": "bid"
+        },
+        {
+          "ring": "css:.the-live",
+          "on": "Revise",
+          "pad": 8
+        },
+        {
+          "show": "after",
+          "on": "Now"
+        },
+        {
+          "ring": "No decision yet",
+          "on": "yet",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "A decision is only for the price it was made on. Sales typed a new offer, so the ERP cleared it.",
+      "do": [
+        {
+          "show": "typed",
+          "how": "side",
+          "on": "typed",
+          "look": "css:.offer-box"
+        },
+        {
+          "ring": "css:.offer-box",
+          "on": "offer",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "The card says what changed. It can also be a quantity, or a Final Acquire.",
+      "do": [
+        {
+          "show": "after",
+          "how": "side",
+          "on": "card",
+          "look": "css:.the-cleared"
+        },
+        {
+          "ring": "css:.the-cleared",
+          "on": "changed",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Nothing is wrong. A decider just looks at the new numbers, and decides again.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "again",
+          "how": "side",
+          "on": "decider"
+        },
+        {
+          "person": "Cara, a decider",
+          "on": "decider"
+        },
+        {
+          "ring": "css:.choices",
+          "on": "decides",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

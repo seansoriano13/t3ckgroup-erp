@@ -7,7 +7,7 @@ const action = { label: "Open Transmittals", to: LIST }
 const HARNESS = { line: 9100, name: "Full body harness", quantity: 30 }
 const ANCHOR = { line: 9101, name: "Anchor point", quantity: 40 }
 const FIRST = 241
-export const IPAS = "TGIPAS_118"
+export const IPAS = "TGIPAS_518"
 let P
 
 /** No slip on the page, the next one gets the same number every time, and two people on each list. */
@@ -82,7 +82,7 @@ export async function start() {
   await db(async (c) => {
     await c.query("begin; set local session_replication_role = replica")
     await c.query("update ipas set number = $1 where po_number = 'P90501'", [IPAS])
-    await c.query("update ipas set number = 'TGIPAS_119' where po_number = 'P90502'")
+    await c.query("update ipas set number = 'TGIPAS_519' where po_number = 'P90502'")
     await c.query("commit")
   })
 }
@@ -537,6 +537,390 @@ export default {
         await (await import("node:fs/promises")).writeFile("/tmp/x-tr-print.html", html)
         await shot(await paper(page, html, { x: 0, y: 0, width: 800, height: 1130 }), "paper")
         await shot(await paper(page, html, { x: 0, y: 1130, width: 800, height: 1130 }, { title: [40, 1150, 700, 60] }), "second")
+      },
+    },
+    "help-transmittal-na": {
+      number: "22.8",
+      title: "An item is damaged. Can the slip still close?",
+      level: "tricky",
+      steps: [
+        "Yes. Open the line, press NA (needs attention) and type what's wrong. The ERP needs a reason.",
+        "Press Enter, or press outside the box, to save it.",
+        "Rate the other lines and sign as usual. An NA doesn't stop the slip.",
+        "After you sign, the person who made the slip and the Check by list get a notice about the NA.",
+        "An NA line doesn't count as delivered, so it can go on a new slip when a replacement comes.",
+        "If the Warehouse and Technical rate a line differently, Technical's rating decides if it counts.",
+      ],
+      lines: [
+        line("One item came in damaged. Open its line and tap NA.", [{ show: "slip", look: "css:.lines" }, { tap: "Anchor point", then: "open", on: "Open", look: "css:.rate" }, { tap: "css:.na", then: "asked", on: "NA", look: "css:.rate" }]),
+        line("NA means needs attention. Type what's wrong with it.", [{ show: "typed", on: "Type" }, { ring: "css:.why", on: "wrong", pad: 4 }]),
+        line("Then sign as usual. The slip isn't stuck. It goes on, and it can close.", [{ show: "closed", how: "side", on: "sign" }, { ring: "Closed", on: "close", pad: 6 }]),
+        line("The NA stays on it, with your reason.", [{ show: "kept", on: "NA", look: "css:.rate" }, { ring: "css:.rate", on: "reason", pad: 5 }]),
+        line("The person who made the slip gets a notice, so they can ask for a replacement.", [{ person: "Dan, Purchasing", on: "person" }, { show: "notice", how: "side", on: "person" }, { ring: "css:.note", on: "notice", pad: 4 }], { pause: 1 }),
+      ],
+      async record({ open, shot }) {
+        const why = "Bent in transit"
+        const rated = async (page) => {
+          await page.getByText("Anchor point", { exact: true }).last().click()
+          await page.waitForTimeout(700)
+        }
+        let id = await slip({ technical: false })
+        const page = await openSlip(open, "ben", id)
+        await markLines(page)
+        await shot(page, "slip")
+        await rated(page)
+        const na = page.getByRole("button", { name: "NA", exact: true }).last()
+        await scrollTo(na, 0.5)
+        await mark(na, "na")
+        await mark(na.locator("xpath=../.."), "rate")
+        await shot(page, "open")
+        await na.click()
+        await page.waitForTimeout(500)
+        await mark(page.getByPlaceholder("Why is it NA? Enter to save").locator("xpath=ancestor::div[.//button][1]"), "rate")
+        await page.evaluate(() => document.activeElement?.blur())
+        await shot(page, "asked")
+        await page.getByPlaceholder("Why is it NA? Enter to save").fill(why)
+        await mark(page.getByPlaceholder("Why is it NA? Enter to save"), "why")
+        await shot(page, "typed")
+        id = await slip({ technical: false, upTo: "rated", na: { "Anchor point": why } })
+        const { id: stage } = await one("select id from transmittal_stages where transmittal_id = $1", [id])
+        const signer = await openSlip(open, "ben", id)
+        await openMoves(signer)
+        const sheet = inWindow(signer)
+        await sheet.locator("input:not([type=file])").first().fill("Boxes still sealed")
+        await sheet.getByText("Pick a name").first().click()
+        await signer.waitForTimeout(500)
+        await signer.getByText("Gina Demo", { exact: true }).last().click()
+        await signer.waitForTimeout(500)
+        await sheet.getByRole("button", { name: "Sign Warehouse checking" }).click()
+        await signer.waitForTimeout(17500) // its notices go out when the quick undo is over
+        const his = await open("dan", LIST, "Raise Transmittal")
+        await his.locator("header").getByRole("button", { name: /notif/i }).first().click()
+        await his.waitForTimeout(1500)
+        await mark(his.getByText(/NA/).last(), "note")
+        await shot(his, "notice")
+        await rpc("gina", "transmittal_confirm_signature", { p_stage_id: stage, p_confirm: true })
+        await rpc("dan", "transmittal_received_in_odoo", { p_transmittal_id: id, p_ref: "WH/IN/00241" })
+        await rpc("cara", "transmittal_check", { p_transmittal_id: id, p_slot: 1 })
+        await rpc("ivy", "transmittal_check", { p_transmittal_id: id, p_slot: 2 })
+        const end = await openSlip(open, "ben", id)
+        await shot(end, "closed")
+        await rated(end)
+        const kept = end.getByText(why).last().locator("xpath=..")
+        await scrollTo(kept, 0.5)
+        await mark(kept, "rate")
+        await shot(end, "kept")
+      },
+    },
+    "help-transmittal-short": {
+      number: "22.9",
+      title: "Fewer items came than we ordered. What do I put on the slip?",
+      level: "tricky",
+      steps: [
+        "On the slip, type how many really came. The rest stays open on the order.",
+        "When the rest arrives, raise another slip for it.",
+        "The form shows what's left, like 10 of 30 left, and fills in that number for you.",
+        "Found out during the check? The person who made the slip, or Purchasing, presses Edit, changes the number, and presses Save changes.",
+      ],
+      lines: [
+        line("You ordered thirty, but only twenty came.", [{ show: "form", look: "css:.item" }, { ring: "css:.qty", on: "thirty", pad: 5 }]),
+        line("Type twenty on the slip, and submit it. Put only what really came.", [{ show: "less", on: "twenty" }, { ring: "css:.qty", on: "Put", pad: 5 }]),
+        line("The other ten aren't lost. They stay open on the order.", [{ show: "left", how: "up", on: "ten", look: "css:.pick" }, { ring: "css:.left", on: "open", pad: 5 }]),
+        line("When they arrive, raise a new slip, and add the item again.", [{ tap: "css:.pick", then: "added", across: 0.8, on: "add" }]),
+        line("The ERP fills in the ten that are left.", [{ show: "rest", on: "fills", look: "css:.item" }, { ring: "css:.qty", on: "ten", pad: 5 }], { pause: 1 }),
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const item = async (page) => {
+          const quantity = page.getByLabel("Quantity").last()
+          await scrollTo(page.getByText(/^On the slip · /), 0.2)
+          await page.waitForTimeout(300)
+          await mark(quantity, "qty")
+          await mark(quantity.locator("xpath=ancestor::li[1]"), "item")
+          return quantity
+        }
+        const row = (page) => page.getByRole("button").filter({ hasText: /^Full body harness/ }).first()
+        const page = await newSlip(open)
+        await row(page).click()
+        await page.waitForTimeout(500)
+        const quantity = await item(page)
+        await shot(page, "form")
+        await quantity.fill("20")
+        await page.evaluate(() => document.activeElement?.blur())
+        await shot(page, "less")
+        await slip({ upTo: "closed", lines: [{ ...HARNESS, quantity: 20 }] })
+        const later = await newSlip(open)
+        await mark(row(later), "pick")
+        await mark(later.getByTestId("pick-left").first(), "left")
+        await shot(later, "left")
+        await row(later).click()
+        await later.waitForTimeout(600)
+        await later.evaluate(() => document.activeElement?.blur())
+        await shot(later, "added")
+        await item(later)
+        await shot(later, "rest")
+      },
+    },
+    "help-transmittal-over": {
+      number: "22.10",
+      title: "The slip has more than what's left on the P0. How do I submit it?",
+      level: "tricky",
+      steps: [
+        "The ERP counts what earlier slips already brought in for that line of the P0 (the order).",
+        "If your number is more than what's left, a box asks you why.",
+        "First check that you typed the right number.",
+        "If it's right, type a short remark, like Supplier sent extras. Then you can press Submit.",
+        "Without the remark, Submit stays grey. Save draft still works.",
+      ],
+      lines: [
+        line("The order has thirty, but you typed thirty five.", [{ show: "form", look: "css:.item" }, { ring: "css:.qty", on: "typed", pad: 5 }]),
+        line("The ERP tells you it's five more than what's left, and Submit stays grey.", [{ ring: "css:.extra", on: "five", pad: 4 }, { ring: "css:.submit", on: "Submit", pad: 4 }]),
+        line("First, check your number. Is it a typing mistake? Just correct it.", [{ look: "css:.item", on: "First" }, { ring: "css:.qty", on: "number", pad: 5 }]),
+        line("Did you really get more? Type why.", [{ show: "said", on: "Type" }, { ring: "css:.remark", on: "why", pad: 4 }]),
+        line("Now you can tap Submit.", [{ show: "ready", on: "Now", look: "css:.submit" }, { tap: "css:.submit", then: "sent", how: "up", on: "Submit", look: "Waiting on Warehouse" }], { pause: 1 }),
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const page = await newSlip(open)
+        await page.getByRole("button").filter({ hasText: /^Full body harness/ }).first().click()
+        await page.waitForTimeout(500)
+        await pick(page, /^Priority/, "High")
+        const quantity = page.getByLabel("Quantity").last()
+        await quantity.fill("35")
+        await page.evaluate(() => document.activeElement?.blur())
+        await scrollTo(page.getByText(/^On the slip · /), 0.15)
+        await page.waitForTimeout(400)
+        await mark(quantity, "qty")
+        await mark(quantity.locator("xpath=ancestor::li[1]"), "item")
+        await mark(page.getByText(/more than this P0 line has left/).last(), "extra")
+        const submit = page.getByRole("button", { name: "Submit", exact: true }).last()
+        await mark(submit, "submit")
+        await shot(page, "form")
+        const remark = page.getByLabel("Remark").last()
+        await remark.fill("Supplier sent five extras")
+        await page.evaluate(() => document.activeElement?.blur())
+        await page.waitForTimeout(300)
+        await mark(remark, "remark")
+        await mark(submit, "submit")
+        await shot(page, "said")
+        await shot(page, "ready")
+        await submit.click()
+        await page.getByText("Waiting on Warehouse").last().waitFor()
+        await page.waitForTimeout(8500)
+        await shot(page, "sent")
+      },
+    },
+    "help-edit-transmittal": {
+      number: "22.11",
+      title: "Can I change a slip after I submit it?",
+      level: "tricky",
+      steps: [
+        "Yes. The person who made it, and Purchasing, can press Edit at the top, even after the slip is closed. A cancelled slip can't change.",
+        "Change what's wrong, like a number or a line, then press Save changes.",
+        "The signatures stay, and lines that were already on the slip keep their ratings.",
+        "You can't change Checking anymore, because it decided who signs.",
+        "The slip's chat shows who changed what.",
+      ],
+      lines: [
+        line("You submitted the slip, but a number is wrong. You can still fix it.", [{ show: "slip", look: "css:.lines" }, { ring: "css:.lines", on: "number", pad: 4 }]),
+        line("Tap Edit at the top.", [{ tap: "Edit", then: "form", on: "Edit" }]),
+        line("Correct the number, then tap Save changes.", [{ show: "changed", on: "Correct", look: "css:.item" }, { ring: "css:.qty", on: "number", pad: 5 }, { tap: "Save changes", then: "saved", on: "Save", look: "css:.lines" }]),
+        line("The slip's chat shows who changed what, so everyone can see it.", [{ show: "chat", on: "chat", look: "css:.edited" }, { ring: "css:.edited", on: "who", pad: 6 }]),
+        line("One thing can't change after you submit. That's who checks the goods.", [{ show: "locked", how: "side", on: "One", look: "css:.checking" }, { ring: "css:.checking", on: "who", pad: 4 }], { pause: 1 }),
+      ],
+      async record({ open, shot }) {
+        const id = await slip()
+        const page = await openSlip(open, "dan", id)
+        await markLines(page)
+        await shot(page, "slip")
+        await page.getByRole("button", { name: "Edit", exact: true }).first().click()
+        await page.getByText("Save changes").waitFor()
+        await page.waitForTimeout(900)
+        await shot(page, "form")
+        const checking = page.getByRole("button", { name: /^Checking/ }).last()
+        await scrollTo(checking, 0.4)
+        await mark(checking, "checking")
+        await shot(page, "locked")
+        const quantity = page.getByLabel("Quantity").last()
+        await quantity.fill("36")
+        await page.evaluate(() => document.activeElement?.blur())
+        const save = page.getByRole("button", { name: "Save changes" })
+        await scrollTo(save, 0.85)
+        await page.waitForTimeout(300)
+        await mark(quantity, "qty")
+        await mark(quantity.locator("xpath=ancestor::li[1]"), "item")
+        await shot(page, "changed")
+        await save.click()
+        await page.waitForTimeout(6500)
+        await markLines(page)
+        await shot(page, "saved")
+        const edited = page.getByText(/^Edited the slip/).last()
+        await scrollTo(edited, 0.5)
+        await mark(edited, "edited")
+        await shot(page, "chat")
+      },
+    },
+    "help-undo-signature": {
+      number: "22.12",
+      title: "I signed a slip by mistake. How do I undo it?",
+      level: "tricky",
+      steps: [
+        "Just signed a check? Press Undo in the notice. It stays for about ten seconds, needs no reason, and nobody is told.",
+        "Later, press the Your move bar and open the step you signed.",
+        "Press Undo, type the reason, and press Undo signature.",
+        "Ratings, remarks and pictures stay. The old signature is kept under Undone signatures, with your name and the reason.",
+        "Undo the latest signature first. A step can't be undone while a later one is signed.",
+        "Anyone who may sign a step may undo it. Undoing a Check by opens a closed slip again.",
+      ],
+      lines: [
+        line("You signed too early. If it was just now, tap Undo in the notice.", [{ show: "notice" }, { ring: "css:.undonow", on: "Undo", pad: 6 }]),
+        line("The notice stays for about ten seconds.", []),
+        line("Is it gone? Open the slip, and tap the bar at the bottom.", [{ show: "slip", how: "side", on: "gone" }, { tap: "css:.movebar", then: "moves", how: "up", on: "bar" }]),
+        line("Open the step you signed, and tap Undo.", [{ tap: "css:.step", then: "opened", on: "step", look: "css:.undo" }, { tap: "css:.undo", then: "ask", how: "up", on: "Undo" }]),
+        line("Type the reason, then tap Undo signature.", [{ show: "why", on: "Type", look: "css:.reason" }, { ring: "css:.reason", on: "reason", pad: 4 }, { tap: "Undo signature", then: "undone", how: "down", on: "signature" }]),
+        line("It's your turn again. Your ratings are still there.", [{ look: "Waiting on Warehouse", on: "turn" }, { show: "still", on: "ratings", look: "css:.lines" }, { ring: "css:.lines", on: "ratings", pad: 4 }], { pause: 1 }),
+      ],
+      async record({ open, shot }) {
+        let id = await slip({ upTo: "rated" })
+        const early = await openSlip(open, "ben", id)
+        await openMoves(early)
+        const sheet = inWindow(early)
+        await sheet.locator("input:not([type=file])").first().fill("Boxes still sealed")
+        await sheet.getByText("Pick a name").first().click()
+        await early.waitForTimeout(500)
+        await early.getByText("Gina Demo", { exact: true }).last().click()
+        await early.waitForTimeout(500)
+        await sheet.getByRole("button", { name: "Sign Warehouse checking" }).click()
+        await early.getByText(/signed as/).last().waitFor()
+        await early.waitForTimeout(700)
+        await withNotice(early)
+        await mark(early.getByRole("button", { name: "Undo", exact: true }).last(), "undonow")
+        await shot(early, "notice")
+        id = await slip({ upTo: "checked" })
+        const page = await openSlip(open, "ben", id)
+        await shot(page, "slip")
+        await openMoves(page)
+        const row = await step(page, /^Warehouse checking/, 0.2)
+        await mark(row, "step")
+        await shot(page, "moves")
+        await row.click()
+        await page.waitForTimeout(700)
+        const undo = page.getByRole("button", { name: "Undo Warehouse checking signature" }).last()
+        await scrollTo(undo, 0.6)
+        await page.waitForTimeout(300)
+        await mark(undo, "undo")
+        await shot(page, "opened")
+        await undo.click()
+        await page.waitForTimeout(900)
+        await shot(page, "ask")
+        const reason = inWindow(page).locator("textarea").last()
+        await reason.fill("Signed before counting the last box")
+        await page.evaluate(() => document.activeElement?.blur())
+        await mark(reason, "reason")
+        await shot(page, "why")
+        await page.getByRole("button", { name: "Undo signature" }).click()
+        await page.waitForTimeout(6500)
+        await page.keyboard.press("Escape")
+        await page.waitForTimeout(900)
+        await shot(page, "undone")
+        await markLines(page)
+        await shot(page, "still")
+      },
+    },
+    "help-cancel-transmittal": {
+      number: "22.13",
+      title: "How do I cancel a slip, and when is it too late?",
+      level: "tricky",
+      steps: [
+        "Open the slip, press More at the top, then Cancel.",
+        "Type the reason and press Cancel Transmittal.",
+        "Only the person who made it, or Purchasing, can cancel. Its number is never used again.",
+        "It's too late once a check is signed. Cancel is no longer under More.",
+        "Then you can edit the slip instead. Or ask the person who signed to undo the signature first, then cancel.",
+      ],
+      lines: [
+        line("You raised a slip by mistake. Tap More at the top, then Cancel.", [{ show: "slip" }, { tap: "More", then: "menu", on: "More" }, { tap: "css:.cancel", then: "ask", how: "up", on: "Cancel" }]),
+        line("Type the reason, and tap Cancel Transmittal.", [{ show: "why", on: "Type" }, { ring: "css:.reason", on: "reason", pad: 4 }, { tap: "Cancel Transmittal", then: "gone", how: "down", on: "Transmittal" }]),
+        line("Its number is never used again.", [{ ring: "css:.why", on: "number", pad: 4 }]),
+        line("But once the first check is signed, it's too late. Cancel isn't there anymore.", [{ show: "late", how: "side", on: "first" }, { ring: "css:.menu", on: "Cancel", pad: 3 }]),
+        line("Then you can edit the slip, or ask the person who signed to undo it first.", [{ ring: "css:.edit", on: "edit", pad: 4 }], { pause: 1 }),
+      ],
+      async record({ open, shot }) {
+        let id = await slip()
+        const page = await openSlip(open, "dan", id)
+        await shot(page, "slip")
+        const more = (p) => p.getByRole("button", { name: "More", exact: true }).first().click()
+        await more(page)
+        await page.waitForTimeout(600)
+        const cancel = page.getByText("Cancel", { exact: true }).last()
+        await mark(cancel, "cancel")
+        await shot(page, "menu")
+        await cancel.click()
+        await page.waitForTimeout(900)
+        await shot(page, "ask")
+        const reason = inWindow(page).locator("textarea").last()
+        await reason.fill("Raised twice for the same delivery")
+        await page.evaluate(() => document.activeElement?.blur())
+        await mark(reason, "reason")
+        await shot(page, "why")
+        await page.getByRole("button", { name: "Cancel Transmittal" }).click()
+        await page.waitForTimeout(6500)
+        await mark(page.getByText("Raised twice for the same delivery").last().locator("xpath=.."), "why")
+        await shot(page, "gone")
+        id = await slip({ upTo: "checked" })
+        const late = await openSlip(open, "dan", id)
+        await mark(late.getByRole("button", { name: "Edit", exact: true }).first(), "edit")
+        await more(late)
+        await late.waitForTimeout(600)
+        await mark(late.locator("[role=menu]").last(), "menu")
+        await shot(late, "late")
+      },
+    },
+    "help-transmittal-replacement": {
+      number: "22.14",
+      title: "A replacement came for a damaged item. Which slip does it go on?",
+      level: "tricky",
+      steps: [
+        "Raise a new slip. Leave the old one as it is: it's the record of what was wrong.",
+        "A line rated NA doesn't count as delivered, so the form shows its items as still left.",
+        "Press that line to put it on the new slip. Change the number if only some were replaced.",
+        "If the form says it's more than what's left, type why, like Replacement for the bent ones.",
+        "Submit it. The new slip goes through the same checks.",
+      ],
+      lines: [
+        line("The damaged items were NA on the first slip. Now the replacement is here.", [{ show: "old", look: "css:.lines" }, { ring: "css:.badline", on: "NA", pad: 0 }]),
+        line("Leave the old slip as it is. Raise a new one.", [{ show: "list", how: "side", on: "Raise" }, { tap: "Raise Transmittal", then: "form", how: "up", on: "new" }]),
+        line("NA doesn't count as delivered. So all forty are still open.", [{ look: "css:.pick", on: "NA" }, { ring: "css:.pick", on: "forty", pad: 0 }]),
+        line("Tap the item to put it on the new slip.", [{ tap: "css:.pick", then: "added", across: 0.8, on: "Tap" }, { show: "item", on: "new", look: "css:.item" }]),
+        line("Submit it, and it goes through the same checks again.", [{ show: "sent", how: "up", on: "Submit" }, { ring: "Waiting on Warehouse", on: "checks", pad: 6 }], { pause: 1 }),
+      ],
+      async record({ open, shot }) {
+        const old = await slip({ upTo: "closed", technical: false, na: { "Anchor point": "Bent in transit" } })
+        const before = await openSlip(open, "dan", old)
+        await markLines(before)
+        await mark(before.getByText("Anchor point", { exact: true }).last().locator("xpath=ancestor::button[1]"), "badline")
+        await shot(before, "old")
+        const page = await open("dan", LIST, "Raise Transmittal")
+        await shot(page, "list")
+        await page.getByRole("button", { name: "Raise Transmittal" }).click()
+        await page.getByPlaceholder("Fill from an IPAS number").waitFor()
+        await page.waitForTimeout(1500)
+        const row = page.getByRole("button").filter({ hasText: /^Anchor point/ }).first()
+        await mark(row, "pick")
+        await shot(page, "form")
+        await row.click()
+        await page.waitForTimeout(600)
+        await page.evaluate(() => document.activeElement?.blur())
+        await shot(page, "added")
+        await pick(page, /^Priority/, "High")
+        await scrollTo(page.getByText(/^On the slip · /), 0.2)
+        await page.waitForTimeout(300)
+        await mark(page.getByLabel("Quantity").last().locator("xpath=ancestor::li[1]"), "item")
+        await shot(page, "item")
+        await page.getByRole("button", { name: "Submit", exact: true }).last().click()
+        await page.getByText("Waiting on Warehouse").last().waitFor()
+        await page.waitForTimeout(8500)
+        await shot(page, "sent")
       },
     },
   }),

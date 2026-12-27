@@ -17,20 +17,17 @@
   "lines": [
     {
       "text": "You want an SOR out of your list. Which one do you use?",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.479,
       "do": [
         {
           "show": "sor"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.479
     },
     {
       "text": "Tap the three dots at the top.",
-      "pause": 0.8,
-      "at": 4.629,
-      "dur": 1.657,
       "do": [
         {
           "tap": "css:.dots",
@@ -42,52 +39,53 @@
           "person": "Ivy, Super Admin",
           "on": "top"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.629,
+      "dur": 1.657
     },
     {
       "text": "If the client said no, tap Mark as Lost. Then it stays in the reports.",
-      "pause": 0.8,
-      "at": 7.086,
-      "dur": 4.261,
       "do": [
         {
           "ring": "Mark as Lost",
           "on": "Mark",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.086,
+      "dur": 4.261
     },
     {
       "text": "Archive only puts it out of the way. It still counts, and only a Super Admin can do it.",
-      "pause": 0.8,
-      "at": 12.147,
-      "dur": 5.128,
       "do": [
         {
           "ring": "Archive SOR",
           "on": "Archive",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.147,
+      "dur": 5.128
     },
     {
       "text": "Delete is for a mistake, like one sale registered twice.",
-      "pause": 0.8,
-      "at": 18.075,
-      "dur": 3.501,
       "do": [
         {
           "ring": "Delete SOR",
           "on": "Delete",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 18.075,
+      "dur": 3.501
     },
     {
       "text": "Deleted the wrong one? Look in the Deleted view, and tap Restore.",
       "pause": 1,
-      "at": 22.376,
-      "dur": 3.677,
       "do": [
         {
           "person": "Ana, Deal Owner",
@@ -99,7 +97,9 @@
           "on": "Restore",
           "pad": 6
         }
-      ]
+      ],
+      "at": 22.376,
+      "dur": 3.677
     }
   ]
 }

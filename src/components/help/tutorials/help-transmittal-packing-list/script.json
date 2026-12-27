@@ -15,6 +15,7 @@
     "The person who made the slip, Purchasing and the Warehouse can add or remove files, until the slip is closed or cancelled.",
     "You can print once the slip is submitted. A draft or a cancelled slip can't be printed."
   ],
+  "end": 17.98,
   "lines": [
     {
       "text": "Did the supplier send a packing list? Keep it on the slip.",
@@ -28,7 +29,10 @@
           "on": "Keep",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.05
     },
     {
       "text": "Under the lines, tap Add files, and pick the PDF or the picture.",
@@ -44,7 +48,10 @@
           "on": "PDF",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.2,
+      "dur": 4.006
     },
     {
       "text": "To print, tap More at the top, then Print.",
@@ -63,7 +70,10 @@
           "on": "Print",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.006,
+      "dur": 2.177
     },
     {
       "text": "The slip comes first.",
@@ -73,7 +83,10 @@
           "how": "up",
           "on": "slip"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.983,
+      "dur": 1.267
     },
     {
       "text": "The packing list comes right after it, in the same print.",
@@ -89,7 +102,9 @@
           "on": "after",
           "pad": 4
         }
-      ]
+      ],
+      "at": 14.05,
+      "dur": 2.926
     }
   ]
 }

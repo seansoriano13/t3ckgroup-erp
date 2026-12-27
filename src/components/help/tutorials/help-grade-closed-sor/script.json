@@ -1,0 +1,106 @@
+{
+  "module": "approvals",
+  "number": "12.13",
+  "title": "The task is on an SOR I can't open. Can I still grade it?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Task Approvals",
+    "to": "/approvals/tasks"
+  },
+  "steps": [
+    "Yes. If the task waits for your grade, it's in Task Approvals, and you can read it.",
+    "Read what was done, and check the checklist and the pictures.",
+    "Pick a grade and press Approve, or type what to fix and press Return.",
+    "The SOR itself stays closed to you. If you need more, ask the person who did the task.",
+    "To see the SOR, ask its Deal Owner to mention you in its notes."
+  ],
+  "lines": [
+    {
+      "text": "Sometimes a task on your list is for an SOR that you can't open.",
+      "do": [
+        {
+          "show": "closed"
+        },
+        {
+          "person": "Cara, department head",
+          "on": "list"
+        },
+        {
+          "ring": "You're not on this SOR.",
+          "on": "open",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "You can still grade the task. It's in Task Approvals, like the others.",
+      "do": [
+        {
+          "show": "list",
+          "how": "side",
+          "on": "grade"
+        },
+        {
+          "tap": "Check the roof before the delivery",
+          "then": "open",
+          "how": "up",
+          "on": "others"
+        }
+      ]
+    },
+    {
+      "text": "You can read what was done, and see each step.",
+      "do": [
+        {
+          "ring": [
+            "Checked the anchors*",
+            "Take pictures"
+          ],
+          "on": "read",
+          "pad": 10
+        }
+      ]
+    },
+    {
+      "text": "Pick a grade, and tap Approve, as always.",
+      "do": [
+        {
+          "tap": "4",
+          "then": "graded",
+          "on": "grade"
+        },
+        {
+          "ring": "Approve",
+          "on": "Approve",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The SOR stays closed to you. Do you need to know more? Ask the person who did the task.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "closed",
+          "how": "side",
+          "on": "closed"
+        },
+        {
+          "ring": "You're not on this SOR.",
+          "on": "you",
+          "pad": 8
+        },
+        {
+          "show": "person",
+          "how": "side",
+          "on": "Ask"
+        },
+        {
+          "ring": "css:.who",
+          "on": "person",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

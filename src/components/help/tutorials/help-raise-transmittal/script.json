@@ -16,7 +16,7 @@
     "Pick the Priority, and check that Checking is right: Warehouse, TCA Technical, or both.",
     "Press Save draft to finish it later, or Submit to send it."
   ],
-  "end": 20.35,
+  "end": 22.31,
   "lines": [
     {
       "text": "Did the goods of an order come in? Tap Raise Transmittal.",
@@ -93,24 +93,32 @@
       ]
     },
     {
-      "text": "Pick a priority, and who must check it.",
-      "pause": 0.8,
+      "text": "Pick a priority.",
+      "pause": 1,
       "at": 13.866,
-      "dur": 2.005,
+      "dur": 1.042,
       "do": [
         {
           "show": "pills",
-          "on": "priority",
+          "on": "Pick",
           "look": "css:.prio"
         },
         {
           "ring": "css:.prio",
           "on": "priority",
           "pad": 4
-        },
+        }
+      ]
+    },
+    {
+      "text": "Checking says who must check the goods.",
+      "pause": 0.8,
+      "at": 15.908,
+      "dur": 1.922,
+      "do": [
         {
           "ring": "css:.checking",
-          "on": "check",
+          "on": "Checking",
           "pad": 4
         }
       ]
@@ -118,7 +126,7 @@
     {
       "text": "Then tap Save draft, or Submit when it's ready.",
       "pause": 1,
-      "at": 16.671,
+      "at": 18.63,
       "dur": 2.681,
       "do": [
         {

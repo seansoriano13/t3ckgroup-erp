@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "You won the sale. Now three dates matter.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.286,
       "do": [
         {
           "show": "facts",
@@ -30,19 +27,20 @@
         {
           "ring": [
             "Date of award",
+            "Date of PDI",
             "Date of delivery"
           ],
           "on": "three",
           "up": 1,
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.286
     },
     {
       "text": "The Date of Award fills itself in, when the sale reaches its award stage.",
-      "pause": 0.8,
-      "at": 3.436,
-      "dur": 4.202,
       "do": [
         {
           "ring": "Date of award",
@@ -50,13 +48,13 @@
           "up": 1,
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 3.436,
+      "dur": 4.202
     },
     {
       "text": "For the others, tap the pencil at the top.",
-      "pause": 0.8,
-      "at": 8.438,
-      "dur": 2.215,
       "do": [
         {
           "show": "top",
@@ -71,39 +69,40 @@
           "on": "pencil",
           "look": "Date of PDI"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.438,
+      "dur": 2.215
     },
     {
       "text": "PDI is the client's inspection before delivery. Pick the day.",
-      "pause": 0.8,
-      "at": 11.453,
-      "dur": 4.255,
       "do": [
         {
           "show": "calendar",
           "on": "Pick",
           "look": "css:.react-datepicker"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.453,
+      "dur": 4.255
     },
     {
       "text": "Date of Delivery is the day the contract asks for.",
-      "pause": 0.8,
-      "at": 16.508,
-      "dur": 2.839,
       "do": [
         {
           "show": "both",
           "on": "Delivery",
           "look": "Date of delivery"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.508,
+      "dur": 2.839
     },
     {
       "text": "Tap Save, and both dates show on the Calendar too.",
       "pause": 1,
-      "at": 20.147,
-      "dur": 2.734,
       "do": [
         {
           "show": "both-top",
@@ -117,7 +116,9 @@
           "on": "Save",
           "look": "Date of delivery"
         }
-      ]
+      ],
+      "at": 20.147,
+      "dur": 2.734
     }
   ]
 }

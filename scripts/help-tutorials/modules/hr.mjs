@@ -1,7 +1,7 @@
 import { CAST, demoEmail } from "../../release-reels/cast.mjs"
 import { functions } from "../../release-reels/recorder.mjs"
 import { inWindow, scrollTo, withNotice } from "../screen.mjs"
-import { approveLeave, at, db, leave, noRequests, put, remove, seed, workday } from "../seed.mjs"
+import { approveLeave, at, db, leave, noRequests, people, put, remove, seed, workday } from "../seed.mjs"
 
 const employees = { label: "Open HR Management", to: "/hr/management" }
 const timeOff = { label: "Open Time Off & Overtime", to: "/hr/offsets" }
@@ -64,6 +64,30 @@ const previewShown = async (page) => {
 }
 /** A plain working day before today, `n` weeks ago at most. */
 const before = (n) => [n, n + 1, n + 2].find((d) => ![0, 3, 6].includes(new Date(`${at(-d).slice(0, 10)}T12:00:00+08:00`).getUTCDay()))
+
+/** Opens someone's Edit window from HR Management. */
+const edit = async (page, name) => {
+  await page.getByText(name).first().click()
+  await page.getByText("System Access Rights").waitFor()
+  await page.waitForTimeout(900)
+  return inWindow(page)
+}
+const LOGS = [
+  // who did it, about whom, what it is about, the words the ERP writes, days ago, hour
+  ["finn", "leo", "EMPLOYEE", 'Employee "Leo Demo" profile was updated: SIL balance changed from 95 to 87 hrs.', 0, 9, 40],
+  ["finn", null, "CATEGORY", 'Category "Site inspection" was created (OPERATIONS).', 1, 15, 10],
+  ["ben", "ben", "SIL_LEAVE", "Ben Demo applied for 8 hrs SIL (8:30 AM - 5:30 PM) on 2026-12-29.", 1, 10, 25],
+  ["finn", "ana", "EMPLOYEE", 'Employee "Ana Demo" profile was updated: offset balance changed from 8 to 12 hrs.', 3, 14, 5],
+]
+/** The HR Logs with a few lines, in the words the ERP itself writes for these changes. */
+const logs = () =>
+  db(async (client) => {
+    const id = await people(client)
+    await client.query("set session_replication_role = replica")
+    await client.query("delete from public.system_audit_logs")
+    for (const [who, whom, type, words, ago, hour, minute] of LOGS)
+      await client.query("insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata, created_at) values ($1, 'SYSTEM', $2, $3, $4, $5, $6)", [id[who], type, id[whom ?? who], words, JSON.stringify(whom ? { employeeId: id[whom] } : {}), at(-ago, hour, minute)])
+  })
 
 export default {
   async seed() {
@@ -302,6 +326,11 @@ export default {
       ],
       async record({ open, shot }) {
         await noRequests()
+        // The function that sends a notice to a phone also puts it in the bell
+        functions["send-push"] = async (notice) => {
+          await db((client) => client.query("insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id) values ($1, $2, $3, $4, $5, $6)", [notice.recipient_id, notice.sender_id, notice.type, notice.title, notice.message, notice.reference_id]))
+          return { success: true }
+        }
         const page = await open("finn", "/hr/offsets", "Everyone’s in")
         await page.waitForTimeout(1200)
         await mark(page.getByRole("button", { name: "File for Employee" }), "file")
@@ -337,6 +366,7 @@ export default {
         await ben.getByText("LWOP Recorded").first().waitFor()
         await ben.waitForTimeout(700)
         await shot(ben, "bell")
+        delete functions["send-push"]
       },
     },
     "help-print-many-forms": {
@@ -386,8 +416,9 @@ export default {
         await mark(page.getByText("Set the order"), "order")
         await shot(page, "order")
         await mark(page.getByText("Check and print"), "check")
-        await scrollTo(page.getByText("Check and print"), 0.25)
         await previewShown(page)
+        await scrollTo(page.getByText("Check and print"), 0.2)
+        await page.waitForTimeout(300)
         await shot(page, "check")
         await page.getByRole("button", { name: "Print", exact: true }).click()
         await page.waitForTimeout(4000)
@@ -478,7 +509,7 @@ export default {
       ],
       lines: [
         { text: "The company's holiday list is in Settings, under HR and Schedule.", do: [{ show: "list" }, { ring: "Holidays", on: "holiday", pad: 8 }] },
-        { text: "When someone files a week of leave, the ERP skips these days, so no hours are used.", do: [{ show: "days", on: "skips", look: ["Fri, Jan 1", "Christmas*"] }] },
+        { text: "When someone files a week of leave, the ERP skips these days, so no hours are used.", do: [{ show: "days", on: "skips", look: ["css:.first", "css:.sixth"] }] },
         { text: "To add one, type the date and the name.", do: [{ show: "typed", on: "type", look: ["css:.date", "css:.name"] }] },
         { text: "Choose the kind. If it's only for one place, type the place, too.", do: [{ ring: "css:.kind", on: "kind", pad: 5 }, { ring: "css:.place", on: "place", pad: 5 }] },
         { text: "Tap Add. It's now on the list, and on everyone's Calendar.", do: [{ tap: "css:.add", then: "added", on: "Tap", look: "Sample Company Day" }, { ring: "css:.new", on: "list", pad: 5 }] },
@@ -493,6 +524,9 @@ export default {
         await scrollTo(title, 0.15)
         await shot(page, "list")
         await scrollTo(page.getByText("New Year's Day"), 0.2)
+        const list = page.getByText("New Year's Day").locator("xpath=ancestor::ul")
+        await mark(list.locator("li").nth(0), "first")
+        await mark(list.locator("li").nth(5), "sixth")
         await shot(page, "days")
         await scrollTo(title, 0.1)
         const date = page.getByLabel("Holiday date")
@@ -556,6 +590,295 @@ export default {
         } finally {
           await put("hr_day_shift_config set end_time = $1 where weekday = 1", [hours.end_time])
         }
+      },
+    },
+    "help-hr-logs": {
+      number: "25.10",
+      title: "How do I see who changed what?",
+      level: "everyday",
+      cover: 2,
+      action: { label: "Open Activity Log", to: "/super-admin/activity-log" },
+      steps: [
+        "Open Activity Log from the menu. HR sees HR Logs there.",
+        "Each line says what changed, when, who did it, and whose record it is.",
+        "Type a word in the search box to find a line.",
+        "Press Filters to choose a kind of change, who did it, or the employee it's about.",
+        "To see who approved a leave, open that request in Time Off & Overtime. Its steps show the names.",
+      ],
+      lines: [
+        { text: "Did someone's leave balance change, and you don't know why? Look in the Activity Log.", do: [{ show: "page" }] },
+        { text: "Each line says what changed, and when.", do: [{ ring: "css:.line", on: "line", pad: 3 }] },
+        { text: "It also says who did it, and for which employee.", do: [{ look: "css:.line", on: "who" }, { ring: "css:.people", on: "did", pad: 5 }] },
+        { text: "Looking for one thing? Type a word in the search box.", do: [{ show: "found", on: "Type", look: "css:.search" }, { ring: "css:.search", on: "word", pad: 5 }] },
+        { text: "Or tap Filters, to see the changes for one person only.", do: [{ show: "page", on: "Or" }, { tap: "Filters", then: "filters", on: "Filters", look: "Employee involved" }, { ring: ["Employee involved", "css:.person"], on: "one", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await logs()
+        const page = await open("finn", "/super-admin/activity-log", "SIL balance changed")
+        await page.waitForTimeout(900)
+        const line = page.getByText(/SIL balance changed/).first().locator("xpath=ancestor::tr")
+        await mark(line, "line")
+        await line.evaluate((el) => [...el.querySelectorAll("td")].slice(-2).forEach((td) => td.classList.add("who")))
+        await line.evaluate((el) => {
+          const [by, whom] = [...el.querySelectorAll("td.who")]
+          by.classList.add("people")
+          whom.classList.add("people")
+        })
+        const search = page.getByPlaceholder("Search log content").first()
+        await mark(search, "search")
+        await shot(page, "page")
+        await page.getByRole("button", { name: /Filters/ }).first().click()
+        await page.waitForTimeout(800)
+        const person = page.getByText("All employees").last()
+        await mark(person, "person")
+        await shot(page, "filters")
+        await page.keyboard.press("Escape")
+        await search.fill("offset")
+        await page.waitForTimeout(1500)
+        await shot(page, "found")
+      },
+    },
+    "help-upcoming-leave-warning": {
+      number: "25.11",
+      title: "What is the warning about upcoming leave?",
+      level: "tricky",
+      cover: 1,
+      action: employees,
+      steps: [
+        "It shows when you move someone out of Regular, or lower their SIL or Offset hours, while they have approved leave today or later.",
+        "Save Anyway: your change is saved, and the leave stays approved.",
+        "Cancel: nothing is saved.",
+        "Should the leave not push through? Press Cancel first. In Time Off & Overtime, open the leave in Request History and press Undo decision. Then decline it.",
+        "Change the employee after that. If you change the status first, the hours don't come back by themselves.",
+      ],
+      lines: [
+        { text: "You change someone's status, or lower their leave hours, and this warning comes up.", do: [{ show: "form", look: "Employment Status" }, { show: "warning", on: "warning", look: "Employee Has Upcoming*" }] },
+        { text: "It means they already have approved leave coming up.", do: [{ ring: "Ben Demo still has*", on: "approved", pad: 5 }] },
+        { text: "Tap Save Anyway, and your change is saved. The leave stays approved.", do: [{ ring: "Save Anyway", on: "Save", pad: 5 }] },
+        { text: "Should the leave not push through? Then tap Cancel.", do: [{ tap: "first:Cancel", on: "Cancel" }] },
+        { text: "Open the leave in Request History, and tap Undo decision. You can then decline it.", do: [{ show: "leave", how: "side", on: "Open" }, { ring: "Undo decision", on: "Undo", pad: 5 }] },
+        { text: "After that, change the employee.", pause: 1, do: [{ show: "form", how: "side", on: "change", look: "Employment Status" }] },
+      ],
+      async record({ open, shot }) {
+        await noRequests()
+        await asBefore()
+        await leave("ben", { day: workday(3), head: "cara", reason: "Trip to the province" })
+        await approveLeave(open, "Ben Demo", ["cara", "finn"])
+        await inTheMorning()
+        const page = await open("finn", "/hr/management", "Ana Demo")
+        const form = await edit(page, "Ben Demo")
+        await form.getByText("Regular", { exact: true }).click()
+        await page.getByRole("button", { name: "Probationary" }).last().click()
+        await page.waitForTimeout(500)
+        await scrollTo(field(page, "Employment Status"), 0.5)
+        await page.waitForTimeout(300)
+        await shot(page, "form")
+        await form.getByRole("button", { name: "Update Employee" }).click()
+        await page.getByText("Employee Has Upcoming Approved Leave").waitFor()
+        await page.waitForTimeout(700)
+        await withNotice(page)
+        await shot(page, "warning")
+        const list = await open("finn", "/hr/offsets", "Time Off & Overtime")
+        await list.waitForTimeout(1200)
+        await views(list, "Request History")
+        await list.getByText("Ben Demo").first().click()
+        await list.getByText("Undo decision").waitFor()
+        await list.waitForTimeout(700)
+        await shot(list, "leave")
+        await asBefore()
+      },
+    },
+    "help-lost-first-password": {
+      number: "25.12",
+      title: "A new employee lost their first password. Now what?",
+      level: "tricky",
+      cover: 2,
+      action: employees,
+      steps: [
+        "Nobody can look the password up again. It showed only once.",
+        "The employee can press Forgot password? on the sign-in page. The ERP emails them a link to set their own.",
+        "Or a Super Admin opens HR Management and presses the key on their card, then Reissue. The old password stops working right away.",
+        "The new password also shows only once. Copy it, and give it only to them.",
+        "No key on the card? They have already set their own password, so Forgot password? is the way.",
+      ],
+      lines: [
+        { text: "A new employee lost their first password. No one can look it up again.", do: [{ show: "list" }] },
+        { text: "They can fix it themselves. On the sign-in page, they tap Forgot password.", do: [{ show: "login", how: "side", on: "sign-in", look: "Forgot password*" }, { ring: "Forgot password*", on: "Forgot", pad: 6 }] },
+        { text: "Or a Super Admin can make a new one. In HR Management, tap the key on their card.", do: [{ show: "card", how: "side", on: "In", look: "Leo Demo" }, { tap: "css:.key", then: "ask", on: "key", look: "Reissue password*" }] },
+        { text: "Tap Reissue. The old password stops working right away.", do: [{ tap: "Reissue", on: "Reissue" }] },
+        { text: "The new one also shows only once. Copy it, and give it only to them.", do: [{ rows: [["New password", "Shown once"], ["Copy it", "Before you close the message"], ["Give it to them", "And to no one else"]], on: "new" }] },
+        { text: "No key on the card? Then they already set their own password.", pause: 1, do: [{ show: "none", on: "key", look: ["Leo Demo", "css:.buttons"] }] },
+      ],
+      async record({ open, shot }) {
+        await put("employees set is_issued_password = (email = $1)", [demoEmail("leo")])
+        const page = await open("ivy", "/hr/management", "Ana Demo")
+        await page.waitForTimeout(900)
+        await shot(page, "list")
+        await scrollTo(page.getByText("Leo Demo").first(), 0.4)
+        await page.waitForTimeout(300)
+        const key = page.getByRole("button", { name: "Reissue Password" }).first()
+        await mark(key, "key")
+        await shot(page, "card")
+        await key.click()
+        await page.getByText("Reissue password?").waitFor()
+        await page.waitForTimeout(700)
+        await withNotice(page)
+        await shot(page, "ask")
+        await put("employees set is_issued_password = false", [])
+        const after = await open("ivy", "/hr/management", "Ana Demo")
+        await after.waitForTimeout(900)
+        await scrollTo(after.getByText("Leo Demo").first(), 0.4)
+        await after.waitForTimeout(300)
+        await mark(after.getByText("Leo Demo").first().locator("xpath=ancestor::tr").getByRole("button", { name: "Edit Employee" }), "buttons")
+        await shot(after, "none")
+        const login = await open(null, "/login", "Forgot password?")
+        await login.waitForTimeout(900)
+        await shot(login, "login")
+      },
+    },
+    "help-remove-holiday": {
+      number: "25.13",
+      title: "If I remove a holiday, does filed leave change?",
+      level: "tricky",
+      cover: 2,
+      action: { label: "Open HR & Schedule", to: "/settings?tab=hr" },
+      steps: [
+        "In Settings, HR & Schedule, press the bin beside the holiday. The ERP asks you first.",
+        "Leave that is already filed stays as it is. No hours are added or taken.",
+        "New leave over that day counts it as a working day.",
+        "If a filed leave skipped that day, and the person still wants it off, they file that one day.",
+      ],
+      lines: [
+        { text: "A holiday isn't happening, so you take it off the list. What about leave that's already filed?", do: [{ show: "list", look: "css:.new" }] },
+        { text: "Tap the bin beside the holiday. The ERP asks you first.", do: [{ tap: "css:.bin", then: "ask", how: "up", on: "Tap", look: "Remove Sample*" }] },
+        { text: "Leave that's already filed stays as it is.", do: [{ ring: "Leave already filed*", on: "stays", pad: 8 }] },
+        { text: "Only new leave counts that day as a normal working day.", do: [] },
+        { text: "Tap Remove. If someone still wants that day off, they file one more day of leave.", pause: 1, do: [{ tap: "Remove", then: "gone", how: "down", on: "Remove", look: ["css:.first", "css:.fourth"] }] },
+      ],
+      async record({ open, shot }) {
+        const clean = () => remove("company_holidays where name = 'Sample Company Day'")
+        await clean()
+        await db((client) => client.query("insert into public.company_holidays (holiday_date, name, kind) values ($1, 'Sample Company Day', 'SPECIAL_NON_WORKING')", [`${Number(at(0).slice(0, 4)) + 1}-01-11`]))
+        const page = await open("finn", "/settings?tab=hr", "Sample Company Day")
+        await page.waitForTimeout(900)
+        const item = page.getByText("Sample Company Day").locator("xpath=ancestor::li")
+        await scrollTo(page.getByText("New Year's Day"), 0.3)
+        await mark(item, "new")
+        await mark(item.getByRole("button"), "bin")
+        await shot(page, "list")
+        await item.getByRole("button").click()
+        await page.getByText("Leave already filed stays as it is.", { exact: false }).waitFor()
+        await page.waitForTimeout(600)
+        await shot(page, "ask")
+        await page.getByRole("button", { name: "Remove", exact: true }).last().click()
+        await page.getByText("Sample Company Day").waitFor({ state: "detached" })
+        await page.waitForTimeout(900)
+        await mark(page.getByText("New Year's Day").locator("xpath=ancestor::li"), "first")
+        await mark(page.getByText("New Year's Day").locator("xpath=ancestor::ul").locator("li").nth(3), "fourth")
+        await shot(page, "gone")
+        await clean()
+      },
+    },
+    "help-balance-not-overwritten": {
+      number: "25.14",
+      title: "A balance changed while I was editing. Is it safe?",
+      level: "tricky",
+      cover: 3,
+      action: employees,
+      steps: [
+        "The Edit window shows the balance from when you opened it.",
+        "If you didn't change the balance yourself, saving leaves it alone. A leave approved in the meantime still counts.",
+        "If you type a new balance, your number is saved.",
+        "To change a balance, close the window and open it again first, so you start from the newest number.",
+      ],
+      lines: [
+        { text: "You're editing an employee. At the same time, HR approves their leave.", do: [{ show: "form" }] },
+        { text: "Your window still shows the old balance, fifty-seven hours.", do: [{ show: "old", on: "old" }, { ring: "css:.sil", on: "balance", pad: 5 }] },
+        { text: "But eight hours were just used. Will saving bring the old number back?", do: [] },
+        { text: "No. If you didn't touch the balance, the ERP leaves it alone.", do: [{ tap: "Update Employee", then: "list", how: "down", on: "touch" }] },
+        { text: "Open the employee again, and you'll see the right number, forty-nine.", do: [{ show: "again", how: "up", on: "Open", look: "css:.sil" }, { ring: "css:.sil", on: "right", pad: 5 }] },
+        { text: "Only a number you type yourself replaces it.", pause: 1, do: [] },
+      ],
+      async record({ open, shot }) {
+        await noRequests()
+        await asBefore()
+        await leave("ben", { day: workday(3), head: "cara" })
+        await approveLeave(open, "Ben Demo", ["cara"])
+        const page = await open("finn", "/hr/management", "Ana Demo")
+        const form = await edit(page, "Ben Demo")
+        await form.getByPlaceholder("e.g. Marketing Assistant").fill("SENIOR WAREHOUSE STAFF")
+        await shot(page, "form")
+        await approveLeave(open, "Ben Demo", ["finn"])
+        await mark(form.locator("#sil-balance"), "sil")
+        await scrollTo(form.locator("#sil-balance"), 0.5)
+        await page.waitForTimeout(300)
+        await shot(page, "old")
+        await form.getByRole("button", { name: "Update Employee" }).click()
+        await page.getByText("SENIOR WAREHOUSE STAFF").last().waitFor()
+        await page.waitForTimeout(1500)
+        await shot(page, "list")
+        const again = await edit(page, "Ben Demo")
+        await mark(again.locator("#sil-balance"), "sil")
+        await scrollTo(again.locator("#sil-balance"), 0.5)
+        await page.waitForTimeout(300)
+        await shot(page, "again")
+        await noRequests()
+        await asBefore()
+      },
+    },
+    "help-hide-menu-item": {
+      number: "25.15",
+      title: "Can I hide a menu item from someone?",
+      level: "tricky",
+      cover: 2,
+      action: employees,
+      steps: [
+        "In HR Management, open the person and go down to Hidden From Navigation.",
+        "Switch on each item you want to hide. Its name gets a line through it. Then press Update Employee.",
+        "The item leaves their menu. It only hides the link: they can still open the page another way.",
+        "To take the access itself away, switch it off under System Access Rights.",
+      ],
+      lines: [
+        { text: "Does someone have menu items they never use? You can hide them.", do: [{ show: "before" }] },
+        { text: "In HR Management, open the person, and go down to Hidden From Navigation.", do: [{ show: "form", how: "side", on: "open" }, { show: "hidden", on: "Hidden", look: ["Hidden From Navigation", "Files"] }] },
+        { text: "Switch on what you want to hide, and save.", do: [{ show: "switched", on: "Switch", look: ["My Tasks", "Files"] }, { ring: "css:.files", on: "hide", pad: 2 }, { tap: "Update Employee", on: "save" }] },
+        { text: "Now it's gone from their menu.", do: [{ show: "after", how: "side", on: "gone" }] },
+        { text: "But this hides only the link. They can still open the page if they have access.", do: [{ show: "opened", how: "side", on: "still" }] },
+        { text: "To take the access away, change System Access Rights instead.", pause: 1, do: [{ show: "rights", how: "side", on: "change", look: ["System Access Rights", "Super Admin"] }] },
+      ],
+      async record({ open, shot }) {
+        await asBefore()
+        const menuOf = async (name) => {
+          const phone = await open("leo", "/tasks", "My Tasks")
+          await phone.waitForTimeout(900)
+          await phone.locator("header button").first().click()
+          await phone.waitForTimeout(900)
+          await shot(phone, name)
+          return phone
+        }
+        await menuOf("before")
+        const page = await open("finn", "/hr/management", "Ana Demo")
+        const form = await edit(page, "Leo Demo")
+        await shot(page, "form")
+        await scrollTo(form.getByText("System Access Rights").first(), 0.08)
+        await page.waitForTimeout(300)
+        await shot(page, "rights")
+        await scrollTo(form.getByText("Hidden From Navigation").first(), 0.08)
+        await page.waitForTimeout(300)
+        await shot(page, "hidden")
+        const files = form.getByText("Files", { exact: true })
+        await files.click()
+        await page.waitForTimeout(500)
+        await mark(files.locator("xpath=../.."), "files")
+        await shot(page, "switched")
+        await form.getByRole("button", { name: "Update Employee" }).click()
+        await page.waitForTimeout(2500)
+        const phone = await menuOf("after")
+        await phone.goto(phone.url().replace(/\/tasks.*/, "/files"))
+        await phone.getByText("Files").first().waitFor()
+        await phone.waitForTimeout(2000)
+        await shot(phone, "opened")
+        await asBefore()
       },
     },
   },

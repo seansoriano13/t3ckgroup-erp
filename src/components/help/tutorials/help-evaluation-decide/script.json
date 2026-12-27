@@ -1,0 +1,115 @@
+{
+  "module": "evaluation",
+  "number": "14.9",
+  "title": "How do I choose Go, Revise or No-go?",
+  "level": "everyday",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "Only the people on the deciders' list, or a Super Admin, can decide.",
+    "Open the evaluation and go down to Bid decision. Check what is still not done.",
+    "Type your reason. The buttons stay gray without one.",
+    "Go: we bid, and the sheet is locked. Revise: send it back for a new price. No-go: we don't bid.",
+    "A Go asks you to confirm. Revise and No-go are saved at once, and the deal's team is told."
+  ],
+  "end": 24.15,
+  "lines": [
+    {
+      "text": "You're a decider, and the evaluation is ready. Go down to Bid decision.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.396,
+      "do": [
+        {
+          "show": "ready"
+        },
+        {
+          "person": "Cara, a decider",
+          "on": "decider"
+        },
+        {
+          "ring": "css:.the-checks",
+          "on": "ready",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Look at the offer, the budget and the revenue. Then type your reason.",
+      "pause": 0.8,
+      "at": 5.546,
+      "dur": 3.641,
+      "do": [
+        {
+          "ring": "css:.the-figures",
+          "on": "offer",
+          "pad": 8
+        },
+        {
+          "show": "reason",
+          "on": "type",
+          "look": "css:.the-reason"
+        }
+      ]
+    },
+    {
+      "text": "Go means we bid. Revise sends it back for a new price. No-go means we don't bid.",
+      "pause": 0.8,
+      "at": 9.987,
+      "dur": 4.995,
+      "do": [
+        {
+          "ring": "css:.pick-go",
+          "on": "Go",
+          "pad": 5
+        },
+        {
+          "ring": "css:.pick-revise",
+          "on": "Revise",
+          "pad": 5
+        },
+        {
+          "ring": "css:.pick-no",
+          "on": "Nogo",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "If you tap Go, check the numbers, then tap Go again.",
+      "pause": 0.8,
+      "at": 15.782,
+      "dur": 2.771,
+      "do": [
+        {
+          "tap": "css:.pick-go",
+          "then": "confirm",
+          "how": "up",
+          "on": "Go"
+        },
+        {
+          "tap": "css:.sure",
+          "then": "gone",
+          "how": "down",
+          "on": "again",
+          "look": "css:.the-card"
+        }
+      ]
+    },
+    {
+      "text": "Your decision and your reason are saved, and the sheet is now locked.",
+      "pause": 1,
+      "at": 19.353,
+      "dur": 3.793,
+      "do": [
+        {
+          "ring": "css:.the-live",
+          "on": "decision",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

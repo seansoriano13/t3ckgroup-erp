@@ -1,6 +1,6 @@
 import { functions } from "../../release-reels/recorder.mjs"
 import { buying, date } from "../business.mjs"
-import { inWindow, scrollTo } from "../screen.mjs"
+import { inWindow, menu, scrollTo } from "../screen.mjs"
 import { at, db, pdf, people, put, remove, rpc, upload } from "../seed.mjs"
 
 const action = { label: "Open IPAS", to: "/purchasing/ipas" }
@@ -37,6 +37,17 @@ export const hideAmounts = async (page) => {
       const dots = (text) => text.replace(amount, (found) => found.replace(/\d/g, "•"))
       const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
       while (walker.nextNode()) if (/\d/.test(walker.currentNode.nodeValue)) walker.currentNode.nodeValue = dots(walker.currentNode.nodeValue)
+      // React keeps "₱" and "50" as two pieces of one text: hidden together, and given back piece by piece
+      for (const el of document.body.querySelectorAll("*")) {
+        const pieces = [...el.childNodes].filter((node) => node.nodeType === Node.TEXT_NODE)
+        if (pieces.length < 2) continue
+        let hidden = dots(pieces.map((node) => node.nodeValue).join(""))
+        for (const node of pieces) {
+          const { length } = node.nodeValue
+          if (node.nodeValue !== hidden.slice(0, length)) node.nodeValue = hidden.slice(0, length)
+          hidden = hidden.slice(length)
+        }
+      }
       // The bill check draws each character on its own, so an amount there is only seen in the whole
       const whole = /^\s*(?:[€₱$]|PHP|USD|EUR)\s?\d[\d,]*(?:\.\d+)?\s*$/
       for (const el of document.body.querySelectorAll("*")) {
@@ -76,16 +87,49 @@ export const files = async (order, only = () => true) => {
   }
 }
 /** Brings the helmets' order (from here, in pesos) to where only the signing is left: paid, received, and its Landed Cost final. */
-export const ready = async ({ b: order }) => {
+export const ready = async ({ b: order }, { final = true } = {}) => {
   await remove("ipas_charges where ipas_id = $1", [order.id])
   await files(order)
   const option = (list, label) => db(async (c) => (await c.query("select id from ipas_options where list = $1 and label = $2", [list, label])).rows[0].id)
   const proof = await upload("ella", "attachments", "Bank slip.pdf", "application/pdf", pdf("Bank slip", "Sample only"))
-  await rpc("ella", "ipas_add_payment", { p_ipas_id: order.id, p_kind: "full_payment", p_paid_on: date(-2), p_amount: 64500, p_php_debited: 64500, p_charge_fee_php: null, p_method_id: await option("payment_method", "Bank Deposit"), p_check_no: null, p_proof_url: proof.url })
+  await rpc("ella", "ipas_save_payment", { p_ipas_id: order.id, p_payment_id: null, p_kind: "full_payment", p_paid_on: date(-2), p_amount: 64500, p_forex_rate: null, p_doc_stamp_php: null, p_misc_fee_php: null, p_charge_fee_php: null, p_method_id: await option("payment_method", "Bank Deposit"), p_check_no: null, p_proof_url: proof.url, p_proof_urls: [proof.url] })
   await rpc("dan", "ipas_set_item_location", { p_ipas_id: order.id, p_option_id: await option("item_location", "BM Office") })
   await rpc("dan", "ipas_set_compliance", { p_ipas_id: order.id, p_needed: false })
   await rpc("ben", "ipas_sign", { p_ipas_id: order.id, p_section: 8, p_role: "approved", p_decline_signature: true })
-  for (const status of ["encoded", "lc_gs_done", "lc_odoo_done"]) await rpc("dan", "ipas_set_header", { p_ipas_id: order.id, p_fields: { computation_status: status } })
+  for (const status of ["encoded", "lc_gs_done", ...(final ? ["lc_odoo_done"] : [])]) await rpc("dan", "ipas_set_header", { p_ipas_id: order.id, p_fields: { computation_status: status } })
+  await officeHours()
+}
+/** Sends an order that is ready to the approvers, and has Cara approve it. */
+export const approved = async ({ b: order }) => {
+  for (const [who, role] of [["dan", "prepared"], ["cara", "approved"]]) for (const section of [1, 3, 6]) await rpc(who, "ipas_sign", { p_ipas_id: order.id, p_section: section, p_role: role, p_decline_signature: true })
+  await officeHours()
+}
+/** The printed form in the signing window is a page of its own, which a recording leaves out: a picture of it takes its place. */
+const formAsPicture = async (page) => {
+  const form = page.locator("[role=dialog] iframe").last()
+  await form.waitFor()
+  await page.waitForTimeout(1500)
+  await hideAmounts(page)
+  const data = (await form.screenshot({ type: "jpeg", quality: 90 })).toString("base64")
+  await form.evaluate((el, src) => {
+    const picture = document.createElement("img")
+    picture.src = `data:image/jpeg;base64,${src}`
+    picture.style.cssText = "display:block;width:100%"
+    picture.className = "form"
+    el.style.display = "none"
+    el.after(picture)
+  }, data)
+  await page.waitForTimeout(400)
+}
+/** Section 6 of an order, with this person's Sign button pressed and the form on the screen. */
+const signing = async (page, shot, names) => {
+  await openSection(page, 6, 0.12)
+  const sign = inWindow(page).getByRole("button", { name: "Sign", exact: true }).first()
+  await mark(sign, "sign")
+  await mark(sign.locator("xpath=ancestor::li[1]"), "row")
+  await shot(page, names[0])
+  await sign.click()
+  await formAsPicture(page)
 }
 /** Gives something a class of its own, so a move can point at it with `css:.name`. */
 export const mark = (target, name) => target.evaluate((el, c) => el.classList.add(c), name)
@@ -572,6 +616,262 @@ export default {
         await mark(head(after, 5), "five")
         await scrollTo(head(after, 5), 0.6)
         await shot(after, "saved")
+      },
+    },
+    "help-ipas-sign": {
+      number: "21.9",
+      title: "How do I send an IPAS for signing, and approve one?",
+      level: "everyday",
+      action,
+      steps: [
+        "Everything under Get it ready in Your move must be done first.",
+        "Purchasing: open 6 · Sign-offs and press Sign beside Send for signing. Read the form and press Send for signing.",
+        "Approver: open the IPAS, then 6 · Sign-offs, and press Sign beside Approve. Read the form and press Approve.",
+        "You sign the whole IPAS at once, not one section at a time.",
+        "Whoever sent it can't approve it. Someone else on the list does.",
+        "Something wrong? Press Return and say why. It goes back to Purchasing.",
+      ],
+      lines: [
+        { text: "Everything on the order is ready, so Purchasing sends it for signing.", do: [{ show: "send" }, { person: "Dan, Purchasing" }, { ring: "css:.row", on: "sends", pad: 2 }] },
+        { text: "In Sign-offs, tap Sign, and read the form.", do: [{ tap: "css:.sign", then: "form", how: "up", on: "Sign" }] },
+        { text: "Then tap Send for signing. The approvers are told.", do: [{ tap: "css:.send", then: "sent", how: "down", on: "Send", look: "css:.six" }] },
+        { text: "Now an approver opens the same order, and taps Sign.", do: [{ show: "approver", on: "Now", look: "css:.row" }, { person: "Cara, approver", on: "approver" }, { tap: "css:.sign", then: "approve", how: "up", on: "Sign" }] },
+        { text: "Read it, and tap Approve. One tap is enough for the whole order.", do: [{ tap: "css:.approve", then: "approved", how: "down", on: "Approve", look: "css:.six" }] },
+        { text: "Is something wrong? Return it instead, and say why.", pause: 1, do: [{ show: "return", on: "wrong", look: "css:.return" }, { ring: "css:.return", on: "Return", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        const made = await orders()
+        await ready(made)
+        const page = await record(open, "dan", "P90502")
+        await signing(page, shot, ["send"])
+        await mark(inWindow(page).getByRole("button", { name: "Send for signing" }), "send")
+        await shot(page, "form")
+        await inWindow(page).getByRole("button", { name: "Send for signing" }).click()
+        await page.waitForTimeout(7000)
+        await officeHours()
+        const sent = await record(open, "dan", "P90502")
+        await openSection(sent, 6, 0.12)
+        await mark(head(sent, 6), "six")
+        await shot(sent, "sent")
+        const cara = await record(open, "cara", "P90502")
+        await openSection(cara, 6, 0.12)
+        const back = inWindow(cara).getByRole("button", { name: /^Return/ }).first()
+        await mark(back, "return")
+        await scrollTo(back, 0.5)
+        await shot(cara, "return")
+        await signing(cara, shot, ["approver"])
+        await mark(inWindow(cara).getByRole("button", { name: "Approve", exact: true }), "approve")
+        await shot(cara, "approve")
+        await inWindow(cara).getByRole("button", { name: "Approve", exact: true }).click()
+        await cara.waitForTimeout(7000)
+        await officeHours()
+        const after = await record(open, "cara", "P90502")
+        await openSection(after, 6, 0.12)
+        await mark(head(after, 6), "six")
+        await shot(after, "approved")
+      },
+    },
+    "help-ipas-pay-next": {
+      number: "21.10",
+      title: "Which order should I pay next?",
+      level: "everyday",
+      action,
+      steps: [
+        "In the side menu, the number beside IPAS is how many orders have a payment waiting. Press it.",
+        "Or, on the IPAS page, press Filters, then All IPAS, and pick Payment Forecast.",
+        "The most urgent order is on top. When two are equally urgent, the older request comes first.",
+        "Open an order. Payment, near the top, says what to pay and how urgent each one is.",
+        "When you record what was paid, the order leaves the list, unless another request is still open.",
+      ],
+      lines: [
+        { text: "What should Finance pay next? The Payment Forecast tells you.", do: [{ show: "list" }, { person: "Ella, Finance" }] },
+        { text: "In the menu, the number beside IPAS shows how many orders are waiting.", do: [{ show: "menu", how: "side", on: "menu", look: "css:.count" }, { ring: "css:.count", on: "number", pad: 6 }] },
+        { text: "Tap it, and you see only those orders.", do: [{ tap: "css:.count", then: "forecast", how: "side", on: "Tap" }] },
+        { text: "The most urgent one is on top.", do: [{ ring: "css:.top", on: "urgent", pad: 2 }] },
+        { text: "Open it, and you see what to pay, and how urgent it is.", do: [{ tap: "css:.top", then: "order", how: "up", on: "Open", look: "css:.payment" }, { ring: "css:.payment", on: "pay", pad: 6 }] },
+        { text: "Once everything it asks for is paid, it leaves the list.", pause: 1, do: [{ show: "fewer", how: "down", on: "leaves" }] },
+      ],
+      async record({ open, shot }) {
+        const { a, b } = await orders()
+        const kind = await db(async (c) => (await c.query("select id from ipas_options where list = 'charge_kind' and label = 'Delivery Fee'")).rows[0].id)
+        await rpc("dan", "ipas_ask_for_payment", { p_ipas_id: b.id, p_amount: 1500, p_purpose: "charge", p_priority: "medium", p_charge_kind_id: kind, p_currency: "PHP" })
+        const { id: hooks } = await raiseIt({ poNumber: "P90601", priority: "high", source: "local", purpose: "inventory", sorIds: [], remarks: null })
+        await rpc("dan", "ipas_ask_for_payment", { p_ipas_id: hooks, p_amount: 84000, p_purpose: "full_payment", p_priority: "high" })
+        await officeHours()
+        const page = await open("ella", "/purchasing/ipas", "P90501")
+        await page.waitForTimeout(1200)
+        await shot(page, "list")
+        await menu(page).click()
+        await page.waitForTimeout(1000)
+        const count = page.locator("a[href*='view=payment_forecast'], [data-badge-link*='payment_forecast']").last()
+        await scrollTo(count, 0.45)
+        await mark(count, "count")
+        await shot(page, "menu")
+        await page.goto(`${page.url().split("/purchasing")[0]}/purchasing/ipas?view=payment_forecast`)
+        await page.getByText("P90501").first().waitFor()
+        await page.waitForTimeout(1500)
+        await mark(page.getByText("North Supply (sample)").first().locator("xpath=ancestor::*[contains(.,'P90501')][1]"), "top")
+        await shot(page, "forecast")
+        const order = await record(open, "ella")
+        await mark(order.getByTestId("ipas-record-payment-status").last(), "payment")
+        await shot(order, "order")
+        await put("ipas_payment_asks set closed_at = now(), closed_reason = 'paid' where ipas_id = $1", [a.id])
+        const fewer = await open("ella", "/purchasing/ipas?view=payment_forecast", "P90601")
+        await fewer.waitForTimeout(1500)
+        await shot(fewer, "fewer")
+      },
+    },
+    "help-ipas-landed-cost": {
+      number: "21.11",
+      title: "What is the Landed Cost, and when is it final?",
+      level: "everyday",
+      action,
+      steps: [
+        "Open the IPAS, then 3 · Costs. The Landed Cost is what the goods really cost in pesos: the price, the freight, the duties and the other charges.",
+        "The table spreads it over each item, down to one piece.",
+        "Draft means something can still change. The yellow box says what is missing.",
+        "When all the costs are in, Purchasing opens Your move and presses Mark Landed Cost final.",
+        "It stays Draft until every request for payment is paid.",
+      ],
+      lines: [
+        { text: "The Landed Cost is what the goods really cost, with the freight, the duties and the other charges.", do: [{ show: "costs" }, { ring: "css:.title", on: "Cost", pad: 6 }] },
+        { text: "Draft means it can still change.", do: [{ ring: "css:.draft", on: "Draft", pad: 4 }] },
+        { text: "The yellow box says what is still missing.", do: [{ ring: "css:.why", on: "yellow", pad: 4 }] },
+        { text: "When every cost is in, Purchasing opens Your move, and taps Mark Landed Cost final.", do: [{ show: "move", how: "up", on: "Your", look: "css:.landed" }, { tap: "css:.final", then: "done", how: "down", on: "Mark", look: "css:.title" }] },
+        { text: "Now it's final, and the order can go for signing.", pause: 1, do: [{ ring: "css:.draft", on: "final", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        const made = await orders()
+        await ready(made, { final: false })
+        const name = async (page) => {
+          await openSection(page, 3)
+          const title = inWindow(page).getByText("Landed Cost", { exact: true }).last()
+          await mark(title, "title")
+          await mark(inWindow(page).getByText(/^(draft|final)$/i).last(), "draft")
+          await scrollTo(title, 0.2)
+        }
+        const page = await record(open, "dan")
+        await name(page)
+        await mark(page.getByTestId("landed-cost-why").last(), "why")
+        await shot(page, "costs")
+        const other = await record(open, "dan", "P90502")
+        await yourMove(other)
+        const item = other.getByTestId("ipas-journey-landed").last()
+        await mark(item, "landed")
+        await mark(item.getByRole("button", { name: "Mark Landed Cost final" }), "final")
+        await scrollTo(item, 0.4)
+        await shot(other, "move")
+        await item.getByRole("button", { name: "Mark Landed Cost final" }).click()
+        await other.waitForTimeout(3000)
+        await officeHours()
+        const after = await record(open, "dan", "P90502")
+        await name(after)
+        await shot(after, "done")
+      },
+    },
+    "help-ipas-compliance": {
+      number: "21.12",
+      title: "What are Compliance Requirements, and what do I do with them?",
+      level: "everyday",
+      action,
+      steps: [
+        "Some goods need a government paper, such as one from the FDA or the NTC.",
+        "Open the IPAS, then 5 · Documents, and answer the question with Yes or No.",
+        "On Yes, tick the ones it needs and press Save kinds.",
+        "When the paper comes, press Attach and pick the file, then press Mark done. Check the date and save.",
+        "A mistake? Press Change answer or kinds.",
+        "An open one doesn't stop the filing, but the ERP warns about it.",
+      ],
+      lines: [
+        { text: "Some goods need a government paper, like one from the FDA.", do: [{ show: "question" }, { ring: "css:.block", on: "government", pad: 4 }] },
+        { text: "In Documents, the ERP asks about it. Tap Yes or No.", do: [{ tap: "css:.yes", then: "kinds", on: "Yes", look: "css:.block" }] },
+        { text: "Tick the ones it needs, and tap Save kinds.", do: [{ show: "ticked", on: "Tick", look: "css:.block" }, { tap: "css:.save", then: "open", on: "Save", look: "css:.block" }] },
+        { text: "When the paper comes, attach it, then tap Mark done.", do: [{ show: "attached", on: "attach", look: "css:.block" }, { tap: "css:.mark", then: "date", on: "Mark", look: "css:.block" }] },
+        { text: "Check the date, and tap Mark done again. That's it.", pause: 1, do: [{ ring: "css:.day", on: "date", pad: 6 }, { tap: "css:.again", then: "done", on: "Mark", look: "css:.block" }] },
+      ],
+      async record({ open, shot }) {
+        await orders()
+        const page = await record(open, "dan")
+        await openSection(page, 5)
+        const block = () => inWindow(page).getByRole("region", { name: "Compliance Requirements" }).last()
+        const keep = async (name) => {
+          await mark(block(), "block")
+          await scrollTo(block(), 0.2)
+          await shot(page, name)
+        }
+        await mark(block().getByRole("button", { name: "Yes", exact: true }), "yes")
+        await keep("question")
+        await block().getByRole("button", { name: "Yes", exact: true }).click()
+        await page.waitForTimeout(800)
+        await keep("kinds")
+        await block().getByText("FDA", { exact: true }).click()
+        await page.waitForTimeout(300)
+        await mark(block().getByRole("button", { name: "Save kinds" }), "save")
+        await keep("ticked")
+        await block().getByRole("button", { name: "Save kinds" }).click()
+        await page.waitForTimeout(6500)
+        await keep("open")
+        await block().locator("input[type=file]").first().setInputFiles({ name: "FDA paper.pdf", mimeType: "application/pdf", buffer: pdf("Sample paper", "Sample only") })
+        await page.waitForTimeout(7000)
+        await mark(block().getByRole("button", { name: /^Mark done/ }).first(), "mark")
+        await keep("attached")
+        await block().getByRole("button", { name: /^Mark done/ }).first().click()
+        await page.waitForTimeout(700)
+        await mark(block().locator("input[type=date]").locator("xpath=ancestor::div[2]"), "day")
+        const again = block().getByRole("button", { name: /^(Mark done|Save)/ }).last()
+        await mark(again, "again")
+        await keep("date")
+        await again.click()
+        await page.waitForTimeout(6500)
+        await keep("done")
+      },
+    },
+    "help-ipas-file": {
+      number: "21.14",
+      title: "How do I file an IPAS?",
+      level: "everyday",
+      action,
+      steps: [
+        "The IPAS must be approved, and every request for payment paid or withdrawn.",
+        "Finance opens 6 · Sign-offs, presses Sign beside Check, reads the form and presses Check.",
+        "Then the filing approver presses Sign beside Approve and file, and Approve and file again.",
+        "Whoever checked it can't file it.",
+        "A filed IPAS can't be changed. Only a Super Admin can open it again. You find it under Filed in the list.",
+      ],
+      lines: [
+        { text: "The order is paid, received and approved. Two sign-offs are left.", do: [{ show: "check" }] },
+        { text: "First, Finance checks it. Tap Sign, read the form, and tap Check.", do: [{ person: "Ella, Finance", on: "Finance" }, { tap: "css:.sign", then: "form", how: "up", on: "Sign" }, { tap: "css:.press", then: "checked", how: "down", on: "Check", look: "css:.six" }] },
+        { text: "Then someone else files it, in the same place.", do: [{ show: "file", on: "someone", look: "css:.row" }, { person: "Cara, filing approver", on: "else" }, { tap: "css:.sign", then: "last", how: "up", on: "place" }] },
+        { text: "Tap Approve and file.", do: [{ tap: "css:.press", then: "filed", how: "down", on: "file" }] },
+        { text: "It's filed now, so nobody can change it. You find it under Filed.", pause: 1, do: [{ show: "list", how: "down", on: "find" }, { ring: "css:.tab", on: "Filed", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        const made = await orders()
+        await ready(made)
+        await approved(made)
+        const sign = async (who, name, screens) => {
+          const page = await record(open, who, "P90502")
+          await signing(page, shot, [screens[0]])
+          const press = inWindow(page).getByRole("button", { name, exact: true })
+          await mark(press, "press")
+          await shot(page, screens[1])
+          await press.click()
+          await page.waitForTimeout(7000)
+          await officeHours()
+          return record(open, who, "P90502")
+        }
+        const ella = await sign("ella", "Check", ["check", "form"])
+        await openSection(ella, 6, 0.12)
+        await mark(head(ella, 6), "six")
+        await shot(ella, "checked")
+        const cara = await sign("cara", "Approve and file", ["file", "last"])
+        await shot(cara, "filed")
+        const list = await open("cara", "/purchasing/ipas", "Filed")
+        await list.getByRole("tab", { name: /^Filed/ }).or(list.getByRole("button", { name: /^Filed/ })).first().click()
+        await list.getByText("P90502").first().waitFor()
+        await list.waitForTimeout(800)
+        await mark(list.getByText("Filed", { exact: true }).first(), "tab")
+        await shot(list, "list")
       },
     },
     "help-ipas-remark": {

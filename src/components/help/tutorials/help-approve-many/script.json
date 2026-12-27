@@ -52,7 +52,7 @@
           "tap": "css:.four",
           "then": "graded",
           "on": "grade",
-          "look": "css:.four"
+          "look": "Approve 3"
         },
         {
           "tap": "Approve 3",

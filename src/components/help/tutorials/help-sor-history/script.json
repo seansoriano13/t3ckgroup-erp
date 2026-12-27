@@ -13,24 +13,21 @@
     "Press a stage to see its conditions, files, fields and tasks, and who did them.",
     "Other changes, like a new S0 or a changed date, are written in Notes with the name of the person."
   ],
-  "end": 23.16,
+  "end": 23.41,
   "lines": [
     {
       "text": "A client asks what happened months ago. The SOR remembers.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.303,
       "do": [
         {
           "show": "summary"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.303
     },
     {
       "text": "Go to the History tab. The stage it's in now is on top.",
-      "pause": 0.8,
-      "at": 5.453,
-      "dur": 3.345,
       "do": [
         {
           "show": "history",
@@ -38,26 +35,26 @@
           "on": "History",
           "look": "Now"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.453,
+      "dur": 3.345
     },
     {
       "text": "Below are the earlier stages, with the day each one started and ended.",
-      "pause": 0.8,
-      "at": 9.598,
-      "dur": 3.933,
       "do": [
         {
           "ring": "css:.past",
           "on": "earlier",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.598,
+      "dur": 3.933
     },
     {
-      "text": "Tap one to open it. You see what was finished, the files, and who did it.",
-      "pause": 0.8,
-      "at": 14.331,
-      "dur": 3.884,
+      "text": "Tap one to open it. You see its answers, its files, and who added them.",
       "do": [
         {
           "tap": "css:.past",
@@ -67,23 +64,26 @@
         },
         {
           "ring": "css:.inside",
-          "on": "finished",
+          "on": "answers",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.331,
+      "dur": 4.138
     },
     {
       "text": "Other changes are in Notes, with the name of who made them.",
       "pause": 1,
-      "at": 19.015,
-      "dur": 3.146,
       "do": [
         {
           "show": "notes",
           "how": "up",
           "on": "Notes"
         }
-      ]
+      ],
+      "at": 19.269,
+      "dur": 3.146
     }
   ]
 }

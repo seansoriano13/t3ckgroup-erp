@@ -1,0 +1,88 @@
+{
+  "module": "evaluation",
+  "number": "14.13",
+  "title": "The sheet is locked. Who can unlock it?",
+  "level": "tricky",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "A Go locks the sheet, so the numbers stay as they were decided.",
+    "A decider or a Super Admin can unlock it. Ask one of them, and say what must change.",
+    "The decider goes to Bid decision, types the reason, and presses Unlock the sheet, then Unlock.",
+    "Unlocking clears the Go. After the change, a decider has to decide again."
+  ],
+  "lines": [
+    {
+      "text": "You need to fix a price, but you can't type in the boxes. The bid got a Go, so the sheet is locked.",
+      "do": [
+        {
+          "show": "boxes"
+        },
+        {
+          "person": "Ana, sales",
+          "on": "price"
+        },
+        {
+          "show": "locked",
+          "on": "Go",
+          "look": "css:.the-live"
+        },
+        {
+          "ring": "css:.the-lock",
+          "on": "locked",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Only a decider or a Super Admin can unlock it. Tell them what must change.",
+      "do": [
+        {
+          "show": "decider",
+          "how": "side",
+          "on": "decider"
+        },
+        {
+          "person": "Cara, a decider",
+          "on": "decider"
+        }
+      ]
+    },
+    {
+      "text": "The decider types why, and taps Unlock the sheet. Then Unlock, to confirm.",
+      "do": [
+        {
+          "show": "why",
+          "on": "types",
+          "look": "css:.the-reason"
+        },
+        {
+          "tap": "Unlock the sheet",
+          "then": "sure",
+          "how": "up",
+          "on": "taps"
+        },
+        {
+          "tap": "css:.sure",
+          "then": "open",
+          "how": "down",
+          "on": "confirm",
+          "look": "css:.the-card"
+        }
+      ]
+    },
+    {
+      "text": "The numbers can change again. But the Go is gone, so someone must decide again.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.the-cleared",
+          "on": "gone",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

@@ -15,6 +15,7 @@
     "Press Add. It shows on everyone's Calendar.",
     "Leave filed over several days skips it. A special working day, or one with a place, is shown but not skipped."
   ],
+  "end": 22.79,
   "lines": [
     {
       "text": "The company's holiday list is in Settings, under HR and Schedule.",
@@ -27,7 +28,10 @@
           "on": "holiday",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.056
     },
     {
       "text": "When someone files a week of leave, the ERP skips these days, so no hours are used.",
@@ -36,11 +40,14 @@
           "show": "days",
           "on": "skips",
           "look": [
-            "Fri, Jan 1",
-            "Christmas*"
+            "css:.first",
+            "css:.sixth"
           ]
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.206,
+      "dur": 5.259
     },
     {
       "text": "To add one, type the date and the name.",
@@ -53,7 +60,10 @@
             "css:.name"
           ]
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.265,
+      "dur": 2.152
     },
     {
       "text": "Choose the kind. If it's only for one place, type the place, too.",
@@ -68,7 +78,10 @@
           "on": "place",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.217,
+      "dur": 3.677
     },
     {
       "text": "Tap Add. It's now on the list, and on everyone's Calendar.",
@@ -84,7 +97,10 @@
           "on": "list",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 18.694,
+      "dur": 3.296
     }
   ]
 }

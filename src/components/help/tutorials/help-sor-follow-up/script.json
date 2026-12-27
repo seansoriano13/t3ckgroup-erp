@@ -18,34 +18,31 @@
   "lines": [
     {
       "text": "You called the client. Now log it, so the ERP stops reminding you for now.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 5.073,
       "do": [
         {
           "show": "stage",
           "look": "css:.due"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.073
     },
     {
       "text": "In This stage, go down to Follow-up. Here's when it's due.",
-      "pause": 0.8,
-      "at": 6.223,
-      "dur": 3.116,
       "do": [
         {
           "ring": "css:.due",
           "on": "due",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.223,
+      "dur": 3.116
     },
     {
       "text": "Tap Log follow-up. Type what happened.",
-      "pause": 0.8,
-      "at": 10.139,
-      "dur": 2.307,
       "do": [
         {
           "tap": "Log follow-up",
@@ -58,13 +55,13 @@
           "on": "Type",
           "look": "css:textarea"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.139,
+      "dur": 2.307
     },
     {
       "text": "Then add a file as proof, like a screenshot of your chat.",
-      "pause": 0.8,
-      "at": 13.246,
-      "dur": 3.116,
       "do": [
         {
           "show": "proof",
@@ -76,13 +73,13 @@
           "on": "proof",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.246,
+      "dur": 3.116
     },
     {
       "text": "Tap Log follow-up again.",
-      "pause": 0.8,
-      "at": 17.162,
-      "dur": 1.463,
       "do": [
         {
           "tap": "Log follow-up",
@@ -90,20 +87,23 @@
           "on": "Tap",
           "look": "css:.due"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.162,
+      "dur": 1.463
     },
     {
       "text": "The next reminder now counts from today.",
       "pause": 1,
-      "at": 19.425,
-      "dur": 2.18,
       "do": [
         {
           "ring": "css:.due",
           "on": "reminder",
           "pad": 6
         }
-      ]
+      ],
+      "at": 19.425,
+      "dur": 2.18
     }
   ]
 }
