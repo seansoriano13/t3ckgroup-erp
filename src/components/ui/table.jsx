@@ -64,8 +64,9 @@ function writeWidths(storageKey, widths) {
 // override): "title" (top line), "badge" (top right), "select" (top left, for a
 // checkbox; also the default for a column whose heading is empty), "meta"
 // (default; "Label value" lines, the label from the cell's `label` prop or the
-// matching heading, at most three, any further ones are dropped; the labels share
-// one 6rem column so the values line up) or "hide".
+// matching heading, at most three, any further ones are dropped, but not the line
+// of a row's buttons, whose label is ""; the labels share one 6rem column so the
+// values line up) or "hide".
 // The heading row is not shown in card mode, so resize handles are gone too.
 const CARD_TABLE =
   "max-md:block max-md:[&_thead]:hidden max-md:[&_tbody]:block " +
@@ -110,7 +111,9 @@ function placeCardCells(table) {
         role = td.getAttribute("data-phone") || head?.phone || "meta";
         td.setAttribute("data-phone-set", role);
       }
-      if (role === "meta" && ++metas > MAX_META) role = "hide";
+      // The line of a row's buttons has no label, and is always kept.
+      if (role === "meta" && td.getAttribute("data-label") && ++metas > MAX_META)
+        role = "hide";
       td.setAttribute("data-phone", role);
     });
   });

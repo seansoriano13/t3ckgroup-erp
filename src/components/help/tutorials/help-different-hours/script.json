@@ -1,0 +1,64 @@
+{
+  "module": "time-off",
+  "number": "5.19",
+  "title": "Why did HR approve fewer hours?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "HR can approve other hours than you asked for, on overtime, undertime and Offset.",
+    "For overtime and Offset, My Requests crosses out your hours and shows the approved hours beside them. For undertime, it still shows only the hours you asked for.",
+    "To know why, ask HR. Tell them the date of the request.",
+    "Only the approved hours count, for pay or for your Offset balance."
+  ],
+  "end": 19.95,
+  "lines": [
+    {
+      "text": "You filed three hours of overtime, but the ERP shows two.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "ring": "css:.line-through",
+          "on": "three",
+          "up": 1,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.779
+    },
+    {
+      "text": "The crossed out number is what you asked for. The other one is what HR approved.",
+      "do": [
+        {
+          "ring": "css:.line-through",
+          "on": "crossed",
+          "up": 1,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.929,
+      "dur": 4.827
+    },
+    {
+      "text": "It can happen when a break was inside your hours. Only the approved hours count.",
+      "do": [],
+      "pause": 0.8,
+      "at": 10.556,
+      "dur": 4.341
+    },
+    {
+      "text": "Do you think it's wrong? Ask HR, and tell them the date.",
+      "pause": 1,
+      "do": [],
+      "at": 15.697,
+      "dur": 3.257
+    }
+  ]
+}

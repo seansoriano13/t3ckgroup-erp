@@ -94,3 +94,56 @@ which buried the list of changes under the samples.
 
 **Coming next is dropped while its items ship as Beta.** Purchasing has its own
 Purchasing (Beta) tab instead, which says it is still being built.
+
+## Amendment (2026-12-26): Release reels, drawn from recorded screens
+
+Staff do not read the page. The biggest changes of a release now also get a **release reel**: a portrait
+walkthrough of one change, about 45 seconds, laid out like the reels people already watch. They sit above
+the Overview, and `?reel=` opens one, so What's New can start it straight away.
+
+**No video files.** The app draws the reel with code, so a change of words is a change of text, and the
+page stays light. The voice is the only media file, and it loads only when someone turns the sound on.
+
+**Recorded screens, not live components.** A reel plays a recording: the HTML of real screens and the CSS
+they used, taken from an empty local database with made-up people. This differs from the samples above,
+which render the live component. A sample invites the reader to try the screen as it is now; a reel is a
+dated record of a release, must show a dozen states of a screen in order, and must not break when that
+screen changes. A recording has no script in it and cannot read or write a live record. One button on a
+reel does write: **Ask** sends the reader's own question to IT as a bug report.
+
+**Reviewed before published.** A reel is a draft, seen only on a developer's own computer, until the
+maintainer has watched it and said yes (the `release-reel` skill). How it is built: `docs/release-reels.md`.
+
+## Amendment (2026-12-27): People act on reels, and the ERP offers them
+
+The maintainer asked for saving, comments with replies, mentions and sharing on a reel, a way to see how
+staff use reels, and the best way to have staff watch one when they open the ERP.
+
+**The page now has records of its own**, but only these: what people do with a reel
+(`20270202090000_release_reel_people.sql`). A reel is still a file; a row names it by its id, so retiring
+a reel breaks nothing. The samples still read and write nothing.
+
+**Built from what was there.** The mention box, people picker, notices and permission rules are the
+app's own. The comments have their own table instead of a Chat, because Chats belong to a record and its
+members, and these are open to the whole company. A new comment tells the people who answer Bug Reports,
+so a question gets an answer. Taking a comment down keeps the row, with who and when (ADR 0061).
+
+**The reel is already playing in What's New.** A silent picture that moves, with captions, says what
+changed before anyone decides to press. It stops partway, so there is something left to see, and one
+press goes on from that moment. It is offered once per release. After that a one-row card on the
+Dashboard keeps the next unwatched reel, until it is watched or hidden. Turned down: opening the reel
+full screen by itself or making people watch before they work (they learn to close it), a notice to
+everyone (it buries the notices that need an answer), and asking again each day.
+
+**Use is counted to improve reels, and only Super Admin reads it**, like the Usage tab. A view keeps which
+tenths of the reel played, so the Reels tab shows where people stop. An offer keeps whether the person
+pressed Watch, so the choice above can be judged by its numbers.
+
+## Amendment (2026-12-27): Help is made of the same videos
+
+The maintainer asked for the written Help & FAQ to become short tutorials for every module. They are the
+reels' own recordings, player, comments and counts, on a page of their own (`/help`), because a person
+looks for help by question and by page, not by release. A tutorial's moves are data played by one file
+(`walk.js`), since hundreds are planned and each would otherwise be code to keep. Its id starts with
+`help-`, which keeps the two kinds apart in the shared tables. The written questions stay, one button
+away, until a video covers them. How to make one: `docs/help-tutorials.md`.

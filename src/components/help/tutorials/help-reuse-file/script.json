@@ -1,0 +1,98 @@
+{
+  "module": "files",
+  "number": "8.3",
+  "title": "Can I send a file that's already in the ERP?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Files",
+    "to": "/files"
+  },
+  "steps": [
+    "In the chat of a Purchase Request, SOR, IPAS or Transmittal, press Files above the message box.",
+    "It shows the files that were attached lately. Type part of a name to find an older one.",
+    "Press the file. It's attached without uploading it again.",
+    "Write your message and press Send.",
+    "Only files from records you can open are listed."
+  ],
+  "end": 18.46,
+  "lines": [
+    {
+      "text": "Dan needs the booth plan. It's already in the ERP, so don't upload it again.",
+      "do": [
+        {
+          "show": "chat"
+        },
+        {
+          "person": "Ana, sales",
+          "on": "Dan"
+        },
+        {
+          "look": "Requested a new product*",
+          "on": "already"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.698
+    },
+    {
+      "text": "Above the message box, tap Files.",
+      "do": [
+        {
+          "tap": "Files",
+          "then": "picker",
+          "on": "Files",
+          "look": "css:[role=dialog] input"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.848,
+      "dur": 2.047
+    },
+    {
+      "text": "Type part of its name, and tap it.",
+      "do": [
+        {
+          "show": "found",
+          "on": "Type",
+          "look": "Booth plan.pdf"
+        },
+        {
+          "tap": "Booth plan.pdf",
+          "then": "picked",
+          "on": "tap",
+          "look": "Booth plan.pdf"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.695,
+      "dur": 1.907
+    },
+    {
+      "text": "It's attached. Write your message, and send it.",
+      "do": [
+        {
+          "show": "written",
+          "on": "Write",
+          "look": "css:textarea"
+        },
+        {
+          "tap": "Send",
+          "then": "sent",
+          "on": "send",
+          "look": "Booth plan.pdf"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.402,
+      "dur": 2.344
+    },
+    {
+      "text": "This works in the chats of requests, orders, and deals.",
+      "pause": 1,
+      "do": [],
+      "at": 14.546,
+      "dur": 2.91
+    }
+  ]
+}

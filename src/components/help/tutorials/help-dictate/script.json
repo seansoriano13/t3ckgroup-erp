@@ -1,0 +1,93 @@
+{
+  "module": "tasks",
+  "number": "3.7",
+  "title": "Can I speak instead of typing?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "In Log Task, press Dictate under the description. If your browser asks for the microphone, allow it.",
+    "Speak in English, up to one minute. Your words are added after what is already there.",
+    "Press Stop, then read it and fix what it heard wrong.",
+    "The first time, the ERP tells you when your browser sends the sound to its own speech service to turn it into words.",
+    "No Dictate button? Your browser can't do it. Try Chrome or Edge."
+  ],
+  "end": 26.82,
+  "lines": [
+    {
+      "text": "Your hands are full, or typing is slow? Say it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.66,
+      "do": [
+        {
+          "show": "form"
+        }
+      ]
+    },
+    {
+      "text": "Under the description, tap Dictate. Allow the microphone if your browser asks.",
+      "pause": 0.8,
+      "at": 3.81,
+      "dur": 4.688,
+      "do": [
+        {
+          "tap": "Dictate",
+          "then": "listening",
+          "on": "Dictate",
+          "look": "Stop"
+        }
+      ]
+    },
+    {
+      "text": "Say what you did, in English. You have up to one minute.",
+      "pause": 0.8,
+      "at": 9.298,
+      "dur": 2.912,
+      "do": [
+        {
+          "ring": "css:button:has(.lucide-square)",
+          "on": "Say",
+          "up": 1,
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap Stop. Your words are in the description, after anything you typed.",
+      "pause": 0.8,
+      "at": 13.01,
+      "dur": 3.925,
+      "do": [
+        {
+          "tap": "Stop",
+          "then": "done",
+          "on": "Stop",
+          "look": "Met the engineer*"
+        }
+      ]
+    },
+    {
+      "text": "Read it before you save. Names and numbers can come out wrong.",
+      "pause": 0.8,
+      "at": 17.735,
+      "dur": 3.509,
+      "do": [
+        {
+          "ring": "Met the engineer*",
+          "on": "Read",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "No Dictate button? Your browser can't do it. Try Chrome or Edge.",
+      "pause": 1,
+      "at": 22.044,
+      "dur": 3.777,
+      "do": []
+    }
+  ]
+}

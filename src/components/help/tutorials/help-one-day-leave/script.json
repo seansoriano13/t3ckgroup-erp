@@ -1,0 +1,139 @@
+{
+  "module": "time-off",
+  "number": "5.2",
+  "title": "How do I file one day of leave?",
+  "level": "basic",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "In My Requests, press File Time Off / Overtime, then Leave.",
+    "Choose With pay or Without pay. Available shows the paid hours you have left.",
+    "Pick a category, the date, and the start and end time. On a day of five hours or more, your lunch hour is taken out for you.",
+    "Check the Department Head, and type your reason.",
+    "Press File leave. It goes to your head first, then HR."
+  ],
+  "recap": [
+    "File Time Off, then Leave",
+    "Category, date and time",
+    "Your reason",
+    "File leave"
+  ],
+  "end": 29.58,
+  "lines": [
+    {
+      "text": "Need a day off? File it in My Requests.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.329
+    },
+    {
+      "text": "Tap File Time Off, then Leave.",
+      "do": [
+        {
+          "tap": "first:File Time Off / Overtime",
+          "then": "overtime",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "tap": "Leave",
+          "then": "leave",
+          "on": "Leave"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.179,
+      "dur": 1.875
+    },
+    {
+      "text": "Available shows how many paid hours you have left.",
+      "do": [
+        {
+          "ring": "Available:*",
+          "on": "hours",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.854,
+      "dur": 2.785
+    },
+    {
+      "text": "Pick a category. Then set the date, and your start and end time.",
+      "do": [
+        {
+          "show": "category",
+          "on": "category",
+          "look": "Category*"
+        },
+        {
+          "show": "times",
+          "on": "date",
+          "look": "Leave date*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.439,
+      "dur": 3.581
+    },
+    {
+      "text": "The ERP takes out your lunch hour, and counts eight hours.",
+      "do": [
+        {
+          "ring": "Derived:*",
+          "on": "lunch",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.82,
+      "dur": 3.704
+    },
+    {
+      "text": "Type your reason, and tap File leave.",
+      "do": [
+        {
+          "show": "reason",
+          "on": "reason",
+          "look": "Reason*"
+        },
+        {
+          "tap": "File leave",
+          "then": "filed",
+          "how": "down",
+          "on": "File"
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.324,
+      "dur": 2.149
+    },
+    {
+      "text": "It's on your list now. Your head answers first, then HR.",
+      "do": [
+        {
+          "ring": "Waiting on*",
+          "on": "head",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 21.273,
+      "dur": 3.193
+    },
+    {
+      "text": "So: Leave, the date and time, your reason, then File leave.",
+      "recap": true,
+      "pause": 1,
+      "at": 25.266,
+      "dur": 3.313
+    }
+  ]
+}

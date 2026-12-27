@@ -1,4 +1,63 @@
 [
+  {
+    "date": "2026-12-28",
+    "time": "01:01",
+    "title": "Watch what's new, and how to do things",
+    "version": "1.114.0",
+    "changes": [
+      "Release Notes: watch short reels of what changed, each under a minute, with captions and a voice you can turn on.",
+      "Help: 143 short videos show you how, from signing in to tricky cases like a returned task or a room that is taken. Open Help from the bottom of the side menu, or press the ? beside a page's title for the videos about that page.",
+      "Help: search by what you want to do, like \"file leave\". Every video has its steps in writing, and the older written answers are still there.",
+      "Save a video, share it with coworkers, or comment and mention someone with @. Everyone in the company can read comments.",
+      "On a phone: Log Task's checklist now has room to type each step, and My Requests shows the button to withdraw a request.",
+      "Super Admins: Activity Log has a new Reels tab that shows who watched each video and how far they got."
+    ],
+    "link": "/release-notes?reel=holidays-in-leave"
+  },
+    {
+    "date": "2026-12-27",
+    "time": "11:30",
+    "title": "Help is now short videos",
+    "version": "1.113.0",
+    "changes": [
+      "Help has 36 short videos that show how to do the basics: signing in, tasks, Group Tasks, time off, the Calendar, memos, files, chat, Facilities and more. Each is under a minute, with captions, a voice you can turn on, and the steps in writing.",
+      "Open Help from the bottom of the side menu. The ? beside a page's title goes straight to the videos about that page.",
+      "Search by what you want to do, like \"file leave\". A tick shows the ones you have watched.",
+      "You can save a help video, comment on it, or share it with a coworker, the same as a reel.",
+      "The older written questions are still there: press Written answers in Help.",
+      "Super Admins: the Reels tab in the Activity Log can now show Help videos too."
+    ],
+    "env": "staging",
+    "link": "/help"
+  },
+  {
+        "date": "2026-12-27",
+        "time": "06:40",
+        "title": "Reels: save, comment, share, and see who watches",
+        "version": "1.112.0",
+        "changes": [
+            "What's New now shows a new reel already playing, without sound. Press Watch the rest to go on from there, Later to close it, or Read instead for the list of changes.",
+            "On a reel, Comment opens the comments, where you can also ask IT privately. You can reply, and type @ to mention a coworker, who gets a notice. Everyone in the company can read comments, and you can remove your own.",
+            "Save keeps a reel under Saved on Release Notes. Share sends it to coworkers, a team or a department in the ERP, or copies its link.",
+            "The Dashboard shows a small card with the next new reel until you have watched it. Press the X to hide it.",
+            "Super Admins: Activity Log has a new Reels tab. It shows who watched each reel, how far they got, where they stopped, and how they opened it."
+        ],
+        "env": "staging",
+        "link": "/release-notes?reel=holidays-in-leave"
+    },
+    {
+        "date": "2026-12-27",
+        "time": "00:06",
+        "title": "Release Notes: watch what's new",
+        "version": "1.111.4",
+        "changes": [
+            "Release Notes now opens with short reels. Each one shows one change from start to finish, with real screens and captions, in under a minute.",
+            "Tap for sound to hear it. Swipe or use the arrows for the next reel. Steps lists what to tap, Ask sends your question to IT, and Copy link shares the reel with a coworker.",
+            "The first three are holidays in your leave, reporting an area that needs cleaning, and what needs you today."
+        ],
+        "env": "staging",
+        "link": "/release-notes?reel=holidays-in-leave"
+    },
     {
         "date": "2026-12-26",
         "time": "17:55",

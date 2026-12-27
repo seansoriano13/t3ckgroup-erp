@@ -1,0 +1,91 @@
+{
+  "module": "files",
+  "number": "8.1",
+  "title": "Where is that file someone attached?",
+  "level": "basic",
+  "action": {
+    "label": "Open Files",
+    "to": "/files"
+  },
+  "steps": [
+    "Open Files in the side menu.",
+    "It lists files from every record you can open, the newest first.",
+    "Type part of the file's name, or pick a module, like Group Tasks.",
+    "Press the file to open it. Press the record under it to see where it came from."
+  ],
+  "end": 19.79,
+  "lines": [
+    {
+      "text": "Someone attached a file last week, and you don't remember where.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "files"
+        }
+      ],
+      "at": 0.35,
+      "dur": 3.238
+    },
+    {
+      "text": "Open Files. It lists the files from every record that you can open.",
+      "do": [
+        {
+          "ring": "css:main table",
+          "on": "files",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.088,
+      "dur": 4.072
+    },
+    {
+      "text": "Type part of its name.",
+      "do": [
+        {
+          "show": "found",
+          "on": "Type",
+          "look": "css:main input"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.96,
+      "dur": 1.3
+    },
+    {
+      "text": "Or pick a module, to see only the files from there.",
+      "do": [
+        {
+          "show": "files",
+          "on": "Or"
+        },
+        {
+          "ring": "All modules",
+          "on": "module",
+          "up": 1,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.06,
+      "dur": 2.928
+    },
+    {
+      "text": "Tap the file to open it. You can also go to the task that it came from.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Booth plan.pdf",
+          "on": "Tap"
+        },
+        {
+          "ring": "Prepare the client day",
+          "on": "task",
+          "pad": 6
+        }
+      ],
+      "at": 14.788,
+      "dur": 4.006
+    }
+  ]
+}

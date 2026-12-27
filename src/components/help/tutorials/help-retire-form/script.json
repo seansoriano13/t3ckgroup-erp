@@ -1,0 +1,95 @@
+{
+  "module": "files",
+  "number": "8.8",
+  "title": "HR: how do I retire an old form?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open the forms",
+    "to": "/files?tab=forms"
+  },
+  "steps": [
+    "Open Files, then Forms, and press the form. HR and Super Admins can do this.",
+    "Press Retire form, then Retire. It leaves the list, so nobody downloads it by mistake.",
+    "It isn't deleted. Turn on Show retired to see it, with its history.",
+    "You can't bring a retired form back, so check first.",
+    "If Retire form is faded, the ERP prints that form itself, like the Leave Request. Those can't be retired."
+  ],
+  "end": 26.03,
+  "lines": [
+    {
+      "text": "Nobody should use this old form anymore. So take it off the list.",
+      "do": [
+        {
+          "show": "form"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.688
+    },
+    {
+      "text": "Open it, and tap Retire form. Then tap Retire.",
+      "do": [
+        {
+          "tap": "Retire form",
+          "then": "sure",
+          "on": "Retire"
+        },
+        {
+          "tap": "Retire",
+          "then": "gone",
+          "how": "down",
+          "on": "Then",
+          "look": "Show retired"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.838,
+      "dur": 3.107
+    },
+    {
+      "text": "It's gone from the list. Turn on Show retired to see it again.",
+      "do": [
+        {
+          "tap": "css:[role=switch]",
+          "then": "shown",
+          "on": "Turn",
+          "look": "Old site checklist*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.745,
+      "dur": 3.457
+    },
+    {
+      "text": "You can still read it, but you can't bring it back. So check before you retire a form.",
+      "do": [],
+      "pause": 0.8,
+      "at": 13.002,
+      "dur": 4.686
+    },
+    {
+      "text": "Is the button faded? Then the ERP prints that form itself, like this Leave Request. It has to stay.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "stays",
+          "how": "side",
+          "on": "faded"
+        },
+        {
+          "ring": "Retire form",
+          "on": "prints",
+          "pad": 5
+        }
+      ],
+      "at": 18.488,
+      "dur": 6.543
+    }
+  ]
+}

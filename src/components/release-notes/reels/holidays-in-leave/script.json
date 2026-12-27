@@ -1,0 +1,65 @@
+{
+  "end": 57.78,
+  "lines": [
+    {
+      "text": "Taking a long break around a holiday? You don't have to count the days yourself anymore.",
+      "pause": 0.5,
+      "at": 0.35,
+      "dur": 4.771
+    },
+    {
+      "text": "The ERP now knows the company holidays. HR keeps the list, and your leave form reads it.",
+      "pause": 0.5,
+      "at": 5.621,
+      "dur": 6.201
+    },
+    {
+      "text": "Here's how it looks. Open My Requests, then tap File Time Off.",
+      "pause": 1,
+      "at": 12.322,
+      "dur": 3.91
+    },
+    {
+      "text": "Choose Leave, then Date range. Then pick the kind of leave, like Vacation Leave.",
+      "pause": 0.9,
+      "at": 17.232,
+      "dur": 4.7
+    },
+    {
+      "text": "Now set your first day. Ana picks March 23. Then the last day, March 30.",
+      "pause": 1,
+      "at": 22.832,
+      "dur": 5.056
+    },
+    {
+      "text": "Look what happens. Maundy Thursday and Good Friday are skipped, and so is the weekend.",
+      "pause": 1.4,
+      "at": 28.888,
+      "dur": 4.899
+    },
+    {
+      "text": "Ana picked 8 days, but only 4 are filed. The holidays didn't use up any of her leave.",
+      "pause": 1.2,
+      "at": 35.187,
+      "dur": 5.476
+    },
+    {
+      "text": "Add your reason, and tap File leave. Your department head is already filled in.",
+      "pause": 1,
+      "at": 41.863,
+      "dur": 4.37
+    },
+    {
+      "text": "Right away, you can see who it's waiting on.",
+      "pause": 1,
+      "at": 47.233,
+      "dur": 2.275
+    },
+    {
+      "text": "So next time, just pick your first day and your last day. The ERP does the counting.",
+      "pause": 2,
+      "at": 50.508,
+      "dur": 5.273
+    }
+  ]
+}

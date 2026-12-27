@@ -1,0 +1,111 @@
+{
+  "module": "profile",
+  "number": "2.1",
+  "title": "How do I add my photo and banner?",
+  "level": "basic",
+  "action": {
+    "label": "Open My Profile",
+    "to": "/profile"
+  },
+  "steps": [
+    "Open My Profile: tap your name at the top of the side menu, then Profile. Go down to Profile photo.",
+    "Press Upload, pick a picture, move it inside the circle, then press Apply.",
+    "For the banner of your Dashboard, press Upload or Random.",
+    "Type a short quote if you like, up to 100 characters.",
+    "Press Save settings. Nothing changes until you do."
+  ],
+  "end": 25.1,
+  "lines": [
+    {
+      "text": "Your photo helps your coworkers find you. Add it in My Profile.",
+      "do": [
+        {
+          "show": "profile"
+        },
+        {
+          "show": "photo",
+          "on": "Add",
+          "look": "Profile photo"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.628
+    },
+    {
+      "text": "Under Profile photo, tap Upload, and pick a picture.",
+      "do": [
+        {
+          "tap": "css:button:has(.lucide-cloud-upload):nth(0)",
+          "then": "crop",
+          "how": "up",
+          "on": "Upload"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.778,
+      "dur": 3.028
+    },
+    {
+      "text": "Drag it until your face is in the circle, then tap Apply.",
+      "do": [
+        {
+          "look": "Drag to reposition*",
+          "on": "Drag"
+        },
+        {
+          "tap": "Apply",
+          "then": "photo-in",
+          "on": "Apply",
+          "look": "Profile photo"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.606,
+      "dur": 3.28
+    },
+    {
+      "text": "You can also change the banner of your Dashboard, and add a short quote.",
+      "do": [
+        {
+          "show": "banner-in",
+          "on": "banner",
+          "look": "Dashboard banner"
+        },
+        {
+          "show": "quote-in",
+          "on": "quote",
+          "look": "Motivational quote"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.686,
+      "dur": 3.564
+    },
+    {
+      "text": "Nothing is saved yet. Tap Save settings.",
+      "do": [
+        {
+          "tap": "Save settings",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.05,
+      "dur": 2.668
+    },
+    {
+      "text": "Now it's on your Dashboard, every time you open the ERP.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "dashboard",
+          "how": "side",
+          "on": "Dashboard"
+        }
+      ],
+      "at": 20.518,
+      "dur": 3.584
+    }
+  ]
+}

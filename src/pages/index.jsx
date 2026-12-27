@@ -15,6 +15,7 @@ import SystemUpdateBanner from "../components/SystemUpdateBanner.jsx";
 import PersonalizedHeroBanner from "../components/PersonalizedHeroBanner.jsx";
 import GroupTasksList from "../components/GroupTasksList.jsx";
 import NeedsMeToday from "../components/NeedsMeToday.jsx";
+import ReelNudge from "../components/release-notes/reels/ReelNudge";
 import PageShell from "../components/ui/PageShell";
 import { dashboardHeading } from "../utils/dashboardHeading.js";
 import { useTableRealtime } from "../hooks/useTableRealtime.js";
@@ -59,6 +60,7 @@ export default function Dashboard() {
           <div className="space-y-4">
             <SystemUpdateBanner />
             <PersonalizedHeroBanner />
+            <ReelNudge />
           </div>
         }
         title={heading.title}

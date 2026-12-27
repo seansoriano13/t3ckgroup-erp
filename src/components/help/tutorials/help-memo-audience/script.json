@@ -1,0 +1,96 @@
+{
+  "module": "memos",
+  "number": "7.10",
+  "title": "For HR: can I change who a memo is for?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Memos",
+    "to": "/memos"
+  },
+  "steps": [
+    "Open the memo and press Who it is for.",
+    "Tick or untick departments, then press Save.",
+    "People you add get a notice and are asked to sign.",
+    "People you take out aren't asked anymore. Those who already signed stay on the list."
+  ],
+  "end": 18.78,
+  "lines": [
+    {
+      "text": "You posted a memo to one department, and another one needs it too.",
+      "do": [
+        {
+          "person": "Finn, HR",
+          "show": "memo",
+          "on": "posted"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.744
+    },
+    {
+      "text": "Open it, and tap Who it is for.",
+      "do": [
+        {
+          "tap": "Who it is for",
+          "then": "who",
+          "how": "up",
+          "on": "Who"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.894,
+      "dur": 1.77
+    },
+    {
+      "text": "Tick the other department, and tap Save. They get a notice right away.",
+      "do": [
+        {
+          "show": "added",
+          "on": "Tick"
+        },
+        {
+          "ring": "Save",
+          "on": "Save",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.464,
+      "dur": 3.836
+    },
+    {
+      "text": "Untick one, and its people aren't asked to sign anymore.",
+      "do": [
+        {
+          "show": "who",
+          "on": "Untick",
+          "look": "SALES"
+        },
+        {
+          "ring": "SALES",
+          "on": "its",
+          "up": 1,
+          "pad": 3
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.1,
+      "dur": 2.938
+    },
+    {
+      "text": "But whoever signed already stays signed.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "after",
+          "how": "down",
+          "on": "whoever",
+          "look": "Signed (1)"
+        }
+      ],
+      "at": 15.838,
+      "dur": 1.946
+    }
+  ]
+}

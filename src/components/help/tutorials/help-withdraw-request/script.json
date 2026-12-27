@@ -1,0 +1,77 @@
+{
+  "module": "time-off",
+  "number": "5.11",
+  "title": "How do I take back a request?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "In My Requests, find the request. While it's waiting for an answer, it has a trash can.",
+    "Press it, then Withdraw request.",
+    "Its hours are free again for another request.",
+    "This can't be undone. If you change your mind, file a new one."
+  ],
+  "end": 18.21,
+  "lines": [
+    {
+      "text": "Your plans changed, and you don't need the day off anymore.",
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.117
+    },
+    {
+      "text": "In My Requests, find it, and tap the trash can.",
+      "do": [
+        {
+          "tap": "css:button:has(> .lucide-trash-2)",
+          "then": "sure",
+          "on": "trash",
+          "look": "Withdraw SIL Request"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.267,
+      "dur": 2.807
+    },
+    {
+      "text": "It asks if you're sure. Tap Withdraw request.",
+      "do": [
+        {
+          "tap": "Withdraw request",
+          "then": "gone",
+          "on": "request"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.874,
+      "dur": 2.685
+    },
+    {
+      "text": "It's withdrawn, and its hours are free to use again.",
+      "do": [
+        {
+          "ring": "Withdrawn",
+          "on": "withdrawn",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.359,
+      "dur": 2.895
+    },
+    {
+      "text": "Changed your mind again? File a new one.",
+      "pause": 1,
+      "do": [],
+      "at": 15.054,
+      "dur": 2.16
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "module": "calendar",
+  "number": "6.7",
+  "title": "How do I save a meeting as a template?",
+  "level": "everyday",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "Fill in the form, then press Save as template and give it a name. You can also save one from an Activity that's already filed.",
+    "It keeps the type, purpose, Venue, link, Participants and length.",
+    "Next time, press Use a template at the top of the form and pick it. The button shows once you have a template.",
+    "Set the date and the start time, then send.",
+    "Only you see your templates. HR can also make one for everyone."
+  ],
+  "end": 20.01,
+  "lines": [
+    {
+      "text": "Do you file the same kind of meeting often? Save it as a template.",
+      "do": [
+        {
+          "show": "form"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.627
+    },
+    {
+      "text": "Fill in the form once. Then tap Save as template, and give it a name.",
+      "do": [
+        {
+          "show": "save",
+          "on": "Then"
+        },
+        {
+          "tap": "Save as template",
+          "then": "name",
+          "on": "tap",
+          "look": "Template name*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.777,
+      "dur": 3.885
+    },
+    {
+      "text": "Next time, tap Use a template, at the top of the form.",
+      "do": [
+        {
+          "show": "fresh",
+          "how": "side",
+          "on": "Next"
+        },
+        {
+          "tap": "Use a template",
+          "then": "list",
+          "on": "Use",
+          "look": "My templates"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.462,
+      "dur": 3.079
+    },
+    {
+      "text": "Pick it. The room, the people, and the purpose are filled in.",
+      "do": [
+        {
+          "tap": "Client meeting",
+          "then": "filled",
+          "on": "Pick"
+        },
+        {
+          "look": "Venue*",
+          "on": "room"
+        },
+        {
+          "show": "kept",
+          "on": "people",
+          "look": "Participants"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.341,
+      "dur": 3.158
+    },
+    {
+      "text": "You only set the date and the time.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "filled",
+          "on": "only",
+          "look": "Date*"
+        }
+      ],
+      "at": 17.299,
+      "dur": 1.715
+    }
+  ]
+}

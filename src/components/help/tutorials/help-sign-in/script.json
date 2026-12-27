@@ -1,0 +1,99 @@
+{
+  "module": "getting-started",
+  "number": "1.1",
+  "title": "How do I sign in?",
+  "level": "basic",
+  "action": {
+    "label": "Open your Dashboard",
+    "to": "/"
+  },
+  "steps": [
+    "Open the ERP on your phone or computer.",
+    "With a Google work account, press Sign in with Google and choose that account.",
+    "With a password, type your email and password, then press Sign in.",
+    "Your Dashboard opens, and you stay signed in on that device. Sign out in Settings signs you out on every device."
+  ],
+  "end": 22.27,
+  "lines": [
+    {
+      "text": "There are two ways to sign in to the ERP.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "login"
+        },
+        {
+          "look": "Email address*"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.743
+    },
+    {
+      "text": "If you have a Google work account, tap Sign in with Google, and choose that account.",
+      "do": [
+        {
+          "ring": "Sign in with Google",
+          "on": "Sign",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.593,
+      "dur": 4.387
+    },
+    {
+      "text": "If you were given a password, type your email, then the password.",
+      "do": [
+        {
+          "look": "Password*",
+          "on": "type"
+        },
+        {
+          "show": "email",
+          "on": "email"
+        },
+        {
+          "show": "typed",
+          "on": "the",
+          "ring": "css:input:nth(1)"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.78,
+      "dur": 3.342
+    },
+    {
+      "text": "Then tap Sign in, and your Dashboard opens.",
+      "do": [
+        {
+          "tap": "Sign in",
+          "then": "dashboard",
+          "on": "Sign"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.922,
+      "dur": 2.474
+    },
+    {
+      "text": "You stay signed in on that phone or computer. To leave, open Settings, and tap Sign out.",
+      "do": [
+        {
+          "show": "settings",
+          "how": "side",
+          "on": "open",
+          "look": "Sign out"
+        },
+        {
+          "ring": "Sign out",
+          "on": "tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.196,
+      "dur": 5.272
+    }
+  ]
+}

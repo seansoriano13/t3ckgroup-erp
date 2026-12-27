@@ -1,0 +1,136 @@
+{
+  "module": "tasks",
+  "number": "3.4",
+  "title": "What does each task status mean?",
+  "level": "basic",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "Incomplete: only logged. You can still change it, and nobody grades it yet.",
+    "Awaiting Approval: your head has it, and will grade it from 1 to 5.",
+    "Not Approved: your head returned it, with a reason. Fix it and submit it again.",
+    "Completed: your head graded it. HR checks it next.",
+    "Completed and Verified: HR checked it too. It's finished."
+  ],
+  "end": 30.4,
+  "lines": [
+    {
+      "text": "Every task has a status, so you always know whose turn it is.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "look": "Weekly pipeline report",
+          "on": "always"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.396
+    },
+    {
+      "text": "Incomplete means it's still with you. Nobody grades it until you submit it.",
+      "do": [
+        {
+          "ring": "Incomplete",
+          "on": "Incomplete"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.546,
+      "dur": 4.115
+    },
+    {
+      "text": "Awaiting Approval means that your head has it.",
+      "do": [
+        {
+          "ring": "Awaiting Approval",
+          "on": "Awaiting"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.461,
+      "dur": 2.47
+    },
+    {
+      "text": "Not Approved means your head returned it. Read the reason, fix it, and submit it again.",
+      "do": [
+        {
+          "ring": "Not Approved",
+          "on": "Not"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.731,
+      "dur": 4.993
+    },
+    {
+      "text": "Completed means your head gave it a grade, from one to five.",
+      "do": [
+        {
+          "show": "graded",
+          "how": "up",
+          "on": "Completed",
+          "look": "Performance grade"
+        },
+        {
+          "ring": "Performance grade",
+          "on": "grade",
+          "up": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.524,
+      "dur": 3.425
+    },
+    {
+      "text": "Last, HR checks it. When you see Verified, it's finished.",
+      "do": [
+        {
+          "show": "verified",
+          "on": "HR"
+        },
+        {
+          "ring": "first:Verified",
+          "on": "Verified"
+        }
+      ],
+      "pause": 0.8,
+      "at": 22.749,
+      "dur": 3.436
+    },
+    {
+      "text": "You, your head, then HR. That's the whole way.",
+      "pause": 1,
+      "do": [
+        {
+          "rows": [
+            [
+              "You",
+              "Incomplete"
+            ],
+            [
+              "Your head",
+              "Awaiting Approval, then Completed"
+            ],
+            [
+              "HR",
+              "Verified"
+            ]
+          ],
+          "says": [
+            "You",
+            "head",
+            "HR"
+          ],
+          "on": "You"
+        }
+      ],
+      "at": 26.985,
+      "dur": 2.415
+    }
+  ]
+}

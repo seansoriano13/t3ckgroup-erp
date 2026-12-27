@@ -1,0 +1,83 @@
+{
+  "module": "getting-started",
+  "number": "1.15",
+  "title": "It says there's a new update. What do I do?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open Release Notes",
+    "to": "/release-notes"
+  },
+  "steps": [
+    "New update available means that IT put up a newer ERP while your page was open.",
+    "Save what you are typing first, because Reload can empty a form that isn't saved.",
+    "Press Reload to get the new version.",
+    "Busy right now? Press Later, and reload when you're done."
+  ],
+  "end": 21.36,
+  "lines": [
+    {
+      "text": "Sometimes this message comes up while you work.",
+      "do": [
+        {
+          "show": "notice"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.361
+    },
+    {
+      "text": "It means IT made the ERP better, and your page is still the old one.",
+      "do": [
+        {
+          "ring": "New update available",
+          "on": "better",
+          "up": 2,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.511,
+      "dur": 4.558
+    },
+    {
+      "text": "Are you filling in a form? Save it first. Reload can empty it.",
+      "do": [
+        {
+          "show": "typing",
+          "on": "form",
+          "look": "Reason*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.869,
+      "dur": 3.711
+    },
+    {
+      "text": "Then tap Reload, and you have the new version.",
+      "do": [
+        {
+          "tap": "Reload",
+          "on": "Reload"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.38,
+      "dur": 2.431
+    },
+    {
+      "text": "Not a good time? Tap Later. Just refresh the page when you're done.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Later",
+          "then": "typing2",
+          "on": "Later"
+        }
+      ],
+      "at": 16.611,
+      "dur": 3.747
+    }
+  ]
+}

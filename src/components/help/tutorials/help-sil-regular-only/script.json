@@ -1,0 +1,80 @@
+{
+  "module": "time-off",
+  "number": "5.16",
+  "title": "Why can't I file leave with pay?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "Leave with pay (SIL) is for Regular employees. If you're Probationary or on OJT, the ERP refuses it.",
+    "Choose Without pay (LWOP) instead. Or use Offset, if you have saved overtime hours.",
+    "Are you Regular already? Then HR's record is not up to date. Tell HR."
+  ],
+  "end": 20.68,
+  "lines": [
+    {
+      "text": "You're new, and the ERP doesn't let you file leave with pay.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.549,
+      "do": [
+        {
+          "show": "zero"
+        },
+        {
+          "ring": "Available:*",
+          "on": "pay",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Paid leave, SIL, is only for Regular employees.",
+      "pause": 0.8,
+      "at": 4.699,
+      "dur": 2.987,
+      "do": [
+        {
+          "ring": "With pay (SIL)",
+          "on": "SIL",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Until then, choose Without pay.",
+      "pause": 0.8,
+      "at": 8.486,
+      "dur": 1.748,
+      "do": [
+        {
+          "tap": "Without pay (LWOP)",
+          "then": "without",
+          "on": "Without"
+        }
+      ]
+    },
+    {
+      "text": "Or tap Offset, if HR saved overtime hours for you.",
+      "pause": 0.8,
+      "at": 11.034,
+      "dur": 3.589,
+      "do": [
+        {
+          "ring": "Offset",
+          "on": "Offset",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Are you Regular already? Then tell HR, so they can correct your record.",
+      "pause": 1,
+      "at": 15.423,
+      "dur": 4.257,
+      "do": []
+    }
+  ]
+}

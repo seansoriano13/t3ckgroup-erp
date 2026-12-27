@@ -1,0 +1,112 @@
+{
+  "module": "chat",
+  "number": "9.7",
+  "title": "Why isn't someone on the @ list?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "In the chat of a Purchase Request, the @ list shows only its members.",
+    "Someone from Purchasing who is on the request, or a Super Admin, can add the person: press the icon with two people (on a computer, Members), then Add member, and pick the name.",
+    "In an IPAS or a Transmittal, it shows only people who can open those records.",
+    "In an SOR, everyone is on the list. The person you mention can then look at that SOR."
+  ],
+  "end": 21.22,
+  "lines": [
+    {
+      "text": "You want to mention Ben, but Ben isn't on the list.",
+      "do": [
+        {
+          "show": "none"
+        },
+        {
+          "person": "Dan, purchasing",
+          "on": "Ben"
+        },
+        {
+          "look": "css:textarea",
+          "on": "but"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.686
+    },
+    {
+      "text": "In a purchase request, the list only shows its members. Ben isn't one yet.",
+      "do": [
+        {
+          "ring": "2 members",
+          "on": "members",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.836,
+      "dur": 4.49
+    },
+    {
+      "text": "Dan is from Purchasing, so Dan can add Ben. Tap the two people at the top, then Add member.",
+      "do": [
+        {
+          "show": "team",
+          "how": "side",
+          "on": "Dan"
+        },
+        {
+          "tap": "css:.members",
+          "then": "members",
+          "how": "up",
+          "on": "people",
+          "look": "Add member"
+        },
+        {
+          "tap": "Add member",
+          "then": "pick",
+          "on": "Add",
+          "look": "Pick who to add"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.126,
+      "dur": 5.36
+    },
+    {
+      "text": "Pick the name, and Ben is in.",
+      "do": [
+        {
+          "tap": "Ben Demo",
+          "then": "added",
+          "on": "name",
+          "look": "Ben Demo"
+        },
+        {
+          "ring": "Ben Demo",
+          "on": "in",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.286,
+      "dur": 1.688
+    },
+    {
+      "text": "Now you can mention Ben, who gets a notice.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "found",
+          "how": "side",
+          "on": "mention",
+          "look": "Ben Demo"
+        }
+      ],
+      "at": 17.774,
+      "dur": 2.446
+    }
+  ]
+}

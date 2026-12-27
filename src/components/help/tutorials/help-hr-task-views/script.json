@@ -1,0 +1,98 @@
+{
+  "module": "tasks",
+  "number": "3.18",
+  "title": "For HR: how do I see everyone's tasks?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "HR and Super Admins see a switch above the list in My Tasks.",
+    "Company shows every task. Use Filters to pick a department or a person.",
+    "My Tasks shows only your own.",
+    "To check graded tasks, use Approvals. It lists only what waits for HR."
+  ],
+  "end": 18.87,
+  "lines": [
+    {
+      "text": "If you're in HR, My Tasks has one more switch.",
+      "do": [
+        {
+          "person": "Finn, HR",
+          "show": "own",
+          "on": "HR"
+        },
+        {
+          "ring": "Company",
+          "on": "switch",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.811
+    },
+    {
+      "text": "Tap Company, and you see everyone's tasks.",
+      "do": [
+        {
+          "tap": "Company",
+          "then": "all",
+          "on": "Company"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.961,
+      "dur": 2.282
+    },
+    {
+      "text": "Tap Filters to pick one department, or one person.",
+      "do": [
+        {
+          "tap": "css:main button:has(.lucide-sliders-horizontal)",
+          "then": "filters",
+          "how": "up",
+          "on": "Filters",
+          "look": "All departments"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.043,
+      "dur": 2.962
+    },
+    {
+      "text": "Tap My Tasks to go back to your own.",
+      "do": [
+        {
+          "show": "all",
+          "how": "down",
+          "on": "back"
+        },
+        {
+          "tap": "My Tasks",
+          "then": "own",
+          "on": "own"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.805,
+      "dur": 1.963
+    },
+    {
+      "text": "Checking graded tasks? Go to Approvals. It shows only what waits for you.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "approvals",
+          "how": "side",
+          "on": "Approvals",
+          "look": "Check the harness*"
+        }
+      ],
+      "at": 13.568,
+      "dur": 4.3
+    }
+  ]
+}

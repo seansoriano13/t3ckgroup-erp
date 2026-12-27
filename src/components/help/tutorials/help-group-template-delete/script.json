@@ -1,0 +1,80 @@
+{
+  "module": "group-tasks",
+  "number": "4.17",
+  "title": "Why can't I delete a template?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Task Templates",
+    "to": "/group-tasks/templates"
+  },
+  "steps": [
+    "Only an archived template can be deleted. Press Archive first, then open the Archived tab.",
+    "If a stage of a sales flow uses it, the ERP refuses, and its message names the flow and the stage.",
+    "Ask a Super Admin to take the template out of that stage and publish the flow. An SOR that is still open on the old flow also blocks it, until that SOR ends.",
+    "Or leave it archived. Nobody can pick it for a new Group Task."
+  ],
+  "end": 24.52,
+  "lines": [
+    {
+      "text": "You want to delete an old template, but the ERP says no.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "delete"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.447
+    },
+    {
+      "text": "First, a template must be archived. Then it's in this tab, with a trash can.",
+      "do": [
+        {
+          "tap": "Archived",
+          "then": "archived",
+          "on": "tab"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.597,
+      "dur": 4.29
+    },
+    {
+      "text": "If it still says no, read the message.",
+      "do": [
+        {
+          "tap": "css:button.delete-template",
+          "then": "refused",
+          "on": "no"
+        },
+        {
+          "ring": "This template is used*",
+          "on": "message",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.687,
+      "dur": 2.108
+    },
+    {
+      "text": "A sales stage uses this template to make its Group Tasks. The message says which one.",
+      "do": [],
+      "pause": 0.8,
+      "at": 12.595,
+      "dur": 5.049
+    },
+    {
+      "text": "Ask your Super Admin to take it out of that stage first. Until then, keep it archived.",
+      "pause": 1,
+      "do": [],
+      "at": 18.444,
+      "dur": 5.081
+    }
+  ]
+}

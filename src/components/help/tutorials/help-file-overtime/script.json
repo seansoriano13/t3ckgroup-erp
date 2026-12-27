@@ -1,0 +1,131 @@
+{
+  "module": "time-off",
+  "number": "5.4",
+  "title": "How do I file overtime?",
+  "level": "basic",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "In My Requests, press File Time Off / Overtime. It opens on Overtime.",
+    "Set the date you worked, and when the overtime started and ended.",
+    "The ERP counts the hours for you.",
+    "Type what you did. Add a file if you have one, like the approval email.",
+    "Press File overtime. HR decides if it's paid, or saved as Offset hours."
+  ],
+  "recap": [
+    "File Time Off, Overtime",
+    "Date, start and end",
+    "What you did",
+    "File overtime"
+  ],
+  "end": 29.79,
+  "lines": [
+    {
+      "text": "Worked longer than your hours? File it, so it counts.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.912
+    },
+    {
+      "text": "Tap File Time Off. The form opens on Overtime.",
+      "do": [
+        {
+          "tap": "first:File Time Off / Overtime",
+          "then": "form",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "ring": "Overtime",
+          "on": "Overtime",
+          "up": 1
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.762,
+      "dur": 3.157
+    },
+    {
+      "text": "Set the day you worked, when you started, and when you stopped.",
+      "do": [
+        {
+          "show": "day",
+          "on": "day",
+          "look": "Date worked*"
+        },
+        {
+          "show": "times",
+          "on": "started",
+          "look": "Start time*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.719,
+      "dur": 2.925
+    },
+    {
+      "text": "It counts the hours for you.",
+      "do": [
+        {
+          "ring": "Derived:*",
+          "on": "counts",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.444,
+      "dur": 1.435
+    },
+    {
+      "text": "Say what you did. You can attach a file too, like the approval email.",
+      "do": [
+        {
+          "show": "reason",
+          "on": "Say",
+          "look": "Reason*"
+        },
+        {
+          "ring": "Attach files",
+          "on": "attach",
+          "up": 1
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.679,
+      "dur": 4.075
+    },
+    {
+      "text": "Tap File overtime. Your head answers first. Then HR pays it, or saves it as hours off.",
+      "do": [
+        {
+          "tap": "File overtime",
+          "then": "filed",
+          "how": "down",
+          "on": "Tap"
+        },
+        {
+          "ring": "Waiting on*",
+          "on": "head",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.554,
+      "dur": 6.1
+    },
+    {
+      "text": "So: the day, the time, what you did, then File overtime.",
+      "recap": true,
+      "pause": 1,
+      "at": 25.454,
+      "dur": 3.334
+    }
+  ]
+}

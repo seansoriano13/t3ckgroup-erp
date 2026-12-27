@@ -1,0 +1,100 @@
+{
+  "module": "time-off",
+  "number": "5.10",
+  "title": "How do I check a printed leave form?",
+  "level": "everyday",
+  "cover": 1,
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "HR prints the form after it's approved. It has your signature, your head's and HR's.",
+    "Point your phone's camera at the QR code on the paper, and open the page it finds.",
+    "The page shows what the ERP has: the name, the date and the total hours, and if the signatures match. For a leave of several days, it shows the first day only.",
+    "Without the paper: in My Requests, press the shield on your request to open the same page."
+  ],
+  "end": 22.54,
+  "lines": [
+    {
+      "text": "After your leave is approved, HR can print the form.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.135,
+      "do": [
+        {
+          "show": "paper"
+        }
+      ]
+    },
+    {
+      "text": "It has a QR code. Point your phone's camera at it.",
+      "pause": 0.8,
+      "at": 4.285,
+      "dur": 2.979,
+      "do": [
+        {
+          "ring": "css:.qr",
+          "on": "code",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "It opens this page. Here the ERP says if the signatures are real.",
+      "pause": 0.8,
+      "at": 8.064,
+      "dur": 4.662,
+      "do": [
+        {
+          "show": "verify",
+          "how": "up",
+          "on": "opens"
+        },
+        {
+          "ring": [
+            "Valid Employee*",
+            "Valid HR*"
+          ],
+          "on": "signatures",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Compare the name, the date, and the hours with the paper.",
+      "pause": 0.8,
+      "at": 13.526,
+      "dur": 3.017,
+      "do": [
+        {
+          "ring": [
+            "Ana Demo",
+            "Total Hours"
+          ],
+          "on": "name",
+          "up": 1,
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "No paper with you? Tap the shield in My Requests. It's the same page.",
+      "pause": 1,
+      "at": 17.343,
+      "dur": 4.198,
+      "do": [
+        {
+          "show": "mine",
+          "how": "side",
+          "on": "shield"
+        },
+        {
+          "ring": "css:a:has(.lucide-shield-check)",
+          "on": "shield",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

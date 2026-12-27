@@ -1,0 +1,105 @@
+{
+  "module": "getting-started",
+  "number": "1.11",
+  "title": "What if I forgot my password?",
+  "level": "tricky",
+  "action": {
+    "label": "Open your Dashboard",
+    "to": "/"
+  },
+  "steps": [
+    "On the sign-in page, type your email, then press Forgot password?",
+    "Open the email and tap its link soon. It works once, and it expires.",
+    "If the page says the link has expired, ask for a new one and use only the newest email.",
+    "Type your new password twice, and save it.",
+    "Do you sign in with Google? Then you don't need a password here."
+  ],
+  "end": 27.72,
+  "lines": [
+    {
+      "text": "Forgot your password? You can set a new one yourself.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.711,
+      "do": [
+        {
+          "show": "login"
+        }
+      ]
+    },
+    {
+      "text": "Type your email first. Then tap Forgot password.",
+      "pause": 0.8,
+      "at": 3.861,
+      "dur": 2.897,
+      "do": [
+        {
+          "show": "email",
+          "on": "email",
+          "look": "css:input[type=email]"
+        },
+        {
+          "tap": "Forgot password?",
+          "on": "Forgot"
+        }
+      ]
+    },
+    {
+      "text": "The ERP emails you a link. It works only once, and only for a short time.",
+      "pause": 0.8,
+      "at": 7.558,
+      "dur": 5.069,
+      "do": [
+        {
+          "rows": [
+            [
+              "Check your email",
+              "Look for the password message"
+            ],
+            [
+              "Tap the link soon",
+              "It opens once, then it expires"
+            ]
+          ],
+          "says": [
+            "emails",
+            "works"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Do you see this? The link is too old, or it was already opened. Ask for a new one.",
+      "pause": 0.8,
+      "at": 13.427,
+      "dur": 4.592,
+      "do": [
+        {
+          "show": "expired",
+          "on": "see"
+        }
+      ]
+    },
+    {
+      "text": "Use the newest email only. The older links stop working.",
+      "pause": 0.8,
+      "at": 18.819,
+      "dur": 3.404,
+      "do": []
+    },
+    {
+      "text": "When this page opens, type your new password twice, and you're back in.",
+      "pause": 1,
+      "at": 23.023,
+      "dur": 3.701,
+      "do": [
+        {
+          "show": "reset",
+          "how": "side",
+          "on": "page",
+          "look": "css:input:nth(0)"
+        }
+      ]
+    }
+  ]
+}

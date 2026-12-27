@@ -1,0 +1,91 @@
+{
+  "module": "group-tasks",
+  "number": "4.4",
+  "title": "How do I add a whole team at once?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "In the new Group Task form, go down to Add a whole Team or Group.",
+    "Pick a Team, which is a sub-department, or an Employee Group.",
+    "Everyone in it is added as a member. Anyone already there isn't added twice.",
+    "Press each name and type their part. A member with no part is left out when you press Create."
+  ],
+  "end": 19.56,
+  "lines": [
+    {
+      "text": "Is the whole team doing this job? Don't add them one by one.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.341,
+      "do": [
+        {
+          "show": "form"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "team"
+        }
+      ]
+    },
+    {
+      "text": "Go down to Add a whole Team or Group, and pick one.",
+      "pause": 0.8,
+      "at": 4.491,
+      "dur": 2.865,
+      "do": [
+        {
+          "ring": "Add a whole Team or Group",
+          "on": "Add",
+          "up": 1,
+          "pad": 4
+        },
+        {
+          "show": "teams",
+          "on": "pick"
+        }
+      ]
+    },
+    {
+      "text": "Everyone in it is now a member.",
+      "pause": 0.8,
+      "at": 8.156,
+      "dur": 1.699,
+      "do": [
+        {
+          "show": "added",
+          "on": "Everyone",
+          "look": "Members*"
+        }
+      ]
+    },
+    {
+      "text": "Tap each name, and type what that person should do.",
+      "pause": 0.8,
+      "at": 10.655,
+      "dur": 2.639,
+      "do": [
+        {
+          "show": "part",
+          "on": "type",
+          "look": "Specific task"
+        }
+      ]
+    },
+    {
+      "text": "Don't skip anyone. A member with no part is left out when you create the task.",
+      "pause": 1,
+      "at": 14.094,
+      "dur": 4.464,
+      "do": [
+        {
+          "show": "added",
+          "on": "left",
+          "look": "Members*"
+        }
+      ]
+    }
+  ]
+}

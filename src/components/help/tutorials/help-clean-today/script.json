@@ -1,0 +1,97 @@
+{
+  "module": "facilities",
+  "number": "10.1",
+  "title": "Which areas are clean today?",
+  "level": "basic",
+  "action": {
+    "label": "Open Facilities",
+    "to": "/facilities"
+  },
+  "steps": [
+    "Open Facilities in the side menu. It opens on today.",
+    "The numbers at the top count the areas by status.",
+    "Each area shows its status, floor by floor.",
+    "Press Map to see the same areas on the floor plan, if yours has one.",
+    "Use the arrows to look at an earlier day."
+  ],
+  "end": 18.67,
+  "lines": [
+    {
+      "text": "Is the conference room clean yet? You can check before you go down.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "at": 0.35,
+      "dur": 3.483
+    },
+    {
+      "text": "Open Facilities. The numbers at the top count today's areas.",
+      "do": [
+        {
+          "ring": [
+            "3 Clean",
+            "1 Skipped",
+            "1 Not due today"
+          ],
+          "on": "numbers",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.333,
+      "dur": 3.688
+    },
+    {
+      "text": "Below, each area has its own status, floor by floor.",
+      "do": [
+        {
+          "look": "Reception",
+          "on": "Below"
+        },
+        {
+          "ring": "Reception",
+          "on": "status",
+          "up": 2,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.821,
+      "dur": 3.343
+    },
+    {
+      "text": "A clean one says who cleaned it, and when.",
+      "do": [
+        {
+          "ring": "first:Gina Demo*",
+          "on": "who",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.964,
+      "dur": 1.977
+    },
+    {
+      "text": "The arrows take you to an earlier day.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "yesterday",
+          "how": "down",
+          "on": "arrows"
+        },
+        {
+          "ring": "css:main button:has(.lucide-chevron-left)",
+          "on": "earlier",
+          "pad": 5
+        }
+      ],
+      "at": 15.741,
+      "dur": 1.928
+    }
+  ]
+}

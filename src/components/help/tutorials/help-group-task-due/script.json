@@ -1,0 +1,94 @@
+{
+  "module": "group-tasks",
+  "number": "4.9",
+  "title": "What do the due date and Lead Time mean?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "The Due Date is when the whole group must be done. Beside it, the task counts the days left.",
+    "Under one day, it counts hours. After the date, it says how many days it's overdue.",
+    "Lead Time is a note of how long the work takes, like 30 calendar days. The ERP doesn't count with it.",
+    "Heads, HR and Super Admins can change them with Edit Task."
+  ],
+  "end": 19.51,
+  "lines": [
+    {
+      "text": "How much time do you have left for a Group Task?",
+      "do": [
+        {
+          "show": "task"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.254
+    },
+    {
+      "text": "It's at the top, beside the due date: the days left.",
+      "do": [
+        {
+          "ring": "Due*",
+          "on": "due",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.404,
+      "dur": 2.811
+    },
+    {
+      "text": "On the last day, it counts the hours.",
+      "do": [
+        {
+          "show": "hours",
+          "on": "hours"
+        },
+        {
+          "ring": "Due*",
+          "on": "hours",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.015,
+      "dur": 1.969
+    },
+    {
+      "text": "Are you late? It says how many days it's overdue.",
+      "do": [
+        {
+          "show": "late",
+          "on": "late"
+        },
+        {
+          "ring": "Due*",
+          "on": "overdue",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.784,
+      "dur": 2.584
+    },
+    {
+      "text": "Lead Time is only a note of how long the work takes. The ERP doesn't count with it.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "task",
+          "on": "Lead"
+        },
+        {
+          "ring": "Lead time*",
+          "on": "note",
+          "pad": 6
+        }
+      ],
+      "at": 13.168,
+      "dur": 5.343
+    }
+  ]
+}

@@ -1,0 +1,103 @@
+{
+  "module": "chat",
+  "number": "9.4",
+  "title": "Which chats are in the chat window?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "The chat window holds the chats of your tasks and Group Tasks, the newest first. It keeps the last 30. For an older one, open the task itself.",
+    "Search by the task's name. On a PC, the list is on the left and the open chat on the right.",
+    "To clear the list, press Select, tick the old ones and press Archive. They move to Archived, only for you, and stay there even when someone writes again.",
+    "The chat of a Purchase Request, SOR, IPAS or Transmittal is inside that record."
+  ],
+  "end": 21.82,
+  "lines": [
+    {
+      "text": "Your team writes about many tasks. You can read all of it in one window.",
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.087
+    },
+    {
+      "text": "It has the chats of your tasks, and your Group Tasks.",
+      "do": [
+        {
+          "ring": "Quotation for Sample Harbor",
+          "on": "chats",
+          "up": 2,
+          "pad": 6
+        },
+        {
+          "ring": "Prepare the client day",
+          "on": "Group",
+          "up": 2,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.237,
+      "dur": 2.787
+    },
+    {
+      "text": "Too many? Type part of the task's name.",
+      "do": [
+        {
+          "show": "found",
+          "on": "Type",
+          "look": "css:[role=dialog] input"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.824,
+      "dur": 2.201
+    },
+    {
+      "text": "To put old chats away, tap Select, choose them, and tap Archive.",
+      "do": [
+        {
+          "show": "list",
+          "on": "old"
+        },
+        {
+          "tap": "Select",
+          "then": "select",
+          "on": "Select"
+        },
+        {
+          "show": "chosen",
+          "on": "choose"
+        },
+        {
+          "ring": "Archive",
+          "on": "Archive",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.825,
+      "dur": 3.837
+    },
+    {
+      "text": "Looking for the chat of a purchase request or a deal? It's inside that record.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "request",
+          "how": "side",
+          "on": "request",
+          "look": "css:textarea"
+        }
+      ],
+      "at": 16.462,
+      "dur": 4.356
+    }
+  ]
+}

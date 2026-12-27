@@ -1,0 +1,71 @@
+{
+  "module": "time-off",
+  "number": "5.21",
+  "title": "Why wasn't my city's holiday skipped?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "The form skips holidays for the whole company. A city or region holiday isn't skipped, because the ERP doesn't know where each person works.",
+    "In the list of days, press the X beside that day before you file.",
+    "Already filed? Withdraw it and file again without that day.",
+    "Not sure if your office is closed? Ask HR."
+  ],
+  "end": 20.65,
+  "lines": [
+    {
+      "text": "It's a holiday in your city, but the ERP still counts it as leave.",
+      "do": [
+        {
+          "show": "days"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.04
+    },
+    {
+      "text": "The form only skips holidays for the whole company.",
+      "do": [],
+      "pause": 0.8,
+      "at": 5.19,
+      "dur": 2.764
+    },
+    {
+      "text": "It doesn't know which city you work in. So take that day out yourself.",
+      "do": [
+        {
+          "tap": "css:button.holiday",
+          "then": "removed",
+          "on": "take"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.754,
+      "dur": 3.681
+    },
+    {
+      "text": "Now it isn't counted, and you keep those hours.",
+      "do": [
+        {
+          "ring": "Removed:",
+          "on": "counted",
+          "up": 1,
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.235,
+      "dur": 2.594
+    },
+    {
+      "text": "Not sure if your office is closed? Ask HR first.",
+      "pause": 1,
+      "do": [],
+      "at": 16.629,
+      "dur": 3.025
+    }
+  ]
+}

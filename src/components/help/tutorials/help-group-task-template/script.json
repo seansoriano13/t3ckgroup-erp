@@ -1,0 +1,127 @@
+{
+  "module": "group-tasks",
+  "number": "4.5",
+  "title": "How do I reuse a Group Task?",
+  "level": "everyday",
+  "cover": 1,
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "To save one: open a Group Task you made, press More, then Save as Template. On a PC, the button is at the bottom. Super Admins can save any.",
+    "Give it a name. It keeps the title, the members, their parts and checklists.",
+    "To use it: in the new Group Task form, press Use Template and pick it.",
+    "Pick the Start Date, which a template doesn't keep. Check the due date and the members, then press Create.",
+    "If a member has left the company, that place is empty, so pick someone else for it."
+  ],
+  "end": 24.01,
+  "lines": [
+    {
+      "text": "Do you make the same Group Task every month? Save it once.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.295,
+      "do": [
+        {
+          "show": "task"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "every"
+        }
+      ]
+    },
+    {
+      "text": "Open it, tap More, and tap Save as Template.",
+      "pause": 0.8,
+      "at": 4.445,
+      "dur": 2.691,
+      "do": [
+        {
+          "tap": "More",
+          "then": "more",
+          "on": "More"
+        },
+        {
+          "tap": "Save as Template",
+          "then": "name",
+          "how": "up",
+          "on": "Save"
+        }
+      ]
+    },
+    {
+      "text": "Give it a name. It keeps the members, and what each one does.",
+      "pause": 0.8,
+      "at": 7.936,
+      "dur": 3.185,
+      "do": [
+        {
+          "show": "named",
+          "on": "name",
+          "look": "Template Name*"
+        },
+        {
+          "ring": "Included in template",
+          "on": "keeps",
+          "up": 1,
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Tap Save Template. Next time, start a new Group Task, and tap Use Template.",
+      "pause": 0.8,
+      "at": 11.921,
+      "dur": 4.564,
+      "do": [
+        {
+          "tap": "Save Template",
+          "on": "Save",
+          "look": "Save Template"
+        },
+        {
+          "show": "form",
+          "how": "side",
+          "on": "Next"
+        },
+        {
+          "tap": "Use Template",
+          "then": "list",
+          "on": "Use"
+        }
+      ]
+    },
+    {
+      "text": "Pick it, and the form fills itself in.",
+      "pause": 0.8,
+      "at": 17.285,
+      "dur": 2.132,
+      "do": [
+        {
+          "tap": "Client day*",
+          "then": "filled",
+          "on": "Pick"
+        }
+      ]
+    },
+    {
+      "text": "Add the start date, check the names, and tap Create.",
+      "pause": 1,
+      "at": 20.217,
+      "dur": 2.794,
+      "do": [
+        {
+          "look": "Start date*",
+          "on": "start"
+        },
+        {
+          "ring": "Create",
+          "on": "Create",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

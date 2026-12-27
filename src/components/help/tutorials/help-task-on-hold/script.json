@@ -1,0 +1,81 @@
+{
+  "module": "tasks",
+  "number": "3.17",
+  "title": "Where did my sales task go?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "A task from an SOR follows its deal. When the deal moves to another stage, the open tasks of the old stage can stop too.",
+    "On hold: the task leaves My Tasks. It comes back if the deal returns to that stage and the one who moved it chooses Resume previous work.",
+    "Cancelled: the deal closed, or its stage started over or was undone, so the task isn't needed.",
+    "Open the task from its notice or from the SOR. A bar at the top says why, and you can only read it."
+  ],
+  "end": 24.58,
+  "lines": [
+    {
+      "text": "You had a task from a sales deal, and it's not in your list anymore.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.389,
+      "do": [
+        {
+          "show": "list"
+        }
+      ]
+    },
+    {
+      "text": "Nobody deleted it. A task like that follows its deal.",
+      "pause": 0.8,
+      "at": 4.539,
+      "dur": 3.266,
+      "do": []
+    },
+    {
+      "text": "Open it from the SOR. A bar tells you what happened. This one is on hold.",
+      "pause": 0.8,
+      "at": 8.605,
+      "dur": 4.796,
+      "do": [
+        {
+          "show": "held",
+          "how": "up",
+          "on": "Open"
+        },
+        {
+          "ring": "Held since*",
+          "on": "bar",
+          "up": 2,
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The deal moved to another stage. If it returns, your team can resume this task.",
+      "pause": 0.8,
+      "at": 14.201,
+      "dur": 4.82,
+      "do": []
+    },
+    {
+      "text": "Does it say Cancelled? Then the deal changed, and you don't have to do it.",
+      "pause": 1,
+      "at": 19.821,
+      "dur": 3.755,
+      "do": [
+        {
+          "show": "closed",
+          "on": "Cancelled"
+        },
+        {
+          "ring": "Task Cancelled",
+          "on": "changed",
+          "up": 1,
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}
