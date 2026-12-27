@@ -1,17 +1,18 @@
 [
-    {
+  {
     "date": "2026-12-28",
-    "time": "00:45",
-    "title": "107 more help videos, and two fixes on phones",
+    "time": "01:01",
+    "title": "Watch what's new, and how to do things",
     "version": "1.114.0",
     "changes": [
-      "Help has 107 more short videos, for everyday work and the tricky cases: returned tasks, leave that says you don't have enough hours, rooms that are taken, memos, files, chat and more. That makes 143.",
-      "Fixed: on a phone, Log Task's checklist had no room to type the step. The step now has its own line.",
-      "Fixed: on a phone, My Requests had no trash can, so you couldn't withdraw a request there. Now it's on the card.",
-      "The video about finding your chats now says that the chat of a purchase request, a deal or an IPAS is inside that record."
+      "Release Notes: watch short reels of what changed, each under a minute, with captions and a voice you can turn on.",
+      "Help: 143 short videos show you how, from signing in to tricky cases like a returned task or a room that is taken. Open Help from the bottom of the side menu, or press the ? beside a page's title for the videos about that page.",
+      "Help: search by what you want to do, like \"file leave\". Every video has its steps in writing, and the older written answers are still there.",
+      "Save a video, share it with coworkers, or comment and mention someone with @. Everyone in the company can read comments.",
+      "On a phone: Log Task's checklist now has room to type each step, and My Requests shows the button to withdraw a request.",
+      "Super Admins: Activity Log has a new Reels tab that shows who watched each video and how far they got."
     ],
-    "env": "staging",
-    "link": "/help"
+    "link": "/release-notes?reel=holidays-in-leave"
   },
     {
     "date": "2026-12-27",
