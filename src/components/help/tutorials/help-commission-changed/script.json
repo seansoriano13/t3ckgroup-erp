@@ -1,0 +1,124 @@
+{
+  "module": "commission",
+  "number": "16.9",
+  "title": "Why did my commission amount change?",
+  "level": "tricky",
+  "action": {
+    "label": "Open my commission",
+    "to": "/sors/commission/mine"
+  },
+  "steps": [
+    "What you see under Commission Shares is an estimate, worked out again each time you open it.",
+    "It moves when the contract value, the Project Type or the people on the SOR change.",
+    "It also moves when the company changes the shares or who holds a position.",
+    "The rates stay those of the Contract Date.",
+    "It is fixed when its line on a release is approved. Your release card shows that amount, not the live one.",
+    "Does something look wrong? Ask the Deal Owner or Finance what changed.",
+    "The percentages in this video are samples."
+  ],
+  "end": 29.18,
+  "lines": [
+    {
+      "text": "Is your amount not the same as last week? It can still move until a release is approved.",
+      "do": [
+        {
+          "show": "before"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.068
+    },
+    {
+      "text": "It moves when one of these changes. The contract value, the project type, the people on the sale, or the company's shares.",
+      "do": [
+        {
+          "rows": [
+            [
+              "The contract value",
+              "Up or down, and yours follows"
+            ],
+            [
+              "The Project Type",
+              "Each one is split another way"
+            ],
+            [
+              "The people on the sale",
+              "A role with two people is shared"
+            ],
+            [
+              "The company's shares",
+              "Set by a Super Admin"
+            ]
+          ],
+          "on": "these",
+          "says": [
+            "contract",
+            "project",
+            "people",
+            "shares"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.218,
+      "dur": 7.039
+    },
+    {
+      "text": "Look at this sale. One salesperson did it alone, so this was the share.",
+      "do": [
+        {
+          "show": "before",
+          "on": "Look"
+        },
+        {
+          "ring": "css:.role-at",
+          "on": "share",
+          "pad": 1
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.057,
+      "dur": 3.948
+    },
+    {
+      "text": "Then it became a project with a supporting team. The share changed, so the amount did too.",
+      "do": [
+        {
+          "show": "after",
+          "on": "became"
+        },
+        {
+          "ring": "css:.role-at",
+          "on": "share",
+          "pad": 1
+        },
+        {
+          "ring": "css:.amount-at",
+          "on": "amount",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.805,
+      "dur": 5.065
+    },
+    {
+      "text": "Once it's released, look at your release card. That amount is fixed.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "card",
+          "on": "Once"
+        },
+        {
+          "ring": "css:.card-at",
+          "on": "card",
+          "pad": 4
+        }
+      ],
+      "at": 24.67,
+      "dur": 3.511
+    }
+  ]
+}

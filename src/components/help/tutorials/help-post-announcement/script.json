@@ -1,0 +1,129 @@
+{
+  "module": "settings",
+  "number": "26.12",
+  "title": "How do I post an announcement for everyone?",
+  "level": "everyday",
+  "action": {
+    "label": "Open System Announcements",
+    "to": "/settings?tab=announcements"
+  },
+  "steps": [
+    "Only a Super Admin can post one. In Settings, open System Announcements and press Manage Updates.",
+    "Type the message, up to 2,000 characters.",
+    "Choose what it is: Announcement, New Feature or System Fix.",
+    "Press Send Broadcast. It shows at the top of everyone's Dashboard.",
+    "It takes itself down after 24 hours. To take it down sooner, turn off its switch under History.",
+    "Turn the switch on again to show it for 24 more hours."
+  ],
+  "end": 21.91,
+  "lines": [
+    {
+      "text": "Do you have news for everyone? A Super Admin posts it in Settings, under System Announcements.",
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "tap": "css:.sections",
+          "then": "menu",
+          "on": "Settings",
+          "look": "System Announcements"
+        },
+        {
+          "tap": "System Announcements",
+          "then": "page",
+          "on": "System"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.525
+    },
+    {
+      "text": "Tap Manage Updates, and type your message.",
+      "do": [
+        {
+          "tap": "Manage Updates",
+          "then": "compose",
+          "on": "Manage",
+          "look": "css:.message"
+        },
+        {
+          "show": "typed",
+          "on": "type",
+          "look": "css:.message"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.675,
+      "dur": 2.325
+    },
+    {
+      "text": "Choose Announcement, and tap Send Broadcast.",
+      "do": [
+        {
+          "tap": "css:.kind",
+          "then": "chosen",
+          "on": "Announcement",
+          "look": "css:.kind"
+        },
+        {
+          "tap": "Send Broadcast",
+          "then": "sent",
+          "on": "Send",
+          "look": "css:.posted"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.8,
+      "dur": 2.347
+    },
+    {
+      "text": "It shows on everyone's Dashboard.",
+      "do": [
+        {
+          "show": "dashboard",
+          "how": "side",
+          "on": "shows",
+          "look": "css:.banner"
+        },
+        {
+          "person": "Ben, warehouse",
+          "on": "everyone's"
+        },
+        {
+          "ring": "css:.banner",
+          "on": "Dashboard",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.947,
+      "dur": 1.79
+    },
+    {
+      "text": "After 24 hours, it takes itself down. To take it down sooner, turn off its switch.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "sent",
+          "how": "side",
+          "on": "sooner",
+          "look": "css:.posted"
+        },
+        {
+          "person": "Ivy, Super Admin",
+          "on": "turn"
+        },
+        {
+          "tap": "css:.posted [role=switch]",
+          "then": "off",
+          "on": "switch",
+          "look": "css:.posted"
+        }
+      ],
+      "at": 15.537,
+      "dur": 5.37
+    }
+  ]
+}

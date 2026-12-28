@@ -591,7 +591,7 @@ export default {
         { text: "Someone sent you a link to a sale, but it says, you're not on this SOR.", do: [{ person: "Leo, technical team", show: "none" }, { ring: "You're not on this SOR.", on: "not", pad: 8 }] },
         { text: "It tells you who to ask. That's the Deal Owner.", do: [{ ring: "css:.whom", on: "who", pad: 6 }] },
         { text: "Ask them to mention you in the Notes of that sale.", do: [{ person: "Ana, Deal Owner", show: "typing", how: "up", on: "mention", look: "css:.mention" }] },
-        { text: "They type the at sign, your name, and send it.", do: [{ tap: "css:.pick", then: "written", on: "name", look: "css:.mention" }, { show: "sent", on: "send", look: "css:.sent" }] },
+        { text: "They type the at sign, your name, and a few words. Then they send it.", do: [{ tap: "css:.pick", then: "written", on: "name", look: "css:.mention" }, { show: "sent", on: "Then", look: "css:.sent" }, { ring: "css:.sent", on: "send", pad: 6 }] },
         { text: "Now open the link again. You're in, and you see the stage it's on.", do: [{ person: "Leo, technical team", show: "in", how: "side", on: "open" }, { ring: "css:.stage-chip", on: "stage", pad: 6 }] },
         { text: "It closes again when the sale moves to its next stage.", pause: 1, do: [{ ring: "css:.until", on: "closes", pad: 6 }] },
       ],

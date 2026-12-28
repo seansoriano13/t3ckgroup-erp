@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "You're an approver, but this order has no Sign button for you.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.184,
       "do": [
         {
           "show": "mine",
@@ -35,13 +32,13 @@
           "on": "button",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.184
     },
     {
       "text": "Tap Your move, and look at Approve.",
-      "pause": 0.8,
-      "at": 4.334,
-      "dur": 1.752,
       "do": [
         {
           "tap": "css:.bar",
@@ -50,26 +47,26 @@
           "on": "Your",
           "look": "css:.approve"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.334,
+      "dur": 1.752
     },
     {
       "text": "You sent this one for signing yourself. So someone else must approve it.",
-      "pause": 0.8,
-      "at": 6.886,
-      "dur": 3.698,
       "do": [
         {
           "ring": "css:.approve",
           "on": "yourself",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.886,
+      "dur": 3.698
     },
     {
       "text": "Here, Cara is on the list too, and has the Sign button.",
-      "pause": 0.8,
-      "at": 11.384,
-      "dur": 3.088,
       "do": [
         {
           "show": "other",
@@ -85,13 +82,14 @@
           "on": "Sign",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.384,
+      "dur": 3.088
     },
     {
       "text": "It's the same at the end. Whoever checks the order can't file it.",
       "pause": 1,
-      "at": 15.272,
-      "dur": 3.284,
       "do": [
         {
           "rows": [
@@ -106,7 +104,9 @@
           ],
           "on": "same"
         }
-      ]
+      ],
+      "at": 15.272,
+      "dur": 3.284
     }
   ]
 }

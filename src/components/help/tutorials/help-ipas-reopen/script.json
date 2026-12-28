@@ -1,0 +1,110 @@
+{
+  "module": "ipas",
+  "number": "21.28",
+  "title": "A filed IPAS is wrong. Who can reopen it?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Only a Super Admin can. Tell them the IPAS number and what is wrong.",
+    "The Super Admin opens the IPAS, presses Reopen in the green box, writes the reason and presses Reopen again.",
+    "The IPAS is open again, and you can correct it.",
+    "The Check and the filing are cleared, so both are given again. The other approvals stay.",
+    "If you change something that was approved, such as the costs, that part is sent and approved again too.",
+    "The reason stays in History."
+  ],
+  "lines": [
+    {
+      "text": "A filed IPAS is locked. Nobody can change it.",
+      "do": [
+        {
+          "show": "filed",
+          "look": "css:.green"
+        },
+        {
+          "ring": "css:.green",
+          "on": "locked",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Is something wrong? Tell a Super Admin. Only they can open it again.",
+      "do": [
+        {
+          "show": "admin",
+          "on": "Super",
+          "look": "css:.green"
+        },
+        {
+          "person": "Ivy, Super Admin",
+          "on": "Admin"
+        },
+        {
+          "ring": "css:.reopen",
+          "on": "open",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "They tap Reopen, write the reason, and tap Reopen again.",
+      "do": [
+        {
+          "tap": "css:.reopen",
+          "then": "dialog",
+          "how": "up",
+          "on": "Reopen"
+        },
+        {
+          "show": "filled",
+          "on": "write",
+          "look": "css:.reason"
+        },
+        {
+          "tap": "css:.press",
+          "then": "open",
+          "how": "down",
+          "on": "again"
+        }
+      ]
+    },
+    {
+      "text": "Now Purchasing can correct it.",
+      "do": [
+        {
+          "show": "dan",
+          "on": "Purchasing"
+        },
+        {
+          "person": "Dan, Purchasing",
+          "on": "Purchasing"
+        }
+      ]
+    },
+    {
+      "text": "Then Finance checks it again, and it's filed again.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "signs",
+          "how": "up",
+          "on": "Finance",
+          "look": "css:.six"
+        },
+        {
+          "ring": "css:.check",
+          "on": "checks",
+          "pad": 2
+        },
+        {
+          "ring": "css:.file",
+          "on": "filed",
+          "pad": 2
+        }
+      ]
+    }
+  ]
+}

@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "Something was changed on a task. Who did it? Look in the Activity Log.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.996,
       "do": [
         {
           "show": "list"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.996
     },
     {
       "text": "Pick the kind of log on top. Then type a word from the task in the search box.",
-      "pause": 0.8,
-      "at": 5.146,
-      "dur": 4.541,
       "do": [
         {
           "ring": "css:.the-tabs",
@@ -48,46 +45,49 @@
           "on": "search",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.146,
+      "dur": 4.541
     },
     {
       "text": "Each line tells you what was done, when, and by whom.",
-      "pause": 0.8,
-      "at": 10.487,
-      "dur": 2.892,
       "do": [
         {
           "ring": "css:.the-change",
           "on": "line",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.487,
+      "dur": 2.892
     },
     {
       "text": "Here, Hugo changed the priority from low to high.",
-      "pause": 0.8,
-      "at": 14.179,
-      "dur": 2.945,
       "do": [
         {
           "ring": "Hugo Demo changed*",
           "on": "Hugo",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.179,
+      "dur": 2.945
     },
     {
       "text": "Tap the bold line to open the task itself.",
       "pause": 1,
-      "at": 17.924,
-      "dur": 2.383,
       "do": [
         {
           "ring": "css:.the-name",
           "on": "bold",
           "pad": 6
         }
-      ]
+      ],
+      "at": 17.924,
+      "dur": 2.383
     }
   ]
 }

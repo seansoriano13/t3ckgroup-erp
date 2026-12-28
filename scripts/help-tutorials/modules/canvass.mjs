@@ -587,7 +587,7 @@ export default {
           await mark(page.getByRole("gridcell").first().locator("input"), "x-price")
         }
         await marks()
-        await seek(page, 0, { more: 46 })
+        await seek(page, 0, { more: 78 })
         await mark(page.getByText("Quote expired").first(), "x-red")
         await shot(page, "grid")
         const pencil = page.getByRole("button", { name: `Edit ${NORTH}` })
@@ -626,10 +626,10 @@ export default {
       ],
       lines: [
         { text: "This line says Locked. You can't change its price or its winner.", do: [{ show: "grid", look: "css:.x-line" }, { ring: "css:.x-line", on: "Locked", pad: 0 }] },
-        { text: "That's because it's already bought. The other lines are still open.", do: [{ show: "others", on: "other", look: "css:.x-open" }, { ring: "css:.x-open", on: "open", pad: 0 }] },
+        { text: "That's because it's already bought. The other lines are still open.", do: [{ show: "others", on: "other", look: "css:.x-open" }, { ring: "css:.x-open", on: "lines", pad: 0 }] },
         { text: "Is there a mistake in it? Ask the Super Admin. Only they can tap Unlock.", do: [{ person: "Ivy, the Super Admin", on: "Super" }, { show: "admin", how: "side", on: "Super", look: "css:.x-line" }, { tap: "css:.x-unlock", then: "why", how: "up", on: "Unlock", look: "css:.x-window" }] },
         { text: "They say why, and tap Unlock again.", do: [{ show: "typed", on: "why", look: "css:.x-window" }, { tap: "css:.x-save", then: "free", how: "down", on: "Unlock", look: "css:.x-line" }] },
-        { text: "Now you can correct it. The request's chat keeps the reason.", pause: 1, do: [{ person: "Dan, the Buyer", on: "you" }, { show: "chat", how: "side", on: "chat", look: "css:.x-last" }, { ring: "css:.x-last", on: "reason", pad: 4 }] },
+        { text: "Now you can correct it. The request's chat keeps the reason.", pause: 1, do: [{ person: "Dan, the Buyer", on: "you" }, { show: "chat", how: "side", on: "chat", look: "css:.x-last" }, { ring: "css:.x-last", on: "keeps", pad: 4 }] },
       ],
       async record({ open, shot }) {
         const { id, who } = await compared()
@@ -733,7 +733,7 @@ export default {
         "The number counts on from the last Canvass, whatever the request.",
       ],
       lines: [
-        { text: "You opened a Canvass, and it has no number. Did you miss a step?", do: [{ show: "empty" }, { ring: "css:.x-strip", on: "number", pad: 5 }] },
+        { text: "You opened a Canvass, and it has no number. Did you miss a step?", do: [{ show: "empty" }, { look: "css:.x-strip", on: "number" }] },
         { text: "Just one. Opening it doesn't save anything yet.", do: [{ look: "css:.x-hint", on: "Opening" }] },
         { text: "Add the first supplier.", do: [{ tap: "css:.x-add", then: "filled", how: "up", on: "Add", look: "css:.x-window" }] },
         { text: "Tap Add supplier, and there it is: the Canvass has its number.", do: [{ tap: "css:.x-save", then: "number", how: "down", on: "Tap", look: "css:.x-strip" }, { ring: "css:.x-number", on: "number", pad: 5 }] },

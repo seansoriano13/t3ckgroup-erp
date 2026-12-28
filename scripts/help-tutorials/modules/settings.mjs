@@ -116,14 +116,14 @@ export default {
         "In By person, press Choose a person, and pick a name.",
         "The switches that are on are the Access Groups they're in.",
         "What they can open lists everything those groups give, and which group gives it.",
-        "Sign-off lists shows what they can approve. Below it is every change made to their access.",
+        "Sign-off lists shows what they can approve. Below it are the last 50 changes made to their access.",
       ],
       lines: [
         { text: "For HR and Super Admins. What can Dan open in the ERP? Go to Settings, and pick Access from the list.", do: reach("Access*", "access") },
         { text: "Choose a person, and pick the name.", do: [{ tap: "Choose a person", then: "names", on: "Choose", look: "Dan Demo" }, { tap: "Dan Demo", then: "dan", on: "pick", look: "Dan Demo's*" }] },
         { text: "The switches that are on are the groups Dan is in.", do: [{ show: "groups", on: "on", look: "css:.in-group" }, { ring: "css:.in-group", on: "groups", pad: 4 }] },
         { text: "This list says what Dan can open, and which group gives it.", do: [{ show: "rights", on: "list", look: "What they can open" }, { ring: "Full access · from Purchasing", on: "group", pad: 6 }] },
-        { text: "Below that is what Dan can approve, and every change to Dan's access.", pause: 1, do: [{ show: "signoff", on: "approve", look: "Sign-off lists" }, { show: "changes", on: "change", look: "Their access history" }] },
+        { text: "Below that is what Dan can approve, and who changed Dan's access.", pause: 1, do: [{ show: "signoff", on: "approve", look: "Sign-off lists" }, { show: "changes", on: "changed", look: "Their access history" }] },
       ],
       async record({ open, shot }) {
         const page = await section(open, shot, "ivy", /^Access/, "Pick someone")
@@ -181,6 +181,7 @@ export default {
           await shot(page, "off")
           await logistics.getByRole("switch").click()
           await saved(page, "Access saved.")
+          await mark(logistics, "logistics")
           await shot(page, "on")
           await scrollTo(card(page, "access-rights"), 0.25)
           await shot(page, "rights")
@@ -412,6 +413,7 @@ export default {
         "Use the arrows to change the order. To rename a room, type over its name.",
         "Turn its switch off when nobody should book it. It's no longer offered in the Activity form.",
         "Meetings already in that room stay as they are.",
+        "A room that no meeting has ever used can be deleted, with the bin.",
       ],
       lines: [
         { text: "Is there a new meeting room? HR or a Super Admin adds it in Settings, under Venues.", do: reach("Venues", "venues", ["Settings", "Venues"]) },
@@ -585,7 +587,7 @@ export default {
           await shot(page, "form")
           await page.getByPlaceholder("e.g. Purchasing").fill("Tender team")
           await shot(page, "named")
-          await page.getByRole("button", { name: "Create" }).click()
+          await page.locator("main").getByRole("button", { name: "Create", exact: true }).click()
           await saved(page, "Employee Group created.")
           const box = page.locator("main .rounded-xl").filter({ hasText: "Hand-picked people" }).last()
           await mark(box, "tender")
@@ -623,7 +625,7 @@ export default {
         "Nothing on these lists is ever deleted.",
       ],
       lines: [
-        { text: "Is something missing when you pick a type, a unit or a document kind? In Settings, open Purchasing.", do: [{ show: "home" }, { tap: "first:Purchasing", then: "ipas", on: "Purchasing" }] },
+        { text: "Is something missing when you pick a type, a unit or a document kind? In Settings, open Purchasing.", do: [{ show: "home" }, { tap: "css:.purchasing-tab", then: "ipas", on: "Purchasing" }] },
         { text: "The IPAS lists are at the top. Document kinds is one of them.", do: [{ ring: "IPAS lists", on: "top", up: 1, pad: 0 }, { show: "kinds", on: "Document", look: "css:.lists" }] },
         { text: "Request types and units are below.", do: [{ show: "requesttypes", on: "types", look: "css:.types" }] },
         { text: "Type a new one, and tap Add.", do: [{ show: "typed", on: "Type", look: "css:.new-type" }, { tap: "css:.add-type", then: "added", on: "Add", look: "css:.added" }] },
@@ -633,8 +635,10 @@ export default {
       async record({ open, shot }) {
         await keeping(["purchase_request_types"], async () => {
           const page = await open("dan", "/settings", "App preferences")
+          const tab = page.locator("main").getByText("Purchasing", { exact: true }).first()
+          await mark(tab, "purchasing-tab")
           await shot(page, "home")
-          await page.getByText("Purchasing", { exact: true }).first().click()
+          await tab.click()
           await page.getByText("Bank Deposit").first().waitFor()
           await page.waitForTimeout(1200)
           const lists = card(page, "ipas-lists")
@@ -687,7 +691,7 @@ export default {
         { text: "Do you have news for everyone? A Super Admin posts it in Settings, under System Announcements.", do: reach("System Announcements", "page", ["Settings", "System"]) },
         { text: "Tap Manage Updates, and type your message.", do: [{ tap: "Manage Updates", then: "compose", on: "Manage", look: "css:.message" }, { show: "typed", on: "type", look: "css:.message" }] },
         { text: "Choose Announcement, and tap Send Broadcast.", do: [{ tap: "css:.kind", then: "chosen", on: "Announcement", look: "css:.kind" }, { tap: "Send Broadcast", then: "sent", on: "Send", look: "css:.posted" }] },
-        { text: "It shows on everyone's Dashboard.", do: [{ show: "dashboard", how: "side", on: "shows", look: "css:.banner" }, { person: "Ana, sales", on: "everyone's" }, { ring: "css:.banner", on: "Dashboard", pad: 4 }] },
+        { text: "It shows on everyone's Dashboard.", do: [{ show: "dashboard", how: "side", on: "shows", look: "css:.banner" }, { person: "Ben, warehouse", on: "everyone's" }, { ring: "css:.banner", on: "Dashboard", pad: 4 }] },
         { text: "After 24 hours, it takes itself down. To take it down sooner, turn off its switch.", pause: 1, do: [{ show: "sent", how: "side", on: "sooner", look: "css:.posted" }, { person: "Ivy, Super Admin", on: "turn" }, { tap: "css:.posted [role=switch]", then: "off", on: "switch", look: "css:.posted" }] },
       ],
       async record({ open, shot }) {
@@ -715,10 +719,10 @@ export default {
           await mark(posted, "posted")
           await scrollTo(posted, 0.5)
           await shot(page, "sent")
-          const ana = await open("ana", "/", "The office is closed")
-          await ana.waitForTimeout(1500)
-          await mark(ana.locator(".rounded-xl").filter({ hasText: "The office is closed" }).last(), "banner")
-          await shot(ana, "dashboard")
+          const ben = await open("ben", "/", "The office is closed")
+          await ben.waitForTimeout(1500)
+          await mark(ben.locator(".rounded-xl").filter({ hasText: "The office is closed" }).last(), "banner")
+          await shot(ben, "dashboard")
           await posted.getByRole("switch").click()
           await saved(page, "Banner deactivated.")
           await mark(posted, "posted")

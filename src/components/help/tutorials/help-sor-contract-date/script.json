@@ -14,10 +14,13 @@
     "label": "Open SORS",
     "to": "/sors"
   },
-  "end": 25.36,
+  "end": 27.08,
   "lines": [
     {
       "text": "You won the sale. But a message says it has no Contract Date yet.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.785,
       "do": [
         {
           "show": "won"
@@ -27,33 +30,33 @@
           "on": "message",
           "pad": 8
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.785
+      ]
     },
     {
       "text": "That's the date on the client's purchase order, or on the contract.",
-      "do": [],
       "pause": 0.8,
       "at": 4.935,
-      "dur": 3.385
+      "dur": 3.385,
+      "do": []
     },
     {
       "text": "It decides which commission rates are used. So fill it in right away.",
+      "pause": 0.8,
+      "at": 9.12,
+      "dur": 3.758,
       "do": [
         {
           "show": "sor",
           "on": "fill",
           "look": "css:.edit-sor"
         }
-      ],
-      "pause": 0.8,
-      "at": 9.12,
-      "dur": 3.758
+      ]
     },
     {
       "text": "Tap the pencil, and go down to Contract Date.",
+      "pause": 0.8,
+      "at": 13.678,
+      "dur": 2.666,
       "do": [
         {
           "tap": "css:.edit-sor",
@@ -68,13 +71,13 @@
           "up": 1,
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 13.678,
-      "dur": 2.666
+      ]
     },
     {
-      "text": "Pick the date, then tap Save at the top.",
+      "text": "Pick the date that's on the client's paper. Then tap Save, at the top.",
+      "pause": 0.8,
+      "at": 17.144,
+      "dur": 3.873,
       "do": [
         {
           "show": "calendar",
@@ -83,7 +86,7 @@
         },
         {
           "show": "picked",
-          "on": "then",
+          "on": "paper",
           "look": "css:.save"
         },
         {
@@ -93,14 +96,13 @@
           "on": "Save",
           "look": "css:.edit-sor"
         }
-      ],
-      "pause": 0.8,
-      "at": 17.144,
-      "dur": 2.155
+      ]
     },
     {
       "text": "Check it well first. After you save, only a Super Admin can change it.",
       "pause": 1,
+      "at": 21.817,
+      "dur": 4.264,
       "do": [
         {
           "show": "picked",
@@ -114,9 +116,7 @@
           "up": 1,
           "pad": 6
         }
-      ],
-      "at": 20.099,
-      "dur": 4.264
+      ]
     }
   ]
 }

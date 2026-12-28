@@ -314,11 +314,11 @@ export default {
         "Press the download button. The Excel file has the projects you see now, in the same order.",
       ],
       lines: [
-        { text: "Only want to see what must be bought? Tap To purchase.", do: [{ show: "top" }, { tap: "css:.chip-buy", then: "bought", on: "To", look: "css:.tower" }] },
+        { text: "Only want to see what must be bought? Tap To purchase.", do: [{ show: "top" }, { tap: "css:.chip-buy", then: "bought", on: "Tap", look: "css:.tower" }] },
         { text: "Tap it again, and you see everything.", do: [{ show: "top2", on: "Tap", look: "css:.chip-buy" }, { tap: "css:.chip-buy", then: "top", on: "again" }] },
         { text: "There's more under Filters. Pick one buyer, or one supplier.", do: [{ tap: "css:.filters", then: "filters", how: "up", on: "Filters", look: "css:.buyer" }, { ring: "css:.buyer", on: "buyer", pad: 3 }, { ring: "css:.supplier", on: "supplier", pad: 3 }] },
         { text: "With Sort, you choose what comes first. The most urgent, or the newest.", do: [{ ring: "css:.sort", on: "Sort", pad: 3 }] },
-        { text: "To get the list in Excel, tap the download button.", pause: 1, do: [{ show: "top", on: "list", how: "down", look: "css:.excel" }, { tap: "css:.excel", on: "download" }] },
+        { text: "To get the list in Excel, tap the download button.", pause: 1, do: [{ show: "top", on: "list", how: "down", look: "css:.excel" }, { ring: "css:.excel", on: "Excel", pad: 5 }, { tap: "css:.excel", on: "download" }] },
       ],
       async record({ open, shot }) {
         const page = await dashboard(open)
@@ -389,13 +389,13 @@ export default {
         "An order is late when it stays at a step longer than the days set for that step. Its next move turns red.",
         "An On-Hold order was stopped on purpose, so it's never late, however long it waits.",
         "A step with no number of days is never late either. The days are in Settings, under Purchasing, in Ageing rules.",
-        "To stop an order, open its IPAS, press the three dots and pick Put On-Hold. Clear On-Hold starts it again.",
+        "To stop an order, open its IPAS, press More and pick Put On-Hold. Clear On-Hold starts it again.",
       ],
       lines: [
         { text: "This order is red. It has been at the same step for too many days.", do: [{ show: "late" }, { ring: "css:.tower-move", on: "red", pad: 6 }] },
         { text: "This one has waited even longer, but it isn't late.", do: [{ show: "hold", on: "This", look: "css:.harbor" }, { ring: "css:.harbor-move", on: "longer", pad: 6 }] },
         { text: "It's On-Hold. Someone stopped it on purpose, so nobody has to chase it.", do: [] },
-        { text: "To stop an order, open its IPAS. Tap the three dots, and then Put On-Hold.", do: [{ show: "ipas", on: "open", how: "up" }, { tap: "css:.more", then: "menu", on: "dots", look: "Put On-Hold" }, { ring: "Put On-Hold", on: "Put", pad: 6 }] },
+        { text: "To stop an order, open its IPAS. Tap More, and then Put On-Hold.", do: [{ show: "ipas", on: "open", how: "up" }, { tap: "css:.more", then: "menu", on: "More", look: "Put On-Hold" }, { ring: "Put On-Hold", on: "Put", pad: 6 }] },
         { text: "And if a step has no number of days in Settings, it's never late.", pause: 1, do: [{ show: "settings", on: "step", look: ["css:.step", "css:.empty"] }, { ring: "css:.empty", on: "no", pad: 0 }] },
       ],
       async record({ open, shot }) {

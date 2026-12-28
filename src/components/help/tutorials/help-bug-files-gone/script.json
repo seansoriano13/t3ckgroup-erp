@@ -8,7 +8,7 @@
     "to": "/bug-reports"
   },
   "steps": [
-    "The files of a bug report are deleted a year after it was sent, to save space.",
+    "The files of a bug report are deleted a year after it was sent.",
     "The report then says: Files deleted after a year.",
     "The words, the notes and the dates stay.",
     "They can't be brought back. If you still need a file, save it before the year is over."
@@ -17,9 +17,6 @@
   "lines": [
     {
       "text": "This old bug report had two pictures, and now they're gone.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.306,
       "do": [
         {
           "show": "bug"
@@ -29,20 +26,20 @@
           "on": "gone",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.306
     },
     {
       "text": "That's how it should be. Files are deleted a year after the report was sent.",
+      "do": [],
       "pause": 0.8,
       "at": 4.456,
-      "dur": 4.152,
-      "do": []
+      "dur": 4.152
     },
     {
       "text": "What was written stays: the report itself, and every note under it.",
-      "pause": 0.8,
-      "at": 9.408,
-      "dur": 3.491,
       "do": [
         {
           "ring": "css:.the-words",
@@ -54,13 +51,14 @@
           "on": "note",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.408,
+      "dur": 3.491
     },
     {
       "text": "Deleted files can't come back. So if you still need one, save it before the year is over.",
       "pause": 1,
-      "at": 13.699,
-      "dur": 5.123,
       "do": [
         {
           "show": "list",
@@ -72,7 +70,9 @@
           "on": "year",
           "pad": 6
         }
-      ]
+      ],
+      "at": 13.699,
+      "dur": 5.123
     }
   ]
 }

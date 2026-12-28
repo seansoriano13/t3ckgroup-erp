@@ -1,0 +1,121 @@
+{
+  "module": "canvass",
+  "number": "19.11",
+  "title": "Why can't I see the prices in a Canvass?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Canvasses",
+    "to": "/purchasing/canvasses"
+  },
+  "steps": [
+    "Prices show only to Purchasing, Finance, the Super Admin and those who may see the deal's costs.",
+    "You can still open the Canvass of a request you are on: open Canvasses and press it.",
+    "You see the suppliers, who quoted each product, the winner and the reason.",
+    "The supplier's files are hidden too, because they show prices.",
+    "Only Purchasing can change a Canvass. Ask the Buyer in the request's Chat."
+  ],
+  "end": 21.79,
+  "lines": [
+    {
+      "text": "You open a Canvass, and there are no prices. Nothing is broken.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "tap": "css:.x-row",
+          "then": "grid",
+          "how": "up",
+          "on": "open",
+          "look": "css:.x-hint"
+        },
+        {
+          "ring": "css:.x-hint",
+          "on": "prices",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.739
+    },
+    {
+      "text": "Prices are for Purchasing, Finance, and the people who may see the deal's costs.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Purchasing",
+              "They buy it"
+            ],
+            [
+              "Finance",
+              "They pay for it"
+            ],
+            [
+              "Cost people",
+              "They may see the deal's costs"
+            ]
+          ],
+          "says": [
+            "Purchasing",
+            "Finance",
+            "costs"
+          ],
+          "on": "Purchasing"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.889,
+      "dur": 4.629
+    },
+    {
+      "text": "You can still see which suppliers answered, for each product.",
+      "do": [
+        {
+          "show": "grid",
+          "on": "still",
+          "look": "css:.x-cell"
+        },
+        {
+          "ring": "css:.x-cell",
+          "on": "answered",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.318,
+      "dur": 3.187
+    },
+    {
+      "text": "You can also see who won, and why.",
+      "do": [
+        {
+          "show": "won",
+          "on": "won",
+          "look": "css:.x-liner"
+        },
+        {
+          "ring": "css:.x-liner",
+          "on": "why",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.305,
+      "dur": 1.857
+    },
+    {
+      "text": "Is something wrong in it? Tell the Buyer. Only Purchasing can change it.",
+      "pause": 1,
+      "do": [
+        {
+          "wide": true,
+          "on": "Buyer"
+        }
+      ],
+      "at": 16.962,
+      "dur": 3.83
+    }
+  ]
+}

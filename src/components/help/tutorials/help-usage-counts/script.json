@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Does Usage read what you type? No. It only counts which pages people open.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.74,
       "do": [
         {
           "show": "usage"
@@ -30,13 +27,13 @@
           "how": "up",
           "on": "pages"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.74
     },
     {
       "text": "It keeps four things: the page, the person, the day, and how many times.",
-      "pause": 0.8,
-      "at": 5.89,
-      "dur": 4.047,
       "do": [
         {
           "rows": [
@@ -63,15 +60,15 @@
             "day",
             "times"
           ],
-          "on": "four"
+          "on": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.89,
+      "dur": 4.047
     },
     {
       "text": "So it knows that you opened My Tasks, but not which task, and not what you wrote.",
-      "pause": 0.8,
-      "at": 10.737,
-      "dur": 4.546,
       "do": [
         {
           "show": "table",
@@ -83,13 +80,14 @@
           "on": "Tasks",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.737,
+      "dur": 4.546
     },
     {
       "text": "These counts are deleted after ninety days, and only Super Admins see them.",
       "pause": 1,
-      "at": 16.083,
-      "dur": 4.232,
       "do": [
         {
           "show": "usage",
@@ -101,7 +99,9 @@
           "on": "ninety",
           "pad": 6
         }
-      ]
+      ],
+      "at": 16.083,
+      "dur": 4.232
     }
   ]
 }

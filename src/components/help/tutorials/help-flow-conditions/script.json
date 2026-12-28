@@ -15,6 +15,7 @@
     "Press Save condition, and publish the flow.",
     "A condition stops a sale going forward. It doesn't stop one that is moved back."
   ],
+  "end": 25.03,
   "lines": [
     {
       "text": "A sale shouldn't move on without the signed bid form. Make that a condition.",
@@ -23,7 +24,10 @@
           "show": "stage",
           "look": "css:.bid"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.024
     },
     {
       "text": "Tap the stage, then Conditions, then Add.",
@@ -46,7 +50,10 @@
           "on": "Add",
           "look": "Attachment"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.174,
+      "dur": 2.414
     },
     {
       "text": "Pick the kind. Attachment means a file, and Self-certified means somebody ticks it.",
@@ -67,7 +74,10 @@
           "on": "certified",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.388,
+      "dur": 4.89
     },
     {
       "text": "Type what you need as the label.",
@@ -83,7 +93,10 @@
           "up": 1,
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.078,
+      "dur": 1.618
     },
     {
       "text": "With Blocks the way out on, the sale can't move forward until it's done.",
@@ -99,7 +112,10 @@
           "up": 2,
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.496,
+      "dur": 3.766
     },
     {
       "text": "Tap Save condition. It counts after you publish.",
@@ -118,7 +134,9 @@
           "up": 3,
           "pad": 5
         }
-      ]
+      ],
+      "at": 21.062,
+      "dur": 2.964
     }
   ]
 }

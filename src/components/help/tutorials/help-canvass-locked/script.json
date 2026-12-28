@@ -1,0 +1,122 @@
+{
+  "module": "canvass",
+  "number": "19.10",
+  "title": "The line says Locked. Why can't I change it?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "A line locks when its item becomes Purchased or Received, so the prices and the winner stay as they were.",
+    "The other lines are still open.",
+    "Need to correct it? Ask the Super Admin to press Unlock on that line and say why.",
+    "Then Purchasing can change its prices, its winner and the reason. The request's Chat keeps a note of the unlock."
+  ],
+  "end": 20.98,
+  "lines": [
+    {
+      "text": "This line says Locked. You can't change its price or its winner.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.492,
+      "do": [
+        {
+          "show": "grid",
+          "look": "css:.x-line"
+        },
+        {
+          "ring": "css:.x-line",
+          "on": "Locked",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "That's because it's already bought. The other lines are still open.",
+      "pause": 0.8,
+      "at": 4.642,
+      "dur": 3.279,
+      "do": [
+        {
+          "show": "others",
+          "on": "other",
+          "look": "css:.x-open"
+        },
+        {
+          "ring": "css:.x-open",
+          "on": "open",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "Is there a mistake in it? Ask the Super Admin. Only they can tap Unlock.",
+      "pause": 0.8,
+      "at": 8.721,
+      "dur": 4.323,
+      "do": [
+        {
+          "person": "Ivy, the Super Admin",
+          "on": "Super"
+        },
+        {
+          "show": "admin",
+          "how": "side",
+          "on": "Super",
+          "look": "css:.x-line"
+        },
+        {
+          "tap": "css:.x-unlock",
+          "then": "why",
+          "how": "up",
+          "on": "Unlock",
+          "look": "css:.x-window"
+        }
+      ]
+    },
+    {
+      "text": "They say why, and tap Unlock again.",
+      "pause": 0.8,
+      "at": 13.844,
+      "dur": 2.175,
+      "do": [
+        {
+          "show": "typed",
+          "on": "why",
+          "look": "css:.x-window"
+        },
+        {
+          "tap": "css:.x-save",
+          "then": "free",
+          "how": "down",
+          "on": "Unlock",
+          "look": "css:.x-line"
+        }
+      ]
+    },
+    {
+      "text": "Now you can correct it. The request's chat keeps the reason.",
+      "pause": 1,
+      "at": 16.819,
+      "dur": 3.165,
+      "do": [
+        {
+          "person": "Dan, the Buyer",
+          "on": "you"
+        },
+        {
+          "show": "chat",
+          "how": "side",
+          "on": "chat",
+          "look": "css:.x-last"
+        },
+        {
+          "ring": "css:.x-last",
+          "on": "reason",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

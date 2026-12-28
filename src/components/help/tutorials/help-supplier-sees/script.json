@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "The supplier opens the link on their own phone. No account is needed.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.016,
       "do": [
         {
           "person": "Mia, the supplier",
@@ -30,13 +27,13 @@
         {
           "show": "top"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.016
     },
     {
       "text": "First, they type their company and bank details.",
-      "pause": 0.8,
-      "at": 5.166,
-      "dur": 2.618,
       "do": [
         {
           "look": "css:.first",
@@ -47,13 +44,13 @@
           "on": "company",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.166,
+      "dur": 2.618
     },
     {
       "text": "They can save, and come back later with the same link.",
-      "pause": 0.8,
-      "at": 8.584,
-      "dur": 2.803,
       "do": [
         {
           "show": "bank",
@@ -65,13 +62,13 @@
           "on": "come",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.584,
+      "dur": 2.803
     },
     {
       "text": "Then they add a file for each paper. A clear picture is fine.",
-      "pause": 0.8,
-      "at": 12.187,
-      "dur": 3.413,
       "do": [
         {
           "show": "papers",
@@ -84,26 +81,26 @@
           "on": "file",
           "look": "css:.permit"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.187,
+      "dur": 3.413
     },
     {
       "text": "If the paper expires, they type the date.",
-      "pause": 0.8,
-      "at": 16.4,
-      "dur": 2.336,
       "do": [
         {
           "ring": "css:.date",
           "on": "date",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.4,
+      "dur": 2.336
     },
     {
       "text": "When all the papers are in, they tap Submit application.",
-      "pause": 0.8,
-      "at": 19.536,
-      "dur": 3.144,
       "do": [
         {
           "show": "ready",
@@ -115,20 +112,23 @@
           "then": "sent",
           "on": "Submit"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 19.536,
+      "dur": 3.144
     },
     {
       "text": "After that, the same link shows them where it stands.",
       "pause": 1,
-      "at": 23.48,
-      "dur": 2.691,
       "do": [
         {
           "ring": "css:.steps",
           "on": "where",
           "pad": 6
         }
-      ]
+      ],
+      "at": 23.48,
+      "dur": 2.691
     }
   ]
 }

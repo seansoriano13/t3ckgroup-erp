@@ -1,0 +1,81 @@
+{
+  "module": "ipas",
+  "number": "21.26",
+  "title": "What if the PO changes in Odoo after I raise the IPAS?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Don't raise a new IPAS. Open the one you have, and it reads the order from Odoo again.",
+    "Open 1 · Order. A blue box says what was added, removed or changed.",
+    "Look at the Supplier bill check. If the supplier sent a new bill, correct the P.I/QT Amount too, and attach the new bill in 5 · Documents.",
+    "Approvals already given for the order, the payments and the costs are cleared, because the order isn't the same anymore. Send it again in 6 · Sign-offs.",
+    "A filed IPAS doesn't change. It only shows a yellow box: Odoo has changed since filing."
+  ],
+  "lines": [
+    {
+      "text": "Someone changed the order in Odoo, and you have the IPAS already.",
+      "do": [
+        {
+          "show": "record"
+        }
+      ]
+    },
+    {
+      "text": "Don't raise a new one. Just open it, and it reads the order again.",
+      "do": [
+        {
+          "show": "order",
+          "how": "up",
+          "on": "open",
+          "look": "css:.blue"
+        }
+      ]
+    },
+    {
+      "text": "Under Order, a blue box says what changed.",
+      "do": [
+        {
+          "ring": "css:.blue",
+          "on": "blue",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Then look at the supplier's bill. Does it still match?",
+      "do": [
+        {
+          "show": "bill",
+          "how": "down",
+          "on": "bill",
+          "look": "css:.check"
+        },
+        {
+          "ring": "css:.verdict",
+          "on": "match",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Was the order approved already? That's cleared, so send it for signing again.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "send",
+          "how": "up",
+          "on": "cleared",
+          "look": "css:.row"
+        },
+        {
+          "ring": "css:.row",
+          "on": "send",
+          "pad": 2
+        }
+      ]
+    }
+  ]
+}

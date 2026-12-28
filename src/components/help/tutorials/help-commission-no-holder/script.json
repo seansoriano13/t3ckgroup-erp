@@ -1,0 +1,108 @@
+{
+  "module": "commission",
+  "number": "16.11",
+  "title": "Nobody holds a position. Who gets its share?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Formula",
+    "to": "/sors/commission?tab=formula"
+  },
+  "steps": [
+    "Nobody gets it. It is not given to the others: the release shows it as Not assigned.",
+    "On the Formula tab, open the department. A position with nobody says: No holder: unattributed.",
+    "A Super Admin presses Holders, adds the person, then presses Save holders.",
+    "Two people on one position share it evenly, unless you type a percent for each.",
+    "It counts on every SOR whose line is not approved yet. An approved line keeps its figures.",
+    "Is it only for one SOR? Open that SOR, then Commission, and press Change beside the position.",
+    "The percentages in this video are samples."
+  ],
+  "end": 23.66,
+  "lines": [
+    {
+      "text": "A position has nobody in it. So who gets its share?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.927,
+      "do": [
+        {
+          "show": "department"
+        },
+        {
+          "ring": "No holder: unattributed",
+          "on": "nobody",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Nobody does. It isn't given to the others. On a release, it's counted as Not assigned.",
+      "pause": 0.8,
+      "at": 4.077,
+      "dur": 5.05,
+      "do": [
+        {
+          "show": "line",
+          "how": "side",
+          "on": "release",
+          "look": "css:.not-at"
+        },
+        {
+          "ring": "css:.not-at",
+          "on": "Not",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "To fill it, open the Formula tab, and open the department. Then tap Holders.",
+      "pause": 0.8,
+      "at": 9.927,
+      "dur": 4.74,
+      "do": [
+        {
+          "show": "department",
+          "how": "side",
+          "on": "Formula",
+          "look": "Administration"
+        },
+        {
+          "tap": "css:.holders-at",
+          "then": "adding",
+          "on": "Holders",
+          "look": "Office Assistant"
+        }
+      ]
+    },
+    {
+      "text": "Add the person, then tap Save holders.",
+      "pause": 0.8,
+      "at": 15.467,
+      "dur": 2.321,
+      "do": [
+        {
+          "show": "added",
+          "on": "Add"
+        },
+        {
+          "tap": "Save holders",
+          "then": "saved",
+          "on": "Save",
+          "look": "Office Assistant"
+        }
+      ]
+    },
+    {
+      "text": "It counts from now on, for every sale that isn't approved on a release yet.",
+      "pause": 1,
+      "at": 18.588,
+      "dur": 4.07,
+      "do": [
+        {
+          "ring": "Gina Demo",
+          "on": "counts",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

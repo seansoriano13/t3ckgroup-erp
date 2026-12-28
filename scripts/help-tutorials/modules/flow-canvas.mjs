@@ -1,6 +1,7 @@
 import { sales } from "../business.mjs"
 import { inWindow, paper, scrollTo, withNotice } from "../screen.mjs"
 import { at, db, people, seed } from "../seed.mjs"
+import { hideAmounts } from "./ipas.mjs"
 import { openSor } from "./sors.mjs"
 
 const action = { label: "Open Flow Canvas", to: "/super-admin/flow-canvas" }
@@ -92,8 +93,10 @@ const moveTo = async (page, name) => {
 }
 /** Fills the task of an action, in the same form that staff use to log a task. */
 const taskForm = async (page, shot) => {
-  const form = inWindow(page)
-  const title = form.getByPlaceholder("Project / Campaign Title")
+  const form = page // this one is a drawer, not a window
+  const title = form.locator("[name=projectTitle]").last()
+  await title.waitFor()
+  await page.waitForTimeout(700)
   await title.fill("Confirm the delivery date: ")
   const chip = form.getByRole("button", { name: "Project Title" }).first()
   await mark(chip, "title")
@@ -291,7 +294,7 @@ export default {
         "Read the changes. You can type a note on why you made them.",
         "Press Publish. New SORs follow the new version from now on.",
         "The ERP offers to update the SORs that are already running. Nothing moves unless you accept.",
-        "If Publish is gray, the list below it says what is missing, or there is nothing new to publish.",
+        "If the Publish button is gray, the list below it says what is missing.",
         "To change the flow again, press Edit draft.",
       ],
       lines: [
@@ -801,6 +804,7 @@ export default {
         await update.waitFor()
         await mark(update, "newer")
         await scrollTo(update, 0.4)
+        await hideAmounts(sor)
         await shot(sor, "later")
       },
     },
@@ -899,13 +903,13 @@ export default {
         await panel(page).getByText("Deals here end as").waitFor()
         await page.waitForTimeout(900)
         const ends = async () => {
-          await mark(panel(page).getByRole("button", { name: "Won", exact: true }), "endwon")
-          await mark(panel(page).getByRole("button", { name: "Lost", exact: true }), "endlost")
+          await mark(panel(page).locator("button[aria-pressed]", { hasText: /^Won$/ }), "endwon")
+          await mark(panel(page).locator("button[aria-pressed]", { hasText: /^Lost$/ }), "endlost")
         }
         await ends()
         await shot(page, "terminal")
         for (const [name, screen] of [["Won", "aswon"], ["Lost", "aslost"]]) {
-          await panel(page).getByRole("button", { name, exact: true }).click()
+          await panel(page).locator("button[aria-pressed]", { hasText: new RegExp(`^${name}$`) }).click()
           await page.waitForTimeout(1300)
           await ends()
           await shot(page, screen)

@@ -7,7 +7,7 @@ import { button, inWindow, paper, picture, scrollTo, withNotice } from "../scree
 const LIST = "/purchasing/accreditations"
 const action = { label: "Open Accreditations", to: LIST }
 const HARBOR = "Harbor Rope and Rigging"
-const REMARK = "This copy has expired. Please send this year's permit."
+const REMARK = "The scan is blurry. Please send a clearer copy."
 let P
 
 const one = (sql, args) => db(async (c) => (await c.query(sql, args)).rows[0])
@@ -481,7 +481,7 @@ export default {
         line("Tap the bar at the bottom, then Approve.", [{ tap: "css:.movebar", then: "moves", how: "up", on: "bar", look: "css:.approve" }, { tap: "css:.approve", then: "approved", how: "down", on: "Approve", look: "css:.chip" }]),
         line("The supplier gets a certificate, with a number and an end date.", [{ ring: "css:.number", on: "number", pad: 4 }, { ring: "css:.until", on: "end", pad: 4 }]),
         line("That's one year, or sooner if a paper expires first.", []),
-        line("To print it, tap the bar again, then Print certificate.", [{ tap: "css:.movebar", then: "printing", how: "up", on: "bar", look: "css:.print" }, { tap: "css:.print", then: "paper", how: "up", on: "Print", look: "css:.sheet" }]),
+        line("To print it, tap the bar again, then Print certificate.", [{ tap: "css:.movebar", then: "printing", how: "up", on: "bar", look: "css:.print" }, { tap: "css:.print", then: "paper", how: "up", on: "Print", look: "css:.sheet" }], { pause: 1.8 }),
         line("The supplier can print it, too, from their own link.", [{ person: "Mia, the supplier", on: "supplier" }, { show: "theirs", how: "side", on: "supplier", look: "css:.print" }, { ring: "css:.print", on: "print", pad: 5 }], { pause: 1 }),
       ],
       async record({ open, shot }) {
@@ -535,7 +535,7 @@ export default {
         line("These are the suppliers on your IPAS that nobody has invited yet.", [{ ring: "css:.all", on: "suppliers", pad: 4 }]),
         line("Tick the ones you want, and type an email for each.", [{ show: "one", on: "Tick" }, { ring: "css:.tick", on: "ones", pad: 5 }, { show: "both", on: "type" }, { ring: "css:.mail", on: "email", pad: 4 }]),
         line("Pick their kind, too.", [{ ring: "css:.kind", on: "kind", pad: 4 }]),
-        line("Then tap Invite. The button says how many.", [{ tap: "css:.go", then: "done", on: "Invite" }]),
+        line("Then tap Invite. The button says how many.", [{ ring: "css:.go", on: "Then", pad: 5 }, { tap: "css:.go", then: "done", on: "many" }]),
         line("Each one gets a link of their own, and they're all in your list.", [{ ring: "css:.said", on: "link", pad: 5 }, { show: "after", how: "down", on: "all" }], { pause: 1 }),
       ],
       async record({ open, shot }) {

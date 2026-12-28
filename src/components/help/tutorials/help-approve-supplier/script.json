@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "Every required paper is approved. Now the approver decides.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.802,
       "do": [
         {
           "person": "Cara, approver",
@@ -35,13 +32,13 @@
           "on": "approver",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.802
     },
     {
       "text": "Tap the bar at the bottom, then Approve.",
-      "pause": 0.8,
-      "at": 4.952,
-      "dur": 2.222,
       "do": [
         {
           "tap": "css:.movebar",
@@ -57,13 +54,13 @@
           "on": "Approve",
           "look": "css:.chip"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.952,
+      "dur": 2.222
     },
     {
       "text": "The supplier gets a certificate, with a number and an end date.",
-      "pause": 0.8,
-      "at": 7.974,
-      "dur": 3.455,
       "do": [
         {
           "ring": "css:.number",
@@ -75,20 +72,20 @@
           "on": "end",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.974,
+      "dur": 3.455
     },
     {
       "text": "That's one year, or sooner if a paper expires first.",
+      "do": [],
       "pause": 0.8,
       "at": 12.229,
-      "dur": 2.998,
-      "do": []
+      "dur": 2.998
     },
     {
       "text": "To print it, tap the bar again, then Print certificate.",
-      "pause": 0.8,
-      "at": 16.027,
-      "dur": 2.924,
       "do": [
         {
           "tap": "css:.movebar",
@@ -104,13 +101,14 @@
           "on": "Print",
           "look": "css:.sheet"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.027,
+      "dur": 2.924
     },
     {
       "text": "The supplier can print it, too, from their own link.",
       "pause": 1,
-      "at": 19.751,
-      "dur": 2.587,
       "do": [
         {
           "person": "Mia, the supplier",
@@ -127,7 +125,9 @@
           "on": "print",
           "pad": 5
         }
-      ]
+      ],
+      "at": 19.751,
+      "dur": 2.587
     }
   ]
 }

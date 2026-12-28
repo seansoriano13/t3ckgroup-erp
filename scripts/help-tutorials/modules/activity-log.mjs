@@ -79,7 +79,7 @@ const watches = () =>
     for (const [i, who] of ["ana", "hugo", "ben", "cara", "dan", "finn", "ivy"].entries()) {
       await view(who, "facilities-report", [10, 10, 4, 10, 7, 10, 10][i], 1 + (i % 5), ["whats_new", "whats_new", "dashboard", "release_notes"][i % 4], 9 + (i % 4))
       if (i < 5) await view(who, "needs-me-today", [10, 3, 6, 10, 2][i], 2 + (i % 4), ["dashboard", "release_notes", "next"][i % 3], 10 + (i % 3))
-      if (i < 6) await view(who, "help-file-sil", [10, 10, 5, 10, 8, 10][i], 1 + (i % 4), ["help", "page_help"][i % 2], 9 + i)
+      if (i < 6) await view(who, "help-sign-in", [10, 10, 5, 10, 8, 10][i], 1 + (i % 4), ["help", "page_help"][i % 2], 9 + i)
       if (i < 3) await view(who, "help-file-offset", [10, 4, 10][i], 3 + i, "page_help", 13 + i)
       await run("insert into release_reel_offers (employee_id, reel_id, place, watched_at) values ($1, 'facilities-report', 'whats_new', $2), ($1, 'facilities-report', 'dashboard', $3)", id[who], i < 4 ? at(-1) : null, i % 3 ? null : at(-1))
     }
@@ -309,14 +309,14 @@ export default {
         "Pick the days: the last 7 to 90 days, or your own dates.",
         "Active people counts everyone who opened at least one page in those days.",
         "Up or Down compares it with the same number of days before.",
-        "Further down are the most used pages, each department, and who used the app and when they were last online.",
+        "Further down are the most used pages, each department, and who used the app. The person who was online last comes first. On a computer, you also see when that was.",
       ],
       lines: [
         { text: "Do people really use the ERP? In the Activity Log, pick Usage.", do: [{ show: "log" }, { tap: "css:.the-tabs", then: "menu", on: "Log" }, { tap: "css:.pick-usage", then: "usage", how: "side", on: "Usage" }] },
         { text: "Active people are all who opened a page in these days.", do: [{ ring: "css:.the-figure", on: "people", pad: 6 }] },
         { text: "You can pick other days here, up to ninety.", do: [{ ring: "css:.the-days", on: "days", pad: 6 }] },
         { text: "Scroll down to see which pages are used the most.", do: [{ show: "pages", how: "up", on: "down" }] },
-        { text: "Near the end is every person, with the days they came, and when they were last online.", pause: 1, do: [{ show: "people", how: "up", on: "end" }, { ring: "css:.the-person", on: "days", pad: 2 }] },
+        { text: "Near the end is every person, and how many days they came. Whoever was online last comes first.", pause: 1, do: [{ show: "people", how: "up", on: "end" }, { ring: "css:.the-person", on: "days", pad: 0 }] },
       ],
       async record({ open, shot }) {
         await history()
@@ -325,7 +325,7 @@ export default {
         await shot(page, "usage")
         await to(page, page.getByText("Most used pages", { exact: true }).first(), 0.08)
         await shot(page, "pages")
-        const person = page.locator("tr", { hasText: "Hugo Demo" }).last()
+        const person = page.locator("tr:has(td)", { hasText: "Gina Demo" }).last()
         await to(page, page.getByText("Who used the app", { exact: true }).first(), 0.08)
         await mark(person, "the-person")
         await shot(page, "people")
@@ -347,7 +347,7 @@ export default {
         { text: "Do people watch these videos? In the Activity Log, pick Reels.", do: [{ show: "log" }, { tap: "css:.the-tabs", then: "menu", on: "Log" }, { tap: "css:.pick-reels", then: "reels", how: "side", on: "Reels" }] },
         { text: "On top is how many people watched one, and how many got to the end.", do: [{ ring: "css:.the-figure", on: "people", pad: 6 }, { ring: "css:.the-end", on: "end", pad: 6 }] },
         { text: "Tap Help videos to count only those.", do: [{ tap: "Help videos", then: "help", on: "Help" }] },
-        { text: "Every video has its own numbers.", do: [{ show: "each", how: "up", on: "own" }] },
+        { text: "Every video has its own numbers.", do: [{ show: "each", how: "up", on: "video", look: "css:.the-video" }, { ring: "css:.the-video", on: "own", pad: 0 }] },
         { text: "And at Who watched, pick Has not watched any. Those people may need a little push.", pause: 1, do: [{ show: "who", how: "up", on: "Who" }, { show: "none", on: "Has" }] },
       ],
       async record({ open, shot }) {
@@ -365,6 +365,9 @@ export default {
         await page.waitForTimeout(1500)
         await shot(page, "help")
         await to(page, page.getByText("Each help video", { exact: true }).first(), 0.08)
+        const video = page.locator("tr:has(td)", { hasText: "How do I sign in?" }).first()
+        await mark(video, "the-video")
+        await to(page, video, 0.35)
         await shot(page, "each")
         await to(page, page.getByText("Who watched", { exact: true }).first(), 0.08)
         await shot(page, "who")
@@ -389,7 +392,7 @@ export default {
       ],
       lines: [
         { text: "Does Usage read what you type? No. It only counts which pages people open.", do: [{ show: "usage" }, { show: "pages", how: "up", on: "pages" }] },
-        { text: "It keeps four things: the page, the person, the day, and how many times.", do: [{ rows: [["Page", "Like My Tasks or Calendar"], ["Person", "Who opened it"], ["Day", "And the last time that day"], ["Times", "How often it was opened"]], says: ["page", "person", "day", "times"], on: "four" }] },
+        { text: "It keeps four things: the page, the person, the day, and how many times.", do: [{ rows: [["Page", "Like My Tasks or Calendar"], ["Person", "Who opened it"], ["Day", "And the last time that day"], ["Times", "How often it was opened"]], says: ["page", "person", "day", "times"], on: "page" }] },
         { text: "So it knows that you opened My Tasks, but not which task, and not what you wrote.", do: [{ show: "table", on: "opened", look: "css:.my-tasks" }, { ring: "css:.my-tasks", on: "Tasks", pad: 2 }] },
         { text: "These counts are deleted after ninety days, and only Super Admins see them.", pause: 1, do: [{ show: "usage", how: "down", on: "deleted" }, { ring: "css:.the-days", on: "ninety", pad: 6 }] },
       ],

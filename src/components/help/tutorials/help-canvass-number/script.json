@@ -1,0 +1,100 @@
+{
+  "module": "canvass",
+  "number": "19.12",
+  "title": "Why doesn't my Canvass have a number yet?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Opening a Canvass saves nothing, so it has no number and is not in the Canvasses list.",
+    "Press Add a supplier and save the first one.",
+    "It gets its number then, like CNV_0012. The number never changes.",
+    "The number counts on from the last Canvass, whatever the request."
+  ],
+  "end": 19.51,
+  "lines": [
+    {
+      "text": "You opened a Canvass, and it has no number. Did you miss a step?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.48,
+      "do": [
+        {
+          "show": "empty"
+        },
+        {
+          "ring": "css:.x-strip",
+          "on": "number",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Just one. Opening it doesn't save anything yet.",
+      "pause": 0.8,
+      "at": 4.63,
+      "dur": 2.614,
+      "do": [
+        {
+          "look": "css:.x-hint",
+          "on": "Opening"
+        }
+      ]
+    },
+    {
+      "text": "Add the first supplier.",
+      "pause": 0.8,
+      "at": 8.044,
+      "dur": 1.251,
+      "do": [
+        {
+          "tap": "css:.x-add",
+          "then": "filled",
+          "how": "up",
+          "on": "Add",
+          "look": "css:.x-window"
+        }
+      ]
+    },
+    {
+      "text": "Tap Add supplier, and there it is: the Canvass has its number.",
+      "pause": 0.8,
+      "at": 10.095,
+      "dur": 3.411,
+      "do": [
+        {
+          "tap": "css:.x-save",
+          "then": "number",
+          "how": "down",
+          "on": "Tap",
+          "look": "css:.x-strip"
+        },
+        {
+          "ring": "css:.x-number",
+          "on": "number",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "The number never changes, and now you can find it on the Canvasses page.",
+      "pause": 1,
+      "at": 14.306,
+      "dur": 4.205,
+      "do": [
+        {
+          "show": "list",
+          "how": "side",
+          "on": "find"
+        },
+        {
+          "ring": "css:.x-row",
+          "on": "Canvasses",
+          "pad": 2
+        }
+      ]
+    }
+  ]
+}

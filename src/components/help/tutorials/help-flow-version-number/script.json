@@ -13,6 +13,7 @@
     "The Publish button shows the next number before you publish.",
     "After a jump, look well at the window that offers to update running SORs. It warns you when the win has moved."
   ],
+  "end": 29.3,
   "lines": [
     {
       "text": "Your flow was at version 1.4. So why is the next one 2.0?",
@@ -25,7 +26,10 @@
           "on": "next",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.566
     },
     {
       "text": "Usually only the last number goes up. Add a stage, and it's 1.5.",
@@ -40,7 +44,10 @@
           "on": "1.5",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.716,
+      "dur": 4.638
     },
     {
       "text": "But two changes are big. One is deleting a stage.",
@@ -56,7 +63,10 @@
           "on": "stage",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.154,
+      "dur": 2.981
     },
     {
       "text": "The other is moving the win to another stage, like here.",
@@ -66,7 +76,10 @@
           "on": "win",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.935,
+      "dur": 3.019
     },
     {
       "text": "Then the first number goes up, and the second starts at zero again.",
@@ -82,7 +95,10 @@
           "on": "zero",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 18.754,
+      "dur": 3.552
     },
     {
       "text": "Read the window after you publish. An updated sale may count as won at another stage.",
@@ -99,7 +115,9 @@
           "on": "won",
           "pad": 6
         }
-      ]
+      ],
+      "at": 23.106,
+      "dur": 5.199
     }
   ]
 }

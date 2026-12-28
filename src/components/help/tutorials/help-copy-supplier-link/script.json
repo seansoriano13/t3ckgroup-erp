@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "The supplier says no email came. You can send them the link yourself.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.839,
       "do": [
         {
           "show": "list",
@@ -31,39 +28,39 @@
           "on": "send",
           "pad": 0
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.839
     },
     {
       "text": "Tap Copy link, under their name.",
-      "pause": 0.8,
-      "at": 4.989,
-      "dur": 1.754,
       "do": [
         {
           "tap": "css:.copy",
           "then": "copied",
           "on": "Copy"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.989,
+      "dur": 1.754
     },
     {
       "text": "It's copied. Now paste it into a text or a chat to them.",
-      "pause": 0.8,
-      "at": 7.543,
-      "dur": 3.237,
       "do": [
         {
           "ring": "Supplier link copied",
           "on": "copied",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.543,
+      "dur": 3.237
     },
     {
       "text": "The link is inside their application, too.",
-      "pause": 0.8,
-      "at": 11.58,
-      "dur": 2.341,
       "do": [
         {
           "show": "record",
@@ -76,14 +73,23 @@
           "on": "application",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.58,
+      "dur": 2.341
     },
     {
       "text": "Send it only to that supplier. Anyone with the link can fill in their application.",
       "pause": 1,
+      "do": [
+        {
+          "ring": "css:.code",
+          "on": "Anyone",
+          "pad": 4
+        }
+      ],
       "at": 14.721,
-      "dur": 4.771,
-      "do": []
+      "dur": 4.771
     }
   ]
 }

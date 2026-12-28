@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "Before we buy, we ask a few suppliers for their price. That's a Canvass.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.02,
       "do": [
         {
           "show": "grid"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.02
     },
     {
       "text": "The products go down this side. Each supplier has a column. Swipe sideways to see the next one.",
-      "pause": 0.8,
-      "at": 5.17,
-      "dur": 5.699,
       "do": [
         {
           "ring": "css:.x-line",
@@ -48,13 +45,13 @@
           "on": "Swipe",
           "look": "css:.x-line"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.17,
+      "dur": 5.699
     },
     {
       "text": "It starts on the Purchase Request. Purchasing opens it, and taps Canvass.",
-      "pause": 0.8,
-      "at": 11.669,
-      "dur": 4.391,
       "do": [
         {
           "show": "request",
@@ -68,26 +65,27 @@
           "on": "taps",
           "look": "css:.x-add"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.669,
+      "dur": 4.391
     },
     {
       "text": "Add the first supplier here, and the Canvass has begun.",
-      "pause": 0.8,
-      "at": 16.86,
-      "dur": 2.917,
       "do": [
         {
           "ring": "css:.x-add",
           "on": "here",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.86,
+      "dur": 2.917
     },
     {
       "text": "Looking for an old one? They're all on the Canvasses page.",
       "pause": 1,
-      "at": 20.577,
-      "dur": 3.119,
       "do": [
         {
           "show": "list",
@@ -99,7 +97,9 @@
           "on": "Canvasses",
           "pad": 2
         }
-      ]
+      ],
+      "at": 20.577,
+      "dur": 3.119
     }
   ]
 }

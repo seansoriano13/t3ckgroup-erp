@@ -16,9 +16,13 @@
     "The stage where deals are won can't be deleted. Make another stage the win first.",
     "Deleting a stage makes the next version a big one, like 2.0."
   ],
+  "end": 23.59,
   "lines": [
     {
       "text": "You want to delete a stage, but the ERP says no.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.137,
       "do": [
         {
           "show": "panel"
@@ -39,6 +43,9 @@
     },
     {
       "text": "It says that something still depends on it. That's a sale that is at this stage right now.",
+      "pause": 0.8,
+      "at": 4.287,
+      "dur": 4.634,
       "do": [
         {
           "ring": "Something else still depends*",
@@ -49,6 +56,9 @@
     },
     {
       "text": "Look in SORS for the ones at Bid Submitted, and move them to another stage.",
+      "pause": 0.8,
+      "at": 9.721,
+      "dur": 4.068,
       "do": [
         {
           "show": "sors",
@@ -68,6 +78,9 @@
     },
     {
       "text": "Now delete the stage again. This time it's gone.",
+      "pause": 0.8,
+      "at": 14.589,
+      "dur": 2.754,
       "do": [
         {
           "show": "again",
@@ -86,6 +99,8 @@
     {
       "text": "Its arrows are gone, too. Join the other stages again, or you can't publish.",
       "pause": 1,
+      "at": 18.143,
+      "dur": 4.451,
       "do": [
         {
           "ring": "css:.blockers",

@@ -1,6 +1,6 @@
 import { date } from "../business.mjs"
 import { inWindow, scrollTo } from "../screen.mjs"
-import { at, db, pdf, put, rpc, upload } from "../seed.mjs"
+import { at, db, pdf, people, put, rpc, upload } from "../seed.mjs"
 import { approved, closed, formAsPicture, head, mark, officeHours, openSection, orders, ready, record, withoutAmounts, yourMove } from "./ipas.mjs"
 
 const action = { label: "Open IPAS", to: "/purchasing/ipas" }
@@ -407,19 +407,22 @@ export default {
         "Whoever sent it can't approve it, even if they are on the approvers list. Two people must look at every order.",
         "Ask someone else on the list. Their names are beside Approve.",
         "The end works the same way: whoever gave the Check can't press Approve and file.",
-        "Is nobody else on the list? A Super Admin adds someone in the IPAS settings.",
+        "Is nobody else on the list? A Super Admin adds someone in Settings, under Approvers.",
       ],
       lines: [
-        { text: "You're an approver, but this order has no Sign button for you.", do: [{ show: "mine", look: "css:.row" }, { person: "Ivy, approver", on: "approver" }, { ring: "css:.row", on: "button", pad: 2 }] },
+        { text: "You're an approver, but this order has no Sign button for you.", do: [{ show: "mine", look: "css:.row" }, { person: "Dan, buyer and approver", on: "approver" }, { ring: "css:.row", on: "button", pad: 2 }] },
         { text: "Tap Your move, and look at Approve.", do: [{ tap: "css:.bar", then: "why", how: "up", on: "Your", look: "css:.approve" }] },
         { text: "You sent this one for signing yourself. So someone else must approve it.", do: [{ ring: "css:.approve", on: "yourself", pad: 2 }] },
         { text: "Here, Cara is on the list too, and has the Sign button.", do: [{ show: "other", on: "Cara", look: "css:.row" }, { person: "Cara, approver", on: "list" }, { ring: "css:.sign", on: "Sign", pad: 4 }] },
         { text: "It's the same at the end. Whoever checks the order can't file it.", pause: 1, do: [{ rows: [["Sent it for signing", "Can't approve it"], ["Checked it", "Can't file it"]], on: "same" }] },
       ],
       async record({ open, shot }) {
+        // Dan, who sends the order, is on the approvers list too. The next orders() puts the lists back
         const made = await orders()
         await ready(made)
-        for (const section of [1, 3, 6]) await rpc("ivy", "ipas_sign", { p_ipas_id: made.b.id, p_section: section, p_role: "prepared", p_decline_signature: true })
+        const ids = await db((c) => people(c))
+        for (const list of ["s1_approved", "s3_approved", "s6_approved"]) await db((c) => c.query("insert into ipas_signer_lists (list_key, employee_id) values ($1, $2) on conflict do nothing", [list, ids.dan]))
+        for (const section of [1, 3, 6]) await rpc("dan", "ipas_sign", { p_ipas_id: made.b.id, p_section: section, p_role: "prepared", p_decline_signature: true })
         await officeHours()
         const show = async (who, name) => {
           const page = await record(open, who, "P90502")
@@ -431,13 +434,14 @@ export default {
           await shot(page, name)
           return page
         }
-        const page = await show("ivy", "mine")
+        const page = await show("dan", "mine")
         await yourMove(page)
         const item = page.getByTestId("ipas-journey-approve").last()
         await mark(item, "approve")
         await scrollTo(item, 0.35)
         await shot(page, "why")
         await show("cara", "other")
+        await db((c) => c.query("delete from ipas_signer_lists where employee_id = $1 and list_key in ('s1_approved', 's3_approved', 's6_approved')", [ids.dan]))
       },
     },
     "help-ipas-return": {

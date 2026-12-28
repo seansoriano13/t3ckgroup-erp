@@ -15,6 +15,7 @@
     "To fix it, press the stage for lost sales, then Make it terminal. Under Deals here end as, press Won, then Lost, so it's saved.",
     "Publish, and update the running SORs. Mark as Lost works on the new version."
   ],
+  "end": 27.49,
   "lines": [
     {
       "text": "Is the Publish button gray? The lines below it tell you why.",
@@ -27,7 +28,10 @@
           "on": "gray",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.276
     },
     {
       "text": "Here, the flow has no Won Stage. That's where a sale counts as won.",
@@ -37,7 +41,10 @@
           "on": "no",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.426,
+      "dur": 4.032
     },
     {
       "text": "Open that stage, and tap Make it the win.",
@@ -53,7 +60,10 @@
           "then": "win",
           "on": "win"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.258,
+      "dur": 2.475
     },
     {
       "text": "This label warns you that there's no Lost Stage. Without one, Mark as Lost doesn't work.",
@@ -69,7 +79,10 @@
           "on": "warns",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.533,
+      "dur": 5.307
     },
     {
       "text": "Open the stage for lost sales, and tap Make it terminal. Then tap Won, and Lost.",
@@ -96,7 +109,10 @@
           "then": "aslost",
           "on": "Lost"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 18.64,
+      "dur": 4.902
     },
     {
       "text": "The label is gone, and you can publish.",
@@ -113,7 +129,9 @@
           "on": "publish",
           "pad": 5
         }
-      ]
+      ],
+      "at": 24.342,
+      "dur": 2.145
     }
   ]
 }

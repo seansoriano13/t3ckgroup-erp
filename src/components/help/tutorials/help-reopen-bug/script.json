@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "This bug was fixed, but now Dan writes that it happened again.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.327,
       "do": [
         {
           "show": "bug"
@@ -30,13 +27,13 @@
           "on": "Dan",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.327
     },
     {
       "text": "A reply doesn't reopen a report. It's still under Resolved.",
-      "pause": 0.8,
-      "at": 4.477,
-      "dur": 3.572,
       "do": [
         {
           "show": "list",
@@ -48,13 +45,13 @@
           "on": "Resolved",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.477,
+      "dur": 3.572
     },
     {
       "text": "So open it, and tap Reopen.",
-      "pause": 0.8,
-      "at": 8.849,
-      "dur": 1.883,
       "do": [
         {
           "tap": "The printed slip cuts off the last line",
@@ -67,33 +64,36 @@
           "then": "again",
           "on": "Reopen"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.849,
+      "dur": 1.883
     },
     {
       "text": "Now it's open again, with everything that was written before.",
-      "pause": 0.8,
-      "at": 11.532,
-      "dur": 3.261,
       "do": [
         {
           "ring": "Open",
           "on": "open",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.532,
+      "dur": 3.261
     },
     {
       "text": "Dan gets no notice of that, so write a note too.",
       "pause": 1,
-      "at": 15.593,
-      "dur": 2.707,
       "do": [
         {
           "ring": "css:.the-box",
           "on": "write",
           "pad": 4
         }
-      ]
+      ],
+      "at": 15.593,
+      "dur": 2.707
     }
   ]
 }

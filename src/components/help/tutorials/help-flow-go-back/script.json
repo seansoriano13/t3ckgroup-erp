@@ -15,9 +15,13 @@
     "Press Publish. It gets a new number, and no version is lost.",
     "The ERP refuses if the older version doesn't have a stage where SORs are now. Move those first."
   ],
+  "end": 24.28,
   "lines": [
     {
       "text": "Did a change turn out wrong? You can bring back an earlier version, on a computer.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.4,
       "do": [
         {
           "show": "list"
@@ -31,6 +35,9 @@
     },
     {
       "text": "In Versions, pick the one that worked. It opens, but nothing changes yet.",
+      "pause": 0.8,
+      "at": 5.55,
+      "dur": 4.415,
       "do": [
         {
           "ring": "css:.older",
@@ -46,6 +53,9 @@
     },
     {
       "text": "Tap Revert to this version, and then Revert.",
+      "pause": 0.8,
+      "at": 10.765,
+      "dur": 2.435,
       "do": [
         {
           "tap": "css:.revert",
@@ -63,6 +73,9 @@
     },
     {
       "text": "Your draft is now a copy of it. Changes that you didn't publish are gone.",
+      "pause": 0.8,
+      "at": 14,
+      "dur": 4.099,
       "do": [
         {
           "ring": "css:.chip",
@@ -74,6 +87,8 @@
     {
       "text": "Publish it. It gets a new number, and every older version stays in the list.",
       "pause": 1,
+      "at": 18.899,
+      "dur": 4.376,
       "do": [
         {
           "show": "published",

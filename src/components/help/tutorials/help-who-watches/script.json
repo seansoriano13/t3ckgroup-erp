@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Do people watch these videos? In the Activity Log, pick Reels.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.796,
       "do": [
         {
           "show": "log"
@@ -36,13 +33,13 @@
           "how": "side",
           "on": "Reels"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.796
     },
     {
       "text": "On top is how many people watched one, and how many got to the end.",
-      "pause": 0.8,
-      "at": 4.946,
-      "dur": 3.75,
       "do": [
         {
           "ring": "css:.the-figure",
@@ -54,39 +51,46 @@
           "on": "end",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.946,
+      "dur": 3.75
     },
     {
       "text": "Tap Help videos to count only those.",
-      "pause": 0.8,
-      "at": 9.496,
-      "dur": 2.086,
       "do": [
         {
           "tap": "Help videos",
           "then": "help",
           "on": "Help"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.496,
+      "dur": 2.086
     },
     {
       "text": "Every video has its own numbers.",
-      "pause": 0.8,
-      "at": 12.382,
-      "dur": 1.819,
       "do": [
         {
           "show": "each",
           "how": "up",
-          "on": "own"
+          "on": "video",
+          "look": "css:.the-video"
+        },
+        {
+          "ring": "css:.the-video",
+          "on": "own",
+          "pad": 0
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.382,
+      "dur": 1.819
     },
     {
       "text": "And at Who watched, pick Has not watched any. Those people may need a little push.",
       "pause": 1,
-      "at": 15.001,
-      "dur": 4.248,
       "do": [
         {
           "show": "who",
@@ -97,7 +101,9 @@
           "show": "none",
           "on": "Has"
         }
-      ]
+      ],
+      "at": 15.001,
+      "dur": 4.248
     }
   ]
 }

@@ -1,7 +1,7 @@
 {
   "module": "retail",
   "number": "17.6",
-  "title": "Why does it say two orders have the same Marketplace Order ID?",
+  "title": "Why do two orders have the same Marketplace Order ID?",
   "level": "tricky",
   "action": {
     "label": "Open Retail",
@@ -24,11 +24,18 @@
           "show": "pair"
         },
         {
+          "look": [
+            "css:.id0",
+            "css:.id1"
+          ],
+          "on": "number"
+        },
+        {
           "ring": [
             "css:.id0",
             "css:.id1"
           ],
-          "on": "same",
+          "on": "two",
           "pad": 5
         }
       ],

@@ -1,0 +1,129 @@
+{
+  "module": "commission",
+  "number": "16.12",
+  "title": "I didn't get my commission. What do I press?",
+  "level": "tricky",
+  "action": {
+    "label": "Open my commission",
+    "to": "/sors/commission/mine"
+  },
+  "steps": [
+    "Open Commission, or press the Commission released notice. Don't press Received yet: it cannot be undone.",
+    "On the card, press Not received. Say what is wrong, then press Send.",
+    "Finance and HR are told. Your card says In dispute.",
+    "Finance opens the release, presses Answer beside your name, and writes back.",
+    "You get a notice. Check again, then press Received or Not received."
+  ],
+  "end": 22.74,
+  "lines": [
+    {
+      "text": "It says released, but the money isn't there? Then don't tap Received.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.77,
+      "do": [
+        {
+          "person": "Ana, sales"
+        },
+        {
+          "show": "card",
+          "look": "css:.card-at"
+        },
+        {
+          "look": "css:.card-at",
+          "on": "don't"
+        }
+      ]
+    },
+    {
+      "text": "Tap Not received. Say what's wrong, and send it.",
+      "pause": 0.8,
+      "at": 4.92,
+      "dur": 2.668,
+      "do": [
+        {
+          "tap": "Not received",
+          "then": "why",
+          "how": "up",
+          "on": "Not"
+        },
+        {
+          "ring": "css:.why-at",
+          "on": "wrong",
+          "pad": 5
+        },
+        {
+          "tap": "Send",
+          "then": "dispute",
+          "on": "send"
+        }
+      ]
+    },
+    {
+      "text": "Finance and HR are told, and your card says In dispute.",
+      "pause": 0.8,
+      "at": 8.388,
+      "dur": 3.543,
+      "do": [
+        {
+          "ring": "In dispute",
+          "on": "says",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Finance opens the release, and taps Answer beside your name.",
+      "pause": 0.8,
+      "at": 12.731,
+      "dur": 3.449,
+      "do": [
+        {
+          "person": "Ella, Finance"
+        },
+        {
+          "show": "people",
+          "how": "side",
+          "on": "opens",
+          "look": "css:.ana-at"
+        },
+        {
+          "tap": "css:.answer-at",
+          "then": "answer",
+          "how": "up",
+          "on": "Answer"
+        }
+      ]
+    },
+    {
+      "text": "You get a notice, and their answer is on your card. Check again, then tap one of the two.",
+      "pause": 1,
+      "at": 16.98,
+      "dur": 4.76,
+      "do": [
+        {
+          "person": "Ana, sales"
+        },
+        {
+          "show": "back",
+          "how": "side",
+          "on": "notice",
+          "look": "css:.card-at"
+        },
+        {
+          "ring": "css:.said-at",
+          "on": "answer",
+          "pad": 5
+        },
+        {
+          "ring": [
+            "Not received",
+            "Received"
+          ],
+          "on": "two",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

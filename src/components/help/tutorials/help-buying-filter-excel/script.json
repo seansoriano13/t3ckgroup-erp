@@ -25,7 +25,7 @@
         {
           "tap": "css:.chip-buy",
           "then": "bought",
-          "on": "To",
+          "on": "Tap",
           "look": "css:.tower"
         }
       ],
@@ -98,6 +98,11 @@
           "on": "list",
           "how": "down",
           "look": "css:.excel"
+        },
+        {
+          "ring": "css:.excel",
+          "on": "Excel",
+          "pad": 5
         },
         {
           "tap": "css:.excel",

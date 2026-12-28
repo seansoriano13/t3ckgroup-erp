@@ -19,20 +19,17 @@
   "lines": [
     {
       "text": "Did an order stop on purpose? Put it On-Hold, so nobody chases it.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.975,
       "do": [
         {
           "show": "record"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.975
     },
     {
       "text": "At the top, tap More, then Put On-Hold.",
-      "pause": 0.8,
-      "at": 5.125,
-      "dur": 2.282,
       "do": [
         {
           "tap": "css:.more",
@@ -46,13 +43,13 @@
           "how": "up",
           "on": "Put"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.125,
+      "dur": 2.282
     },
     {
       "text": "Say why it stopped, and tap Put On-Hold.",
-      "pause": 0.8,
-      "at": 8.207,
-      "dur": 2.328,
       "do": [
         {
           "show": "typed",
@@ -71,13 +68,13 @@
           "on": "Put",
           "look": "css:.status"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.207,
+      "dur": 2.328
     },
     {
       "text": "Now everyone sees it, and it doesn't count as late.",
-      "pause": 0.8,
-      "at": 11.335,
-      "dur": 2.908,
       "do": [
         {
           "ring": "css:.status",
@@ -89,13 +86,14 @@
           "on": "late",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.335,
+      "dur": 2.908
     },
     {
       "text": "Is it moving again? Tap More, then Clear On-Hold.",
       "pause": 1,
-      "at": 15.043,
-      "dur": 2.916,
       "do": [
         {
           "tap": "css:.more",
@@ -116,7 +114,9 @@
           "on": "Hold",
           "look": "css:.status"
         }
-      ]
+      ],
+      "at": 15.043,
+      "dur": 2.916
     }
   ]
 }

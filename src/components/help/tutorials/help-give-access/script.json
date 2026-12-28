@@ -1,0 +1,142 @@
+{
+  "module": "settings",
+  "number": "26.2",
+  "title": "How do I give someone access, or take it away?",
+  "level": "basic",
+  "action": {
+    "label": "Open Access",
+    "to": "/settings?tab=access"
+  },
+  "steps": [
+    "Open Settings, then Access, and choose the person. HR and Super Admins can do this.",
+    "Turn on the switch of the group you want to give. It's saved right away.",
+    "Check What they can open below the switches.",
+    "To take access away, turn the switch off.",
+    "For many people at once, press By group, choose the group, and press Add person.",
+    "A lock beside a group means you can't give or take that one. Hover over it on a PC to read why."
+  ],
+  "end": 23.21,
+  "lines": [
+    {
+      "text": "Ben needs to help with Logistics. In Settings, open Access.",
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "tap": "css:.sections",
+          "then": "menu",
+          "on": "Settings",
+          "look": "Access*"
+        },
+        {
+          "tap": "Access*",
+          "then": "access",
+          "on": "Access"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.986
+    },
+    {
+      "text": "Choose Ben. Every switch here is one Access Group.",
+      "do": [
+        {
+          "tap": "Choose a person",
+          "then": "names",
+          "on": "Choose",
+          "look": "Ben Demo"
+        },
+        {
+          "tap": "Ben Demo",
+          "then": "ben",
+          "on": "Ben",
+          "look": "css:.first-group"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.136,
+      "dur": 2.88
+    },
+    {
+      "text": "Turn on Logistics. It's saved right away.",
+      "do": [
+        {
+          "show": "off",
+          "on": "Turn",
+          "look": "css:.logistics"
+        },
+        {
+          "tap": "css:.logistics [role=switch]",
+          "then": "on",
+          "on": "Logistics",
+          "look": "css:.logistics"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.816,
+      "dur": 2.534
+    },
+    {
+      "text": "Look below to check what Ben can open now.",
+      "do": [
+        {
+          "show": "rights",
+          "on": "check",
+          "look": "What they can open"
+        },
+        {
+          "ring": "Full access · from Logistics",
+          "on": "open",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.15,
+      "dur": 2.238
+    },
+    {
+      "text": "To take it away, turn the same switch off.",
+      "do": [
+        {
+          "show": "on",
+          "on": "take",
+          "look": "css:.logistics"
+        },
+        {
+          "tap": "css:.logistics [role=switch]",
+          "then": "off",
+          "on": "off",
+          "look": "css:.logistics"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.188,
+      "dur": 2.302
+    },
+    {
+      "text": "For many people at once, tap By group, choose the group, and add them there.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "bygroup",
+          "on": "By",
+          "look": "By group"
+        },
+        {
+          "show": "people",
+          "on": "add",
+          "look": "People in it"
+        },
+        {
+          "ring": "Add person",
+          "on": "them",
+          "pad": 6
+        }
+      ],
+      "at": 18.29,
+      "dur": 3.922
+    }
+  ]
+}

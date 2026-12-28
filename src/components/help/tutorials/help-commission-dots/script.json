@@ -1,0 +1,122 @@
+{
+  "module": "commission",
+  "number": "16.10",
+  "title": "Why do I see dots instead of some amounts?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Commission",
+    "to": "/sors/commission?tab=pool"
+  },
+  "steps": [
+    "The dots are on purpose. The page says: You see your own amounts only.",
+    "You see your own amounts, and the percentages. Contract values, totals and other people's amounts are hidden.",
+    "Everything shows only to a Super Admin, Finance access and the Commission Management list.",
+    "HR sees which SORs are ready and who has confirmed, but no amounts of others.",
+    "To try the rules on any amount, open the Formula tab and use Try it.",
+    "In this video your own amounts are covered too. In the ERP you do see them."
+  ],
+  "end": 26.83,
+  "lines": [
+    {
+      "text": "You open Commission, and some amounts are only dots. Nothing is broken.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.309,
+      "do": [
+        {
+          "show": "pool"
+        },
+        {
+          "ring": "css:.dots-at",
+          "on": "dots",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "The page tells you why. You see your own amounts only.",
+      "pause": 0.8,
+      "at": 5.459,
+      "dur": 2.965,
+      "do": [
+        {
+          "ring": "You see your own amounts only.",
+          "on": "why",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Open a sale, and it's the same. The contract value and the pool are hidden.",
+      "pause": 0.8,
+      "at": 9.224,
+      "dur": 4.324,
+      "do": [
+        {
+          "show": "receipt",
+          "how": "up",
+          "on": "Open",
+          "look": "Sample Tower"
+        },
+        {
+          "ring": "css:.top-at",
+          "on": "contract",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "You see everyone's percentage, but only your own amount. We covered yours here, just for this video.",
+      "pause": 0.8,
+      "at": 14.348,
+      "dur": 5.934,
+      "do": [
+        {
+          "show": "people",
+          "on": "percentage",
+          "look": "Who gets the Sales fund"
+        },
+        {
+          "ring": "css:.me-at",
+          "on": "own",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Who sees everything? Super Admins, Finance, and the Commission Management list.",
+      "pause": 1,
+      "at": 21.082,
+      "dur": 4.75,
+      "do": [
+        {
+          "rows": [
+            [
+              "Super Admin",
+              "Every amount"
+            ],
+            [
+              "Finance",
+              "Every amount"
+            ],
+            [
+              "Commission Management list",
+              "Every amount"
+            ],
+            [
+              "Everyone else",
+              "Their own amounts"
+            ]
+          ],
+          "on": "everything",
+          "says": [
+            "Super",
+            "Finance",
+            "Commission",
+            "list"
+          ]
+        }
+      ]
+    }
+  ]
+}

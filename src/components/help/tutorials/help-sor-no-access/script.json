@@ -15,7 +15,7 @@
     "label": "Open SORS",
     "to": "/sors"
   },
-  "end": 23.51,
+  "end": 25.09,
   "lines": [
     {
       "text": "Someone sent you a link to a sale, but it says, you're not on this SOR.",
@@ -63,10 +63,10 @@
       ]
     },
     {
-      "text": "They type the at sign, your name, and send it.",
+      "text": "They type the at sign, your name, and a few words. Then they send it.",
       "pause": 0.8,
       "at": 12.055,
-      "dur": 2.135,
+      "dur": 3.711,
       "do": [
         {
           "tap": "css:.pick",
@@ -76,14 +76,20 @@
         },
         {
           "show": "sent",
-          "on": "send"
+          "on": "Then",
+          "look": "css:.sent"
+        },
+        {
+          "ring": "css:.sent",
+          "on": "send",
+          "pad": 6
         }
       ]
     },
     {
       "text": "Now open the link again. You're in, and you see the stage it's on.",
       "pause": 0.8,
-      "at": 14.99,
+      "at": 16.566,
       "dur": 3.637,
       "do": [
         {
@@ -102,11 +108,13 @@
     {
       "text": "It closes again when the sale moves to its next stage.",
       "pause": 1,
-      "at": 19.427,
+      "at": 21.003,
       "dur": 3.087,
       "do": [
         {
-          "wide": true
+          "ring": "css:.until",
+          "on": "closes",
+          "pad": 6
         }
       ]
     }

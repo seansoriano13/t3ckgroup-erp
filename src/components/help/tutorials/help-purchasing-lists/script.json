@@ -1,0 +1,120 @@
+{
+  "module": "settings",
+  "number": "26.11",
+  "title": "How does Purchasing change its lists: request types, units and document kinds?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchasing settings",
+    "to": "/settings?tab=purchasing"
+  },
+  "steps": [
+    "Purchasing and Super Admins can do this. In Settings, open Purchasing.",
+    "IPAS lists, at the top, has the payment methods, charge kinds, freight services, document kinds and more. Pick one to see it.",
+    "Request types and Request units are further down.",
+    "To add one, type its name and press Add. The arrows change the order, and the pencil renames it.",
+    "Turn a switch off to stop offering it. Requests that already use it keep it.",
+    "Nothing on these lists is ever deleted."
+  ],
+  "end": 25.47,
+  "lines": [
+    {
+      "text": "Is something missing when you pick a type, a unit or a document kind? In Settings, open Purchasing.",
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "tap": "css:.purchasing-tab",
+          "then": "ipas",
+          "on": "Purchasing"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 6.009
+    },
+    {
+      "text": "The IPAS lists are at the top. Document kinds is one of them.",
+      "do": [
+        {
+          "ring": "IPAS lists",
+          "on": "top",
+          "up": 1,
+          "pad": 0
+        },
+        {
+          "show": "kinds",
+          "on": "Document",
+          "look": "css:.lists"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.159,
+      "dur": 3.641
+    },
+    {
+      "text": "Request types and units are below.",
+      "do": [
+        {
+          "show": "requesttypes",
+          "on": "types",
+          "look": "css:.types"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.6,
+      "dur": 1.801
+    },
+    {
+      "text": "Type a new one, and tap Add.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:.new-type"
+        },
+        {
+          "tap": "css:.add-type",
+          "then": "added",
+          "on": "Add",
+          "look": "css:.added"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.201,
+      "dur": 1.525
+    },
+    {
+      "text": "The pencil renames it. The switch stops offering it for new requests.",
+      "do": [
+        {
+          "ring": "css:.pencil",
+          "on": "pencil",
+          "pad": 8
+        },
+        {
+          "tap": "css:.old [role=switch]",
+          "then": "off",
+          "on": "switch",
+          "look": "css:.old"
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.526,
+      "dur": 3.971
+    },
+    {
+      "text": "Old requests keep it, so nothing here is ever deleted.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.old",
+          "on": "keep",
+          "pad": 0
+        }
+      ],
+      "at": 21.297,
+      "dur": 3.177
+    }
+  ]
+}
