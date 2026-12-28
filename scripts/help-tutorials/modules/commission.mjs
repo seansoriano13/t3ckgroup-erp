@@ -510,7 +510,7 @@ export default {
         await shot(page, "typed")
         const stage = page.getByTestId("zoom-stage")
         const inside = (name) => stage.getByRole("button", { name })
-        await scrollTo(stage, 0.25)
+        await scrollTo(stage, 0.4)
         await page.waitForTimeout(400)
         await mark(inside(/Sales/), "sales-at")
         await shot(page, "pool")
@@ -527,6 +527,9 @@ export default {
         await mark(owner, "name-at")
         const all = page.getByText("All names and amounts").first()
         await mark(all, "all-at")
+        // above the Save bar, so the finger reaches it
+        await scrollTo(all, 0.68)
+        await page.waitForTimeout(400)
         await shot(page, "owner")
         await all.click()
         await page.waitForTimeout(800)

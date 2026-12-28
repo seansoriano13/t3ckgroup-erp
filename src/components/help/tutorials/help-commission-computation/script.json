@@ -17,7 +17,7 @@
     "To print, press Save and print. Choose Formal for signing, or Colour with the dial.",
     "Saving it pays nobody. The percentages in this video are samples."
   ],
-  "end": 31.65,
+  "end": 30.82,
   "lines": [
     {
       "text": "Need to work out one commission by hand? Use the Computation tab.",
@@ -25,7 +25,10 @@
         {
           "show": "blank"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.984
     },
     {
       "text": "Type the contract value, and the client. Or pick an SOR, and it fills them in.",
@@ -50,7 +53,10 @@
           "on": "SOR",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.134,
+      "dur": 5.158
     },
     {
       "text": "Pick the Project type. It changes how the Sales part is split.",
@@ -63,7 +69,10 @@
           "on": "Project",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.092,
+      "dur": 3.649
     },
     {
       "text": "Below, see what each department gets. Tap one, then tap a person to type their name.",
@@ -87,7 +96,10 @@
           "on": "name",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.541,
+      "dur": 5.09
     },
     {
       "text": "To see everyone at once, tap All names and amounts.",
@@ -98,7 +110,10 @@
           "on": "tap",
           "look": "css:.all-at"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 21.431,
+      "dur": 2.963
     },
     {
       "text": "Then tap Save. It gets its own number. All the percentages here are samples.",
@@ -118,7 +133,9 @@
           "wide": true,
           "on": "percentages"
         }
-      ]
+      ],
+      "at": 25.194,
+      "dur": 4.623
     }
   ]
 }
