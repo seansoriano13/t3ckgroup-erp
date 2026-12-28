@@ -21,7 +21,7 @@ describe('entry-kind registry', () => {
   });
 
   it('has the layers, Meetings, SOR dates and Due Dates included', () => {
-    expect(LAYERS.map((l) => l.label)).toEqual(['Meetings', 'Time Off', 'Overtime', 'SOR dates', 'Due Dates', 'Holidays']);
+    expect(LAYERS.map((l) => l.label)).toEqual(['Meetings', 'Time Off', 'Overtime', 'SOR dates', 'Due Dates', 'Holidays', 'Arrivals']);
   });
 
   it('puts a company holiday on the Holidays layer, shown in the Time Off and Overtime view too', () => {

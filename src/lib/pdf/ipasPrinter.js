@@ -77,8 +77,8 @@ export async function hydrateIpasSignatures(vm) {
 export async function prepareIpasForPrint(id, { filingCopy = false, printedBy = null, now = new Date() } = {}) {
   const ipas = await ipasService.getForPrint(id);
   if (!ipas) throw new Error("That IPAS isn't there, or you don't have access to it.");
-  // The filing copy (full account number) exists only for a filed IPAS; on an
-  // open or cancelled one the request is ignored and the ordinary, masked copy prints.
+  // The filing copy exists only for a filed IPAS; on an open or cancelled one the request is ignored.
+  // Either way the account number prints as its last four.
   const vm = buildIpasViewModel(ipas, {
     filingCopy: filingCopy && ipas.state === 'filed',
     printedAt: now.toISOString(),
