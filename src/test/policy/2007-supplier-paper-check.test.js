@@ -155,7 +155,8 @@ describe("making a link", () => {
             { version: 1, state: "cancelled" },
             { version: 2, state: "sent" },
         ])
-        expect((await events(id)).map((e) => e.kind)).toEqual(["paper_check_sent", "paper_check_cancelled", "paper_check_sent"])
+        // The cancel and the new link are one moment, so their order is not fixed.
+        expect((await events(id)).map((e) => e.kind).sort()).toEqual(["paper_check_cancelled", "paper_check_sent", "paper_check_sent"])
 
         await sql().query("begin")
         await sql().query("set local session_replication_role = replica")
