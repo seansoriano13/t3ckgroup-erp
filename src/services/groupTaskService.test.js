@@ -407,6 +407,22 @@ describe("groupTaskService", () => {
       expect(waiting.status).toBe("AWAITING_EVALUATION")
     })
 
+    it("stays with the evaluator when another member finishes, or is removed, after it was sent by hand", async () => {
+      const task = await createTask()
+      const [first, second] = await membersOf(task.id)
+      await groupTaskService.addMemberToTask(task.id, { employeeId: dana.id, taskDescription: "Count aisle C" }, creator.id)
+      await groupTaskService.sendToEvaluation(task.id, creator.id)
+
+      await groupTaskService.updateMemberStatus(first.id, "DONE", first.employee_id)
+      expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("AWAITING_EVALUATION")
+      await groupTaskService.removeMemberFromTask(second.id, task.id, creator.id)
+      expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("AWAITING_EVALUATION")
+
+      // Taking a finished part back still reopens it.
+      await groupTaskService.updateMemberStatus(first.id, "PENDING", first.employee_id)
+      expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("ACTIVE")
+    })
+
     it("refuses to send a task that is not active", async () => {
       const task = await createTask()
       await finishAll(task.id)

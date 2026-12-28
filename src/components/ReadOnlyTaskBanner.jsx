@@ -7,13 +7,12 @@ import { formatDate } from "../utils/formatDate"
  * when (`held_at`, stamped by the hold itself — never `edited_at`), or the
  * reason it was cancelled (`cancel_reason`, written by Start fresh, Revert
  * and Remove progress). Shared by the individual and Group Task modals so
- * the two can't word it differently.
+ * the two can't word it differently. `canReopen`: the window offers this person a Reopen button.
  */
-export default function ReadOnlyTaskBanner({ held, heldAt, cancelReason, noun = "Task", className }) {
+export default function ReadOnlyTaskBanner({ held, heldAt, cancelReason, noun = "Task", canReopen = false, className }) {
+  const wayBack = canReopen ? "Reopen it below, or Resume it on its SOR." : "Only a Resume brings it back."
   const detail = held
-    ? heldAt
-      ? `Held since ${formatDate(heldAt)}. Only a Resume brings it back.`
-      : "Held. Only a Resume brings it back."
+    ? `${heldAt ? `Held since ${formatDate(heldAt)}` : "Held"}. ${wayBack}`
     : cancelReason || "Cancelled."
 
   return (

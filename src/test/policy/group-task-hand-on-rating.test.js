@@ -1,6 +1,7 @@
 /**
- * Handing a Group Task's rating to someone else: group_task_change_evaluator() and the read rule for the heads the
- * last reminder tells. 20270202110000_group_task_hand_on_rating.sql
+ * A Group Task's window buttons, as the people who press them: handing the rating to someone else
+ * (group_task_change_evaluator() and the read rule for the heads the last reminder tells), sending a task to its
+ * evaluator before everyone is done, and reopening one on hold. 20270202110000_group_task_hand_on_rating.sql
  *
  * Cast: head leads SALES; ordinary, support and dealOwner work there; hr made the task; outsider is in OPERATIONS.
  */
@@ -141,5 +142,48 @@ describe("the heads who are told a rating is late", () => {
     it("is closed to a head of another department", async () => {
         const id = await seed({ evaluator: "outsider", waitedDays: 13, reminders: 4 })
         expect(await canOpen("head", id)).toBe(false)
+    })
+})
+
+describe("a task sent to its evaluator before everyone is done", () => {
+    it("waits for the evaluator, who can rate the member who did not finish", async () => {
+        const id = await seed({ evaluator: "head", status: "ACTIVE" })
+        const { data: member } = await svc().from("committee_task_members").update({ status: "PENDING" }).eq("committee_task_id", id).select("id").single()
+
+        const sent = await (await clientFor("head")).from("committee_tasks")
+            .update({ status: "AWAITING_EVALUATION", awaiting_evaluation_at: new Date().toISOString() }).eq("id", id).eq("status", "ACTIVE").select("id")
+        expect(sent.error).toBeNull()
+        expect(sent.data).toHaveLength(1)
+
+        const rated = await (await clientFor("head")).rpc("approval_answer", {
+            p_type: "group_task", p_record: id, p_step: "rate", p_answer: "approved",
+            p_detail: { ratings: [{ member_id: member.id, grade: 2, grade_remarks: "Not finished" }] },
+        })
+        expect(rated.error).toBeNull()
+        expect((await svc().from("committee_tasks").select("status").eq("id", id).single()).data.status).toBe("HR_PENDING")
+    })
+})
+
+describe("reopening a task on hold", () => {
+    const hold = async (createdBy) => {
+        const id = await seed({ createdBy, evaluator: "hr", status: "ACTIVE" })
+        const { error } = await svc().from("committee_tasks").update({ status: "ON_HOLD", held_at: new Date().toISOString(), held_prev_status: "ACTIVE" }).eq("id", id)
+        if (error) throw new Error(error.message)
+        return id
+    }
+    const reopen = async (who, id) => (await clientFor(who)).rpc("group_task_reopen", { p_group_task_id: id })
+
+    it("lets a head of the creator's department reopen it, and then it is out of that head's reach", async () => {
+        const id = await hold("ordinary")
+        expect(await canOpen("head", id)).toBe(true)
+        expect((await reopen("head", id)).error).toBeNull()
+        expect((await svc().from("committee_tasks").select("status").eq("id", id).single()).data.status).toBe("ACTIVE")
+        expect(await canOpen("head", id)).toBe(false)
+    })
+
+    it("refuses a member, and a head of another department", async () => {
+        const id = await hold("outsider")
+        expect((await reopen("support", id)).error?.code).toBe("42501")
+        expect((await reopen("head", id)).error?.code).toBe("42501")
     })
 })
