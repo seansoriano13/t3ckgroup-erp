@@ -1,6 +1,7 @@
 import { useMemo } from "react";
 import { TASK_STATUS } from "../constants/status";
 import { formatDateToYMD } from "../utils/dateUtils";
+import { INCOMPLETE_NOT_OVERDUE, NO_TEAM, OVERDUE, reportStatus } from "../utils/whatToChase";
 
 export function useTaskFilters(rawTasks = [], filters = {}, options = {}) {
   const {
@@ -62,6 +63,10 @@ export function useTaskFilters(rawTasks = [], filters = {}, options = {}) {
           matchesStatus = task.status === TASK_STATUS.AWAITING_APPROVAL;
         } else if (statusFilter === TASK_STATUS.NOT_APPROVED) {
           matchesStatus = task.status === TASK_STATUS.NOT_APPROVED;
+        } else if (statusFilter === OVERDUE) {
+          matchesStatus = reportStatus(task) === "overdue";
+        } else if (statusFilter === INCOMPLETE_NOT_OVERDUE) {
+          matchesStatus = reportStatus(task) === "incomplete";
         } else if (statusFilter === "DELAYED") {
           const isPending =
             task.status === TASK_STATUS.INCOMPLETE ||
@@ -125,15 +130,17 @@ export function useTaskFilters(rawTasks = [], filters = {}, options = {}) {
         if (employeeFilter !== "ALL")
           matchesEmployee = task.loggedById === employeeFilter;
 
-        // Dept / sub-dept filters need the employee map; skip them while
-        // allEmployees is still loading to avoid rejecting every task.
-        if (employeeMap.size > 0) {
-          const taskOwner = employeeMap.get(task.loggedById);
-          if (deptFilter !== "ALL")
-            matchesDept = taskOwner?.department === deptFilter;
-          if (subDeptFilter !== "ALL")
-            // getAllEmployees() maps sub_department → subDepartment (camelCase)
-            matchesSubDept = taskOwner?.subDepartment === subDeptFilter;
+        // Dept / sub-dept are the owner's, as read with the task. Without
+        // them, the employee list answers; skip while it is still loading to
+        // avoid rejecting every task.
+        const taskOwner = task.creator
+          ? { department: task.creator.department, subDepartment: task.creator.sub_department }
+          : employeeMap.get(task.loggedById);
+        if (task.creator || employeeMap.size > 0) {
+          const teamMatches = (filter, value) =>
+            filter === "ALL" || (filter === NO_TEAM ? !value : value === filter);
+          matchesDept = teamMatches(deptFilter, taskOwner?.department);
+          matchesSubDept = teamMatches(subDeptFilter, taskOwner?.subDepartment);
         }
       }
 
