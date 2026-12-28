@@ -73,7 +73,7 @@ function NeededTable({ label, noun = "products", groups, tableId, stock, search,
       <Table tableId={tableId} stackOnPhone aria-label={label}>
         <TableHeader>
           <TableRow className="bg-muted/40 hover:bg-muted/40">
-            <TableHead phone="title" className={HEAD}>Product</TableHead>
+            <TableHead phone="title" className={cn(HEAD, "md:min-w-[12rem]")}>Product</TableHead>
             <TableHead phone="badge" className={cn(HEAD, "md:text-right")}>Total needed</TableHead>
             <TableHead phone="meta" className={HEAD}>Earliest</TableHead>
             {stock && <TableHead phone="meta" className={HEAD}>In stock</TableHead>}
@@ -98,7 +98,7 @@ function NeededTable({ label, noun = "products", groups, tableId, stock, search,
                         event.stopPropagation();
                         onToggle(entry.key);
                       }}
-                      className="h-auto w-full min-w-0 items-start justify-start gap-1.5 whitespace-normal p-0 text-left hover:bg-transparent"
+                      className="h-auto w-full min-w-0 items-start justify-start gap-1.5 whitespace-normal p-0 text-left hover:bg-transparent aria-expanded:bg-transparent dark:hover:bg-transparent"
                     >
                       <Chevron className="mt-0.5 size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
                       <span className="min-w-0">
@@ -126,7 +126,7 @@ function NeededTable({ label, noun = "products", groups, tableId, stock, search,
                     <Button
                       variant="outline"
                       size="sm"
-                      className="max-md:mt-1.5"
+                      className="max-md:mt-1.5 md:max-lg:h-auto md:max-lg:max-w-[8.5rem] md:max-lg:whitespace-normal md:max-lg:py-1 md:max-lg:text-left"
                       onClick={(event) => {
                         event.stopPropagation();
                         onCopy(entry);
