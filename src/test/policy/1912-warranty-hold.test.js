@@ -523,6 +523,108 @@ describe("a part marked paid outside the app", () => {
     })
 })
 
+describe("a part marked paid outside keeps the whole it was cut from (#2028)", () => {
+    const setSor = (id, values) => ok(svc().from("sales_opportunities").update(values).eq("id", id), "sor")
+    /** What can change after money was paid outside, each with how to put back what other SORs use too. */
+    const CHANGES = {
+        "the rate": [() => run("update public.commission_rates set percent = percent * 2 where rate_type = 'POOL'"), () => run("update public.commission_rates set percent = percent / 2 where rate_type = 'POOL'")],
+        "the project type": [(id) => setSor(id, { project_type: "CP" })],
+        "the holders": [async (id) => {
+            await setSor(id, { deal_owner_id: ids.ordinary })
+            await run("insert into public.commission_position_holders (position_id, opportunity_id, employee_id) values ($1, $2, $3)", [positions.Rigger, id, ids.ordinary])
+        }],
+        "the contract value": [(id) => setSor(id, { expected_value: 20000 })],
+    }
+    const changing = async (what, id, act) => {
+        const [change, back] = CHANGES[what]
+        await change(id)
+        try {
+            return await act()
+        } finally {
+            await back?.()
+        }
+    }
+    const amounts = (people, of) => people.map((p) => [p.employee.id, of(p)])
+    const VALUES = { expected_value: 88888.88, held: 8888.88 }
+
+    it.each(Object.keys(CHANGES))("when the first part was, and %s changes before the money comes back", async (what) => {
+        const id = await readySor(VALUES)
+        const may = await draft("may")
+        const main = partOn(await shown(may), id, "main")
+        await done(aside(main.id, "paid_outside"))
+        await changing(what, id, async () => {
+            await done(giveBack(id, "2026-04-20"))
+            const line = await lineOn(may, id)
+            expect(amounts(line.people, (p) => p.amount)).toEqual(amounts(main.people, (p) => p.split.waits))
+            expect(line.hold).toMatchObject({ contract: 88888.88, percent: 10 })
+            const { split } = personOn(main, "technical")
+            expect((await view("technical", id)).mine).toMatchObject({ amount: split.full, paid: split.now, warranty: { waits: split.waits } })
+            if (what !== "the holders") return
+            // Someone new gets nothing of what was paid to the one before.
+            expect((await view("ordinary", id)).mine).toBeNull()
+            expect((await person("ordinary")).realized.find((r) => r.id === id)).toMatchObject({ amount: 0, paid: 0, warranty: { waits: 0, paid: 0 } })
+        })
+    })
+
+    it.each(Object.keys(CHANGES))("when one of several payments was, and %s changes before the others", async (what) => {
+        const id = await readySor(VALUES)
+        await done(giveBack(id, "2026-04-20", 1234.56))
+        const may = await draft("may")
+        const { lines: [main, outside] } = await shown(may)
+        await done(aside(outside.id, "paid_outside"))
+        await approveLine(main.id)
+        await changing(what, id, async () => {
+            const now = partOn(await shown(may), id, "main")
+            // Nothing it was approved for has moved.
+            expect(now.approved).not.toBeNull()
+            expect(amounts(now.people, (p) => p.amount)).toEqual(amounts(main.people, (p) => p.amount))
+            await approveWholeRelease(may, FIRST, SECOND)
+            await done(giveBack(id, "2026-06-05", 5000))
+            const second = partOn(await approveAll(await draft("november")), id, "warranty")
+            await done(giveBack(id, "2026-11-01"))
+            await done(call("superAdmin", "commission_create_release", { p_kind: "catch_up" }))
+            const [{ id: catchUp }] = await run("select id from public.commission_releases where status = 'draft'")
+            const last = await lineOn(catchUp, id)
+            for (const [i, p] of main.people.entries()) {
+                expect(cents(p.amount) + cents(outside.people[i].amount) + cents(second.people[i].amount) + cents(last.people[i].amount), p.employee.name).toBe(cents(p.split.full))
+            }
+        })
+    })
+
+    it("from the first of them, when the approval of the other part is taken back", async () => {
+        const id = await readySor(VALUES)
+        await done(giveBack(id, "2026-04-20"))
+        const may = await draft("may")
+        const { lines: [main, outside] } = await shown(may)
+        await approveLine(main.id)
+        await done(aside(outside.id, "paid_outside"))
+        await done(call("checkByTwo", "approval_take_back", { p_type: "commission_line", p_record: main.id, p_step: "approve", p_reason: "Look again" }))
+        await setSor(id, { expected_value: 20000 })
+        const now = partOn(await shown(may), id, "main")
+        expect(now.approved).toBeNull()
+        expect(amounts(now.people, (p) => p.amount)).toEqual(amounts(main.people, (p) => p.amount))
+    })
+
+    it("only while it is marked so, and one marked before there was a copy reads today's figures", async () => {
+        const id = await readySor(VALUES)
+        const may = await draft("may")
+        const main = partOn(await shown(may), id, "main")
+        await done(aside(main.id, "paid_outside"))
+        const copy = async () => (await run("select outside_whole as whole from public.commission_release_lines where id = $1", [main.id]))[0].whole
+        expect((await copy()).contractValue).toBe(88888.88)
+        await setSor(id, { expected_value: 20000 })
+        await done(giveBack(id, "2026-04-20"))
+        expect((await lineOn(may, id)).hold.contract).toBe(88888.88)
+        await run("update public.commission_release_lines set outside_whole = null where id = $1", [main.id])
+        expect((await lineOn(may, id)).hold.contract).toBe(20000)
+        await run("update public.commission_release_lines set outside_whole = '{}' where id = $1", [main.id])
+        // Nothing in the app takes the mark back. If anything does, the copy goes with it.
+        await run("update public.commission_release_lines set status = 'removed' where id = $1", [main.id])
+        expect(await copy()).toBeNull()
+        await expect(run("update public.commission_release_lines set outside_whole = '{}' where id = $1", [main.id])).rejects.toMatchObject({ code: "23514" })
+    })
+})
+
 describe("a contract value that comes down to the part kept back", () => {
     it("is said to the full view, and to nobody else", async () => {
         const id = await readySor({ expected_value: 100000, held: 10000 })
@@ -826,10 +928,51 @@ describe("several payments (#2028)", () => {
         const results = await Promise.all(["finance", "superAdmin", "finance", "superAdmin"].map((key) => giveBack(sorId, "2026-06-05", 60, null, key)))
         expect(results.filter((r) => !r.error)).toHaveLength(1)
         expect(await paidOn(sorId)).toEqual([["in_release", [60]]])
-        const both = await Promise.all(["finance", "superAdmin"].map((key) => giveBack(sorId, "2026-06-05", 20, null, key)))
+        const both = await Promise.all(["finance", "superAdmin"].map((key, i) => giveBack(sorId, "2026-06-05", 15 + i, null, key)))
         expect(both.filter((r) => !r.error)).toHaveLength(2)
-        expect(await paidOn(sorId)).toEqual([["in_release", [20, 20, 60]]])
+        expect(await paidOn(sorId)).toEqual([["in_release", [15, 16, 60]]])
         expect((await linesOf(november)).length).toBe(1)
+    })
+
+    it("are taken once when the same day and amount is recorded again, also by two people at once", async () => {
+        const { sorId } = await paid({ sors: [{ held: 100 }] })
+        const both = await Promise.all(["finance", "superAdmin"].map((key) => giveBack(sorId, "2026-06-05", 20, null, key)))
+        expect(both.map((r) => r.error?.code ?? null).sort()).toEqual(["23505", null])
+        for (const amount of [20, 20.004]) {
+            const { error } = await giveBack(sorId, "2026-06-05", amount)
+            expect(error?.code).toBe("23505")
+            expect(error.message).toContain("already recorded")
+            expect(error.message).toContain("one payment with the total")
+        }
+        // Another day or another amount is another payment, and one that was undone may be recorded again.
+        await done(giveBack(sorId, "2026-06-06", 20))
+        await done(giveBack(sorId, "2026-06-05", 20.01))
+        const [first] = (await holdOf(sorId)).payments
+        await done(undoPayment(sorId, first.id))
+        await done(giveBack(sorId, "2026-06-05", first.amount))
+        // Also when it is more than what still waits: that is not what is wrong.
+        await done(giveBack(sorId, "2026-06-07", 30))
+        expect((await giveBack(sorId, "2026-06-07", 30)).error?.message).toContain("already recorded")
+        expect(await holdOf(sorId)).toMatchObject({ returned: 90.01, waits: 9.99 })
+    })
+
+    it("undone after the rest was given up undo that too, with the same reason, so that they can be recorded again", async () => {
+        const { sorId } = await paid({ sors: [{ held: 100 }] })
+        await done(giveBack(sorId, "2026-06-05", 60))
+        await done(giveBack(sorId, null, 0, "The client closed."))
+        const [payment] = (await holdOf(sorId)).payments
+        await done(undoPayment(sorId, payment.id, "It was 70"))
+        const hold = await holdOf(sorId)
+        expect(hold).toMatchObject({ state: "waiting", waits: 100, canRecord: true, payments: [] })
+        expect(hold).not.toHaveProperty("closed")
+        expect(hold.history).toHaveLength(2)
+        expect(hold.history.find((h) => h.closed)).toMatchObject({ rest: 40, note: "The client closed.", reason: "It was 70", undoneBy: { id: ids.finance } })
+        expect(hold.history.find((h) => !h.closed)).toMatchObject({ returned: 60, reason: "It was 70" })
+        await done(giveBack(sorId, "2026-06-05", 70))
+        await done(giveBack(sorId, null, 0, "The client closed."))
+        // Only the closing: the payment stays.
+        await done(undo(sorId, "warranty_closed"))
+        expect(await holdOf(sorId)).toMatchObject({ state: "partly_returned", returned: 70, waits: 30 })
     })
 
     it("undone while the last approval is given are either paid or undone, never both", async () => {
@@ -886,7 +1029,12 @@ describe("several payments (#2028)", () => {
         const left = await lineOn(november, sorId)
         expect(left).toMatchObject({ id: alone.id, approved: null, hold: { returned: 4000 } })
         expect(left.people).toEqual(alone.people)
-        expect(left.history.map((h) => [h.action, h.reason])).toEqual([["joined", null], ["approved", null], ["approval_cleared", "Another payment of the part kept back joined this line."], ["approved", null], ["approval_cleared", "Wrong day"]])
+        expect(left.history.map((h) => [h.action, h.reason])).toEqual([
+            ["joined", null], ["approved", null], ["payment_joined", null], ["approval_cleared", "Another payment of the part kept back joined this line."],
+            ["approved", null], ["payment_left", "Wrong day"], ["approval_cleared", "Wrong day"]])
+        for (const action of ["payment_joined", "payment_left"]) expect(left.history.find((h) => h.action === action), action).toMatchObject({ by: { id: ids.finance }, detail: { returnedOn: "2026-06-06", amount: 0.01 } })
+        // A release, and so its history, is for the full view only.
+        for (const key of ["dealOwner", "hr", "technical"]) expect((await call(key, "commission_release", { p_release_id: november })).error?.code, key).toBe("42501")
         // The cut-off can take one of two away as well.
         await done(giveBack(sorId, "2026-10-31", 1000))
         await done(giveBack(sorId, "2026-10-30", 500))
@@ -894,7 +1042,9 @@ describe("several payments (#2028)", () => {
         await done(call("superAdmin", "commission_set_release_cutoff", { p_release_id: november, p_cutoff: "2026-11-01" }))
         expect((await lineOn(november, sorId)).approved).not.toBeNull()
         await done(call("superAdmin", "commission_set_release_cutoff", { p_release_id: november, p_cutoff: "2026-10-30" }))
-        expect(await lineOn(november, sorId)).toMatchObject({ approved: null, hold: { returned: 4500 } })
+        const moved = await lineOn(november, sorId)
+        expect(moved).toMatchObject({ approved: null, hold: { returned: 4500 } })
+        expect(moved.history.findLast((h) => h.action === "payment_left")).toMatchObject({ detail: { returnedOn: "2026-10-31", amount: 1000 }, reason: "The cut-off changed from Nov 1, 2026 to Oct 30, 2026." })
         // A payment on an approved line cannot be undone; a later one still can.
         await approveAll(november)
         const now = (await holdOf(sorId)).payments
@@ -1065,9 +1215,12 @@ describe("the migration of #2028", () => {
     const MIGRATION = readFileSync("supabase/migrations/20270204090000_2028_commission_warranty_payments.sql", "utf8")
 
     it("carries a return of the old form over, and runs again without changing anything", async () => {
-        const { releaseId, opportunities: [part, none] } = await paid({ sors: [{ expected_value: 100000, held: 10000 }, { expected_value: 100000, held: 10000 }] })
+        const one = { expected_value: 100000, held: 10000 }
+        const { releaseId, opportunities: [part, none, outside] } = await paid({ sors: [one, one, one] })
+        await done(giveBack(outside, "2026-06-05"))
         await done(giveBack(part, "2026-06-05", 2500, "Two broken crates."))
         const november = await draft("november")
+        await done(aside((await lineOn(november, outside)).id, "paid_outside"))
         await approveAll(november)
         await done(giveBack(none, null, 0, "The client closed."))
         const state = async (db) => ({
@@ -1079,7 +1232,7 @@ describe("the migration of #2028", () => {
             await db.query("begin")
             await db.query("set constraints all immediate")
             const before = await state(db)
-            expect(before.records).toHaveLength(3)
+            expect(before.records).toHaveLength(4)
             // As #1912 kept them: one record for each, with its reason, and no link.
             await db.query("alter table public.commission_release_conditions disable trigger commission_release_conditions_locked")
             for (const name of ["amount", "closed", "note"]) await db.query(`alter table public.commission_release_conditions drop constraint commission_release_conditions_${name}_check`)
@@ -1089,6 +1242,14 @@ describe("the migration of #2028", () => {
             await db.query("update public.commission_release_conditions set condition = 'warranty_return', amount = 0, percent = 0 where opportunity_id = $1 and condition = 'warranty_closed'", [none])
             await db.query("drop trigger commission_release_line_payments_locked on public.commission_release_line_payments")
             await db.query("delete from public.commission_release_line_payments")
+            // Paid outside, and its return undone since: nothing says which payment that was, so it stops and changes nothing.
+            const undone = "undone_at = now(), undone_by = ticked_by, undo_reason = 'x'"
+            for (const what of [`set ${undone}`, "set amount = 0, percent = 0"]) {
+                await db.query("savepoint old_form")
+                await db.query(`update public.commission_release_conditions ${what} where opportunity_id = $1 and condition = 'warranty_return'`, [outside])
+                await expect(db.query(MIGRATION), what).rejects.toThrow(/1 warranty line\(s\) marked paid outside the app have no recorded payment/)
+                await db.query("rollback to savepoint old_form")
+            }
             for (const time of ["once", "twice"]) {
                 await db.query(MIGRATION)
                 expect(await state(db), time).toEqual(before)
