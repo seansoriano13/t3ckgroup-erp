@@ -97,7 +97,7 @@ describe("among the Release Conditions", () => {
     fireEvent.click(within(await row()).getByRole("button", { name: "Record return" }));
     expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
     expect(screen.queryByLabelText(/^Reason/)).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/^Date the client returned it/), { target: { value: "2028-01-15" } });
+    fireEvent.change(screen.getByLabelText(/^Date returned/), { target: { value: "2028-01-15" } });
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
     await waitFor(() => expect(sent(calls, "commission_record_warranty_return")).toEqual({ p_opportunity_id: "sor-1", p_returned_on: "2028-01-15", p_amount: null, p_reason: null }));
   });
@@ -110,14 +110,14 @@ describe("among the Release Conditions", () => {
     fireEvent.click(within(await row()).getByRole("button", { name: "Record return" }));
     fireEvent.click(screen.getByRole("button", { name: what }));
     if (args.p_amount) {
-      fireEvent.change(screen.getByLabelText(/^Date the client returned it/), { target: { value: "2028-01-15" } });
+      fireEvent.change(screen.getByLabelText(/^Date returned/), { target: { value: "2028-01-15" } });
       fireEvent.change(screen.getByLabelText(/^Amount that came back/), { target: { value: "5000" } });
       fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "Broken crates" } });
       // All of it is not a part of it.
       expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
       fireEvent.change(screen.getByLabelText(/^Amount that came back/), { target: { value: "2000" } });
     } else {
-      expect(screen.queryByLabelText(/^Date the client returned it/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText(/^Date returned/)).not.toBeInTheDocument();
       expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
       fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "Broken crates" } });
     }

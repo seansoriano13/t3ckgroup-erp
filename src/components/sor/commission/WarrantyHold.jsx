@@ -38,7 +38,7 @@ function RecordReturn({ opportunityId, held, busy, save, onClose }) {
       <Segmented label="What came back" options={CAME_BACK} value={came} onChange={setCame} />
       <div className="grid gap-3 sm:grid-cols-2">
         {came !== "none" && (
-          <FieldBox bare required label="Date the client returned it" htmlFor={`${ids}-date`}>
+          <FieldBox bare required label="Date returned" htmlFor={`${ids}-date`}>
             <Input id={`${ids}-date`} type="date" required value={returnedOn} onChange={(e) => setReturnedOn(e.target.value)} />
           </FieldBox>
         )}
@@ -116,7 +116,7 @@ export default function WarrantyHold({ opportunityId, hold }) {
 
   return (
     <li aria-label="Warranty Hold" className="space-y-1.5 py-2.5">
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-2 sm:flex-nowrap">
         <div className="min-w-0">
           <Tooltip content={WARRANTY_HELP}>
             <p tabIndex={0} className="w-fit rounded-sm text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
@@ -134,7 +134,7 @@ export default function WarrantyHold({ opportunityId, hold }) {
           <NextRelease hold={hold} />
           {hold.coversContract && <WarningLine>{COVERS_CONTRACT}</WarningLine>}
         </div>
-        <div className="flex flex-wrap items-center justify-end gap-2">
+        <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
           <StatusBadge {...warrantyBadge(hold)} />
           {hold.canRecord && open !== "record" && (
             <Button type="button" variant="outline" size="sm" onClick={() => setOpen("record")}>Record return</Button>
