@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-28",
+        "time": "21:15",
+        "title": "Four more commission videos in Help",
+        "version": "1.117.2",
+        "changes": [
+            "KPI Score: where to see yours, what is behind it, and how to question it.",
+            "Negligence Case: who can file one, how to give your side, and what happens after.",
+            "Warranty hold: what to do when the client keeps a part of the payment until the warranty ends.",
+            "Sales target: where to see how far the company is, and what a miss changes."
+        ],
+        "link": "/help"
+    },
+    {
+        "date": "2026-12-28",
         "time": "20:06",
         "title": "Lost buttons are back, and screens read better on a phone",
         "version": "1.117.1",
