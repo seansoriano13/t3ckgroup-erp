@@ -1,6 +1,6 @@
 import { buying } from "../business.mjs"
 import { functions } from "../../release-reels/recorder.mjs"
-import { at, db, people, rpc, seed } from "../seed.mjs"
+import { at, db, people, put, rpc, seed } from "../seed.mjs"
 import { hideAmounts, odoo } from "./ipas.mjs"
 import { button, inWindow, paper, picture, scrollTo, withNotice } from "../screen.mjs"
 
@@ -89,7 +89,7 @@ export async function start() {
   await seed()
   await buying()
   P = await db(people)
-  await one("update ipas set number = 'TGIPAS_518' where po_number = 'P90501' returning id")
+  await put("ipas set number = 'TGIPAS_518' where po_number = $1", ["P90501"])
 }
 
 const spoken = (text) => text

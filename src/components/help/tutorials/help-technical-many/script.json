@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Do many products get the same verdict? On a PC, you can do them all at once.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.614,
       "do": [
         {
           "show": "table"
@@ -29,13 +26,13 @@
           "person": "Leo, technical",
           "on": "PC"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.614
     },
     {
       "text": "Open the deal, and tick the box of each product.",
-      "pause": 0.8,
-      "at": 5.764,
-      "dur": 2.796,
       "do": [
         {
           "ring": "css:.boxes",
@@ -46,13 +43,13 @@
           "show": "ticked",
           "on": "each"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.764,
+      "dur": 2.796
     },
     {
       "text": "Then choose the verdict at the top. Here, all three comply.",
-      "pause": 0.8,
-      "at": 9.36,
-      "dur": 3.457,
       "do": [
         {
           "ring": "css:.bulk",
@@ -62,28 +59,29 @@
         {
           "tap": "css:.complies",
           "then": "saved",
+          "how": "side",
           "on": "comply"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.36,
+      "dur": 3.457
     },
     {
       "text": "Now all three say Complies.",
-      "pause": 0.8,
-      "at": 13.617,
-      "dur": 1.668,
       "do": [
         {
           "ring": "css:.three",
           "on": "three",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.617,
+      "dur": 1.668
     },
     {
       "text": "If you choose Deviates, you type one remark, and every ticked product gets it.",
-      "pause": 0.8,
-      "at": 16.085,
-      "dur": 4.335,
       "do": [
         {
           "show": "remark",
@@ -95,20 +93,23 @@
           "on": "remark",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.085,
+      "dur": 4.335
     },
     {
       "text": "On a phone, there are no boxes. There you judge them one by one.",
       "pause": 1,
-      "at": 21.22,
-      "dur": 3.633,
       "do": [
         {
           "show": "phone",
           "how": "side",
           "on": "phone"
         }
-      ]
+      ],
+      "at": 21.22,
+      "dur": 3.633
     }
   ]
 }

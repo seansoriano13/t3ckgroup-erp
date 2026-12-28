@@ -1,0 +1,122 @@
+{
+  "module": "ipas",
+  "number": "21.24",
+  "title": "How do I put an order On-Hold?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Open the IPAS, press More at the top, then Put On-Hold. Purchasing and Finance can.",
+    "Write why it stopped, so others know. Then press Put On-Hold.",
+    "The Status keeps its step, with On-Hold in front of it. Order Monitoring doesn't count the order as late.",
+    "On-Hold locks nothing. People can still open and change the IPAS.",
+    "When it moves again, press More, then Clear On-Hold, and Clear On-Hold again.",
+    "Filing the IPAS also takes it off hold."
+  ],
+  "end": 18.96,
+  "lines": [
+    {
+      "text": "Did an order stop on purpose? Put it On-Hold, so nobody chases it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.975,
+      "do": [
+        {
+          "show": "record"
+        }
+      ]
+    },
+    {
+      "text": "At the top, tap More, then Put On-Hold.",
+      "pause": 0.8,
+      "at": 5.125,
+      "dur": 2.282,
+      "do": [
+        {
+          "tap": "css:.more",
+          "then": "menu",
+          "on": "More",
+          "look": "css:.item"
+        },
+        {
+          "tap": "css:.item",
+          "then": "form",
+          "how": "up",
+          "on": "Put"
+        }
+      ]
+    },
+    {
+      "text": "Say why it stopped, and tap Put On-Hold.",
+      "pause": 0.8,
+      "at": 8.207,
+      "dur": 2.328,
+      "do": [
+        {
+          "show": "typed",
+          "on": "why",
+          "look": "css:.note"
+        },
+        {
+          "ring": "css:.note",
+          "on": "stopped",
+          "pad": 6
+        },
+        {
+          "tap": "css:.go",
+          "then": "held",
+          "how": "down",
+          "on": "Put",
+          "look": "css:.status"
+        }
+      ]
+    },
+    {
+      "text": "Now everyone sees it, and it doesn't count as late.",
+      "pause": 0.8,
+      "at": 11.335,
+      "dur": 2.908,
+      "do": [
+        {
+          "ring": "css:.status",
+          "on": "sees",
+          "pad": 4
+        },
+        {
+          "ring": "css:.why",
+          "on": "late",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Is it moving again? Tap More, then Clear On-Hold.",
+      "pause": 1,
+      "at": 15.043,
+      "dur": 2.916,
+      "do": [
+        {
+          "tap": "css:.more",
+          "then": "menu2",
+          "on": "More",
+          "look": "css:.item"
+        },
+        {
+          "tap": "css:.item",
+          "then": "clear",
+          "how": "up",
+          "on": "Clear"
+        },
+        {
+          "tap": "css:.go",
+          "then": "record",
+          "how": "down",
+          "on": "Hold",
+          "look": "css:.status"
+        }
+      ]
+    }
+  ]
+}

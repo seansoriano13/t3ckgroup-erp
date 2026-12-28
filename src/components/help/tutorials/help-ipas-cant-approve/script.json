@@ -1,0 +1,112 @@
+{
+  "module": "ipas",
+  "number": "21.22",
+  "title": "I'm an approver. Why can't I sign this one?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Open Your move in the IPAS and look at Approve. It says who sent it for signing.",
+    "Whoever sent it can't approve it, even if they are on the approvers list. Two people must look at every order.",
+    "Ask someone else on the list. Their names are beside Approve.",
+    "The end works the same way: whoever gave the Check can't press Approve and file.",
+    "Is nobody else on the list? A Super Admin adds someone in the IPAS settings."
+  ],
+  "end": 19.56,
+  "lines": [
+    {
+      "text": "You're an approver, but this order has no Sign button for you.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.184,
+      "do": [
+        {
+          "show": "mine",
+          "look": "css:.row"
+        },
+        {
+          "person": "Ivy, approver",
+          "on": "approver"
+        },
+        {
+          "ring": "css:.row",
+          "on": "button",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Tap Your move, and look at Approve.",
+      "pause": 0.8,
+      "at": 4.334,
+      "dur": 1.752,
+      "do": [
+        {
+          "tap": "css:.bar",
+          "then": "why",
+          "how": "up",
+          "on": "Your",
+          "look": "css:.approve"
+        }
+      ]
+    },
+    {
+      "text": "You sent this one for signing yourself. So someone else must approve it.",
+      "pause": 0.8,
+      "at": 6.886,
+      "dur": 3.698,
+      "do": [
+        {
+          "ring": "css:.approve",
+          "on": "yourself",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Here, Cara is on the list too, and has the Sign button.",
+      "pause": 0.8,
+      "at": 11.384,
+      "dur": 3.088,
+      "do": [
+        {
+          "show": "other",
+          "on": "Cara",
+          "look": "css:.row"
+        },
+        {
+          "person": "Cara, approver",
+          "on": "list"
+        },
+        {
+          "ring": "css:.sign",
+          "on": "Sign",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "It's the same at the end. Whoever checks the order can't file it.",
+      "pause": 1,
+      "at": 15.272,
+      "dur": 3.284,
+      "do": [
+        {
+          "rows": [
+            [
+              "Sent it for signing",
+              "Can't approve it"
+            ],
+            [
+              "Checked it",
+              "Can't file it"
+            ]
+          ],
+          "on": "same"
+        }
+      ]
+    }
+  ]
+}

@@ -591,9 +591,9 @@ export default {
         { text: "Someone sent you a link to a sale, but it says, you're not on this SOR.", do: [{ person: "Leo, technical team", show: "none" }, { ring: "You're not on this SOR.", on: "not", pad: 8 }] },
         { text: "It tells you who to ask. That's the Deal Owner.", do: [{ ring: "css:.whom", on: "who", pad: 6 }] },
         { text: "Ask them to mention you in the Notes of that sale.", do: [{ person: "Ana, Deal Owner", show: "typing", how: "up", on: "mention", look: "css:.mention" }] },
-        { text: "They type the at sign, your name, and send it.", do: [{ tap: "css:.pick", then: "written", on: "name", look: "css:.mention" }, { show: "sent", on: "send" }] },
+        { text: "They type the at sign, your name, and send it.", do: [{ tap: "css:.pick", then: "written", on: "name", look: "css:.mention" }, { show: "sent", on: "send", look: "css:.sent" }] },
         { text: "Now open the link again. You're in, and you see the stage it's on.", do: [{ person: "Leo, technical team", show: "in", how: "side", on: "open" }, { ring: "css:.stage-chip", on: "stage", pad: 6 }] },
-        { text: "It closes again when the sale moves to its next stage.", pause: 1, do: [{ wide: true }] },
+        { text: "It closes again when the sale moves to its next stage.", pause: 1, do: [{ ring: "css:.until", on: "closes", pad: 6 }] },
       ],
       async record({ open, shot }) {
         const deals = await fresh()
@@ -606,9 +606,14 @@ export default {
         await shot(page, "written")
         await page.keyboard.press("Enter")
         await page.waitForTimeout(3000)
-        await shot(page, "sent")
+        await inTheMorning(deals.clinic)
+        const sent = await openSor(open, "ana", deals.clinic)
+        await notes(sent)
+        await mark(inWindow(sent).getByText("please check the measurements.").last(), "sent")
+        await shot(sent, "sent")
         const inside = await openSor(open, "leo", deals.clinic)
         await chip(inside)
+        await inside.getByText(/because/).first().evaluate((el) => (el.closest("p, div") ?? el).classList.add("until"))
         await shot(inside, "in")
       },
     },
@@ -619,16 +624,16 @@ export default {
       steps: [
         "Each Sales Flow can keep a stage for certain people only. It's a setting, not an error.",
         "While the SOR is on that stage, you can still open it, but you can't move it.",
-        "In Notes, you see that there are notes from that stage, but not what they say.",
+        "In Notes, a line marks that stage as restricted. Its notes are hidden from you.",
         "In History, you see only the dates of that stage and the word Restricted.",
         "Do you need to read something there? Ask someone who can see the stage to mention you in Notes.",
         "Does it need to move? Ask someone on the team who can see the stage, or a Super Admin.",
       ],
       lines: [
         { text: "Your sale reached a stage that's restricted. So you can't move it from here.", do: [{ show: "sor", look: "css:.why" }, { ring: "css:.why", on: "restricted", pad: 6 }] },
-        { text: "In Notes, you see that something was written, but you can't read it.", do: [{ show: "notes", how: "up", on: "Notes" }, { ring: "css:.hidden-notes", on: "read", pad: 6 }] },
+        { text: "In Notes, that stage has only a line. The notes themselves are hidden from you.", do: [{ show: "notes", how: "up", on: "Notes" }, { ring: "css:.hidden-notes", on: "line", pad: 6 }] },
         { text: "It's not an error. Each Sales Flow can keep a stage for certain people only.", do: [{ rows: [["Restricted stage", "Only some people see inside"], ["You", "Still see the rest of the sale"]], on: "keep", says: ["keep", "people"] }] },
-        { text: "Do you need something from that stage? Ask someone who can see it, to mention you in the Notes.", do: [{ person: "Hugo, Sales Director", show: "hugo", on: "someone" }, { ring: "css:.asked", on: "mention", pad: 6 }] },
+        { text: "Do you need something from that stage? Ask someone who can see it, to mention you in the Notes.", do: [{ person: "Hugo, Sales Director", show: "hugo", on: "Do" }, { ring: "css:.asked", on: "mention", pad: 6 }] },
         { text: "Now you can read that stage. But someone else still has to move the sale.", pause: 1, do: [{ person: "Ana, Deal Owner", show: "read", how: "side", on: "read" }, { ring: "css:.asked", on: "stage", pad: 6 }] },
       ],
       async record({ open, shot }) {
@@ -719,7 +724,7 @@ export default {
         { text: "That's the date on the client's purchase order, or on the contract.", do: [] },
         { text: "It decides which commission rates are used. So fill it in right away.", do: [{ show: "sor", on: "fill", look: "css:.edit-sor" }] },
         { text: "Tap the pencil, and go down to Contract Date.", do: [{ tap: "css:.edit-sor", then: "form", how: "up", on: "pencil", look: "Contract Date" }, { ring: "Contract Date", on: "Date", up: 1, pad: 6 }] },
-        { text: "Pick the date, then tap Save at the top.", do: [{ show: "calendar", on: "Pick", look: "css:.react-datepicker" }, { show: "picked", on: "then", look: "css:.save" }, { tap: "css:.save", then: "saved", how: "down", on: "Save", look: "css:.edit-sor" }] },
+        { text: "Pick the date that's on the client's paper. Then tap Save, at the top.", do: [{ show: "calendar", on: "Pick", look: "css:.react-datepicker" }, { show: "picked", on: "paper", look: "css:.save" }, { tap: "css:.save", then: "saved", how: "down", on: "Save", look: "css:.edit-sor" }] },
         { text: "Check it well first. After you save, only a Super Admin can change it.", pause: 1, do: [{ show: "picked", how: "up", on: "Check", look: "Contract Date" }, { ring: "Contract Date", on: "After", up: 1, pad: 6 }] },
       ],
       async record({ open, shot }) {
@@ -731,6 +736,7 @@ export default {
         await page.waitForTimeout(900)
         await withNotice(page)
         await shot(page, "won")
+        await put("sales_opportunities set date_of_award = $2 where id = $1", [deals.clinic, at(0).slice(0, 10)])
         const sor = await openSor(open, "ana", deals.clinic)
         const pencil = sor.getByRole("button", { name: "Edit SOR" })
         await mark(pencil, "edit-sor")

@@ -16,10 +16,13 @@
     "To print, press Save and print, or Print on a saved one. Choose Formal for signing, or Colour with the dial.",
     "Saving it pays nobody. The percentages in this video are samples."
   ],
-  "end": 27.29,
+  "end": 31.65,
   "lines": [
     {
       "text": "Need to work out one commission by hand? Use the Computation tab.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.984,
       "do": [
         {
           "show": "blank"
@@ -28,6 +31,9 @@
     },
     {
       "text": "Type the contract value, and the name of the client.",
+      "pause": 0.8,
+      "at": 5.134,
+      "dur": 2.728,
       "do": [
         {
           "show": "typed",
@@ -48,6 +54,9 @@
     },
     {
       "text": "Pick the Project Type. It changes how the Sales part is split.",
+      "pause": 0.8,
+      "at": 8.662,
+      "dur": 3.649,
       "do": [
         {
           "ring": [
@@ -61,6 +70,9 @@
     },
     {
       "text": "Scroll down to see what each department gets, and each person. You can type the names too.",
+      "pause": 0.8,
+      "at": 13.111,
+      "dur": 5.107,
       "do": [
         {
           "show": "shares",
@@ -76,6 +88,9 @@
     },
     {
       "text": "To print it, tap Save and print. Pick Formal for signing, or Colour with the dial.",
+      "pause": 0.8,
+      "at": 19.018,
+      "dur": 4.651,
       "do": [
         {
           "show": "typed",
@@ -97,6 +112,8 @@
     {
       "text": "Or just tap Save. It gets its own number, and stays in the list. All the percentages here are samples.",
       "pause": 1,
+      "at": 24.469,
+      "dur": 6.185,
       "do": [
         {
           "show": "typed",

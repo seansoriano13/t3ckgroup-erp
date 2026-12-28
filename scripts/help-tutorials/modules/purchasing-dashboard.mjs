@@ -2,6 +2,7 @@ import { functions } from "../../release-reels/recorder.mjs"
 import { buying, date } from "../business.mjs"
 import { inWindow, scrollTo } from "../screen.mjs"
 import { at, db, people, put, seed } from "../seed.mjs"
+import { hideAmounts } from "./ipas.mjs"
 
 const action = { label: "Open Purchasing Dashboard", to: "/purchasing/dashboard" }
 
@@ -213,6 +214,7 @@ export default {
         await shot(page, "steps")
         const record = await open("dan", `/purchasing/ipas/${await ipas("P90501")}`, "P90501")
         await record.waitForTimeout(1800)
+        await hideAmounts(record)
         await shot(record, "order")
       },
     },
@@ -404,6 +406,7 @@ export default {
         await shot(page, "hold")
         const order = await open("dan", `/purchasing/ipas/${await ipas("P90501")}`, "P90501")
         await order.waitForTimeout(1800)
+        await hideAmounts(order)
         const more = order.getByRole("button", { name: /^More/ }).last()
         await mark(more, "more")
         await shot(order, "ipas")

@@ -19,33 +19,30 @@
   "lines": [
     {
       "text": "When has an order waited too long? You decide that, step by step.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.577,
       "do": [
         {
           "show": "rules"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.577
     },
     {
       "text": "In Settings, under Purchasing, find Ageing rules.",
-      "pause": 0.8,
-      "at": 4.727,
-      "dur": 2.982,
       "do": [
         {
           "ring": "css:.title",
           "on": "Ageing",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.727,
+      "dur": 2.982
     },
     {
       "text": "Type the days next to a step. Here, seven days for In Production.",
-      "pause": 0.8,
-      "at": 8.509,
-      "dur": 3.88,
       "do": [
         {
           "show": "typed",
@@ -57,26 +54,26 @@
           "on": "seven",
           "pad": 0
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.509,
+      "dur": 3.88
     },
     {
       "text": "Leave a box empty, and that step is never late.",
-      "pause": 0.8,
-      "at": 13.189,
-      "dur": 2.772,
       "do": [
         {
           "ring": "css:.empty",
           "on": "empty",
           "pad": 0
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.189,
+      "dur": 2.772
     },
     {
       "text": "Tap Save ageing rules.",
-      "pause": 0.8,
-      "at": 16.761,
-      "dur": 1.468,
       "do": [
         {
           "show": "bottom",
@@ -89,13 +86,14 @@
           "on": "Save",
           "look": "Save ageing rules"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.761,
+      "dur": 1.468
     },
     {
       "text": "From the eighth day, that order is late, and it turns red on the dashboard.",
       "pause": 1,
-      "at": 19.029,
-      "dur": 3.927,
       "do": [
         {
           "show": "red",
@@ -107,7 +105,9 @@
           "on": "red",
           "pad": 6
         }
-      ]
+      ],
+      "at": 19.029,
+      "dur": 3.927
     }
   ]
 }

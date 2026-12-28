@@ -15,9 +15,13 @@
     "It checks only the rules of the flow. On one SOR, the person can still be in the Deal Team.",
     "Press Clear to see the flow as usual. View as changes nothing."
   ],
+  "end": 26.11,
   "lines": [
     {
       "text": "Can Ben see this sale at every stage? You can check it before you publish.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.042,
       "do": [
         {
           "show": "page"
@@ -26,6 +30,9 @@
     },
     {
       "text": "Tap the eye, and pick a person, a group, or a role.",
+      "pause": 0.8,
+      "at": 5.192,
+      "dur": 3.043,
       "do": [
         {
           "tap": "css:.eye",
@@ -43,6 +50,9 @@
     },
     {
       "text": "Gray stages are closed to Ben.",
+      "pause": 0.8,
+      "at": 9.035,
+      "dur": 1.858,
       "do": [
         {
           "show": "gray",
@@ -58,6 +68,9 @@
     },
     {
       "text": "The orange edge means this stage calls Ben in, because Ben has a task there.",
+      "pause": 0.8,
+      "at": 11.693,
+      "dur": 4.47,
       "do": [
         {
           "show": "called",
@@ -73,11 +86,16 @@
     },
     {
       "text": "It only looks at the flow. Ben may still be in the Deal Team of one sale.",
+      "pause": 0.8,
+      "at": 16.963,
+      "dur": 4.018,
       "do": []
     },
     {
       "text": "Tap the eye again, then Clear, to see everything as usual.",
       "pause": 1,
+      "at": 21.781,
+      "dur": 3.327,
       "do": [
         {
           "tap": "css:.eye",

@@ -16,9 +16,13 @@
     "Pressed the wrong one? Press Change beside your answer.",
     "When every required paper is approved, the application goes to the approver by itself."
   ],
+  "end": 25.01,
   "lines": [
     {
       "text": "A supplier sent their papers. Open the application, and go down to the papers.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.854,
       "do": [
         {
           "show": "top"
@@ -37,6 +41,9 @@
     },
     {
       "text": "Tap Open to read the file. Is it right? Tap Approve.",
+      "pause": 0.8,
+      "at": 6.004,
+      "dur": 3.352,
       "do": [
         {
           "ring": "css:.open",
@@ -53,6 +60,9 @@
     },
     {
       "text": "Is something wrong? Tap Decline.",
+      "pause": 0.8,
+      "at": 10.156,
+      "dur": 1.998,
       "do": [
         {
           "look": "css:.permit",
@@ -68,6 +78,9 @@
     },
     {
       "text": "Type what to send instead. The supplier reads this, so make it clear.",
+      "pause": 0.8,
+      "at": 12.954,
+      "dur": 3.902,
       "do": [
         {
           "ring": "css:.box",
@@ -78,6 +91,9 @@
     },
     {
       "text": "Then tap Decline paper.",
+      "pause": 0.8,
+      "at": 17.656,
+      "dur": 1.529,
       "do": [
         {
           "tap": "Decline paper",
@@ -90,6 +106,8 @@
     {
       "text": "Finance checks the tax and bank papers. Purchasing checks the rest.",
       "pause": 1,
+      "at": 19.985,
+      "dur": 4.025,
       "do": [
         {
           "show": "tax",

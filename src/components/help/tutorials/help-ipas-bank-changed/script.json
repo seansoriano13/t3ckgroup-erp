@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "You type the supplier's bank details, and save them.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.76,
       "do": [
         {
           "show": "form",
@@ -38,38 +35,38 @@
           "on": "save",
           "look": "css:.bank"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.76
     },
     {
       "text": "A red box says the account changed. It's not the one from the last order.",
-      "pause": 0.8,
-      "at": 3.91,
-      "dur": 4.06,
       "do": [
         {
           "ring": "css:.red",
           "on": "red",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 3.91,
+      "dur": 4.06
     },
     {
       "text": "Stop here. Someone may be trying to steal the payment.",
-      "pause": 0.8,
-      "at": 8.77,
-      "dur": 2.738,
       "do": [
         {
           "look": "css:.bank",
           "on": "Stop"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.77,
+      "dur": 2.738
     },
     {
       "text": "Call the supplier, on a number you already know. Not the one on the new bill.",
-      "pause": 0.8,
-      "at": 12.308,
-      "dur": 4.047,
       "do": [
         {
           "rows": [
@@ -84,14 +81,19 @@
           ],
           "on": "Call"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.308,
+      "dur": 4.047
     },
     {
       "text": "Was it a mistake? Type the right account, and the red box goes away.",
-      "pause": 0.8,
-      "at": 17.155,
-      "dur": 3.885,
       "do": [
+        {
+          "show": "flagged",
+          "on": "Was",
+          "look": "css:.bank"
+        },
         {
           "show": "fixed",
           "on": "right",
@@ -102,13 +104,14 @@
           "on": "goes",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.155,
+      "dur": 3.885
     },
     {
       "text": "Is the change real? The box stays, so the approver sees it too.",
       "pause": 1,
-      "at": 21.84,
-      "dur": 3.896,
       "do": [
         {
           "show": "flagged",
@@ -120,7 +123,9 @@
           "on": "stays",
           "pad": 2
         }
-      ]
+      ],
+      "at": 21.84,
+      "dur": 3.896
     }
   ]
 }

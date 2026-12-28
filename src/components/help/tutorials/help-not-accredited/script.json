@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "This IPAS says Not accredited. Can you still buy from them? Yes, you can.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.301,
       "do": [
         {
           "show": "ipas"
@@ -31,20 +28,20 @@
           "on": "accredited",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.301
     },
     {
       "text": "It's only a warning. The ERP doesn't stop the order or the payment.",
+      "do": [],
       "pause": 0.8,
       "at": 5.451,
-      "dur": 4.283,
-      "do": []
+      "dur": 4.283
     },
     {
       "text": "But their papers should be checked. So invite them in Accreditations.",
-      "pause": 0.8,
-      "at": 10.534,
-      "dur": 3.767,
       "do": [
         {
           "show": "list",
@@ -56,13 +53,13 @@
           "on": "Accreditations",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.534,
+      "dur": 3.767
     },
     {
       "text": "Did you invite them already? Then link the application to Odoo.",
-      "pause": 0.8,
-      "at": 15.101,
-      "dur": 3.587,
       "do": [
         {
           "show": "app",
@@ -74,13 +71,13 @@
           "on": "link",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.101,
+      "dur": 3.587
     },
     {
       "text": "Tap the bar at the bottom, then Link Odoo supplier.",
-      "pause": 0.8,
-      "at": 19.488,
-      "dur": 3.114,
       "do": [
         {
           "tap": "css:.movebar",
@@ -94,13 +91,14 @@
           "on": "Link",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 19.488,
+      "dur": 3.114
     },
     {
       "text": "Once their papers are approved, the IPAS says Accredited.",
       "pause": 1,
-      "at": 23.402,
-      "dur": 3.033,
       "do": [
         {
           "show": "good",
@@ -112,7 +110,9 @@
           "on": "Accredited",
           "pad": 5
         }
-      ]
+      ],
+      "at": 23.402,
+      "dur": 3.033
     }
   ]
 }

@@ -16,9 +16,13 @@
     "Publish the flow. SORs on the new version follow it.",
     "Logging a follow-up in the SOR starts the days again."
   ],
+  "end": 29.66,
   "lines": [
     {
       "text": "You sent a bid, and then nobody asked the client about it. Set a reminder.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.172,
       "do": [
         {
           "show": "stage",
@@ -28,6 +32,9 @@
     },
     {
       "text": "Open the stage, and go down to Follow-up Cadence. Turn it on.",
+      "pause": 0.8,
+      "at": 5.322,
+      "dur": 3.834,
       "do": [
         {
           "tap": "css:.bid",
@@ -49,6 +56,9 @@
     },
     {
       "text": "Type how many days may pass. This one reminds them every three days.",
+      "pause": 0.8,
+      "at": 9.956,
+      "dur": 4.008,
       "do": [
         {
           "show": "days",
@@ -64,6 +74,9 @@
     },
     {
       "text": "Proof required means they attach a file each time, like a screenshot.",
+      "pause": 0.8,
+      "at": 14.764,
+      "dur": 4.016,
       "do": [
         {
           "ring": "Proof required",
@@ -75,6 +88,9 @@
     },
     {
       "text": "The Deal Owner gets the reminder. You can add other people, too.",
+      "pause": 0.8,
+      "at": 19.58,
+      "dur": 3.541,
       "do": [
         {
           "ring": "Recipients",
@@ -87,6 +103,8 @@
     {
       "text": "Now publish the flow. The days start again each time someone logs a follow-up.",
       "pause": 1,
+      "at": 23.921,
+      "dur": 4.743,
       "do": [
         {
           "show": "end",

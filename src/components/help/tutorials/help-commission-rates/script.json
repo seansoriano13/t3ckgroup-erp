@@ -16,10 +16,13 @@
     "Split rules, for the people on a sale: a Sales Director may change these too.",
     "The percentages in this video are samples."
   ],
-  "end": 33.06,
+  "end": 36.28,
   "lines": [
     {
       "text": "The rates, the shares, and who holds each position. They're all on the Formula tab.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.525,
       "do": [
         {
           "show": "page"
@@ -28,6 +31,9 @@
     },
     {
       "text": "For a new rate, tap Add rate. Type the percent, and pick the day it starts.",
+      "pause": 0.8,
+      "at": 5.675,
+      "dur": 4.183,
       "do": [
         {
           "tap": "Add rate",
@@ -49,6 +55,9 @@
     },
     {
       "text": "Older sales don't change. Each one keeps the rates of its Contract Date.",
+      "pause": 0.8,
+      "at": 10.658,
+      "dur": 4.22,
       "do": [
         {
           "show": "page",
@@ -63,6 +72,9 @@
     },
     {
       "text": "Tap Edit allocations to change what each department gets. The total must be one hundred.",
+      "pause": 0.8,
+      "at": 15.678,
+      "dur": 5.638,
       "do": [
         {
           "tap": "Edit allocations",
@@ -79,6 +91,9 @@
     },
     {
       "text": "Open a department to see its positions. Tap Holders to choose who holds one.",
+      "pause": 0.8,
+      "at": 22.116,
+      "dur": 4.607,
       "do": [
         {
           "show": "positions",
@@ -95,6 +110,8 @@
     {
       "text": "A Super Admin changes all of these. A Sales Director can change the split rules only. The percentages here are samples.",
       "pause": 1,
+      "at": 27.523,
+      "dur": 7.76,
       "do": [
         {
           "show": "positions",

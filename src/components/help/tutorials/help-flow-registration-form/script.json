@@ -15,9 +15,13 @@
     "Fields marked Core can be renamed or moved, but not hidden.",
     "The form changes right away for everyone. It doesn't wait for Publish."
   ],
+  "end": 25.74,
   "lines": [
     {
       "text": "Do you need one more answer each time a sale is registered? Change the form.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.454,
       "do": [
         {
           "show": "page"
@@ -26,6 +30,9 @@
     },
     {
       "text": "Tap Registration form. This is what Sales fills in.",
+      "pause": 0.8,
+      "at": 5.604,
+      "dur": 3.3,
       "do": [
         {
           "tap": "Registration form",
@@ -37,6 +44,9 @@
     },
     {
       "text": "Tap Add field, and type what you want to ask.",
+      "pause": 0.8,
+      "at": 9.704,
+      "dur": 2.476,
       "do": [
         {
           "tap": "Add field",
@@ -52,6 +62,9 @@
     },
     {
       "text": "Turn on Required to register if nobody may skip it. Then tap Save field.",
+      "pause": 0.8,
+      "at": 12.98,
+      "dur": 4.449,
       "do": [
         {
           "show": "required",
@@ -74,6 +87,9 @@
     },
     {
       "text": "To hide a field, tap it, and then the eye.",
+      "pause": 0.8,
+      "at": 18.229,
+      "dur": 2.091,
       "do": [
         {
           "show": "buttons",
@@ -90,6 +106,8 @@
     {
       "text": "This form changes right away. It doesn't wait for you to publish.",
       "pause": 1,
+      "at": 21.12,
+      "dur": 3.617,
       "do": [
         {
           "wide": true

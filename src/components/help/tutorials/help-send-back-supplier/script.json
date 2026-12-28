@@ -15,9 +15,13 @@
     "They replace the files and press Send again. Purchasing gets a notice.",
     "Check only the new files. The papers you approved stay approved."
   ],
+  "end": 22.09,
   "lines": [
     {
       "text": "You declined a paper. Now the supplier must send it again.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.289,
       "do": [
         {
           "show": "declined",
@@ -32,6 +36,9 @@
     },
     {
       "text": "Tap the bar at the bottom, then Send back to supplier.",
+      "pause": 0.8,
+      "at": 4.439,
+      "dur": 3.049,
       "do": [
         {
           "tap": "css:.movebar",
@@ -49,6 +56,9 @@
     },
     {
       "text": "Tap Send back.",
+      "pause": 0.8,
+      "at": 8.288,
+      "dur": 0.98,
       "do": [
         {
           "tap": "css:.yes",
@@ -59,6 +69,9 @@
     },
     {
       "text": "On their link, the supplier sees only that paper, and what to fix.",
+      "pause": 0.8,
+      "at": 10.068,
+      "dur": 3.792,
       "do": [
         {
           "person": "Mia, the supplier",
@@ -79,6 +92,9 @@
     },
     {
       "text": "They replace the file, and tap Send again.",
+      "pause": 0.8,
+      "at": 14.66,
+      "dur": 2.368,
       "do": [
         {
           "show": "fixed",
@@ -96,6 +112,8 @@
     {
       "text": "It comes back to you. Only the new file is left to check.",
       "pause": 1,
+      "at": 17.828,
+      "dur": 3.258,
       "do": [
         {
           "person": "Dan, Purchasing",

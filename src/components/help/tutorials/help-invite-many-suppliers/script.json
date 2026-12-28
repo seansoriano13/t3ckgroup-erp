@@ -14,9 +14,13 @@
     "Press the Invite button at the bottom. It says how many you ticked, and stays grey until each one has an email.",
     "Each supplier gets their own link by email. A supplier who isn't on any IPAS yet is invited one by one, with Invite supplier."
   ],
+  "end": 21.96,
   "lines": [
     {
       "text": "You have many suppliers to invite. Tap Batch invite.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.221,
       "do": [
         {
           "show": "list"
@@ -31,6 +35,9 @@
     },
     {
       "text": "These are the suppliers on your IPAS that nobody has invited yet.",
+      "pause": 0.8,
+      "at": 4.371,
+      "dur": 3.814,
       "do": [
         {
           "ring": "css:.all",
@@ -41,6 +48,9 @@
     },
     {
       "text": "Tick the ones you want, and type an email for each.",
+      "pause": 0.8,
+      "at": 8.985,
+      "dur": 2.809,
       "do": [
         {
           "show": "one",
@@ -64,6 +74,9 @@
     },
     {
       "text": "Pick their kind, too.",
+      "pause": 0.8,
+      "at": 12.594,
+      "dur": 1.17,
       "do": [
         {
           "ring": "css:.kind",
@@ -74,6 +87,9 @@
     },
     {
       "text": "Then tap Invite. The button says how many.",
+      "pause": 0.8,
+      "at": 14.564,
+      "dur": 2.475,
       "do": [
         {
           "tap": "css:.go",
@@ -85,6 +101,8 @@
     {
       "text": "Each one gets a link of their own, and they're all in your list.",
       "pause": 1,
+      "at": 17.839,
+      "dur": 3.122,
       "do": [
         {
           "ring": "css:.said",

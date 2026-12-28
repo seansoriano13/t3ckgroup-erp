@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "Technical has judged every product of this deal. Now it needs your approval.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.325,
       "do": [
         {
           "show": "list"
@@ -30,13 +27,13 @@
           "person": "Cara, approver",
           "on": "your"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.325
     },
     {
       "text": "Open Technical. Under Waiting for approval, tap the deal.",
-      "pause": 0.8,
-      "at": 5.475,
-      "dur": 3.394,
       "do": [
         {
           "ring": "css:.to-approve",
@@ -49,26 +46,26 @@
           "how": "up",
           "on": "tap"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.475,
+      "dur": 3.394
     },
     {
       "text": "Read what they ask for, what we offer, and the verdict on each one.",
-      "pause": 0.8,
-      "at": 9.669,
-      "dur": 3.523,
       "do": [
         {
           "ring": "css:.the-products",
           "on": "ask",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.669,
+      "dur": 3.523
     },
     {
       "text": "Below, you see the result for the whole deal, and the remarks.",
-      "pause": 0.8,
-      "at": 13.992,
-      "dur": 3.19,
       "do": [
         {
           "show": "below",
@@ -80,13 +77,13 @@
           "on": "result",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.992,
+      "dur": 3.19
     },
     {
       "text": "Do you agree? Go back up, and tap Approve the evaluation.",
-      "pause": 0.8,
-      "at": 17.982,
-      "dur": 3.258,
       "do": [
         {
           "show": "open",
@@ -98,20 +95,23 @@
           "on": "Approve",
           "look": "css:.the-bar"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.982,
+      "dur": 3.258
     },
     {
       "text": "That's one approval for all the products, with your name on it.",
       "pause": 1,
-      "at": 22.04,
-      "dur": 3.195,
       "do": [
         {
           "ring": "css:.the-bar",
           "on": "one",
           "pad": 4
         }
-      ]
+      ],
+      "at": 22.04,
+      "dur": 3.195
     }
   ]
 }

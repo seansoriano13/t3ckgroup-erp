@@ -13,9 +13,13 @@
     "Press Publish to see the same list once more before it counts.",
     "On a computer, the Versions list on the left can also compare your draft with an older version."
   ],
+  "end": 20.41,
   "lines": [
     {
       "text": "You worked on a flow last week. What did you change since the live version?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.769,
       "do": [
         {
           "show": "page"
@@ -24,6 +28,9 @@
     },
     {
       "text": "Tap the yellow label. It already counts the changes for you.",
+      "pause": 0.8,
+      "at": 4.919,
+      "dur": 3.322,
       "do": [
         {
           "tap": "Client Project · v1.2*",
@@ -35,6 +42,9 @@
     },
     {
       "text": "Added means it's new in your draft.",
+      "pause": 0.8,
+      "at": 9.041,
+      "dur": 1.677,
       "do": [
         {
           "ring": "Added: Site Visit",
@@ -45,6 +55,9 @@
     },
     {
       "text": "Removed means it won't be there once you publish.",
+      "pause": 0.8,
+      "at": 11.518,
+      "dur": 2.559,
       "do": [
         {
           "ring": "Removed: Registered*",
@@ -56,6 +69,8 @@
     {
       "text": "On a computer, open Versions to compare your draft with an older version, too.",
       "pause": 1,
+      "at": 14.877,
+      "dur": 4.529,
       "do": [
         {
           "show": "versions",

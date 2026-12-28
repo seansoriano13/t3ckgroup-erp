@@ -15,9 +15,13 @@
     "It counts as soon as it's saved. It doesn't wait for Publish.",
     "The Deal Team of an SOR always sees it, so you don't need to add them."
   ],
+  "end": 26.57,
   "lines": [
     {
       "text": "Normally, only the Deal Team and the people a stage calls in can open a sale.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.794,
       "do": [
         {
           "show": "page"
@@ -26,6 +30,9 @@
     },
     {
       "text": "Should others see every sale of this type? Tap the shield.",
+      "pause": 0.8,
+      "at": 5.944,
+      "dur": 3.003,
       "do": [
         {
           "tap": "css:.shield",
@@ -37,6 +44,9 @@
     },
     {
       "text": "Under Always sees, add a person, a group, or a whole department.",
+      "pause": 0.8,
+      "at": 9.747,
+      "dur": 3.753,
       "do": [
         {
           "tap": "css:.sees",
@@ -53,6 +63,9 @@
     },
     {
       "text": "Always edits lets them change the sale too. Put them in both lists.",
+      "pause": 0.8,
+      "at": 14.3,
+      "dur": 3.783,
       "do": [
         {
           "ring": [
@@ -66,6 +79,9 @@
     },
     {
       "text": "Lower down, untick a role to keep it out of one stage.",
+      "pause": 0.8,
+      "at": 18.883,
+      "dur": 3.186,
       "do": [
         {
           "show": "stages",
@@ -82,6 +98,8 @@
     {
       "text": "This counts right away. You don't have to publish it.",
       "pause": 1,
+      "at": 22.869,
+      "dur": 2.701,
       "do": [
         {
           "wide": true

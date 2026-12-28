@@ -1,0 +1,112 @@
+{
+  "module": "commission",
+  "number": "16.13",
+  "title": "The client paid late. Do we lose the commission?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Commission",
+    "to": "/sors/commission?tab=releases"
+  },
+  "steps": [
+    "No. The SOR joins the next release by itself.",
+    "The November release covers sales fully paid by September 30. The May release covers those paid by March 31.",
+    "Finance picks the date the client finished paying when they tick Full Collection. That date decides it.",
+    "All four Release Conditions must be done too, with a Contract Date and a contract value.",
+    "A sale missed by one release waits. Nobody has to add it to the next one."
+  ],
+  "end": 26.37,
+  "lines": [
+    {
+      "text": "The client finished paying after the release closed. Is that commission lost? No, it isn't.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.254,
+      "do": [
+        {
+          "show": "late",
+          "look": "css:.paid-at"
+        },
+        {
+          "ring": "css:.paid-at",
+          "on": "paying",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "The November release takes sales that are fully paid by the end of September. May takes them until the end of March.",
+      "pause": 0.8,
+      "at": 6.404,
+      "dur": 6.507,
+      "do": [
+        {
+          "rows": [
+            [
+              "November release",
+              "Fully paid by September 30"
+            ],
+            [
+              "May release",
+              "Fully paid by March 31"
+            ]
+          ],
+          "on": "November",
+          "says": [
+            "November",
+            "May"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "This client finished in October. So it missed November.",
+      "pause": 0.8,
+      "at": 13.711,
+      "dur": 3.022,
+      "do": [
+        {
+          "show": "late",
+          "on": "This",
+          "look": "css:.paid-at"
+        },
+        {
+          "ring": "css:.paid-at",
+          "on": "October",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "It just joins the next one. Here's the draft for May, and there it is.",
+      "pause": 0.8,
+      "at": 17.533,
+      "dur": 3.982,
+      "do": [
+        {
+          "show": "may",
+          "how": "side",
+          "on": "Here's"
+        },
+        {
+          "ring": [
+            "Sample Clinic",
+            "SOR-202*"
+          ],
+          "on": "there",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Nobody has to add it. It only needs its four ticks.",
+      "pause": 1,
+      "at": 22.315,
+      "dur": 3.052,
+      "do": [
+        {
+          "wide": true
+        }
+      ]
+    }
+  ]
+}
