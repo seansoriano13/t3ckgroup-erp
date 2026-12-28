@@ -29,7 +29,7 @@ function Block({ block, level, index, resting, onPress }) {
   );
   const className = cn(
     "absolute inset-x-0 flex min-h-0 justify-between gap-2 rounded-none border-0 border-b-2 border-background px-3 text-left text-[15px] leading-tight font-bold",
-    thin && "text-xs leading-none",
+    thin && "text-xs leading-tight",
     height > 0.17 && piece.id !== "rest" ? "items-start pt-3" : "items-center",
     top + height > 0.999 && "border-b-0",
     line ? "z-10 min-h-1.5 overflow-visible border-0 p-0" : "overflow-hidden",
