@@ -28,6 +28,7 @@ import { ProjectTypeSwitch } from "./parts";
 
 /** Fills the form from an SOR that is already in the app. First in the form, so it keeps its place while the SORs load. */
 function FromSor({ onPick }) {
+  const [picked, setPicked] = useState("");
   const { data, isLoading } = useQuery({
     queryKey: ["commissionDashboard", "REALIZED", "ALL"],
     queryFn: () => commissionService.getCommissionDashboardData({ scope: "REALIZED", dateFilter: null }),
@@ -37,8 +38,11 @@ function FromSor({ onPick }) {
   return (
     <FieldBox plain bare label="Fill from an SOR">
       <SelectField
-        value=""
-        onChange={(id) => onPick(ledger.find((d) => d.id === id))}
+        value={picked}
+        onChange={(id) => {
+          setPicked(id);
+          onPick(ledger.find((d) => d.id === id));
+        }}
         placeholder="Choose an SOR"
         disabled={isLoading}
         options={ledger.map((d) => ({ value: d.id, label: `${d.sorCode || d.opportunityNo || "—"} · ${d.clientName}` }))}

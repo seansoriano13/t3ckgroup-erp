@@ -2,11 +2,17 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, render, screen, waitFor } from "@testing-library/react";
 
 vi.mock("react-hot-toast", () => ({ default: { error: vi.fn() } }));
+vi.mock("./staleAssets", async (original) => ({
+  ...(await original()),
+  repairRememberedMisses: vi.fn(async () => false),
+  reloadOncePerMinute: vi.fn(() => false),
+}));
 
 // Under Vitest the helper starts every load at once (see LOAD_ON_DEFINE). These
 // tests are about the browser's behaviour, so they load it as a build would run.
 let lazy;
 let toast;
+let staleAssets;
 beforeEach(async () => {
   vi.stubEnv("MODE", "production");
   // A fresh copy per test: the window list is module state.
@@ -14,6 +20,9 @@ beforeEach(async () => {
   lazy = await import("./lazyWindow");
   toast = (await import("react-hot-toast")).default;
   vi.mocked(toast.error).mockClear();
+  staleAssets = await import("./staleAssets");
+  vi.mocked(staleAssets.repairRememberedMisses).mockReset().mockResolvedValue(false);
+  vi.mocked(staleAssets.reloadOncePerMinute).mockReset().mockReturnValue(false);
 });
 afterEach(() => {
   vi.unstubAllEnvs();
@@ -82,7 +91,6 @@ describe("lazyWindow", () => {
       </>,
     );
     await waitFor(() => expect(screen.getByTestId("pending")).toHaveTextContent("1"));
-    expect(lazy.isOnlyBackgroundLoading()).toBe(false);
     await act(async () => gate.resolve(windowModule([])));
     await waitFor(() => expect(screen.getByTestId("pending")).toHaveTextContent("0"));
   });
@@ -101,6 +109,52 @@ describe("lazyWindow", () => {
     rerender(<Window isOpen onClose={onClose} />);
     expect(await screen.findByText("open")).toBeInTheDocument();
     expect(load).toHaveBeenCalledTimes(2);
+  });
+
+  describe("a file that would not load", () => {
+    const gone = () => new Error("Failed to fetch dynamically imported module: /assets/Window-abc.js");
+
+    it("opens on the same click when the browser only remembered it as missing", async () => {
+      staleAssets.repairRememberedMisses.mockResolvedValue(true);
+      const load = vi.fn().mockRejectedValueOnce(gone()).mockResolvedValue(windowModule([]));
+      const onClose = vi.fn();
+      const Window = lazy.lazyWindow(load);
+      render(<Window isOpen onClose={onClose} />);
+      expect(await screen.findByText("open")).toBeInTheDocument();
+      expect(load).toHaveBeenCalledTimes(2);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+      expect(staleAssets.reloadOncePerMinute).not.toHaveBeenCalled();
+    });
+
+    it("reloads the page when it is really gone, and leaves the window open for it", async () => {
+      staleAssets.reloadOncePerMinute.mockReturnValue(true);
+      const load = vi.fn().mockRejectedValue(gone());
+      const onClose = vi.fn();
+      const Window = lazy.lazyWindow(load);
+      const { rerender } = render(<Window isOpen onClose={onClose} />);
+      await waitFor(() => expect(staleAssets.reloadOncePerMinute).toHaveBeenCalledTimes(1));
+      rerender(<Window isOpen onClose={onClose} />);
+      await act(async () => {});
+      expect(load).toHaveBeenCalledTimes(1);
+      expect(onClose).not.toHaveBeenCalled();
+      expect(toast.error).not.toHaveBeenCalled();
+    });
+
+    it("says so and closes when the page has just reloaded for it", async () => {
+      const onClose = vi.fn();
+      const Window = lazy.lazyWindow(() => Promise.reject(gone()));
+      render(<Window isOpen onClose={onClose} />);
+      await waitFor(() => expect(toast.error).toHaveBeenCalled());
+      expect(onClose).toHaveBeenCalled();
+    });
+
+    it("never reloads for an error in the window's own code", async () => {
+      const Window = lazy.lazyWindow(() => Promise.reject(new TypeError("x is not a function")));
+      render(<Window isOpen onClose={() => {}} />);
+      await waitFor(() => expect(toast.error).toHaveBeenCalled());
+      expect(staleAssets.reloadOncePerMinute).not.toHaveBeenCalled();
+    });
   });
 
   it("closes a window that has only onOpenChange when its load fails", async () => {
@@ -137,10 +191,12 @@ describe("lazyWindow", () => {
       expect(load).not.toHaveBeenCalled();
       idleCallbacks.shift()();
       expect(load).toHaveBeenCalledTimes(1);
-      // A failure now would be nobody's click: main.jsx must not reload the page.
-      expect(lazy.isOnlyBackgroundLoading()).toBe(true);
-      await act(async () => gate.reject(new Error("offline")));
-      expect(lazy.isOnlyBackgroundLoading()).toBe(false);
+      // A failure now is nobody's click: the page must not reload, here or in main.jsx.
+      const gone = new Error("Failed to fetch dynamically imported module: /assets/A.js");
+      await act(async () => gate.reject(gone));
+      expect(staleAssets.reloadOncePerMinute).not.toHaveBeenCalled();
+      expect(lazy.isWindowError(gone)).toBe(true);
+      expect(toast.error).not.toHaveBeenCalled();
     });
 
     it("skips windows marked not to prefetch", () => {

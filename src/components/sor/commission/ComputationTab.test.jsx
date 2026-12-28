@@ -7,6 +7,7 @@ import ComputationTab from "./ComputationTab";
 import * as AuthContext from "../../../context/AuthContext";
 import { commissionComputationService } from "../../../services/commissionComputationService";
 import { commissionService } from "../../../services/commissionService";
+import { setupUser } from "@/test/support";
 import { openComputationPrintWindow, printComputation } from "../../../lib/pdf/commissionComputationPrinter";
 
 vi.mock("../../../services/commissionComputationService", () => ({
@@ -99,6 +100,57 @@ describe("working one out", () => {
     fireEvent.click(screen.getByRole("radio", { name: "Single" }));
     expect(screen.getByRole("region", { name: "Sales" })).toHaveTextContent(/Deal Owner.*40%.*Sales Director.*10%/);
     expect(screen.queryByLabelText("Supporting Sales, name")).not.toBeInTheDocument();
+  });
+});
+
+describe("filling from an SOR", () => {
+  const deal = (over = {}) => ({ id: "d1", sorCode: "SOR-0001", clientName: "Sample Company", projectTitle: "Pump", contractValue: 500000, projectType: "SSP", salesRoleShares: [], ...over });
+  const sor = () => screen.getByRole("combobox", { name: "Fill from an SOR" });
+  const pick = async (user, name) => {
+    await user.click(sor());
+    await user.click(await screen.findByRole("option", { name }));
+  };
+
+  beforeEach(() => {
+    commissionService.getCommissionDashboardData.mockResolvedValue({
+      dealLedger: [deal(), deal({ id: "d2", sorCode: "SOR-0002", clientName: "Other Company", projectTitle: "Valve", contractValue: 750000 })],
+    });
+  });
+
+  it("shows the SOR that was picked, also after other fields change", async () => {
+    const user = setupUser();
+    renderTab();
+    await waitFor(() => expect(sor()).toBeEnabled());
+    expect(sor()).toHaveTextContent("Choose an SOR");
+
+    await pick(user, "SOR-0001 · Sample Company");
+    expect(sor()).toHaveTextContent("SOR-0001 · Sample Company");
+    expect(screen.getByLabelText(/^Client/)).toHaveValue("Sample Company");
+    type(/^Client/, "Renamed Company");
+    expect(sor()).toHaveTextContent("SOR-0001 · Sample Company");
+
+    await pick(user, "SOR-0002 · Other Company");
+    expect(sor()).toHaveTextContent("SOR-0002 · Other Company");
+    expect(screen.getByLabelText(/^Client/)).toHaveValue("Other Company");
+    expect(screen.getByLabelText(/^Contract value/)).toHaveValue("750,000");
+
+    // Picking the same one again puts back what was typed over.
+    type(/^Client/, "Renamed Company");
+    await pick(user, "SOR-0002 · Other Company");
+    expect(screen.getByLabelText(/^Client/)).toHaveValue("Other Company");
+  });
+
+  it("is empty again on the next new computation", async () => {
+    const user = setupUser();
+    commissionComputationService.save.mockResolvedValue("c1");
+    renderTab();
+    await waitFor(() => expect(sor()).toBeEnabled());
+    await pick(user, "SOR-0001 · Sample Company");
+    press("Save");
+    await screen.findByRole("heading", { name: /CC-0003/ });
+    press("New");
+    await screen.findByRole("heading", { name: "New computation" });
+    expect(sor()).toHaveTextContent("Choose an SOR");
   });
 });
 
