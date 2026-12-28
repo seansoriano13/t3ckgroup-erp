@@ -12,7 +12,8 @@
             "HR Logs show who approved, declined or undid each leave and overtime, and the leave HR files for someone. Recording an absence no longer asks HR to approve it.",
             "Flow Canvas: a stage that still has an SOR on it can't be deleted, and its moves now stay as they were. After Make it terminal, press Won or Lost to pick how SORs there end.",
             "SORs: a deleted or archived SOR leaves My work right away. An On-Hold order no longer says it waits on the supplier.",
-            "On a phone: the Flow Canvas, the SORs Board and History, HR Logs, Request History, Usage and the Your move card no longer cut off or cover their text and buttons."
+            "Commission: the second Final Approver no longer sees Done on a release that still needs their approval.",
+            "On a phone: the Flow Canvas, the SORs Board and History, HR Logs, Request History, Usage, the commission picture and the Your move card no longer cut off or cover their text and buttons."
         ]
     },
     {

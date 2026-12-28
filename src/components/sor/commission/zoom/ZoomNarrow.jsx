@@ -6,12 +6,16 @@ import { pieceColours } from "./zoomColours";
 import { useGlide } from "./useGlide";
 import { PERSON_LEVEL } from "./zoomModel";
 
+/** Under this share of the height a bar is thinner than a full line of words, so its words get smaller. */
+const THIN = 0.11;
+
 /** One piece of a level, top to bottom: its name on the left, its amount on the right. */
 function Block({ block, level, index, resting, onPress }) {
   const { piece, top, height, opacity } = block;
   const { fill, ink } = pieceColours(piece, level, index);
   const style = { top: `${top * 100}%`, height: `${height * 100}%`, background: fill, color: ink, opacity };
   const line = resting && piece.id === "pool";
+  const thin = height < THIN - 1e-6;
   const words = line ? (
     // The pool is a line: the label hangs under it, big enough for a finger.
     <span aria-hidden className="absolute top-full right-2.5 flex h-9 items-center gap-2 rounded-b-lg px-3 text-[13px] font-extrabold" style={{ background: "inherit" }}>
@@ -19,12 +23,13 @@ function Block({ block, level, index, resting, onPress }) {
     </span>
   ) : (
     <>
-      <span className="min-w-0 truncate py-0.5" title={piece.names[0]}>{piece.names[0]}</span>
-      <span className={cn("shrink-0 py-0.5 tabular-nums", piece.on ? "font-extrabold" : "font-semibold")}>{piece.figures[0]}</span>
+      <span className={cn("min-w-0 truncate", !thin && "py-0.5")} title={piece.names[0]}>{piece.names[0]}</span>
+      <span className={cn("shrink-0 tabular-nums", !thin && "py-0.5", piece.on ? "font-extrabold" : "font-semibold")}>{piece.figures[0]}</span>
     </>
   );
   const className = cn(
     "absolute inset-x-0 flex min-h-0 justify-between gap-2 rounded-none border-0 border-b-2 border-background px-3 text-left text-[15px] leading-tight font-bold",
+    thin && "text-xs leading-none",
     height > 0.17 && piece.id !== "rest" ? "items-start pt-3" : "items-center",
     top + height > 0.999 && "border-b-0",
     line ? "z-10 min-h-1.5 overflow-visible border-0 p-0" : "overflow-hidden",

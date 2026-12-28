@@ -77,7 +77,9 @@ export default function YourMoveCard({ status, next, lead, steps, className, foc
       return nextSet;
     });
 
-  const signed = steps.filter((step) => step.state === STATE.DONE).length;
+  // A step that takes more than one person says so in `signatures`, and counts each of them.
+  const signed = steps.reduce((sum, step) => sum + (step.state === STATE.DONE ? (step.signatures?.needed ?? 1) : (step.signatures?.given ?? 0)), 0);
+  const toSign = steps.reduce((sum, step) => sum + (step.signatures?.needed ?? 1), 0);
 
   // `focusOnly`: show just the step that needs the viewer (else the one that is Now) and keep the rest behind one link.
   const [showAll, setShowAll] = useState(false);
@@ -93,7 +95,7 @@ export default function YourMoveCard({ status, next, lead, steps, className, foc
         {next}
         {steps.length > 0 && (
           <p className="text-xs text-muted-foreground">
-            {signed} of {steps.length} signed
+            {signed} of {toSign} signed
           </p>
         )}
         {lead}
