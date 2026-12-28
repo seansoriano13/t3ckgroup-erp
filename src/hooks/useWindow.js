@@ -12,6 +12,13 @@ export const WindowContext = createContext(null);
 export function useWindowRoot({ open, defaultOpen = false, onOpenChange }) {
   const [own, setOwn] = useState(defaultOpen);
   const tucked = useRef(false);
+  const timer = useRef(null);
+  const setTucked = useCallback((next) => {
+    clearTimeout(timer.current);
+    if (next) tucked.current = true;
+    // A moment later: the Esc that closed the window on top is still being handled by this one.
+    else timer.current = setTimeout(() => (tucked.current = false));
+  }, []);
   const change = useCallback(
     (next, details) => {
       if (!next && tucked.current) {
@@ -23,7 +30,7 @@ export function useWindowRoot({ open, defaultOpen = false, onOpenChange }) {
     },
     [onOpenChange],
   );
-  return { context: { open: open ?? own, tucked }, onOpenChange: change };
+  return { context: { open: open ?? own, setTucked }, onOpenChange: change };
 }
 
 /**
@@ -36,18 +43,7 @@ export function useWindow({ kind, step = false, yields = false }) {
   const open = Boolean(root?.open && kind);
   useLayoutEffect(() => (open ? openWindow({ id, kind, step, yields }) : undefined), [open, id, kind, step, yields]);
   const tucked = useSyncExternalStore(watchWindows, () => open && isTucked(id));
-  const ref = root?.tucked;
-  useLayoutEffect(() => {
-    if (!ref) return undefined;
-    if (tucked) {
-      ref.current = true;
-      return undefined;
-    }
-    // A moment later: the Esc that closed the window on top is still being handled by this one.
-    const timer = setTimeout(() => {
-      ref.current = false;
-    });
-    return () => clearTimeout(timer);
-  }, [ref, tucked]);
+  const setTucked = root?.setTucked;
+  useLayoutEffect(() => setTucked?.(tucked), [setTucked, tucked]);
   return tucked;
 }
