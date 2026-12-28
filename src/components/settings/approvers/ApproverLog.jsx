@@ -3,11 +3,12 @@ import { useQuery } from "@tanstack/react-query";
 import PageLoading from "@/components/ui/PageLoading";
 import { ipasService } from "@/services/ipasService";
 import { ipasSignerListLogKey } from "@/components/ipas/ipasKeys";
-import { APPROVER_LIST_LABELS } from "@/constants/approvers";
+import { APPROVER_LIST_LABELS, APPROVER_LIST_PLACES } from "@/constants/approvers";
 import { formatDate } from "@/utils/formatDate.js";
 import SettingsCard from "../SettingsCard";
 
 const LOG_LIMIT = 20;
+const PREPOSITION = { added: "to", removed: "from", moved: "within" };
 
 /** Who changed the lists, newest first (#1512). */
 export default function ApproverLog() {
@@ -25,9 +26,10 @@ export default function ApproverLog() {
           <ul className="space-y-1 text-xs text-muted-foreground">
             {log.data.map((entry) => (
               <li key={entry.id} data-testid="approver-log-entry">
-                <span className="font-medium text-foreground">{entry.actorName ?? "Someone"}</span> {entry.action === "added" ? "added" : "removed"}{" "}
-                <span className="font-medium text-foreground">{entry.employeeName ?? "someone"}</span> {entry.action === "added" ? "to" : "from"}{" "}
-                {APPROVER_LIST_LABELS[entry.listKey] ?? entry.listKey} · {formatDate(entry.at)}
+                <span className="font-medium text-foreground">{entry.actorName ?? "Someone"}</span> {entry.action}{" "}
+                <span className="font-medium text-foreground">{entry.employeeName ?? "someone"}</span> {PREPOSITION[entry.action]}{" "}
+                {APPROVER_LIST_LABELS[entry.listKey] ?? entry.listKey}
+                {entry.place ? ` (${APPROVER_LIST_PLACES[entry.listKey]?.[entry.place - 1]?.label})` : ""} · {formatDate(entry.at)}
               </li>
             ))}
           </ul>

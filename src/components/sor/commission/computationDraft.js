@@ -1,5 +1,7 @@
 // What the Computation tab's form holds, and how it starts: blank, from a saved computation, or from
 // an SOR. Pure, so the screen only renders it.
+import { holdsOn } from "../../../utils/commissionHolders";
+import { manilaToday } from "../../../lib/manilaDate";
 import { isFundPosition, projectTypeInfo, splitRows } from "./commissionView";
 
 const SALES = "sales";
@@ -15,8 +17,9 @@ function salesParts(splits, projectType, old = []) {
   }));
 }
 
-/** Every department with its parts. A Position starts with its company holders when they share it evenly. */
+/** Every department with its parts. A Position starts with today's company holders when they share it evenly. */
 export function startingDepartments({ departments, holders = [], splits, projectType }) {
+  const today = manilaToday();
   return departments.map((d) => ({
     key: d.key,
     name: d.name,
@@ -25,7 +28,7 @@ export function startingDepartments({ departments, holders = [], splits, project
       d.key === SALES
         ? salesParts(splits, projectType)
         : d.positions.map((p) => {
-            const mine = holders.filter((h) => h.positionId === p.id && !h.removed);
+            const mine = holders.filter((h) => h.positionId === p.id && !h.removed && holdsOn(h, today));
             return {
               key: p.id,
               label: p.name,

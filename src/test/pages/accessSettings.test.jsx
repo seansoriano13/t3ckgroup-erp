@@ -151,6 +151,33 @@ describe("Settings > Access: by person", () => {
       expect(db.rows("ipas_signer_lists").map((l) => l.employee_id).sort()).toEqual([other.id, person.id].sort()),
     );
   });
+
+  it("puts a Commission Final Approver at the empty place", async () => {
+    mockUser.current = makeSuperAdmin({ name: "Root Access" });
+    const person = makeEmployee({ name: "Ana Reyes" });
+    const other = makeEmployee({ name: "Other Signer" });
+    seedAccess(person);
+    db.seed("ipas_signer_lists", { list_key: "commission_final_approvers", employee_id: other.id, place: 2 });
+    stubIpasRpcs({ actorId: mockUser.current.id, superAdmin: true });
+    const user = setupUser();
+    renderSettings(`?tab=access&person=${person.id}`);
+
+    const item = async () => within(await card("access-signoff-lists")).findByTestId("access-list-commission_final_approvers");
+    await user.click(within(await item()).getByRole("switch"));
+    expect(await within(await item()).findByText("Decides first")).toBeInTheDocument();
+    expect(db.rows("ipas_signer_lists").find((l) => l.employee_id === other.id).place).toBe(2);
+  });
+
+  it("offers no place to a third Commission Final Approver", async () => {
+    mockUser.current = makeSuperAdmin({ name: "Root Access" });
+    const person = makeEmployee({ name: "Ana Reyes" });
+    seedAccess(person);
+    for (const place of [1, 2]) db.seed("ipas_signer_lists", { list_key: "commission_final_approvers", employee_id: makeEmployee({ name: `Approver ${place}` }).id, place });
+    renderSettings(`?tab=access&person=${person.id}`);
+
+    const item = await within(await card("access-signoff-lists")).findByTestId("access-list-commission_final_approvers");
+    expect(within(item).getByRole("switch")).toHaveAttribute("aria-disabled", "true");
+  });
 });
 
 describe("Settings > Access: by group and history", () => {
