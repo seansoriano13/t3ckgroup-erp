@@ -239,6 +239,8 @@ export const NOTIFICATION_TARGETS = {
   KPI_SCORE_QUESTION: { module: "sors", icon: "Target", target: kpiScoresTarget },
   // #1908: the other Final Approver agrees on what a score in the lowest row pays.
   KPI_SCORE_KEEP_PROPOSED: { module: "sors", icon: "Target", target: kpiScoresTarget },
+  // #1986: opens the SOR, where who collects it and "Mark collected" are.
+  RETENTION_COLLECT_REMINDER: { module: "sors", icon: "Clock", target: sorTarget },
   OPPORTUNITY_STAGE_REVERTED: { module: "sors", icon: "TrendingUp", target: sorTarget },
   OPPORTUNITY_ACTION_DECISION_DUE: { module: "sors", icon: "Briefcase", target: sorTarget },
   OPPORTUNITY_COSTING_INCHARGE_NEEDED: { module: "sors", icon: "Briefcase", target: sorTarget },

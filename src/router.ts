@@ -27,6 +27,7 @@ export type Path =
   | `/files`
   | `/finance/opex`
   | `/finance/opex/:s0`
+  | `/finance/retention`
   | `/flow-versions/:snapshotId`
   | `/group-tasks`
   | `/group-tasks/templates`

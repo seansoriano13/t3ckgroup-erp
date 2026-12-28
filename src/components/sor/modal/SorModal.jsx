@@ -409,6 +409,8 @@ export default function SorModal({
     // the reader hasn't asked for.
     queryClient.invalidateQueries({ queryKey: ["sorModalTab"] });
     queryClient.invalidateQueries({ queryKey: ["sorCanEdit"] });
+    // The Retention release date is a Stage Field, so a save can add, move or clear it (#1986).
+    queryClient.invalidateQueries({ queryKey: ["sorRetention", id] });
     queryClient.invalidateQueries({ queryKey: ["superAdminActivityLog"] });
     queryClient.invalidateQueries({ queryKey: ["commissionSorView", id] });
     queryClient.invalidateQueries({ queryKey: ["commissionWonProjects"] });

@@ -8,6 +8,7 @@ const OPPORTUNITY_QUERY_KEYS = [
   "opportunityNotes",
   "sorModalTab",
   "sorCanEdit",
+  "sorRetention",
   "superAdminActivityLog",
   "commissionSorView",
   "commissionWonProjects",
