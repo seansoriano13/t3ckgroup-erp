@@ -2,7 +2,7 @@ import { supabase } from "../lib/supabase";
 import { STAFF_BADGE_COLUMNS, isHrRow, isSuperAdminRow } from "../utils/personAccess";
 
 // Entity types considered part of the HR audit trail (employee/category config
-// changes, plus every OT/Offset/SIL apply, decision, undo, and withdrawal).
+// changes, plus every OT/Offset/SIL/LWOP/Undertime apply, decision, undo, and withdrawal).
 export const HR_ENTITY_TYPES = [
   "EMPLOYEE",
   "CATEGORY",
@@ -10,6 +10,7 @@ export const HR_ENTITY_TYPES = [
   "OFFSET_LEAVE",
   "SIL_LEAVE",
   "LWOP_LEAVE",
+  "UNDERTIME",
   "MEETING_REQUEST",
   "HR_SETTINGS",
 ];

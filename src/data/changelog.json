@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-28",
+        "time": "23:30",
+        "title": "HR: undertime in HR Logs, and declining from Time Off & Overtime",
+        "version": "1.118.2",
+        "changes": [
+            "HR Logs now show undertime to HR: who filed it, and who approved, declined or undid it.",
+            "Time Off & Overtime: Decline now asks for the reason and works right there, for every kind of request. The employee reads the reason.",
+            "After HR approves, declines or undoes a request, its Your move card is right at once, without opening the request again.",
+            "Flow Canvas: a long Sale Type name no longer makes the toolbar cover the Versions list or the Access page."
+        ],
+        "link": "/hr/offsets"
+    },
+    {
+        "date": "2026-12-28",
         "time": "22:10",
         "title": "Four more commission videos in Help",
         "version": "1.118.1",

@@ -5,6 +5,7 @@ import HrLeavesManagerPage from '@/pages/hr/offsets/index';
 import { renderWithProviders, setupUser } from '@/test/support';
 import { makeHrEmployee, makeEmployee, makeOffsetLeave, makeOvertimeRequest } from '@/test/factories';
 import { db } from '@/test/db/store';
+import { stubRpc } from '@/test/msw/server';
 import { manilaToday } from '@/lib/manilaDate.js';
 
 const mockUser = vi.hoisted(() => ({ current: null }));
@@ -449,6 +450,54 @@ describe('HrLeavesManagerPage', () => {
       await user.click(await within(sheet).findByRole('button', { name: /^Approve/i }));
 
       expect(await screen.findByText('Approve Offset')).toBeInTheDocument();
+    });
+
+    it.each(['OFFSET', 'OVERTIME'])('declines from the slide-over with a reason (%s)', async (type) => {
+      const user = setupUser();
+      const applicant = makeEmployee({ name: 'Declined Requester' });
+      const fields = { employee_id: applicant.id, status: 'PENDING', hours: 3, date: midCurrentMonth() };
+      const row = type === 'OFFSET' ? makeOffsetLeave(fields) : makeOvertimeRequest(fields);
+      const recordId = type === 'OFFSET' ? row.leave_group_id : row.id;
+      const answers = [];
+      stubRpc('approval_answer', (args) => {
+        answers.push(args);
+        return { state: 'declined' };
+      });
+      renderAt(`/hr/offsets?record=${type}-${row.leave_group_id || row.id}`);
+
+      await user.click(await screen.findByRole('button', { name: /^Decline/i }));
+      const confirm = await screen.findByRole('button', { name: 'Decline' });
+      expect(confirm).toBeDisabled();
+      await user.type(screen.getByRole('textbox', { name: 'Reason' }), 'No cover that day');
+      await user.click(confirm);
+
+      await waitFor(() => expect(screen.queryByRole('textbox', { name: 'Reason' })).not.toBeInTheDocument());
+      expect(answers).toEqual([
+        expect.objectContaining({ p_type: type === 'OFFSET' ? 'offset_leave' : 'overtime', p_record: recordId, p_step: 'hr', p_answer: 'declined', p_reason: 'No cover that day' }),
+      ]);
+    });
+
+    it("the Your move card follows HR's answer without reopening", async () => {
+      const user = setupUser();
+      const { key } = seedPendingOffset();
+      let state = 'waiting';
+      stubRpc('approval_for_record', () => ({
+        id: 'a1', state, current_step: 1, can_answer: state === 'waiting',
+        steps: [{ key: 'hr', label: 'HR', people_needed: 1, people: [] }],
+        answers: state === 'waiting' ? [] : [{ step: 'hr', answer: 'declined', reason: 'No cover', by_name: 'HR Admin' }],
+      }));
+      stubRpc('approval_answer', () => {
+        state = 'declined';
+        return { state };
+      });
+      renderAt(`/hr/offsets?record=${key}`);
+
+      expect(await screen.findByText('Decide it with the buttons below.')).toBeInTheDocument();
+      await user.click(screen.getByRole('button', { name: /^Decline/i }));
+      await user.type(await screen.findByRole('textbox', { name: 'Reason' }), 'No cover');
+      await user.click(screen.getByRole('button', { name: 'Decline' }));
+
+      expect(await screen.findByText('Declined. The person who asked has been told.')).toBeInTheDocument();
     });
 
     it('steps to the next request in the list with the arrows', async () => {
