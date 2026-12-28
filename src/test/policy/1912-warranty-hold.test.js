@@ -403,6 +403,60 @@ describe("joining a release", () => {
     })
 })
 
+describe("a part marked paid outside the app", () => {
+    const tickAgain = (id, held, day = "2026-04-11") =>
+        call("finance", "commission_tick_condition", { p_opportunity_id: id, p_condition: "full_collection", p_collected_on: day, ...(held && { p_held_back: held }) })
+    /** An SOR on the May Draft with one of its lines marked paid outside, and Full Collection undone. */
+    const markedOutside = async (part, held) => {
+        const id = await readySor({ held })
+        if (part === "warranty") await done(giveBack(id, "2026-04-20"))
+        const may = await draft("may")
+        const line = partOn(await shown(may), id, part)
+        await done(call("checkByTwo", "commission_set_line_aside", { p_line_id: line.id, p_how: "paid_outside", p_reason: "Paid by check" }))
+        await done(undo(id, "full_collection"))
+        return id
+    }
+    const statuses = async (id) => (await partsOf(id)).map((l) => [l.part, l.status])
+    const refused = async (id, held, says) => {
+        const { error } = await tickAgain(id, held)
+        expect(error?.code).toBe("AP409")
+        expect(error.message).toContain("already marked paid outside the app")
+        expect(error.message).toContain(says)
+    }
+
+    it("never pays any part of a whole SOR paid outside", async () => {
+        const id = await markedOutside("main")
+        await refused(id, 10000, "with nothing kept back")
+        await done(tickAgain(id))
+        expect((await giveBack(id, "2026-04-20")).error?.code).toBe("P0002")
+        expect(await statuses(id)).toEqual([["main", "paid_outside"]])
+        await approveWholeRelease((await run("select id from public.commission_releases"))[0].id, FIRST, SECOND)
+        expect(await linesOf(await draft("november"))).toEqual([])
+    })
+
+    it("does not pay the part kept back again in the first part", async () => {
+        const id = await markedOutside("warranty", 10000)
+        await refused(id, null, "the same amount kept back")
+        await refused(id, 9999.99, "the same amount kept back")
+        await done(tickAgain(id, 10000))
+        await done(giveBack(id, "2026-04-20"))
+        expect(await statuses(id)).toEqual([["main", "in_release"], ["warranty", "paid_outside"]])
+        const [{ id: may }] = await run("select id from public.commission_releases")
+        const main = partOn(await shown(may), id, "main")
+        for (const p of main.people) expect(p.amount).toBe(p.split.now)
+    })
+
+    it("still pays the part kept back when the first one was paid outside", async () => {
+        const id = await markedOutside("main", 10000)
+        await refused(id, null, "the same amount kept back")
+        // Also when the contract value no longer allows that amount: no other one can be given.
+        await run("update public.sales_opportunities set expected_value = 5000 where id = $1", [id])
+        await done(tickAgain(id, 10000))
+        await done(giveBack(id, "2026-04-20"))
+        expect(await statuses(id)).toEqual([["main", "paid_outside"], ["warranty", "in_release"]])
+    })
+})
+
 describe("when it does not all come back", () => {
     it("pays the part that did, and nothing of the rest", async () => {
         const { releaseId, sorId } = await paid({ sors: [{ expected_value: 100000, held: 10000 }] })
