@@ -193,6 +193,8 @@ export const SEED_TABLES = [
   "transmittal_messages",
   "pms_handoff_events",
   "pms_evidence",
+  // The counts typed on a Transmittal (#2010).
+  "transmittal_line_counts",
   // The Repair list (#2011): fed by transmittal_lines; photo rows hold storage paths, never the files.
   "repairs",
   "repair_events",
@@ -425,6 +427,8 @@ export const SEED_EXCLUDED_TABLES = {
     "Suppliers' bank account numbers (#245). Narrow read policy by design (Purchasing, Finance, Super Admins and the section 1 and 3 approvers), and a local stack or a colleague's seed has no business carrying real account numbers. Type fresh ones locally on an IPAS.",
   ipas_account_checks:
     "Checks of suppliers' bank accounts (#2003), holding the account number. Same reason as ipas_bank_details: no real numbers in a local stack or a seed.",
+  transmittal_settings:
+    "The blind count switch (#2010): one row the migration inserts itself, like ipas_file_rules.",
   ipas_file_rules:
     "The two file switches on IPAS (#959): one row the migration inserts itself, so a seed would only replace it with whatever the remote held.",
   sor_action_runs:
