@@ -86,6 +86,25 @@ async function withLineRefs(row) {
   };
 }
 
+/**
+ * Blind count (#2010): the lines the caller still has to count aren't returned by the table, so the database
+ * hands them over without their quantity, and the counts saved on the named slips. No ids: every such line.
+ */
+async function blindView(ids = null) {
+  const { data, error } = await supabase.rpc("transmittal_blind_view", { p_transmittal_ids: ids });
+  if (error) throw error;
+  return { lines: data?.lines ?? [], counts: data?.counts ?? [] };
+}
+
+/** The rows of slips with their hidden lines put back among them. */
+function withBlindLines(rows, hidden) {
+  if (hidden.length === 0) return rows;
+  return rows.map((row) => {
+    const mine = hidden.filter((line) => line.transmittal_id === row.id);
+    return mine.length ? { ...row, lines: [...(row.lines ?? []), ...mine] } : row;
+  });
+}
+
 /** "Waiting on Warehouse" → "waiting on Warehouse": a stage name mid-sentence keeps its proper nouns. */
 const lowerFirst = (text) => (text ? text.charAt(0).toLowerCase() + text.slice(1) : text);
 
@@ -192,7 +211,12 @@ export const transmittalService = {
     const links = await fetchAllRowsIn(ids, (chunk) =>
       supabase.from("transmittal_lines").select("transmittal_id").in("ipas_id", chunk).order("id"),
     );
-    const slipIds = [...new Set(links.map((row) => row.transmittal_id))];
+    const wanted = new Set(ids);
+    // A line the caller still has to count isn't in the table read, so it is looked for too.
+    const { lines: hidden } = await blindView();
+    const slipIds = [
+      ...new Set([...links, ...hidden.filter((line) => wanted.has(line.ipas_id))].map((row) => row.transmittal_id)),
+    ];
     if (slipIds.length === 0) return byIpas;
 
     const slips = await fetchAllRowsIn(slipIds, (chunk) => {
@@ -209,8 +233,7 @@ export const transmittalService = {
       return query;
     });
 
-    const wanted = new Set(ids);
-    for (const slip of slips) {
+    for (const slip of withBlindLines(slips, hidden)) {
       const named = new Set((slip.lines ?? []).map((line) => line.ipas_id).filter((id) => wanted.has(id)));
       for (const id of named) {
         const list = byIpas.get(id) ?? [];
@@ -226,7 +249,9 @@ export const transmittalService = {
     const { data, error } = await supabase.from("transmittals").select(TRANSMITTAL_SELECT).eq("id", id).maybeSingle();
     if (error) throw error;
     if (!data) return null;
-    return shapeTransmittal(await withLineRefs(data));
+    const { lines: hidden, counts } = await blindView([id]);
+    const [row] = withBlindLines([data], hidden);
+    return shapeTransmittal({ ...(await withLineRefs(row)), counts });
   },
 
   /**
@@ -256,8 +281,9 @@ export const transmittalService = {
       if (preparedBy) query = query.eq("prepared_by", preparedBy);
       return query;
     });
+    const all = withBlindLines(rows, (await blindView()).lines);
     // A line's IPAS reads empty for someone who can't read that IPAS: the database names its P0.
-    const unnamed = rows
+    const unnamed = all
       .filter((row) => (row.lines ?? []).some((line) => line.ipas_id && !line.ipas))
       .map((row) => row.id);
     const named = {};
@@ -266,7 +292,7 @@ export const transmittalService = {
       if (error) throw error;
       Object.assign(named, data ?? {});
     }
-    return rows.map((row) => ({
+    return all.map((row) => ({
       id: row.id,
       number: row.number,
       preparedOn: row.prepared_on,
@@ -441,6 +467,33 @@ export const transmittalService = {
         quantity_received: r.quantityReceived == null || r.quantityReceived === "" ? null : Number(r.quantityReceived),
       })),
     });
+    if (error) throw error;
+    return data;
+  },
+
+  /**
+   * Saves what was counted on a blind slip (#2010): `counts` are `{ lineId, count }`, some lines or all.
+   * The database answers per line: matched, short, over, or again (count it once more).
+   */
+  async saveCounts(id, counts) {
+    const { data, error } = await supabase.rpc("transmittal_save_counts", {
+      p_transmittal_id: id,
+      p_counts: counts.map((c) => ({ line_id: c.lineId, count: Number(c.count) })),
+    });
+    if (error) throw error;
+    return data;
+  },
+
+  /** Whether blind count is on (#2010). */
+  async blindCountOn() {
+    const { data, error } = await supabase.from("transmittal_settings").select("blind_count").maybeSingle();
+    if (error) throw error;
+    return data?.blind_count ?? true;
+  },
+
+  /** Super Admin only (the database checks). */
+  async setBlindCount(on) {
+    const { data, error } = await supabase.rpc("transmittal_set_blind_count", { p_on: !!on });
     if (error) throw error;
     return data;
   },
