@@ -18,6 +18,7 @@ export type Path =
   | `/approvals/transmittals`
   | `/bug-reports`
   | `/calendar`
+  | `/check-papers`
   | `/costing-matrix`
   | `/costing-matrix/:id`
   | `/crm`
