@@ -97,7 +97,8 @@ function Hours({ day, ymd, venues, onOpenEntry, onPickSlot, fill }) {
       role="group"
       aria-label="Hours"
     >
-      <div className="grid min-w-full" style={{ gridTemplateColumns: `3.75rem repeat(${columns.length}, minmax(10rem, 1fr))` }}>
+      <div className="grid min-w-full" // A column with entries side by side is wider, so each can still be read.
+        style={{ gridTemplateColumns: `3.75rem ${columns.map((c) => `minmax(max(10rem, ${Math.max(0, ...c.blocks.map((b) => b.lanes)) * 7}rem), 1fr)`).join(' ')}` }}>
         <div className="sticky left-0 top-0 z-30 border-b border-mauve-5 bg-mauve-2" />
         {columns.map(({ room, blocks }) => (
           <div key={room ?? ''} className="sticky top-0 z-20 min-w-0 border-b border-l border-mauve-5 bg-mauve-2 px-2 py-1.5">
@@ -128,7 +129,7 @@ function Hours({ day, ymd, venues, onOpenEntry, onPickSlot, fill }) {
                     variant="ghost"
                     onClick={() => onPickSlot({ venueId: venue.id, date: ymd, start, end })}
                     aria-label={`Book ${room} at ${hourName(h)}`}
-                    className="flex w-full rounded-none border-b border-mauve-4 p-0 hover:bg-mauve-3 focus-visible:z-20"
+                    className="flex w-full rounded-none border-0 border-b border-mauve-4 p-0 hover:bg-mauve-3 focus-visible:z-20"
                     style={{ height: HOUR }}
                   />
                 ) : (

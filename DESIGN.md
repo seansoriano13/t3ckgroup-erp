@@ -559,6 +559,10 @@ Every Purchasing list (Purchase Requests, Canvasses, IPAS, Transmittals, Packing
 ### Report layout
 One headline figure with its supporting stats beside the chart, then the breakdown. The time range control sits in the header's action slot (the Dashboard's uses `FloatingMonthPicker` `inline`). Built from `ReportFigure`. No gradient summary cards.
 
+### Calendar day
+
+One day of the Calendar is a full view of its own (`calendar/CalendarDay.jsx`, `?layout=day&date=`), not a side panel. A click or Enter on a day of the month, "+N more" and the toolbar's day button open it; a Back button names the month it returns to, and the filters stay as they were. The toolbar has previous day, next day, Today and Book a room. Above the hours, one bordered list with a labelled row each, only for what the day has: Holiday, Out of office, Due Dates, SOR dates, Overtime. Under it, the hours down the side with a column for each room and one for "No room": 8 AM to 7 PM, stretched to hold earlier and later entries, overlapping entries side by side, pending ones dashed and italic. An empty hour in a room opens the Activity form with that room, day and hour. The hours scroll sideways and down inside their frame, with room names and hour labels held in place, and are left out when Activities are filtered off. An empty day says so. A phone keeps the list of the day under the month.
+
 ### Empty state
 One form: muted icon, title, one line. No box, no dashed border.
 
