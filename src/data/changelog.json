@@ -2,7 +2,7 @@
     {
         "date": "2026-12-29",
         "time": "02:37",
-        "title": "Payment waits until a new bank account is checked",
+        "title": "Payment waits for a checked bank account, and orders show when they arrive",
         "version": "1.119.0",
         "modules": [
             "purchasing"
@@ -10,7 +10,9 @@
         "changes": [
             "When a supplier is new or their account number changes, payment is stopped until it is checked: Purchasing calls the supplier on a number we already had, and Finance confirms.",
             "A new Account checks page under Purchasing lists every account that was checked or is waiting.",
-            "Printed IPAS now show only the last four digits of an account number, the filing copy too."
+            "Printed IPAS now show only the last four digits of an account number, the filing copy too.",
+            "Every IPAS can hold the day you expect the order. It is asked when the order ships, and a change keeps the old day and the reason.",
+            "The expected day shows on the IPAS list, the Calendar and the SOR. The Warehouse hears the day before, and Purchasing is asked for a new day when it passes."
         ]
     },
     {

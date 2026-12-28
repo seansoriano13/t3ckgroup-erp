@@ -337,6 +337,8 @@ function writeArgs() {
         ipas_set_payment_money: { p_payment_id: id, p_forex_rate: 1, p_doc_stamp_php: 0, p_misc_fee_php: 0 },
         ipas_set_purpose_and_sors: { ...ofIpas, p_purpose: "inventory", p_sor_ids: [] },
         ipas_set_signer_list: { p_list_key: "s1_approved", p_employee_ids: [ids.ordinary] },
+        ipas_set_expected_arrival: { ...ofIpas, p_date: day },
+        ipas_skip_expected_arrival: ofIpas,
         ipas_set_status: { ...ofIpas, p_step: "ordered" },
         ipas_set_status_date: { ...ofIpas, p_step: "ordered", p_on: day },
         ipas_set_status_remark: { ...ofIpas, p_remark: "x" },

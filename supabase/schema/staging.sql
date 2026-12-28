@@ -1542,7 +1542,9 @@ create table if not exists public."ipas" (
   "status_before_payment" text,
   "status_remark" text,
   "status_remark_by" uuid,
-  "status_remark_at" timestamp with time zone
+  "status_remark_at" timestamp with time zone,
+  "expected_on" date,
+  "expected_skipped_on" date
 );
 
 create table if not exists public."ipas_account_checks" (
@@ -1566,6 +1568,12 @@ create table if not exists public."ipas_account_checks" (
   "created_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."ipas_arrival_notices" (
+  "ipas_id" uuid not null,
+  "kind" text not null,
+  "on_date" date not null,
+  "sent_at" timestamp with time zone not null default now()
+);
 
 create table if not exists public."ipas_bank_details" (
   "ipas_id" uuid not null,
@@ -1646,6 +1654,15 @@ create table if not exists public."ipas_events" (
   "created_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."ipas_expected_arrivals" (
+  "id" uuid not null default gen_random_uuid(),
+  "ipas_id" uuid not null,
+  "old_on" date,
+  "new_on" date not null,
+  "reason" text,
+  "changed_by" uuid,
+  "changed_at" timestamp with time zone not null default now()
+);
 
 create table if not exists public."ipas_file_rules" (
   "id" boolean not null default true,
@@ -3285,6 +3302,7 @@ alter table hr_day_shift_config add constraint "hr_day_shift_config_pkey" PRIMAR
 alter table hr_leave_categories add constraint "hr_leave_categories_pkey" PRIMARY KEY (id);
 alter table ipas add constraint "ipas_pkey" PRIMARY KEY (id);
 alter table ipas_account_checks add constraint "ipas_account_checks_pkey" PRIMARY KEY (id);
+alter table ipas_arrival_notices add constraint "ipas_arrival_notices_pkey" PRIMARY KEY (ipas_id, kind, on_date);
 alter table ipas_bank_details add constraint "ipas_bank_details_pkey" PRIMARY KEY (ipas_id);
 alter table ipas_charges add constraint "ipas_charges_pkey" PRIMARY KEY (id);
 alter table ipas_compliance_requirement_files add constraint "ipas_compliance_requirement_files_pkey" PRIMARY KEY (id);
@@ -3292,6 +3310,7 @@ alter table ipas_compliance_requirements add constraint "ipas_compliance_require
 alter table ipas_document_files add constraint "ipas_document_files_pkey" PRIMARY KEY (id);
 alter table ipas_documents add constraint "ipas_documents_pkey" PRIMARY KEY (id);
 alter table ipas_events add constraint "ipas_events_pkey" PRIMARY KEY (id);
+alter table ipas_expected_arrivals add constraint "ipas_expected_arrivals_pkey" PRIMARY KEY (id);
 alter table ipas_file_rules add constraint "ipas_file_rules_pkey" PRIMARY KEY (id);
 alter table ipas_messages add constraint "ipas_messages_pkey" PRIMARY KEY (id);
 alter table ipas_options add constraint "ipas_options_pkey" PRIMARY KEY (id);
@@ -3723,6 +3742,7 @@ alter table ipas add constraint "ipas_withholding_chk" CHECK (((withholding IS N
 alter table ipas_account_checks add constraint "ipas_account_checks_number_source_chk" CHECK (((number_source IS NULL) OR (length(number_source) <= 300)));
 alter table ipas_account_checks add constraint "ipas_account_checks_spoke_to_chk" CHECK (((spoke_to IS NULL) OR (length(spoke_to) <= 200)));
 alter table ipas_account_checks add constraint "ipas_account_checks_status_chk" CHECK ((status = ANY (ARRAY['waiting'::text, 'called'::text, 'confirmed'::text, 'rejected'::text])));
+alter table ipas_arrival_notices add constraint "ipas_arrival_notices_kind_check" CHECK ((kind = ANY (ARRAY['day_before'::text, 'late'::text])));
 alter table ipas_bank_details add constraint "ipas_bank_details_account_name_chk" CHECK (((account_name IS NULL) OR (length(account_name) <= 200)));
 alter table ipas_bank_details add constraint "ipas_bank_details_account_number_chk" CHECK (((account_number IS NULL) OR (length(account_number) <= 100)));
 alter table ipas_bank_details add constraint "ipas_bank_details_bank_name_chk" CHECK (((bank_name IS NULL) OR (length(bank_name) <= 200)));
@@ -4152,6 +4172,7 @@ alter table ipas_account_checks add constraint "ipas_account_checks_called_by_fk
 alter table ipas_account_checks add constraint "ipas_account_checks_confirmed_by_fkey" FOREIGN KEY (confirmed_by) REFERENCES employees(id);
 alter table ipas_account_checks add constraint "ipas_account_checks_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_account_checks add constraint "ipas_account_checks_rejected_by_fkey" FOREIGN KEY (rejected_by) REFERENCES employees(id);
+alter table ipas_arrival_notices add constraint "ipas_arrival_notices_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_bank_details add constraint "ipas_bank_details_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_bank_details add constraint "ipas_bank_details_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
 alter table ipas_charges add constraint "ipas_charges_ask_id_fkey" FOREIGN KEY (ask_id) REFERENCES ipas_payment_asks(id) ON DELETE SET NULL;
@@ -4171,6 +4192,8 @@ alter table ipas_documents add constraint "ipas_documents_ipas_id_fkey" FOREIGN 
 alter table ipas_documents add constraint "ipas_documents_kind_id_fkey" FOREIGN KEY (kind_id) REFERENCES ipas_options(id);
 alter table ipas_events add constraint "ipas_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id);
 alter table ipas_events add constraint "ipas_events_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
+alter table ipas_expected_arrivals add constraint "ipas_expected_arrivals_changed_by_fkey" FOREIGN KEY (changed_by) REFERENCES employees(id);
+alter table ipas_expected_arrivals add constraint "ipas_expected_arrivals_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_messages add constraint "ipas_messages_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
 alter table ipas_messages add constraint "ipas_messages_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_payment_asks add constraint "ipas_payment_asks_asked_by_fkey" FOREIGN KEY (asked_by) REFERENCES employees(id);
@@ -4609,6 +4632,8 @@ CREATE UNIQUE INDEX ipas_documents_label_key ON public.ipas_documents USING btre
 CREATE INDEX ipas_events_actor_id_idx ON public.ipas_events USING btree (actor_id);
 CREATE INDEX ipas_events_created_at_idx ON public.ipas_events USING btree (created_at);
 CREATE INDEX ipas_events_ipas_id_idx ON public.ipas_events USING btree (ipas_id, created_at);
+CREATE INDEX ipas_expected_arrivals_changed_by_idx ON public.ipas_expected_arrivals USING btree (changed_by);
+CREATE INDEX ipas_expected_arrivals_ipas_id_idx ON public.ipas_expected_arrivals USING btree (ipas_id, changed_at);
 CREATE INDEX ipas_messages_ipas_id_idx ON public.ipas_messages USING btree (ipas_id, created_at);
 CREATE UNIQUE INDEX ipas_options_list_label_key ON public.ipas_options USING btree (list, lower(btrim(label)));
 CREATE INDEX ipas_options_list_sort_idx ON public.ipas_options USING btree (list, sort);
@@ -4931,6 +4956,7 @@ alter table public."hr_day_shift_config" enable row level security;
 alter table public."hr_leave_categories" enable row level security;
 alter table public."ipas" enable row level security;
 alter table public."ipas_account_checks" enable row level security;
+alter table public."ipas_arrival_notices" enable row level security;
 alter table public."ipas_bank_details" enable row level security;
 alter table public."ipas_charges" enable row level security;
 alter table public."ipas_compliance_requirement_files" enable row level security;
@@ -4938,6 +4964,7 @@ alter table public."ipas_compliance_requirements" enable row level security;
 alter table public."ipas_document_files" enable row level security;
 alter table public."ipas_documents" enable row level security;
 alter table public."ipas_events" enable row level security;
+alter table public."ipas_expected_arrivals" enable row level security;
 alter table public."ipas_file_rules" enable row level security;
 alter table public."ipas_messages" enable row level security;
 alter table public."ipas_options" enable row level security;
@@ -6165,6 +6192,11 @@ create policy "ipas_documents_read" on public."ipas_documents"
   to authenticated
   using (( SELECT ipas_can_read() AS ipas_can_read));
 create policy "ipas_events_read" on public."ipas_events"
+  as permissive
+  for select
+  to authenticated
+  using (( SELECT ipas_can_read() AS ipas_can_read));
+create policy "ipas_expected_arrivals_read" on public."ipas_expected_arrivals"
   as permissive
   for select
   to authenticated
@@ -19920,6 +19952,85 @@ AS $function$
      );
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._ipas_arrival_send(p_ipas_id uuid, p_kind text, p_on date)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_ipas public.ipas;
+  v_to uuid[];
+  v_name text;
+  v_count integer;
+begin
+  select * into v_ipas from public.ipas where id = p_ipas_id;
+
+  if p_kind = 'day_before' then
+    select array_agg(distinct l.employee_id) into v_to
+      from public.ipas_signer_lists l
+      join public.employees e on e.id = l.employee_id
+     where l.list_key = 'transmittal_warehouse'
+       and not coalesce(e.is_deleted, false)
+       -- The same people ipas_can_read() lets in.
+       and (
+         exists (select 1 from public._access_held h
+                  where h.employee_id = e.id
+                    and (h.right_key in ('purchasing', 'finance')
+                         or (h.level = 'full' and h.right_key in ('logistics', 'super_admin'))))
+         or exists (select 1 from public.ipas_signer_lists o
+                     where o.employee_id = e.id
+                       and o.list_key not in ('payers', 'request_approvers', 'commission_management',
+                                              'commission_final_approvers', 'accreditation_approvers')
+                       and o.list_key not like 'transmittal\_%' escape '\')
+       );
+    if v_to is null then
+      select array_agg(distinct h.employee_id) into v_to
+        from public._access_held h where h.right_key = 'logistics' and h.level = 'full';
+    end if;
+  else
+    select array[e.id] into v_to
+      from public.employees e
+     where e.id = v_ipas.created_by
+       and not coalesce(e.is_deleted, false)
+       and public._employee_has_purchasing_access(e.id);
+    if v_to is null then
+      select array_agg(distinct h.employee_id) into v_to
+        from public._access_held h where h.right_key = 'purchasing' and h.level = 'full';
+    end if;
+  end if;
+
+  -- Nobody to tell yet: leave it unlogged, so a later run can send it.
+  if v_to is null then
+    return false;
+  end if;
+
+  insert into public.ipas_arrival_notices (ipas_id, kind, on_date)
+  values (p_ipas_id, p_kind, p_on)
+  on conflict do nothing;
+  get diagnostics v_count = row_count;
+  if v_count = 0 then
+    return false;
+  end if;
+
+  v_name := v_ipas.number || coalesce(' (' || nullif(btrim(v_ipas.odoo_copy #>> '{supplier,name}'), '') || ')', '');
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select r, null,
+         case when p_kind = 'day_before' then 'IPAS_ARRIVAL_TOMORROW' else 'IPAS_ARRIVAL_LATE' end,
+         case when p_kind = 'day_before' then 'Delivery expected tomorrow' else 'Delivery past its date' end,
+         case when p_kind = 'day_before'
+              then format('%s is expected tomorrow, %s.', v_name, to_char(p_on, 'FMMon FMDD'))
+              else format('%s was expected on %s and isn''t Delivered. Give a new date and the reason.',
+                          v_name, to_char(p_on, 'FMMon FMDD'))
+         end,
+         p_ipas_id::text
+    from unnest(v_to) as r;
+
+  return true;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._ipas_ask_meta(p_ask ipas_payment_asks)
  RETURNS jsonb
  LANGUAGE sql
@@ -20690,6 +20801,16 @@ begin
   end if;
   return v_actor;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_has_arrived(p_status text, p_before text, p_delivered_on date)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select p_delivered_on is not null
+      or coalesce(case when p_status = 'for_payment' then p_before else p_status end, '') in ('delivered', 'done');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_is_own_file_link(p_url text)
@@ -28491,6 +28612,30 @@ AS $function$
       jsonb_build_object('holiday_kind', h.kind, 'region', h.region, 'name', h.name)
     from public.company_holidays h
     where h.holiday_date between p_from and p_to
+
+    union all
+
+    -- ---- IPAS_ARRIVAL: the day an open IPAS is expected (#2004) ----
+    -- This function runs as the caller, so the IPAS read policy decides who sees one. No amounts.
+    select
+      'IPAS_ARRIVAL'::text,
+      i.id,
+      i.id,
+      (i.expected_on::timestamp at time zone 'Asia/Manila'),
+      ((i.expected_on + 1)::timestamp at time zone 'Asia/Manila') - interval '1 second',
+      true,
+      i.expected_on,
+      null::jsonb,
+      'APPROVED'::text,
+      null::numeric,
+      null::text,
+      i.number || coalesce(' · ' || nullif(btrim(i.odoo_copy #>> '{supplier,name}'), ''), ''),
+      jsonb_build_object('number', i.number, 'po_number', i.po_number,
+                         'supplier', nullif(btrim(i.odoo_copy #>> '{supplier,name}'), ''))
+    from public.ipas i
+    where i.state = 'open'
+      and i.expected_on between p_from and p_to
+      and not public._ipas_has_arrived(i.status, i.status_before_payment, i.delivered_on)
   ) q
   order by q.manila_date, q.starts_at, q.id;
 $function$
@@ -42196,6 +42341,40 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_arrivals_daily(p_today date DEFAULT NULL::date)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_today date := coalesce(p_today, (now() at time zone 'Asia/Manila')::date);
+  v_row record;
+  v_before integer := 0;
+  v_late integer := 0;
+begin
+  for v_row in
+    select i.id, i.expected_on
+      from public.ipas i
+     where i.state = 'open'
+       and i.expected_on is not null
+       and (i.expected_on = v_today + 1 or i.expected_on < v_today)
+       and not public._ipas_has_arrived(i.status, i.status_before_payment, i.delivered_on)
+     order by i.number
+  loop
+    if v_row.expected_on < v_today then
+      if public._ipas_arrival_send(v_row.id, 'late', v_row.expected_on) then
+        v_late := v_late + 1;
+      end if;
+    elsif public._ipas_arrival_send(v_row.id, 'day_before', v_row.expected_on) then
+      v_before := v_before + 1;
+    end if;
+  end loop;
+
+  return jsonb_build_object('day_before', v_before, 'late', v_late);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_ask_for_payment(p_ipas_id uuid, p_amount numeric, p_purpose text, p_note text DEFAULT NULL::text, p_priority text DEFAULT 'high'::text, p_percent numeric DEFAULT NULL::numeric, p_charge_kind_id uuid DEFAULT NULL::uuid, p_currency text DEFAULT NULL::text)
  RETURNS ipas_payment_asks
  LANGUAGE plpgsql
@@ -44507,6 +44686,62 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_set_expected_arrival(p_ipas_id uuid, p_date date, p_reason text DEFAULT NULL::text)
+ RETURNS ipas
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_status_writer('ipas_set_expected_arrival');
+  v_row public.ipas;
+  v_old date;
+  v_reason text := nullif(btrim(p_reason), '');
+  v_today date := public._ipas_today();
+begin
+  v_row := public._ipas_lock_open('ipas_set_expected_arrival', p_ipas_id);
+  if public._ipas_has_arrived(v_row.status, v_row.status_before_payment, v_row.delivered_on) then
+    raise exception 'ipas_set_expected_arrival: % is already delivered', v_row.number using errcode = '22023';
+  end if;
+  if p_date is null then
+    raise exception 'ipas_set_expected_arrival: pick the day you expect it' using errcode = '22023';
+  end if;
+  v_old := v_row.expected_on;
+  if v_old is not distinct from p_date then
+    return v_row;
+  end if;
+  if p_date < v_today then
+    raise exception 'ipas_set_expected_arrival: the expected day cannot be before today' using errcode = '22023';
+  end if;
+  if p_date > (v_today + interval '2 years')::date then
+    raise exception 'ipas_set_expected_arrival: the expected day cannot be more than two years away' using errcode = '22023';
+  end if;
+  if v_old is not null and v_reason is null then
+    raise exception 'ipas_set_expected_arrival: give a reason for changing the date' using errcode = '22023';
+  end if;
+  if length(v_reason) > 500 then
+    raise exception 'ipas_set_expected_arrival: keep the reason to 500 characters' using errcode = '22023';
+  end if;
+
+  update public.ipas set expected_on = p_date, expected_skipped_on = null
+   where id = v_row.id returning * into v_row;
+
+  insert into public.ipas_expected_arrivals (ipas_id, old_on, new_on, reason, changed_by)
+  values (v_row.id, v_old, p_date, v_reason, v_actor);
+
+  perform public._ipas_write_event(v_row.id, v_actor, 'expected_arrival_set', jsonb_build_object(
+    'from', v_old, 'to', p_date, 'reason', v_reason
+  ));
+
+  -- Typed the day before, after the morning job ran: the Warehouse still hears today.
+  if p_date = v_today + 1 then
+    perform public._ipas_arrival_send(v_row.id, 'day_before', p_date);
+  end if;
+
+  return v_row;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_set_freight(p_ipas_id uuid, p_amount numeric, p_currency text, p_billed_by_supplier boolean, p_attachment_url text)
  RETURNS ipas
  LANGUAGE plpgsql
@@ -45638,6 +45873,38 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_skip_expected_arrival(p_ipas_id uuid)
+ RETURNS ipas
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_status_writer('ipas_skip_expected_arrival');
+  v_row public.ipas;
+  v_today date := public._ipas_today();
+begin
+  v_row := public._ipas_lock_open('ipas_skip_expected_arrival', p_ipas_id);
+  if public._ipas_has_arrived(v_row.status, v_row.status_before_payment, v_row.delivered_on) then
+    raise exception 'ipas_skip_expected_arrival: % is already delivered', v_row.number using errcode = '22023';
+  end if;
+  if v_row.expected_on >= v_today then
+    raise exception 'ipas_skip_expected_arrival: % already has a date', v_row.number using errcode = '22023';
+  end if;
+  if v_row.expected_skipped_on = v_today then
+    return v_row;
+  end if;
+
+  update public.ipas set expected_skipped_on = v_today where id = v_row.id returning * into v_row;
+
+  perform public._ipas_write_event(v_row.id, v_actor, 'expected_arrival_skipped', jsonb_build_object(
+    'date', v_row.expected_on
+  ));
+
+  return v_row;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_sor_headers(p_ipas_ids uuid[] DEFAULT NULL::uuid[])
  RETURNS TABLE(ipas_id uuid, opportunity_id uuid, sales_reference text, project_title text, current_stage_name text, sor_code text)
  LANGUAGE plpgsql
@@ -45922,7 +46189,7 @@ end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.ipas_summaries_for_sor(p_opportunity_id uuid)
- RETURNS TABLE(ipas_id uuid, number text, po_number text, supplier text, purpose text, state text, computation_status text, signoffs jsonb, landed_cost_total_php numeric, landed_cost_mark text, status text, status_reached_on date, on_hold boolean, direct_delivery boolean, compliance jsonb)
+ RETURNS TABLE(ipas_id uuid, number text, po_number text, supplier text, purpose text, state text, computation_status text, signoffs jsonb, landed_cost_total_php numeric, landed_cost_mark text, status text, status_reached_on date, on_hold boolean, direct_delivery boolean, compliance jsonb, expected_on date)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
@@ -45974,7 +46241,9 @@ AS $function$
            where r.ipas_id = i.id
         ), '[]'::jsonb)
       )
-    end
+    end,
+    -- #2004: none once it has arrived.
+    case when not public._ipas_has_arrived(i.status, i.status_before_payment, i.delivered_on) then i.expected_on end
   from public.ipas i
   cross join lateral (
     select coalesce(array_agg(so.section::text || ':' || so.role), '{}'::text[]) as live
