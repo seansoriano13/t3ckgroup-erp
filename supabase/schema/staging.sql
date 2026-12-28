@@ -2479,6 +2479,17 @@ create table if not exists public."request_units" (
   "updated_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."retail_order_lines" (
+  "id" uuid not null default gen_random_uuid(),
+  "created_at" timestamp with time zone not null default now(),
+  "retail_order_id" uuid not null,
+  "odoo_line_id" integer not null,
+  "odoo_product_id" integer not null,
+  "product_name" text not null,
+  "quantity" numeric not null,
+  "unit_price" numeric not null default 0
+);
+
 create table if not exists public."retail_orders" (
   "id" uuid not null default gen_random_uuid(),
   "created_at" timestamp with time zone not null default now(),
@@ -2497,7 +2508,9 @@ create table if not exists public."retail_orders" (
   "source" text not null default 'sync'::text,
   "marketplace_order_id" text,
   "marketplace_fee" numeric,
-  "order_income" numeric
+  "order_income" numeric,
+  "lines_tried_on" date,
+  "lines_due_on" date default ((now() AT TIME ZONE 'Asia/Manila'::text))::date
 );
 
 create table if not exists public."revenue_activity_logs" (
@@ -3377,6 +3390,7 @@ alter table request_canvass_suppliers add constraint "request_canvass_suppliers_
 alter table request_canvass_winners add constraint "request_canvass_winners_pkey" PRIMARY KEY (item_id);
 alter table request_canvasses add constraint "request_canvasses_pkey" PRIMARY KEY (id);
 alter table request_units add constraint "request_units_pkey" PRIMARY KEY (id);
+alter table retail_order_lines add constraint "retail_order_lines_pkey" PRIMARY KEY (id);
 alter table retail_orders add constraint "retail_orders_pkey" PRIMARY KEY (id);
 alter table revenue_activity_logs add constraint "revenue_activity_logs_pkey" PRIMARY KEY (id);
 alter table sale_types add constraint "sale_types_pkey" PRIMARY KEY (id);
@@ -4340,6 +4354,7 @@ alter table request_canvass_winners add constraint "request_canvass_winners_quot
 alter table request_canvasses add constraint "request_canvasses_canvasser_id_fkey" FOREIGN KEY (canvasser_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table request_canvasses add constraint "request_canvasses_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table request_canvasses add constraint "request_canvasses_request_id_fkey" FOREIGN KEY (request_id) REFERENCES purchase_requests(id) ON DELETE CASCADE;
+alter table retail_order_lines add constraint "retail_order_lines_retail_order_id_fkey" FOREIGN KEY (retail_order_id) REFERENCES retail_orders(id) ON DELETE CASCADE;
 alter table revenue_activity_logs add constraint "revenue_activity_logs_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
 alter table sale_types add constraint "sale_types_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table sales_custom_templates add constraint "sales_custom_templates_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
@@ -4746,6 +4761,8 @@ CREATE INDEX request_canvass_suppliers_canvass_idx ON public.request_canvass_sup
 CREATE UNIQUE INDEX request_canvass_suppliers_name_key ON public.request_canvass_suppliers USING btree (canvass_id, lower(btrim(supplier_name)));
 CREATE UNIQUE INDEX request_units_label_key ON public.request_units USING btree (lower(btrim(label)));
 CREATE INDEX request_units_sort_idx ON public.request_units USING btree (sort);
+CREATE UNIQUE INDEX retail_order_lines_order_line_key ON public.retail_order_lines USING btree (retail_order_id, odoo_line_id);
+CREATE INDEX retail_orders_lines_due_idx ON public.retail_orders USING btree (lines_due_on) WHERE (lines_due_on IS NOT NULL);
 CREATE UNIQUE INDEX retail_orders_odoo_so_id_key ON public.retail_orders USING btree (odoo_so_id);
 CREATE INDEX retail_orders_ordered_at_idx ON public.retail_orders USING btree (ordered_at DESC);
 CREATE UNIQUE INDEX sale_types_live_name_key ON public.sale_types USING btree (lower(btrim(name))) WHERE (archived_at IS NULL);
@@ -5034,6 +5051,7 @@ alter table public."request_canvass_suppliers" enable row level security;
 alter table public."request_canvass_winners" enable row level security;
 alter table public."request_canvasses" enable row level security;
 alter table public."request_units" enable row level security;
+alter table public."retail_order_lines" enable row level security;
 alter table public."retail_orders" enable row level security;
 alter table public."revenue_activity_logs" enable row level security;
 alter table public."sale_types" enable row level security;
@@ -6936,6 +6954,13 @@ create policy "request_units_update" on public."request_units"
   to authenticated
   using ((has_purchasing_access() OR COALESCE(is_super_admin(), false)))
   with check ((has_purchasing_access() OR COALESCE(is_super_admin(), false)));
+create policy "Retail order readers can view its lines" on public."retail_order_lines"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM retail_orders o
+  WHERE (o.id = retail_order_lines.retail_order_id))));
 create policy "Retail handlers can view retail orders" on public."retail_orders"
   as permissive
   for select
@@ -53171,6 +53196,21 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.retail_orders_lines_due_again()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  if new.amount is distinct from old.amount
+     or new.odoo_state is distinct from old.odoo_state
+     or new.odoo_so_id is distinct from old.odoo_so_id then
+    new.lines_due_on := (now() at time zone 'Asia/Manila')::date;
+  end if;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.retire_company_form(p_form_id uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -53378,6 +53418,58 @@ begin
         and tl.sor_item_id = any (v_ids)
     )
   );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.save_retail_order_lines(p_order_id uuid, p_lines jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_today date := (now() at time zone 'Asia/Manila')::date;
+  v_number text;
+  v_before text;
+  v_after text;
+  v_has_lines boolean;
+begin
+  -- The row lock keeps two runs from replacing one order's lines at once.
+  select o.odoo_so_number into v_number from public.retail_orders o where o.id = p_order_id for update;
+  if not found then
+    return;
+  end if;
+
+  select string_agg(l.quantity::float8 || ' x ' || l.product_name || ' at ' || l.unit_price::float8, ', ' order by l.odoo_line_id)
+    into v_before from public.retail_order_lines l where l.retail_order_id = p_order_id;
+
+  if p_lines is not null then
+    delete from public.retail_order_lines where retail_order_id = p_order_id;
+    insert into public.retail_order_lines
+      (retail_order_id, odoo_line_id, odoo_product_id, product_name, quantity, unit_price)
+    select p_order_id, x.odoo_line_id, x.odoo_product_id, x.product_name, x.quantity, x.unit_price
+      from jsonb_to_recordset(p_lines)
+        as x(odoo_line_id integer, odoo_product_id integer, product_name text, quantity numeric, unit_price numeric);
+  end if;
+
+  select string_agg(l.quantity::float8 || ' x ' || l.product_name || ' at ' || l.unit_price::float8, ', ' order by l.odoo_line_id)
+    into v_after from public.retail_order_lines l where l.retail_order_id = p_order_id;
+  v_has_lines := v_after is not null;
+
+  update public.retail_orders
+     set lines_tried_on = v_today,
+         lines_due_on = case when v_has_lines then null else v_today + 1 end
+   where id = p_order_id;
+
+  if v_before is distinct from v_after then
+    insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+    values (
+      null, 'SYSTEM', 'RETAIL_ORDER', p_order_id::text,
+      'Products on ' || v_number || ' read from Odoo: was ' || coalesce(v_before, 'no product')
+        || ', now ' || coalesce(v_after, 'no product') || '.',
+      jsonb_build_object('from', v_before, 'to', v_after)
+    );
+  end if;
 end;
 $function$
 ;
@@ -62150,6 +62242,7 @@ CREATE TRIGGER trg_request_canvasses_keep_number BEFORE UPDATE ON public.request
 CREATE TRIGGER request_units_keep_one BEFORE UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_keep_one();
 CREATE TRIGGER request_units_touch BEFORE INSERT OR UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_touch();
 CREATE TRIGGER retail_orders_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION retail_orders_broadcast_change();
+CREATE TRIGGER retail_orders_lines_due_again BEFORE UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION retail_orders_lines_due_again();
 CREATE TRIGGER trg_retail_orders_updated_at BEFORE UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION set_retail_orders_updated_at();
 CREATE TRIGGER commission_release_sor_changed AFTER UPDATE OF contract_date, expected_value, is_deleted, is_scratch, is_retail, status, flow_stage_id, flow_snapshot_id, sale_type_id, project_type, deal_owner_id, closing_sales_id, support_sales_1_id, support_sales_2_id, sales_director_id ON public.sales_opportunities FOR EACH ROW WHEN (((old.contract_date IS DISTINCT FROM new.contract_date) OR (old.expected_value IS DISTINCT FROM new.expected_value) OR (old.is_deleted IS DISTINCT FROM new.is_deleted) OR (old.is_scratch IS DISTINCT FROM new.is_scratch) OR (old.is_retail IS DISTINCT FROM new.is_retail) OR (old.status IS DISTINCT FROM new.status) OR (old.flow_stage_id IS DISTINCT FROM new.flow_stage_id) OR (old.flow_snapshot_id IS DISTINCT FROM new.flow_snapshot_id) OR (old.sale_type_id IS DISTINCT FROM new.sale_type_id) OR (old.project_type IS DISTINCT FROM new.project_type) OR (old.deal_owner_id IS DISTINCT FROM new.deal_owner_id) OR (old.closing_sales_id IS DISTINCT FROM new.closing_sales_id) OR (old.support_sales_1_id IS DISTINCT FROM new.support_sales_1_id) OR (old.support_sales_2_id IS DISTINCT FROM new.support_sales_2_id) OR (old.sales_director_id IS DISTINCT FROM new.sales_director_id))) EXECUTE FUNCTION _commission_release_sor_changed();
 CREATE TRIGGER purchase_request_sor_status_notify AFTER UPDATE OF is_deleted, flow_stage_id ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION _purchase_request_sor_status_notify();
