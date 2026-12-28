@@ -77,9 +77,8 @@
           "look": "What Sales gives"
         },
         {
-          "ring": "What Sales gives",
+          "ring": "css:.gives",
           "on": "sees",
-          "up": 1,
           "pad": 0
         }
       ],

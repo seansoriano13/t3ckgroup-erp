@@ -587,7 +587,7 @@ export default {
           await mark(page.getByRole("gridcell").first().locator("input"), "x-price")
         }
         await marks()
-        await seek(page, 0, { more: 78 })
+        await seek(page, 0, { more: 62 })
         await mark(page.getByText("Quote expired").first(), "x-red")
         await shot(page, "grid")
         const pencil = page.getByRole("button", { name: `Edit ${NORTH}` })
@@ -626,10 +626,10 @@ export default {
       ],
       lines: [
         { text: "This line says Locked. You can't change its price or its winner.", do: [{ show: "grid", look: "css:.x-line" }, { ring: "css:.x-line", on: "Locked", pad: 0 }] },
-        { text: "That's because it's already bought. The other lines are still open.", do: [{ show: "others", on: "other", look: "css:.x-open" }, { ring: "css:.x-open", on: "lines", pad: 0 }] },
+        { text: "That's because it's already bought. The other lines are still open.", do: [{ show: "others", on: "other" }, { ring: "css:.x-open", on: "lines", pad: 0 }] },
         { text: "Is there a mistake in it? Ask the Super Admin. Only they can tap Unlock.", do: [{ person: "Ivy, the Super Admin", on: "Super" }, { show: "admin", how: "side", on: "Super", look: "css:.x-line" }, { tap: "css:.x-unlock", then: "why", how: "up", on: "Unlock", look: "css:.x-window" }] },
         { text: "They say why, and tap Unlock again.", do: [{ show: "typed", on: "why", look: "css:.x-window" }, { tap: "css:.x-save", then: "free", how: "down", on: "Unlock", look: "css:.x-line" }] },
-        { text: "Now you can correct it. The request's chat keeps the reason.", pause: 1, do: [{ person: "Dan, the Buyer", on: "you" }, { show: "chat", how: "side", on: "chat", look: "css:.x-last" }, { ring: "css:.x-last", on: "keeps", pad: 4 }] },
+        { text: "Now you can correct it. The request's chat keeps the reason.", pause: 1, do: [{ person: "Dan, the Buyer", on: "you" }, { show: "chat", how: "side", on: "chat" }, { ring: "css:.x-last", on: "keeps", pad: 4 }] },
       ],
       async record({ open, shot }) {
         const { id, who } = await compared()
@@ -691,7 +691,7 @@ export default {
         { text: "It shows no prices, but nothing is broken.", do: [{ ring: "css:.x-hint", on: "prices", pad: 5 }] },
         { text: "Prices are for Purchasing, Finance, and the people who may see the deal's costs.", do: [{ rows: [["Purchasing", "They buy it"], ["Finance", "They pay for it"], ["Cost people", "They may see the deal's costs"]], says: ["Purchasing", "Finance", "costs"], on: "Purchasing" }] },
         { text: "You can still see which suppliers answered, for each product.", do: [{ show: "grid", on: "still", look: "css:.x-cell" }, { ring: "css:.x-cell", on: "answered", pad: 0 }] },
-        { text: "You can also see who won, and why.", do: [{ show: "won", on: "won", look: "css:.x-liner" }, { ring: "css:.x-liner", on: "why", pad: 2 }] },
+        { text: "You can also see who won, and why.", do: [{ show: "won", on: "also", look: "css:.x-liner" }, { ring: "css:.x-liner", on: "won", pad: 2 }] },
         { text: "Is something wrong in it? Tell the Buyer. Only Purchasing can change it.", pause: 1, do: [{ wide: true, on: "Buyer" }] },
       ],
       async record({ open, shot }) {
@@ -705,10 +705,11 @@ export default {
         const page = await openRequest(open, "ben", id)
         const item = page.getByText("Packing tape", { exact: true }).last()
         await mark(item, "x-item")
-        await scrollTo(item, 0.45)
+        await scrollTo(item, 0.3)
         await shot(page, "request")
         await item.click()
         await page.waitForTimeout(900)
+        await scrollTo(item, 0.3)
         const note = page.getByRole("button", { name: /^Open the Canvass at Packing tape/ })
         await mark(note, "x-note")
         await shot(page, "opened")

@@ -79,7 +79,10 @@
           "pad": 4
         },
         {
-          "ring": "css:.was-in",
+          "ring": [
+            "css:.was-in-0",
+            "css:.was-in-1"
+          ],
           "on": "who",
           "pad": 4
         }

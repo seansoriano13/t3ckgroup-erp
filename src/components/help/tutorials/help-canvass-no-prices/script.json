@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "In your request, tap a product. Its Canvass is right there, so tap that too.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.474,
       "do": [
         {
           "show": "request",
@@ -39,26 +36,26 @@
           "on": "tap",
           "look": "css:.x-hint"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.474
     },
     {
       "text": "It shows no prices, but nothing is broken.",
-      "pause": 0.8,
-      "at": 5.624,
-      "dur": 2.531,
       "do": [
         {
           "ring": "css:.x-hint",
           "on": "prices",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.624,
+      "dur": 2.531
     },
     {
       "text": "Prices are for Purchasing, Finance, and the people who may see the deal's costs.",
-      "pause": 0.8,
-      "at": 8.955,
-      "dur": 4.629,
       "do": [
         {
           "rows": [
@@ -82,13 +79,13 @@
           ],
           "on": "Purchasing"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.955,
+      "dur": 4.629
     },
     {
       "text": "You can still see which suppliers answered, for each product.",
-      "pause": 0.8,
-      "at": 14.384,
-      "dur": 3.187,
       "do": [
         {
           "show": "grid",
@@ -100,37 +97,40 @@
           "on": "answered",
           "pad": 0
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.384,
+      "dur": 3.187
     },
     {
       "text": "You can also see who won, and why.",
-      "pause": 0.8,
-      "at": 18.371,
-      "dur": 1.857,
       "do": [
         {
           "show": "won",
-          "on": "won",
+          "on": "also",
           "look": "css:.x-liner"
         },
         {
           "ring": "css:.x-liner",
-          "on": "why",
+          "on": "won",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 18.371,
+      "dur": 1.857
     },
     {
       "text": "Is something wrong in it? Tell the Buyer. Only Purchasing can change it.",
       "pause": 1,
-      "at": 21.028,
-      "dur": 3.83,
       "do": [
         {
           "wide": true,
           "on": "Buyer"
         }
-      ]
+      ],
+      "at": 21.028,
+      "dur": 3.83
     }
   ]
 }

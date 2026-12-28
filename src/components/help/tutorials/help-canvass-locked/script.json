@@ -37,8 +37,7 @@
       "do": [
         {
           "show": "others",
-          "on": "other",
-          "look": "css:.x-open"
+          "on": "other"
         },
         {
           "ring": "css:.x-open",
@@ -106,8 +105,7 @@
         {
           "show": "chat",
           "how": "side",
-          "on": "chat",
-          "look": "css:.x-last"
+          "on": "chat"
         },
         {
           "ring": "css:.x-last",

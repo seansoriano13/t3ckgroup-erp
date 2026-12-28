@@ -2,6 +2,7 @@ import { date } from "../business.mjs"
 import { inWindow, scrollTo } from "../screen.mjs"
 import { at, db, pdf, people, put, rpc, upload } from "../seed.mjs"
 import { approved, closed, formAsPicture, head, mark, officeHours, openSection, orders, ready, record, withoutAmounts, yourMove } from "./ipas.mjs"
+import { snug } from "./purchase-requests.mjs"
 
 const action = { label: "Open IPAS", to: "/purchasing/ipas" }
 
@@ -525,7 +526,8 @@ export default {
         { text: "At the top, tap More, then Put On-Hold.", do: [{ tap: "css:.more", then: "menu", on: "More", look: "css:.item" }, { tap: "css:.item", then: "form", how: "up", on: "Put" }] },
         { text: "Say why it stopped, and tap Put On-Hold.", do: [{ show: "typed", on: "why", look: "css:.note" }, { ring: "css:.note", on: "stopped", pad: 6 }, { tap: "css:.go", then: "held", how: "down", on: "Put", look: "css:.status" }] },
         { text: "Now everyone sees it, and it doesn't count as late.", do: [{ ring: "css:.status", on: "sees", pad: 4 }, { ring: "css:.why", on: "late", pad: 6 }] },
-        { text: "Is it moving again? Tap More, then Clear On-Hold.", pause: 1, do: [{ tap: "css:.more", then: "menu2", on: "More", look: "css:.item" }, { tap: "css:.item", then: "clear", how: "up", on: "Clear" }, { tap: "css:.go", then: "record", how: "down", on: "On-Hold", look: "css:.status" }] },
+        { text: "Is it moving again? Tap More, then Clear On-Hold.", do: [{ tap: "css:.more", then: "menu2", on: "More", look: "css:.item" }, { tap: "css:.item", then: "clear", how: "up", on: "On-Hold" }] },
+        { text: "Tap Clear On-Hold once more, and the order goes on.", pause: 1, do: [{ tap: "css:.go", then: "record", how: "down", on: "On-Hold", look: "css:.status" }, { ring: "css:.status", on: "goes", pad: 4 }] },
       ],
       async record({ open, shot }) {
         const { a } = await orders()
@@ -549,6 +551,7 @@ export default {
           await shot(page, menu)
           await pick.click()
           await page.waitForTimeout(1000)
+          await snug(page)
           await mark(inWindow(page).getByRole("button", { name: item, exact: true }), "go")
           await shot(page, form)
           return inWindow(page)
@@ -558,6 +561,7 @@ export default {
         await form.locator("textarea").fill("The client is checking the sizes.")
         await blur(page)
         await page.waitForTimeout(400)
+        await snug(page)
         await mark(form.locator("textarea"), "note")
         await shot(page, "typed")
         await form.getByRole("button", { name: "Put On-Hold", exact: true }).click()
@@ -584,7 +588,7 @@ export default {
         { text: "Tick Direct delivery to client, and tap Save all.", do: [{ tap: "css:.tick", then: "ticked", on: "Tick", look: "css:.tick" }, { tap: "css:.save", then: "saved", on: "Save", look: "css:.four" }] },
         { text: "Now nobody asks you for an Item Location, or a Transmittal.", do: [{ ring: "css:.direct", on: "nobody", pad: 6 }] },
         { text: "When the client has the goods, set the Status to Delivered.", do: [{ show: "top", on: "client", look: "css:.status" }, { tap: "css:.status", then: "list", on: "Status", look: "css:.pick" }, { tap: "css:.pick", then: "delivered", on: "Delivered", look: "css:.status" }] },
-        { text: "Then Logistics signs it, as always.", pause: 1, do: [{ show: "sign", how: "up", on: "Logistics", look: "css:.row" }, { ring: "css:.row", on: "signs", pad: 2 }] },
+        { text: "After that, Logistics signs it, as always.", pause: 1, do: [{ show: "sign", how: "up", on: "Logistics" }, { ring: "css:.logs", on: "always", pad: 2 }] },
       ],
       async record({ open, shot }) {
         const { a } = await orders()
@@ -593,7 +597,7 @@ export default {
         const page = await record(open, "dan")
         await openSection(page, 4)
         await mark(head(page, 4), "four")
-        const edit = inWindow(page).getByRole("button", { name: "Edit section" }).last()
+        const edit = inWindow(page).getByRole("button", { name: "Edit section" }).first()
         await scrollTo(head(page, 4), 0.2)
         await mark(edit, "edit")
         await shot(page, "delivery")
@@ -629,6 +633,8 @@ export default {
         await (await status(after, "top")).click()
         await after.waitForTimeout(700)
         const pick = after.getByText("Delivered", { exact: true }).last()
+        await pick.evaluate((el) => el.scrollIntoView({ block: "center" }))
+        await after.waitForTimeout(400)
         await mark(pick, "pick")
         await shot(after, "list")
         await pick.click()
@@ -637,7 +643,7 @@ export default {
         await status(await record(open, "dan"), "delivered")
         const ben = await record(open, "ben")
         await openSection(ben, 6, 0.12)
-        await mark(inWindow(ben).locator("#ipas-signoff-logistics"), "row")
+        await mark(inWindow(ben).locator("#ipas-signoff-logistics"), "logs")
         await shot(ben, "sign")
       },
     },
@@ -762,7 +768,7 @@ export default {
         { text: "Is something wrong? Tell a Super Admin. Only they can open it again.", do: [{ show: "admin", on: "Super", look: "css:.green" }, { person: "Ivy, Super Admin", on: "Admin" }, { ring: "css:.reopen", on: "open", pad: 4 }] },
         { text: "They tap Reopen, write the reason, and tap Reopen again.", do: [{ tap: "css:.reopen", then: "dialog", how: "up", on: "Reopen" }, { show: "filled", on: "write", look: "css:.reason" }, { tap: "css:.press", then: "open", how: "down", on: "again" }] },
         { text: "Now Purchasing can correct it.", do: [{ show: "dan", on: "Purchasing" }, { person: "Dan, Purchasing", on: "Purchasing" }] },
-        { text: "Then Finance checks it again, and it's filed again.", pause: 1, do: [{ show: "signs", how: "up", on: "Finance", look: "css:.six" }, { ring: "css:.check", on: "checks", pad: 2 }, { ring: "css:.file", on: "filed", pad: 2 }] },
+        { text: "Then Finance checks it again, and it's filed again.", pause: 1, do: [{ show: "signs", how: "up", on: "Then" }, { ring: "css:.check", on: "checks", pad: 2 }, { ring: "css:.file", on: "filed", pad: 2 }] },
       ],
       async record({ open, shot }) {
         const made = await orders()
@@ -787,6 +793,7 @@ export default {
         const page = await show("ivy", "admin")
         await page.getByTestId("ipas-filed-notice").last().getByRole("button", { name: "Reopen" }).click()
         await page.waitForTimeout(1000)
+        await snug(page)
         await shot(page, "dialog")
         const dialog = inWindow(page)
         await dialog.locator("textarea").fill("The supplier sent a corrected bill.")

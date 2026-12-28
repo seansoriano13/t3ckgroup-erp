@@ -22,7 +22,8 @@
       "text": "Is your amount not the same as last week? It can still move until a release is approved.",
       "do": [
         {
-          "show": "before"
+          "show": "before",
+          "look": "Sample School"
         }
       ],
       "pause": 0.8,
@@ -69,7 +70,8 @@
       "do": [
         {
           "show": "before",
-          "on": "Look"
+          "on": "Look",
+          "look": "Sample Tower"
         },
         {
           "ring": "css:.role-at",
@@ -86,7 +88,8 @@
       "do": [
         {
           "show": "after",
-          "on": "became"
+          "on": "became",
+          "look": "Sample Tower"
         },
         {
           "ring": "css:.role-at",
@@ -109,7 +112,8 @@
       "do": [
         {
           "show": "card",
-          "on": "Once"
+          "on": "Once",
+          "look": "css:.card-at"
         },
         {
           "ring": "css:.card-at",

@@ -594,11 +594,11 @@ export default {
         "The percentages in this video are samples.",
       ],
       lines: [
-        { text: "Is your amount not the same as last week? It can still move until a release is approved.", do: [{ show: "before" }] },
+        { text: "Is your amount not the same as last week? It can still move until a release is approved.", do: [{ show: "before", look: "Sample School" }] },
         { text: "It moves when one of these changes. The contract value, the project type, the people on the sale, or the company's shares.", do: [{ rows: [["The contract value", "Up or down, and yours follows"], ["The Project Type", "Each one is split another way"], ["The people on the sale", "A role with two people is shared"], ["The company's shares", "Set by a Super Admin"]], on: "contract", says: ["contract", "project", "people", "shares"] }] },
-        { text: "Look at this sale. One salesperson did it alone, so this was the share.", do: [{ show: "before", on: "Look" }, { ring: "css:.role-at", on: "share", pad: 5 }] },
-        { text: "Then it became a project with a supporting team. The share changed, so the amount did too.", do: [{ show: "after", on: "became" }, { ring: "css:.role-at", on: "share", pad: 5 }, { ring: "css:.amount-at", on: "amount", pad: 5 }] },
-        { text: "Once it's released, look at your release card. That amount is fixed.", pause: 1, do: [{ show: "card", on: "Once" }, { ring: "css:.card-at", on: "card", pad: 4 }] },
+        { text: "Look at this sale. One salesperson did it alone, so this was the share.", do: [{ show: "before", on: "Look", look: "Sample Tower" }, { ring: "css:.role-at", on: "share", pad: 5 }] },
+        { text: "Then it became a project with a supporting team. The share changed, so the amount did too.", do: [{ show: "after", on: "became", look: "Sample Tower" }, { ring: "css:.role-at", on: "share", pad: 5 }, { ring: "css:.amount-at", on: "amount", pad: 5 }] },
+        { text: "Once it's released, look at your release card. That amount is fixed.", pause: 1, do: [{ show: "card", on: "Once", look: "css:.card-at" }, { ring: "css:.card-at", on: "card", pad: 4 }] },
       ],
       async record({ open, shot }) {
         const deals = await fresh()

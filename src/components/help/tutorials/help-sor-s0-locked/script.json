@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "You want to change the S0, but there's no pencil beside it. Only a lock.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.503,
       "do": [
         {
           "show": "locked",
@@ -33,13 +30,13 @@
           "pad": 8
         }
       ],
-      "say": "You want to change the S zero, but there's no pencil beside it. Only a lock."
+      "say": "You want to change the S zero, but there's no pencil beside it. Only a lock.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.503
     },
     {
       "text": "It locks when the sale leaves its first stage.",
-      "pause": 0.8,
-      "at": 5.653,
-      "dur": 2.299,
       "do": [
         {
           "show": "top",
@@ -52,13 +49,13 @@
           "on": "stage",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.653,
+      "dur": 2.299
     },
     {
       "text": "Is the number wrong? Ask a Super Admin. Only they can change it now.",
-      "pause": 0.8,
-      "at": 8.752,
-      "dur": 4.008,
       "do": [
         {
           "person": "Ivy, Super Admin",
@@ -71,13 +68,13 @@
           "on": "change",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.752,
+      "dur": 4.008
     },
     {
       "text": "They type the right S0, and the reason.",
-      "pause": 0.8,
-      "at": 13.56,
-      "dur": 2.305,
       "do": [
         {
           "show": "typed",
@@ -90,13 +87,13 @@
           "pad": 4
         }
       ],
-      "say": "They type the right S zero, and the reason."
+      "say": "They type the right S zero, and the reason.",
+      "pause": 0.8,
+      "at": 13.56,
+      "dur": 2.305
     },
     {
       "text": "Notes keeps the old number, the new one, and the reason.",
-      "pause": 0.8,
-      "at": 16.665,
-      "dur": 2.741,
       "do": [
         {
           "show": "notes",
@@ -109,13 +106,14 @@
           "on": "old",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.665,
+      "dur": 2.741
     },
     {
       "text": "No S0 yet? You can still add it later, but only once.",
       "pause": 1,
-      "at": 20.206,
-      "dur": 3.518,
       "do": [
         {
           "person": "Ana, Deal Owner",
@@ -129,7 +127,9 @@
           "pad": 6
         }
       ],
-      "say": "No S zero yet? You can still add it later, but only once."
+      "say": "No S zero yet? You can still add it later, but only once.",
+      "at": 20.206,
+      "dur": 3.518
     }
   ]
 }

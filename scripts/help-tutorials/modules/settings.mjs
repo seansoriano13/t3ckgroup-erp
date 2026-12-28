@@ -871,7 +871,7 @@ export default {
         { text: "Careful with Remove. It takes the access away from everyone in the group, at once.", do: [{ show: "group" }, { ring: "Remove", on: "Remove", pad: 8 }] },
         { text: "The ERP first tells you how many people are in it.", do: [{ show: "sure", on: "tells", look: "css:.sure" }, { ring: "css:.sure", on: "people", pad: 6 }] },
         { text: "Did you remove it by mistake? You can't bring it back, but you can make it again.", do: [{ show: "gone", how: "down", on: "remove" }] },
-        { text: "Tap History. It shows what the group gave, and who was in it.", do: [{ tap: "History", then: "history", on: "History", look: "css:.gave" }, { ring: "css:.gave", on: "gave", pad: 4 }, { ring: "css:.was-in", on: "who", pad: 4 }] },
+        { text: "Tap History. It shows what the group gave, and who was in it.", do: [{ tap: "History", then: "history", on: "History", look: "css:.gave" }, { ring: "css:.gave", on: "gave", pad: 4 }, { ring: ["css:.was-in-0", "css:.was-in-1"], on: "who", pad: 4 }] },
         { text: "Then go to By group, tap New group, turn on the same rights, and add those people.", pause: 1, do: [{ tap: "By group", then: "bygroup", on: "By" }, { ring: "New group", on: "New", pad: 8 }] },
       ],
       async record({ open, shot }) {
@@ -897,13 +897,18 @@ export default {
           await scrollTo(page.getByText("By person", { exact: true }), 0.35)
           await shot(page, "gone")
           await inOfficeHours("access_log", "created_at", 14)
+          // One after the other, as they happened: made then filled, emptied then removed
+          await db(async (client) => {
+            await client.query("set session_replication_role = replica")
+            await client.query("update public.access_log set created_at = created_at + interval '2 minutes' where action in ('added', 'group_removed')")
+          })
           await page.goto(page.url().replace(/view=[a-z]+/, "view=history"))
           await page.reload()
           const lines = card(page, "access-history-entry")
           await lines.first().waitFor()
           await page.waitForTimeout(900)
           await mark(lines.filter({ hasText: "removed the Booth Team" }).first(), "gave")
-          await lines.filter({ hasText: /removed (Leo|Gina) Demo from Booth Team/ }).evaluateAll((all) => all.forEach((el) => el.classList.add("was-in")))
+          await lines.filter({ hasText: /removed (Leo|Gina) Demo from Booth Team/ }).evaluateAll((all) => all.forEach((el, i) => el.classList.add(`was-in-${i}`)))
           await scrollTo(page.getByText("By person", { exact: true }), 0.15)
           await shot(page, "history")
           await page.getByText("By group", { exact: true }).click()
@@ -986,7 +991,7 @@ export default {
         { text: "You're in HR, and this switch won't move.", do: [{ show: "locked" }, { person: "Finn, HR", on: "HR" }, { ring: "css:.locked-one", on: "switch", pad: 0 }] },
         { text: "The small lock means only a Super Admin can change it.", do: [{ ring: "css:.lock", on: "lock", pad: 8 }] },
         { text: "HR can give most groups, such as Sales. The ones with a lock are for a Super Admin.", do: [{ show: "open", on: "give", look: "css:.free-one" }, { ring: "css:.free-one", on: "Sales", pad: 0 }] },
-        { text: "It's the same in By group. HR sees what a group gives, but there's no Edit button.", do: [{ show: "group", on: "group", look: "What Sales gives" }, { ring: "What Sales gives", on: "sees", up: 1, pad: 0 }] },
+        { text: "It's the same in By group. HR sees what a group gives, but there's no Edit button.", do: [{ show: "group", on: "group", look: "What Sales gives" }, { ring: "css:.gives", on: "sees", pad: 0 }] },
         { text: "Your list in Settings is shorter too. Approvers, for one, isn't on it.", do: [{ show: "menu", on: "list", look: "Activities" }] },
         { text: "If one of these must change, ask a Super Admin.", pause: 1, do: [{ show: "locked", on: "change", look: "css:.locked-one" }] },
       ],
@@ -1010,6 +1015,7 @@ export default {
         await page.getByRole("option", { name: "Sales", exact: true }).click()
         await page.waitForTimeout(1200)
         await scrollTo(page.getByText("What Sales gives"), 0.35)
+        await mark(page.locator("main .rounded-xl").filter({ hasText: "What Sales gives" }).last(), "gives")
         await shot(page, "group")
       },
     },

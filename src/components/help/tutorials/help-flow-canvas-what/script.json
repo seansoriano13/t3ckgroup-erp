@@ -100,7 +100,7 @@
         },
         {
           "ring": "css:.starts",
-          "on": "arrives",
+          "on": "when",
           "pad": 6
         }
       ],

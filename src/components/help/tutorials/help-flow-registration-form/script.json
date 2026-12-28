@@ -19,20 +19,17 @@
   "lines": [
     {
       "text": "Do you need one more answer each time a sale is registered? Change the form.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.454,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.454
     },
     {
       "text": "Tap Registration form. This is what Sales fills in.",
-      "pause": 0.8,
-      "at": 5.604,
-      "dur": 3.3,
       "do": [
         {
           "tap": "Registration form",
@@ -40,13 +37,13 @@
           "how": "up",
           "on": "Registration"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.604,
+      "dur": 3.3
     },
     {
       "text": "Tap Add field, and type what you want to ask.",
-      "pause": 0.8,
-      "at": 9.704,
-      "dur": 2.476,
       "do": [
         {
           "tap": "Add field",
@@ -58,13 +55,13 @@
           "show": "typed",
           "on": "type"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.704,
+      "dur": 2.476
     },
     {
       "text": "Turn on Required to register if nobody may skip it. Then tap Save field.",
-      "pause": 0.8,
-      "at": 12.98,
-      "dur": 4.449,
       "do": [
         {
           "show": "required",
@@ -83,13 +80,13 @@
           "on": "Save",
           "look": "css:.added"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.98,
+      "dur": 4.449
     },
     {
       "text": "To hide a field, tap it, and then the eye.",
-      "pause": 0.8,
-      "at": 18.229,
-      "dur": 2.091,
       "do": [
         {
           "show": "buttons",
@@ -101,18 +98,21 @@
           "on": "eye",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 18.229,
+      "dur": 2.091
     },
     {
       "text": "This form changes right away. It doesn't wait for you to publish.",
       "pause": 1,
-      "at": 21.12,
-      "dur": 3.617,
       "do": [
         {
           "wide": true
         }
-      ]
+      ],
+      "at": 21.12,
+      "dur": 3.617
     }
   ]
 }

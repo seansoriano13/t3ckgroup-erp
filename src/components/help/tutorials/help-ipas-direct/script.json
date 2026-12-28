@@ -14,7 +14,7 @@
     "When the client has the goods, set the Status at the top to Delivered.",
     "Logistics still signs, in 6 · Sign-offs."
   ],
-  "end": 22.39,
+  "end": 22.96,
   "lines": [
     {
       "text": "Sometimes the goods go from the supplier straight to the client.",
@@ -101,23 +101,22 @@
       "dur": 2.95
     },
     {
-      "text": "Then Logistics signs it, as always.",
+      "text": "After that, Logistics signs it, as always.",
       "pause": 1,
       "do": [
         {
           "show": "sign",
           "how": "up",
-          "on": "Logistics",
-          "look": "css:.row"
+          "on": "Logistics"
         },
         {
-          "ring": "css:.row",
-          "on": "signs",
+          "ring": "css:.logs",
+          "on": "always",
           "pad": 2
         }
       ],
       "at": 19.339,
-      "dur": 2.047
+      "dur": 2.619
     }
   ]
 }

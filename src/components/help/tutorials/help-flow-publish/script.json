@@ -12,7 +12,7 @@
     "Read the changes. You can type a note on why you made them.",
     "Press Publish. New SORs follow the new version from now on.",
     "The ERP offers to update the SORs that are already running. Nothing moves unless you accept.",
-    "If Publish is gray, the list below it says what is missing, or there is nothing new to publish.",
+    "If the Publish button is gray, the list below it says what is missing.",
     "To change the flow again, press Edit draft."
   ],
   "end": 25.59,

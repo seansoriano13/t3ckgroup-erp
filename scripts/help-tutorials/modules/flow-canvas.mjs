@@ -191,7 +191,7 @@ export default {
         { text: "Each Sale Type has its own flow. This one is Client Project.", do: [{ ring: "first:Client Project", on: "own", pad: 6 }] },
         { text: "Each box is a stage. That's a step in the sale, like Registered.", do: [{ show: "stages", on: "box", look: "css:.reg" }, { ring: "css:.reg", on: "stage", pad: 4 }] },
         { text: "An arrow is a move. A sale can only go where an arrow goes.", do: [{ show: "arrow", on: "arrow", look: "css:.arrow" }, { ring: "css:.arrow", on: "move", pad: 10 }] },
-        { text: "Under a stage, you see what must be done there, and what starts when a sale arrives.", do: [{ show: "under", on: "Under", look: "css:.under" }, { ring: "css:.under", on: "done", pad: 6 }, { show: "arrives", on: "starts", look: "css:.starts" }, { ring: "css:.starts", on: "arrives", pad: 6 }] },
+        { text: "Under a stage, you see what must be done there, and what starts when a sale arrives.", do: [{ show: "under", on: "Under", look: "css:.under" }, { ring: "css:.under", on: "done", pad: 6 }, { show: "arrives", on: "starts", look: "css:.starts" }, { ring: "css:.starts", on: "when", pad: 6 }] },
         { text: "Tap a stage to see its settings.", pause: 1, do: [{ show: "again", on: "Tap", look: "css:.reg" }, { tap: "css:.reg", then: "panel", how: "up", on: "see" }] },
       ],
       async record({ open, shot }) {
@@ -215,8 +215,8 @@ export default {
         await view(page, "Registered", { x: 190 })
         await mark(page.locator(".react-flow__node-satellite").filter({ hasText: "Client asked" }).first(), "under")
         await shot(page, "under")
-        await view(page, "S0 Evaluation", { x: 20, y: 458, size: 0.5 })
-        await mark(page.locator(".react-flow__node-satellite").filter({ hasText: "Open S0 Evaluation" }).first(), "starts")
+        await view(page, "Awarded", { x: -110 })
+        await mark(page.locator(".react-flow__node-satellite").filter({ hasText: "Prepare" }).first(), "starts")
         await shot(page, "arrives")
         await view(page, "Registered", { x: 60 })
         await shot(page, "again")
@@ -1027,7 +1027,8 @@ export default {
         await shot(await cut(pc, await around(window, 560), { window, yes: window.getByRole("button", { name: "Revert", exact: true }) }), "sure")
         await window.getByRole("button", { name: "Revert", exact: true }).click()
         await revert.waitFor({ state: "detached" })
-        await pc.waitForTimeout(7000)
+        await pc.getByText(/3 changes since v1\.2/).waitFor({ timeout: 40000 })
+        await pc.waitForTimeout(6000)
         await shot(await cut(pc, RAIL, { chip: row("Editing") }), "back")
         await publish(pc)
         await pc.getByText("Update all SORs", { exact: true }).waitFor()
