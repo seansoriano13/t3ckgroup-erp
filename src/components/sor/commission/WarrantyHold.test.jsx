@@ -21,8 +21,9 @@ const wrap = (ui) =>
   );
 const NOT_YET = { cycleStart: "2027-04-01", cycleEnd: "2027-09-30", release: null, onRelease: false, paidOutside: false, waiting: ["warranty"], lateFor: null };
 const MAY = { ...NOT_YET, release: { id: "rel-2", kind: "may", year: 2028, status: "draft" }, onRelease: true, waiting: [] };
-const hold = (extra) => ({ percent: 10, state: "waiting", schedule: NOT_YET, canRecord: false, canUndo: false, history: [], ...extra });
-const finance = (extra) => hold({ held: 5000, canRecord: true, ...extra });
+const hold = (extra) => ({ percent: 10, state: "waiting", schedule: NOT_YET, payments: [], canRecord: false, history: [], ...extra });
+const finance = (extra) => hold({ held: 5000, waits: 5000, waitsPercent: 10, canRecord: true, ...extra });
+const payment = (id, extra) => ({ id, returnedOn: "2028-01-15", percent: 4, amount: 2000, by: { name: "Nora Lim" }, at: "2028-01-16T02:00:00Z", schedule: MAY, canUndo: true, ...extra });
 const row = () => screen.findByRole("listitem", { name: "Warranty Hold" });
 
 beforeEach(() => vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user: { id: "kiko" } }));
@@ -67,11 +68,11 @@ describe("among the Release Conditions", () => {
 
   it("says what an undone tick and an undone return had recorded, in pesos only when they came", async () => {
     const people = { by: { name: "Nora Lim" }, at: "2028-01-16T02:00:00Z", undoneBy: { name: "Nora Lim" }, undoneAt: "2028-01-17T02:00:00Z", reason: "Wrong day" };
-    const undone = { ...people, percent: 4, returnedOn: "2028-01-15", note: "Broken crates" };
+    const undone = { ...people, id: "u1", percent: 4, returnedOn: "2028-01-15", note: "Broken crates" };
     const ticked = { ...people, collectedOn: "2027-05-19", heldPercent: 10 };
-    show(finance({ history: [{ ...undone, returned: 2000 }, { ...undone, undoneAt: "2028-01-18T02:00:00Z", percent: 0, returnedOn: null }] }), { ...full, history: [{ ...ticked, held: 5000 }] });
+    show(finance({ history: [{ ...undone, returned: 2000 }, { ...undone, id: "u2", closed: true, percent: 6, rest: 3000, returnedOn: null }] }), { ...full, history: [{ ...ticked, held: 5000 }] });
     expect((await row()).textContent).toContain("Recorded by Nora Lim on Jan 16, 2028: returned Jan 15, 2028, 4% of the contract (₱2,000.00) (Broken crates), undone by Nora Lim on Jan 17, 2028: Wrong day");
-    expect((await row()).textContent).toContain("nothing came back (Broken crates), undone by");
+    expect((await row()).textContent).toContain("the rest will not come back, 6% of the contract (₱3,000.00) (Broken crates), undone by");
     expect(screen.getByText(/^Ticked by Nora Lim/).textContent).toBe("Ticked by Nora Lim on Jan 16, 2028, paid May 19, 2027, 10% of the contract kept back (₱5,000.00), undone by Nora Lim on Jan 17, 2028: Wrong day");
   });
 
@@ -92,52 +93,67 @@ describe("among the Release Conditions", () => {
     expect((await row()).textContent).not.toContain("₱");
   });
 
-  it("records all of it with a date alone", async () => {
-    const calls = show(finance());
-    fireEvent.click(within(await row()).getByRole("button", { name: "Record return" }));
-    expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
+  it("records a payment with its date, and all that still waits unless less is typed", async () => {
+    const calls = show(finance({ state: "partly_returned", returnedPercent: 4, returned: 2000, waitsPercent: 6, waits: 3000, payments: [payment("p1")] }));
+    expect((await row()).textContent).toContain("Came back: ₱2,000.00 (4% of the contract). Still waits: ₱3,000.00 (6% of the contract).");
+    fireEvent.click(within(await row()).getByRole("button", { name: "Record payment" }));
+    const save = screen.getByRole("button", { name: "Save payment" });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/^Date returned/), { target: { value: "2028-02-15" } });
+    expect(screen.getByLabelText(/^Amount returned/)).toHaveValue(3000);
+    // No reason is asked for a part of it.
     expect(screen.queryByLabelText(/^Reason/)).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText(/^Date returned/), { target: { value: "2028-01-15" } });
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(sent(calls, "commission_record_warranty_return")).toEqual({ p_opportunity_id: "sor-1", p_returned_on: "2028-01-15", p_amount: null, p_reason: null }));
-  });
-
-  it.each([
-    ["Part of it", { p_returned_on: "2028-01-15", p_amount: 2000 }],
-    ["None of it", { p_returned_on: null, p_amount: 0 }],
-  ])("asks for a reason with: %s", async (what, args) => {
-    const calls = show(finance());
-    fireEvent.click(within(await row()).getByRole("button", { name: "Record return" }));
-    fireEvent.click(screen.getByRole("button", { name: what }));
-    if (args.p_amount) {
-      fireEvent.change(screen.getByLabelText(/^Date returned/), { target: { value: "2028-01-15" } });
-      fireEvent.change(screen.getByLabelText(/^Amount that came back/), { target: { value: "5000" } });
-      fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "Broken crates" } });
-      // All of it is not a part of it.
-      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-      fireEvent.change(screen.getByLabelText(/^Amount that came back/), { target: { value: "2000" } });
-    } else {
-      expect(screen.queryByLabelText(/^Date returned/)).not.toBeInTheDocument();
-      expect(screen.getByRole("button", { name: "Save" })).toBeDisabled();
-      fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: "Broken crates" } });
+    for (const amount of ["3000.01", "0", ""]) {
+      fireEvent.change(screen.getByLabelText(/^Amount returned/), { target: { value: amount } });
+      expect(save).toBeDisabled();
     }
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
-    await waitFor(() => expect(sent(calls, "commission_record_warranty_return")).toEqual({ p_opportunity_id: "sor-1", p_reason: "Broken crates", ...args }));
+    fireEvent.change(screen.getByLabelText(/^Amount returned/), { target: { value: "1000" } });
+    fireEvent.click(save);
+    await waitFor(() => expect(sent(calls, "commission_record_warranty_return")).toEqual({ p_opportunity_id: "sor-1", p_returned_on: "2028-02-15", p_amount: 1000 }));
   });
 
-  it("says what came back and its release, and can be undone with a reason", async () => {
+  it("says that the rest will not come only with a reason", async () => {
+    const calls = show(finance());
+    fireEvent.click(within(await row()).getByRole("button", { name: "Rest will not come" }));
+    const save = screen.getByRole("button", { name: "Save" });
+    expect(save).toBeDisabled();
+    fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: " Broken crates " } });
+    fireEvent.click(save);
+    await waitFor(() => expect(sent(calls, "commission_record_warranty_return")).toEqual({ p_opportunity_id: "sor-1", p_returned_on: null, p_amount: 0, p_reason: "Broken crates" }));
+  });
+
+  it("lists each payment with its release, and offers Undo only on the ones the database lets go", async () => {
     const calls = show(finance({
-      canRecord: false, canUndo: true, state: "returned", percent: 10, returnedPercent: 4, returned: 2000, returnedOn: "2028-01-15", by: { name: "Nora Lim" }, at: "2028-01-16T02:00:00Z", reason: "Broken crates", schedule: MAY,
+      canRecord: false, state: "returned", returnedPercent: 6, returned: 3000, waits: undefined, waitsPercent: undefined,
+      payments: [
+        payment("p1", { canUndo: false, schedule: { ...MAY, release: { id: "rel-1", kind: "november", year: 2027, status: "released" } } }),
+        payment("p2", { returnedOn: "2028-02-15", percent: 2, amount: 1000 }),
+      ],
+      closed: { by: { name: "Nora Lim" }, at: "2028-03-01T02:00:00Z", percent: 4, amount: 2000, reason: "Broken crates", canUndo: true },
     }));
     const item = within(await row());
-    expect(item.getByText("Partly returned")).toBeInTheDocument();
-    expect(item.getByText(/returned Jan 15, 2028 · 4% of the contract, ₱2,000.00/)).toBeInTheDocument();
-    expect(item.getByText("Broken crates")).toBeInTheDocument();
-    expect(item.getByText("May 2028")).toBeInTheDocument();
-    fireEvent.click(item.getByRole("button", { name: "Undo what was returned" }));
-    fireEvent.change(item.getByLabelText("Reason for undoing what was returned"), { target: { value: "Wrong day" } });
+    expect(item.getByText("Finished")).toBeInTheDocument();
+    expect(item.queryByRole("button", { name: /Record|Rest/ })).not.toBeInTheDocument();
+    const [first, second, rest] = within(item.getByRole("list", { name: "What the client returned" })).getAllByRole("listitem");
+    expect(first).toHaveTextContent("Returned Jan 15, 2028: ₱2,000.00 (4% of the contract)");
+    expect(first).toHaveTextContent("Release: November 2027");
+    expect(within(first).queryByRole("button")).not.toBeInTheDocument();
+    expect(second).toHaveTextContent("Release: May 2028");
+    expect(rest).toHaveTextContent("Will not come back: ₱2,000.00 (4% of the contract)Broken crates");
+    fireEvent.click(within(second).getByRole("button", { name: "Undo the payment of Feb 15, 2028" }));
+    fireEvent.change(within(second).getByLabelText("Reason for undoing the payment of Feb 15, 2028"), { target: { value: "Wrong day" } });
+    fireEvent.click(within(second).getByRole("button", { name: "Undo" }));
+    await waitFor(() => expect(sent(calls, "commission_undo_condition")).toEqual({ p_opportunity_id: "sor-1", p_condition: "warranty_return", p_reason: "Wrong day", p_payment_id: "p2" }));
+  });
+
+  it("undoes that the rest will not come, with a reason", async () => {
+    const calls = show(finance({ canRecord: false, state: "not_returned", returnedPercent: 0, returned: 0, closed: { by: { name: "Nora Lim" }, at: "2028-03-01T02:00:00Z", percent: 10, amount: 5000, reason: "Broken crates", canUndo: true } }));
+    const item = within(await row());
+    expect(item.getByText("Not returned")).toBeInTheDocument();
+    fireEvent.click(item.getByRole("button", { name: "Undo that the rest will not come back" }));
+    fireEvent.change(item.getByLabelText("Reason for undoing that the rest will not come back"), { target: { value: "They paid" } });
     fireEvent.click(item.getByRole("button", { name: "Undo" }));
-    await waitFor(() => expect(sent(calls, "commission_undo_condition")).toEqual({ p_opportunity_id: "sor-1", p_condition: "warranty_return", p_reason: "Wrong day" }));
+    await waitFor(() => expect(sent(calls, "commission_undo_condition")).toEqual({ p_opportunity_id: "sor-1", p_condition: "warranty_closed", p_reason: "They paid" }));
   });
 });
 
@@ -163,6 +179,11 @@ describe("in the picture", () => {
     const cuts = [{ key: "kpi", percent: 20, amount: 29.93, reason: "A score of 65" }];
     expect(open({ paid: 119.7, cuts }, { state: "returned", schedule: MAY }).words).toContain("Another ₱119.70 would come on the May 2028 release, from the part kept back for the warranty. KPI Score 20%: less ₱29.93. A score of 65.");
     expect(open({}, { state: "returned", schedule: { ...MAY, release: { ...MAY.release, status: "released" } } }).words).toContain("Another ₱149.63 was paid on the May 2028 release");
+    const line = (kind, status, extra) => ({ release: { kind, year: 2028, status }, settled: status !== "draft", paidOutside: false, ...extra });
+    const lines = [line("may", "released", { amount: 50, paid: 40 }), line("november", "draft", { amount: 30, paid: 30 })];
+    expect(open({ paid: 139.63, lines, pending: 9.63, cuts: [{ ...cuts[0], amount: 10 }] }, { state: "partly_returned", schedule: MAY }).words).toContain(
+      "From the part kept back for the warranty, ₱40.00 was paid on the May 2028 release, ₱30.00 would come on the November 2028 release, ₱9.63 joins a later release and ₱60.00 waits until the client returns it. KPI Score 20%: less ₱10.00. A score of 65.");
+    expect(open({ comesBack: 50, paid: 50, lines: lines.slice(0, 1) }, { state: "returned", schedule: MAY }).words).toContain("The client will not return the rest, so ₱99.63 is not paid.");
     expect(open({ comesBack: 0, paid: 0 }, { state: "not_returned" }).words).toContain("The client never returned the part kept back for the warranty, so your other ₱149.63 is not paid.");
   });
 });
@@ -191,11 +212,11 @@ describe("on My commission", () => {
     const line = { sorNo: "SOR-001", clientName: "Acme", projectTitle: "Ropes", parts: [{ role: "deal_owner", percent: 80 }], cuts: [], heldPercent: 10, split: { full: 1000, now: 900, waits: 100 } };
     stubCommissionRpc({ card: {
       id: "rel-1", kind: "may", year: 2028, releasedOn: "2028-05-15", referenceNo: "X", employee: { id: "kiko" }, isMine: true, total: 1000, state: "received", history: [], charges: [],
-      lines: [{ ...line, lineId: "1", part: "main", share: 900, amount: 900 }, { ...line, lineId: "2", part: "warranty", share: 100, amount: 100 }],
+      lines: [{ ...line, lineId: "1", part: "main", share: 900, amount: 900 }, { ...line, lineId: "2", part: "warranty", share: 50, amount: 50, split: { ...line.split, before: 20, left: 30 } }],
     } });
     wrap(<ReleaseCard releaseId="rel-1" />);
     expect(await screen.findByText("₱100.00 of ₱1,000.00 is kept back for the warranty (10% of the contract)")).toBeInTheDocument();
-    expect(screen.getByText("The part kept back for the warranty (10% of the contract)")).toBeInTheDocument();
+    expect(screen.getByText("The part kept back for the warranty (10% of the contract). ₱20.00 was paid before, ₱30.00 is left after this")).toBeInTheDocument();
   });
 });
 
@@ -222,17 +243,33 @@ describe("on a release line", () => {
   });
 });
 
+describe("a line with several payments", () => {
+  it("lists them on hover, and says what other releases pay of the same part", () => {
+    stubCommissionRpc();
+    wrap(<ReleaseLine isDraft={false} canManage={false} line={{
+      id: "l", status: "in_release", part: "warranty", sorNo: "SOR-001", contractValue: 50000, commissionableRevenue: 40000, commissionPool: 50, releaseAmount: 50, keptByCompany: 0, unassignedAmount: 0, collectedOn: "2027-05-19",
+      hold: { held: 5000, before: 1000, returned: 2500, returnedOn: "2028-02-15", contract: 50000, percent: 10, payments: [{ returnedOn: "2028-01-15", amount: 1500 }, { returnedOn: "2028-02-15", amount: 1000 }] }, approved: { at: "2028-05-01" }, history: [],
+      people: [{ employee: { id: "k", name: "Kiko" }, parts: [{ role: "deal_owner", percent: 100, amount: 50 }], amount: 50, releaseAmount: 50, cuts: [], adjustment: null, split: { full: 1000, now: 900, waits: 100, before: 20, left: 30 } }],
+    }} />);
+    expect(screen.getByText("Part returned").parentElement).toHaveTextContent("₱2,500.00 in 2 payments");
+    expect(screen.getByText("₱20.00 was paid before, ₱30.00 is left after this")).toBeInTheDocument();
+  });
+});
+
 describe("the words", () => {
   it("say what came of it", () => {
-    expect(warrantyBadge({ state: "returned", percent: 10, returnedPercent: 10 }).label).toBe("Returned");
+    expect(warrantyBadge({ state: "returned" }).label).toBe("Returned");
+    expect(warrantyBadge({ state: "partly_returned" }).label).toBe("Partly returned");
+    const lines = [{ settled: true, amount: 4, paid: 3 }, { settled: false, amount: 2, paid: 2 }];
+    expect(warrantyNote({ state: "partly_returned", waits: 10, comesBack: 10, paid: 9, lines, pending: 1 })).toBe("From the part kept back: ₱3.00 paid, ₱3.00 next, ₱3.00 still waits");
     expect(warrantyNote({ state: "returned", waits: 10, comesBack: 5 })).toBe("₱5.00 from the part kept back");
     expect(paidInAll({ paid: 9 })).toBe(9);
   });
 
   it("tell what a Negligence Case does to that part", () => {
-    const outcome = { state: "after_payment", percent: 40, release: { kind: "may", year: 2027, status: "released" }, people: [], warranty: { state: "not_on_release", percent: 40 } };
+    const outcome = { state: "after_payment", percent: 40, release: { kind: "may", year: 2027, status: "released" }, people: [], warranty: [{ state: "paid_outside" }, { state: "not_on_release", percent: 40 }] };
     const { text, warranty } = outcomeLines({ outcome, decision: { level: "major" }, department: "Operations", people: [{ employee: { id: "k", name: "Kiko" } }] }, "x");
     expect(text).toMatch(/^This SOR was already paid/);
-    expect(warranty.text).toBe("It takes 40% off that part too, once it is on a release.");
+    expect(warranty.map((w) => w.text)).toEqual(["No amount: it was paid outside the app.", "It takes 40% off the rest of that part too, once it is on a release."]);
   });
 });

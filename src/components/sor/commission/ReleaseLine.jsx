@@ -15,7 +15,7 @@ import { Tooltip } from "../../ui/Tooltip";
 import WarningLine from "../../ui/WarningLine";
 import { actorName, cutName, employmentLabel, formatContractDate, formatDay as day, formatPercent, partLabel, roundingNote } from "./commissionView";
 import { useNotRegular } from "./useNotRegular";
-import { COVERS_CONTRACT, WARRANTY_HELP } from "./warrantyView";
+import { COVERS_CONTRACT, WARRANTY_HELP, beforeAndLeft } from "./warrantyView";
 
 const ASIDE = {
   held_back: { label: "Hold back", done: "Held back", says: "The line leaves this release and joins the next draft. It cannot be brought back to this one." },
@@ -26,7 +26,7 @@ const ASIDE = {
 const asideSays = (type, line) =>
   type !== "paid_outside" || !(line.hold || line.part === "warranty")
     ? ASIDE[type].says
-    : `This part of the SOR never joins any release. ${line.part === "warranty" ? "The other part is not changed." : "The part kept back for the warranty still joins one."} This cannot be undone.`;
+    : `${line.part === "warranty" ? "What came back on this line never joins any release. The first part of the SOR, and payments that come later, are not changed." : "This part of the SOR never joins any release. The part kept back for the warranty still joins one."} This cannot be undone.`;
 
 const APPROVAL = "commission_line";
 
@@ -108,6 +108,13 @@ function Fact({ label, value, help }) {
   );
 }
 
+/** What came back, by the day; several payments on one line are listed on hover (#2028). */
+function Returned({ hold }) {
+  const { returned, returnedOn, payments } = hold;
+  if (!payments) return <Fact label="Part returned" value={`${formatPHP(returned)} on ${formatContractDate(returnedOn)}`} />;
+  return <Fact label="Part returned" value={`${formatPHP(returned)} in ${payments.length} payments`} help={payments.map((p) => `${formatPHP(p.amount)} on ${formatContractDate(p.returnedOn)}`).join(", ")} />;
+}
+
 /** Kept for their status on an Approved release; on a Draft, what happens if it stays as it is (#1902). */
 function StatusNote({ person, warning, regularOn }) {
   if (person.parts.length === 0) return null;
@@ -127,11 +134,16 @@ function StatusNote({ person, warning, regularOn }) {
 function Split({ person, part }) {
   const { split } = person;
   if (!split || person.parts.length === 0) return null;
+  const others = beforeAndLeft(split);
   return (
-    <p title={WARRANTY_HELP} className="flex justify-between gap-2 text-xs text-muted-foreground">
-      <span>{part === "warranty" ? "The part kept back, out of the whole share" : "Waits for the warranty, out of the whole share"}</span>
-      <span className="font-mono tabular-nums">{formatPHP(split.waits)} of {formatPHP(split.full)}</span>
-    </p>
+    <div title={WARRANTY_HELP} className="text-xs text-muted-foreground">
+      <p className="flex justify-between gap-2">
+        <span>{part === "warranty" ? "The part kept back, out of the whole share" : "Waits for the warranty, out of the whole share"}</span>
+        <span className="font-mono tabular-nums">{formatPHP(split.waits)} of {formatPHP(split.full)}</span>
+      </p>
+      {/* Of that part, what other releases pay (#2028). */}
+      {others && <p className="tabular-nums">{others}</p>}
+    </div>
   );
 }
 
@@ -244,7 +256,7 @@ export default function ReleaseLine({ line, canManage, isDraft }) {
             <Fact label="Commissionable Revenue" value={formatPHP(line.commissionableRevenue)} />
             <Fact label={line.part === "warranty" ? "Pool of the part returned" : line.hold ? "Pool without that part" : "Commission Pool"} value={formatPHP(line.commissionPool)} help={roundingNote(line.rounding, "pool")} />
             <Fact label="Fully collected" value={formatContractDate(line.collectedOn)} />
-            {line.hold?.returnedOn && <Fact label="Part returned" value={`${formatPHP(line.hold.returned)} on ${formatContractDate(line.hold.returnedOn)}`} />}
+            {line.hold?.returnedOn && <Returned hold={line.hold} />}
             <Fact label="Kept by company" value={formatPHP(line.keptByCompany)} />
             <Fact label="Not assigned" value={formatPHP(line.unassignedAmount)} />
           </dl>

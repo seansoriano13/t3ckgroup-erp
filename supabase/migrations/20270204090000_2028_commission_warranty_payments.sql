@@ -760,9 +760,9 @@ begin
   end if;
   -- For the part kept back: every payment on the line is one this release takes, and there is one (#2028).
   if not public._commission_sor_ready(v_line.opportunity_id)
-     or not case when v_line.part = 'main' then public._commission_release_takes_sor(v_release, v_line.opportunity_id)
-                 else (select count(*) > 0 and bool_and(x.payment_id = any (public._commission_payments_for(v_release, v_line.opportunity_id, v_line.id)))
-                         from commission_release_line_payments x where x.line_id = v_line.id) end then
+     or not (case when v_line.part = 'main' then public._commission_release_takes_sor(v_release, v_line.opportunity_id)
+                  else (select count(*) > 0 and bool_and(x.payment_id = any (public._commission_payments_for(v_release, v_line.opportunity_id, v_line.id)))
+                         from commission_release_line_payments x where x.line_id = v_line.id) end) then
     raise exception 'This SOR is no longer ready for this release, so it cannot be approved.' using errcode = 'AP409';
   end if;
   v_figures := public._commission_release_line_figures(p_record);

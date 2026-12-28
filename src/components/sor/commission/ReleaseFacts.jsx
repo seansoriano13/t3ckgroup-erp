@@ -35,8 +35,8 @@ export function ReleaseDatesList({ view, withCycle = false, className }) {
   if (hold) {
     facts.push({
       label: "Warranty Hold",
-      help: `${WARRANTY_HELP} It is ${formatPercent(hold.percent)} of the contract.`,
-      value: hold.state === "returned" ? <ReleaseName schedule={hold.schedule} expected /> : `${formatPercent(hold.percent)}, ${warrantyBadge(hold).label.toLowerCase()}`,
+      help: `${WARRANTY_HELP} It is ${formatPercent(hold.percent)} of the contract.${hold.state === "partly_returned" ? ` ${formatPercent(hold.waitsPercent)} still waits for the client.` : ""}`,
+      value: hold.state === "returned" || hold.schedule?.release ? <ReleaseName schedule={hold.schedule} expected /> : `${formatPercent(hold.percent)}, ${warrantyBadge(hold).label.toLowerCase()}`,
     });
   }
   return <DetailGrid items={facts} min="8.5rem" className={className} />;

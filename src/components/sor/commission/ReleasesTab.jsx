@@ -23,7 +23,7 @@ const isReady = (row) => row.ready && !row.waiting?.length;
 /** The part kept back for the warranty has a release of its own (#1912). */
 function WarrantyPart({ hold }) {
   const { schedule, state, percent } = hold;
-  const where = state === "returned" && schedule?.release ? releaseName(schedule.release) : warrantyBadge(hold).label.toLowerCase();
+  const where = schedule?.release ? `${releaseName(schedule.release)}${state === "partly_returned" ? ", the rest waits for the client" : ""}` : warrantyBadge(hold).label.toLowerCase();
   return <p title={WARRANTY_HELP} className="text-xs text-muted-foreground">Warranty Hold {formatPercent(percent)}: {where}</p>;
 }
 

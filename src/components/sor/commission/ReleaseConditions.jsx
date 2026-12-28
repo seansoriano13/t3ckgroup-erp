@@ -73,7 +73,7 @@ function Condition({ opportunityId, condition }) {
             title={isApproval ? "Given by approving this SOR's line in a Commission Release" : undefined}
           />
           {condition.canTick && !condition.done && !isCollection && tick}
-          {condition.canTick && condition.done && !undoing && (
+          {condition.canUndo && !undoing && (
             <Button type="button" variant="ghost" size="sm" aria-label={`Undo ${label}`} onClick={() => setUndoing(true)}>
               Undo
             </Button>
@@ -95,7 +95,7 @@ function Condition({ opportunityId, condition }) {
         </div>
       )}
 
-      {undoing && condition.done && (
+      {undoing && condition.canUndo && (
         <UndoForm label={label} action="Undo tick" busy={change.isPending} onClose={() => setUndoing(false)}
           onUndo={(reason) => change.mutate(() => commissionService.undoReleaseCondition(opportunityId, condition.key, reason))} />
       )}

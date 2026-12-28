@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ReleaseConditions from "./ReleaseConditions";
 import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
 
-const condition = (key, over = {}) => ({ key, done: false, by: null, at: null, collectedOn: null, canTick: false, history: [], ...over });
+const condition = (key, over = {}) => ({ key, done: false, by: null, at: null, collectedOn: null, canTick: false, canUndo: false, history: [], ...over });
 
 const conditions = {
   opportunityId: "sor-1",
@@ -16,6 +16,7 @@ const conditions = {
     condition("finance_validation", {
       done: true,
       canTick: true,
+      canUndo: true,
       by: { id: "f", name: "Fina Cruz" },
       at: "2026-04-02T03:00:00Z",
     }),
@@ -70,6 +71,12 @@ describe("ReleaseConditions", () => {
         p_collected_on: "2026-03-05",
       }),
     );
+  });
+
+  it("offers no Undo once the database would refuse it, though the person may tick", async () => {
+    show({ ...conditions, conditions: conditions.conditions.map((c) => ({ ...c, canUndo: false })) });
+    await screen.findByRole("region", { name: "Release Conditions" });
+    expect(screen.queryByRole("button", { name: /^Undo/ })).not.toBeInTheDocument();
   });
 
   it("says who can read an undo reason", async () => {
