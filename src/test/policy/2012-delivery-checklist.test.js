@@ -120,6 +120,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await query("delete from public.notifications where type = $1", [NOTICE])
+    await svc().from("ipas_signer_lists").delete().in("list_key", ["transmittal_warehouse", "transmittal_technical"]).in("employee_id", [ids.warehouse, ids.technical])
     // Repair history can't be deleted, so the fixtures' items go with the triggers off.
     const client = await sql().connect()
     try {

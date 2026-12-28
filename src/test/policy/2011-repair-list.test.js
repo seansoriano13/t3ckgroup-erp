@@ -79,6 +79,7 @@ beforeAll(async () => {
 
 afterAll(async () => {
     await query("delete from public.notifications where type = 'REPAIR_HANDED_OVER'")
+    await svc().from("ipas_signer_lists").delete().in("list_key", ["transmittal_warehouse", "transmittal_technical"]).in("employee_id", [ids.warehouse, ids.technical])
     await purgeFixtureTransmittals("%@policy.fixture")
     await query("delete from public.access_groups where id = $1", [viewGroup])
     const [logistics] = await query("select id from public.access_groups where key = 'logistics'")

@@ -120,7 +120,7 @@ beforeAll(async () => {
 afterAll(async () => {
     await setBlind(true)
     await svc().from("employees").update({ has_purchasing_flow: false }).eq("id", ids.outsider)
-    await svc().from("ipas_signer_lists").delete().eq("list_key", "transmittal_warehouse").eq("employee_id", ids.dealOwner)
+    await svc().from("ipas_signer_lists").delete().in("list_key", ["transmittal_warehouse", "transmittal_technical"]).in("employee_id", [ids.warehouse, ids.dealOwner, ids.technical])
 })
 
 describe("the expected number before the count is saved", () => {
