@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check } from "lucide-react";
 import toast from "react-hot-toast";
+import { cn } from "@/lib/utils";
 import { commissionService } from "../../../services/commissionService";
 import { approvalService } from "../../../services/approvalService";
 import ApprovalYourMove from "../../approval/ApprovalYourMove";
@@ -10,12 +11,22 @@ import { formatPHP } from "../../../constants/sor";
 import { Button } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import { Input } from "../../ui/input";
-import { formatContractDate, formatDay as day, formatPercent, partLabel } from "./commissionView";
+import { Tooltip } from "../../ui/Tooltip";
+import WarningLine from "../../ui/WarningLine";
+import { actorName, cutName, employmentLabel, formatContractDate, formatDay as day, formatPercent, partLabel, roundingNote } from "./commissionView";
+import { useNotRegular } from "./useNotRegular";
+import { COVERS_CONTRACT, WARRANTY_HELP } from "./warrantyView";
 
 const ASIDE = {
   held_back: { label: "Hold back", done: "Held back", says: "The line leaves this release and joins the next draft. It cannot be brought back to this one." },
   paid_outside: { label: "Paid outside the app", done: "Marked paid outside the app", says: "The SOR never joins any release. This cannot be undone." },
 };
+
+/** What happens to a line set aside, when the SOR is paid in two parts (#1912). */
+const asideSays = (type, line) =>
+  type !== "paid_outside" || !(line.hold || line.part === "warranty")
+    ? ASIDE[type].says
+    : `This part of the SOR never joins any release. ${line.part === "warranty" ? "The other part is not changed." : "The part kept back for the warranty still joins one."} This cannot be undone.`;
 
 const APPROVAL = "commission_line";
 
@@ -62,7 +73,7 @@ function Ask({ ask, line, onClose }) {
   const text = type === "takeBack"
     ? { title: `Take approval back: ${line.sorNo}`, says: "The line waits for approval again, with live figures.", confirm: "Take approval back" }
     : ASIDE[type]
-    ? { title: `${ASIDE[type].label}: ${line.sorNo}`, says: ASIDE[type].says, confirm: ASIDE[type].label }
+    ? { title: `${ASIDE[type].label}: ${line.sorNo}`, says: asideSays(type, line), confirm: ASIDE[type].label }
     : type === "adjust"
       ? { title: `Commission Adjustment: ${name}`, says: "Takes a percentage off this person's amount on this SOR. The company keeps it.", confirm: "Save adjustment" }
       : { title: `Remove adjustment: ${name}`, says: "The person gets their full amount on this SOR again.", confirm: "Remove adjustment" };
@@ -87,35 +98,87 @@ function Ask({ ask, line, onClose }) {
   );
 }
 
-function Fact({ label, value }) {
+function Fact({ label, value, help }) {
+  const figure = <dd tabIndex={help ? 0 : undefined} className={cn("font-mono tabular-nums text-foreground", help && "w-fit rounded-sm underline decoration-dotted underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50")}>{value}</dd>;
   return (
     <div>
       <dt className="text-muted-foreground">{label}</dt>
-      <dd className="font-mono tabular-nums text-foreground">{value}</dd>
+      {help ? <Tooltip content={help}>{figure}</Tooltip> : figure}
     </div>
   );
 }
 
-function Person({ person, canManage, onAsk }) {
-  const { employee, parts, amount, releaseAmount, adjustment } = person;
+/** Kept for their status on an Approved release; on a Draft, what happens if it stays as it is (#1902). */
+function StatusNote({ person, warning, regularOn }) {
+  if (person.parts.length === 0) return null;
+  if (person.notRegular) {
+    const { keptAmount } = person.notRegular;
+    return (
+      <div title={`Status that day: ${employmentLabel(person.notRegular)}`}>
+        <WarningLine>Kept by the company: not Regular on {formatContractDate(regularOn)} ({formatPHP(keptAmount)})</WarningLine>
+      </div>
+    );
+  }
+  if (!warning) return null;
+  return <WarningLine>{employmentLabel(warning)}. {warning.removed ? "The company keeps their share." : "Not paid unless they are Regular when the release is approved."}</WarningLine>;
+}
+
+/** Someone's whole share when the client keeps a part back, and how this line's amount comes out of it (#1912). */
+function Split({ person, part }) {
+  const { split } = person;
+  if (!split || person.parts.length === 0) return null;
+  return (
+    <p title={WARRANTY_HELP} className="flex justify-between gap-2 text-xs text-muted-foreground">
+      <span>{part === "warranty" ? "The part kept back, out of the whole share" : "Waits for the warranty, out of the whole share"}</span>
+      <span className="font-mono tabular-nums">{formatPHP(split.waits)} of {formatPHP(split.full)}</span>
+    </p>
+  );
+}
+
+/** What was taken off, in the order it applies, each from what the one before left (#1908). StatusNote says the last one, not Regular. */
+function Cuts({ person }) {
+  const cuts = (person.cuts ?? []).filter((cut) => cut.key !== "not_regular");
+  if (cuts.length === 0) return null;
+  const { adjustment, amount, parts } = person;
+  return (
+    <ul aria-label={`Cuts of ${person.employee.name}`} className="space-y-1 text-xs text-amber-11">
+      {parts.length > 1 && (
+        <li className="flex justify-between gap-2 text-muted-foreground">
+          <span>Before cuts</span>
+          <span className="font-mono tabular-nums">{formatPHP(amount)}</span>
+        </li>
+      )}
+      {cuts.map((cut, i) => (
+        <li key={i} className="flex justify-between gap-2">
+          <span className="min-w-0 break-words">
+            {cut.key === "adjustment" && adjustment ? `${formatPercent(cut.percent)} off · ${adjustment.by?.name}, ${day(adjustment.at)}: ${cut.reason}` : `${cutName(cut)} off · ${cut.reason}`}
+            {cut.detail?.review && ` Reason: ${cut.detail.review.reason}`}
+          </span>
+          <span className="shrink-0 font-mono tabular-nums">−{formatPHP(cut.amount)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function Person({ person, part, warning, regularOn, canManage, onAsk }) {
+  const { employee, parts, releaseAmount, adjustment } = person;
   return (
     <li aria-label={employee.name} className="space-y-1 py-2.5">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <p className="text-sm font-medium text-foreground">{employee.name}</p>
         <p className="font-mono text-sm font-semibold tabular-nums text-foreground">{formatPHP(releaseAmount)}</p>
       </div>
-      {parts.map((part) => (
-        <p key={part.role ?? part.positionId ?? part.position} className="flex justify-between gap-2 text-xs text-muted-foreground">
-          <span>{partLabel(part)}</span>
-          <span className="font-mono tabular-nums">{formatPHP(part.amount)}</span>
+      {parts.map((share) => (
+        <p key={share.role ?? share.positionId ?? share.position} className="flex justify-between gap-2 text-xs text-muted-foreground">
+          <span>{partLabel(share)}</span>
+          <span className="font-mono tabular-nums">{formatPHP(share.amount)}</span>
         </p>
       ))}
       {parts.length === 0 && <p className="text-xs text-muted-foreground">No share on this SOR any more.</p>}
-      {adjustment && (
-        <p className="text-xs text-amber-11">
-          {formatPercent(adjustment.percent)} off · {adjustment.by?.name}, {day(adjustment.at)}: {adjustment.reason} (was {formatPHP(amount)})
-        </p>
-      )}
+      <Split person={person} part={part} />
+      <Cuts person={person} />
+      <StatusNote person={person} warning={warning} regularOn={regularOn} />
       {canManage && (
         <div className="flex flex-wrap justify-end gap-2">
           {adjustment && (
@@ -133,9 +196,10 @@ function Person({ person, canManage, onAsk }) {
 }
 
 /** One line of a release: its figures and every person's share, with the Draft's line actions. */
-export default function ReleaseLine({ line, canManage }) {
+export default function ReleaseLine({ line, canManage, isDraft }) {
   const queryClient = useQueryClient();
   const [ask, setAsk] = useState(null);
+  const notRegular = useNotRegular({ enabled: isDraft }).data;
   const approve = useMutation({
     // The fingerprint of the figures on screen: the database refuses if they have moved since.
     mutationFn: () =>
@@ -150,7 +214,7 @@ export default function ReleaseLine({ line, canManage }) {
     <div className="space-y-0.5 text-xs text-muted-foreground">
       {line.history.map((h) => (
         <p key={`${h.action}-${h.at}`}>
-          {day(h.at)} · {h.by?.name ?? "System"} · {HISTORY[h.action]?.(h.detail) ?? h.action}
+          {day(h.at)} · {actorName(h.by)} · {HISTORY[h.action]?.(h.detail) ?? h.action}
           {h.reason && `: ${h.reason}`}
         </p>
       ))}
@@ -176,18 +240,29 @@ export default function ReleaseLine({ line, canManage }) {
         <>
           <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
             <Fact label="Contract value" value={formatPHP(line.contractValue)} />
+            {line.hold && <Fact label="Kept back for the warranty" value={`${formatPHP(line.hold.held)} (${formatPercent(line.hold.percent)})`} help={WARRANTY_HELP} />}
             <Fact label="Commissionable Revenue" value={formatPHP(line.commissionableRevenue)} />
-            <Fact label="Commission Pool" value={formatPHP(line.commissionPool)} />
+            <Fact label={line.part === "warranty" ? "Pool of the part returned" : line.hold ? "Pool without that part" : "Commission Pool"} value={formatPHP(line.commissionPool)} help={roundingNote(line.rounding, "pool")} />
             <Fact label="Fully collected" value={formatContractDate(line.collectedOn)} />
+            {line.hold?.returnedOn && <Fact label="Part returned" value={`${formatPHP(line.hold.returned)} on ${formatContractDate(line.hold.returnedOn)}`} />}
             <Fact label="Kept by company" value={formatPHP(line.keptByCompany)} />
             <Fact label="Not assigned" value={formatPHP(line.unassignedAmount)} />
           </dl>
+          {isDraft && line.hold && line.hold.held >= line.hold.contract && <WarningLine>{COVERS_CONTRACT}</WarningLine>}
           {(line.usesOwnDepartments || line.usesOwnHolders) && (
             <p className="text-xs text-muted-foreground">This SOR has its own Department Allocation or Position Holders.</p>
           )}
           <ul className="divide-y divide-border/60">
             {line.people.map((person) => (
-              <Person key={person.employee.id} person={person} canManage={canChange} onAsk={setAsk} />
+              <Person
+                key={person.employee.id}
+                person={person}
+                part={line.part}
+                warning={isDraft ? notRegular?.people.find((p) => p.employee.id === person.employee.id) : undefined}
+                regularOn={line.regularOn}
+                canManage={canChange}
+                onAsk={setAsk}
+              />
             ))}
           </ul>
         </>
@@ -197,10 +272,10 @@ export default function ReleaseLine({ line, canManage }) {
         type={APPROVAL}
         recordId={line.id}
         busy={approve.isPending}
-        lines={LINES}
+        lines={isDraft ? { ...LINES, done: "Approved. Its shares are fixed. The cuts are fixed when the whole release is approved." } : LINES}
         answerWord={{ approved: "Approved" }}
         movesAt={(_step, move) => [
-          move("approve", Check, "Approve line", "approve", "Keeps a fixed copy of these figures.", () => approve.mutate(), line.unrated),
+          move("approve", Check, "Approve line", "approve", "Keeps a fixed copy of these shares and rates.", () => approve.mutate(), line.unrated),
         ]}
       />
       {canChange && (

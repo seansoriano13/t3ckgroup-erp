@@ -664,6 +664,13 @@ export const REQUEST_APPROVERS_LIST_LABEL = "Purchase Request · Approver";
 export const COMMISSION_MANAGEMENT_LIST = "commission_management";
 export const COMMISSION_MANAGEMENT_LIST_LABEL = "Commission Management";
 
+/**
+ * The Commission Final Approvers (#1901, spec #1898): the two people who both approve a whole Commission
+ * Release, each at a place. Also in ipas_signer_lists, and also not an IPAS sign-off list.
+ */
+export const COMMISSION_FINAL_APPROVERS_LIST = "commission_final_approvers";
+export const COMMISSION_FINAL_APPROVERS_LIST_LABEL = "Commission Final Approvers";
+
 /** The list that gives each section 7 sign-off. */
 export const IPAS_SECTION_7_LIST = {
   [IPAS_SIGNOFF_ROLE.RECEIVED]: IPAS_SIGNER_LIST.S7_RECEIVED,

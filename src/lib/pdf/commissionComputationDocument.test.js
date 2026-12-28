@@ -64,7 +64,7 @@ describe('the Commission Computation Sheet', () => {
     expect(build({}, { forms: { commissionComputation: { code: 'TG-20', revision: '' } } })).toContain('TG-20');
   });
 
-  it('draws the dial in the colour style, with the same amounts and signature lines', () => {
+  it('draws the figure in the colour style, with the same amounts and signature lines', () => {
     const html = build({}, { style: 'colour' });
     const page = text(html);
     expect(html).toContain('aria-label="How the Commission Pool splits"');

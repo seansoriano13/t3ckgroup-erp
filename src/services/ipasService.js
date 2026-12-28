@@ -35,6 +35,7 @@ import {
   ipasSectionName,
   IPAS_PAYERS_LIST,
   REQUEST_APPROVERS_LIST,
+  COMMISSION_FINAL_APPROVERS_LIST,
   COMMISSION_MANAGEMENT_LIST,
   IPAS_SIGNER_LISTS,
   IPAS_FILING_SECTION,
@@ -50,6 +51,7 @@ import {
   IPAS_STATUSES,
 } from "../constants/ipas";
 import { ACCREDITATION_APPROVERS_LIST } from "../constants/accreditation";
+import { APPROVER_LIST_PLACES } from "../constants/approvers";
 import { PO_NUMBER_HINT, isValidPoNumber, normalizePoNumber } from "../constants/procurement";
 import {
   ipasCurrency,
@@ -110,6 +112,7 @@ const SIGNER_LIST_KEYS = [
   ...IPAS_SIGNER_LISTS,
   IPAS_PAYERS_LIST,
   REQUEST_APPROVERS_LIST,
+  COMMISSION_FINAL_APPROVERS_LIST,
   COMMISSION_MANAGEMENT_LIST,
   ACCREDITATION_APPROVERS_LIST,
   ...TRANSMITTAL_STAFF_LISTS,
@@ -1792,7 +1795,7 @@ export const ipasService = {
   async getSignerLists() {
     const { data, error } = await supabase
       .from("ipas_signer_lists")
-      .select("id, list_key, employee_id, created_at, employee:employees!ipas_signer_lists_employee_id_fkey(id, name, avatar_path, call_sign)")
+      .select("id, list_key, employee_id, place, created_at, employee:employees!ipas_signer_lists_employee_id_fkey(id, name, avatar_path, call_sign)")
       .order("created_at", { ascending: true });
     if (error) throw error;
 
@@ -1806,6 +1809,8 @@ export const ipasService = {
         name: row.employee?.name ?? null,
         avatarPath: row.employee?.avatar_path ?? null,
         callSign: row.employee?.call_sign ?? null,
+        // Only a list whose people have places (Commission Final Approvers) has one.
+        ...(row.place && { place: row.place }),
       });
     }
     return lists;
@@ -1819,7 +1824,8 @@ export const ipasService = {
    */
   async setSignerList(listKey, employeeIds = []) {
     requireOneOf(listKey, SIGNER_LIST_KEYS, "That isn't a sign-off list.");
-    const wanted = [...new Set((employeeIds || []).filter(Boolean))];
+    // A list with places keeps its gaps: null is an empty place.
+    const wanted = APPROVER_LIST_PLACES[listKey] ? employeeIds : [...new Set((employeeIds || []).filter(Boolean))];
 
     const { error } = await supabase.rpc("ipas_set_signer_list", {
       p_list_key: listKey,
@@ -1832,14 +1838,14 @@ export const ipasService = {
 
   /**
    * Who changed the sign-off lists, newest first (Super Admins read it):
-   * `[{ id, listKey, action: "added" | "removed", employeeId, employeeName,
+   * `[{ id, listKey, action: "added" | "removed" | "moved", place?, employeeId, employeeName,
    * actorId, actorName, at }]`. `limit` defaults to the last 20 changes.
    */
   async getSignerListLog({ limit = 20 } = {}) {
     const { data, error } = await supabase
       .from("ipas_signer_list_log")
       .select(
-        "id, list_key, action, employee_id, actor_id, created_at, employee:employees!ipas_signer_list_log_employee_id_fkey(name), actor:employees!ipas_signer_list_log_actor_id_fkey(name)",
+        "id, list_key, action, employee_id, actor_id, place, created_at, employee:employees!ipas_signer_list_log_employee_id_fkey(name), actor:employees!ipas_signer_list_log_actor_id_fkey(name)",
       )
       .order("created_at", { ascending: false })
       .limit(limit);
@@ -1854,6 +1860,7 @@ export const ipasService = {
       actorId: row.actor_id,
       actorName: row.actor?.name ?? null,
       at: row.created_at,
+      ...(row.place && { place: row.place }),
     }));
   },
 

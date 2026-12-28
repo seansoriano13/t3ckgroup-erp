@@ -4,6 +4,7 @@
 // others have a percentage only, and nothing here fills in what is missing. Pure: no React, no sizes in pixels.
 import { formatPHP } from "../../../../constants/sor";
 import { colourDepartments, cutName, cutNames, formatPercent, paidIfRegular, shareRoleLabel } from "../commissionView";
+import { paidInAll, warrantySentence } from "../warrantyView";
 import { inkOn } from "./zoomColours";
 
 export const PERSON_LEVEL = 3;
@@ -52,6 +53,8 @@ export function zoomModel(view, viewerId) {
         amount: money(share.amount),
         paid: money(share.paid),
         cuts: share.cuts ?? [],
+        // The part of this share that waits for the warranty (#1912), with what is paid of it.
+        warranty: priced ? share.warranty : undefined,
       });
     const nobody = (kind, name, label, percent, amount) => add({ kind, name, label, percent, mine: false, seen: amount != null, amount: money(amount), paid: money(amount), cuts: [] });
 
@@ -74,6 +77,7 @@ export function zoomModel(view, viewerId) {
     departments,
     priced,
     rates: split.rates,
+    heldState: view.conditions.warrantyHold?.state,
     // Only the full view has these.
     contract: money(split.contractValue),
     revenue: money(split.commissionableRevenue),
@@ -144,6 +148,8 @@ function contractPieces({ rates, contract, revenue, pool, ...model }) {
   ]).filter((p) => p.size > 0);
 }
 
+const HELD_WORDS = { waiting: ["Waits for the warranty", "Waits"], returned: ["The part kept back", "Kept back"], not_returned: ["Never returned"] };
+
 /** The last level: who shares a position (`within`), or what one share comes to after its cuts. */
 function lastPieces(model, piece) {
   if (piece.within?.length) return endToEnd(piece.within.map((w, i) => ({ id: `${piece.id}/${i}`, names: w.names, figures: [formatPHP(w.amount)], size: w.amount, on: piece.within.length === 1 })));
@@ -151,6 +157,7 @@ function lastPieces(model, piece) {
   return endToEnd([
     { id: "paid", names: [model.kept(piece)], figures: [formatPHP(piece.paid)], size: piece.paid, tone: "bright", on: true },
     ...piece.cuts.map((cut, i) => ({ id: `${cut.key}-${i}`, names: cutNames(cut), figures: [`−${formatPHP(cut.amount)}`, ...(cut.percent == null ? [] : [formatPercent(cut.percent)])], size: cut.amount, tone: "cut" })),
+    ...(piece.warranty ? [{ id: "warranty", names: HELD_WORDS[model.heldState], figures: [formatPHP(piece.warranty.waits)], size: piece.warranty.waits, tone: "plain" }] : []),
   ]).filter((p) => p.size > 0);
 }
 
@@ -222,7 +229,7 @@ export function personSentence(model, id) {
 }
 
 /** The same for one SOR: with why anything was cut. */
-function sorSentence({ settled, mine }, departments, department, p) {
+function sorSentence({ settled, mine, conditions }, departments, department, p) {
   const share = `${formatPercent(p.percent)} of ${department.name}`;
   if (p.kind === "unfilled" || p.kind === "rest") {
     const stays = p.amount == null ? "Its share stays with the company." : `Its ${formatPHP(p.amount)} stays with the company.`;
@@ -237,8 +244,9 @@ function sorSentence({ settled, mine }, departments, department, p) {
   // An estimate says nothing about cuts it may not show, only when it is paid.
   const why = cuts.length ? `${settled ? "" : "An estimate. "}${cuts.join(" ")}` : settled ? "Nothing was cut." : `An estimate. ${paidIfRegular(p.mine)}`;
   const shares = p.mine ? departments.flatMap((d) => d.pieces).filter((x) => x.mine).length : 1;
-  const inAll = shares > 1 ? ` With your other share${shares > 2 ? "s" : ""} you ${settled ? "are paid" : "would get"} ${formatPHP(mine.paid)} on this SOR.` : "";
-  return [`${p.name} ${settled ? (p.mine ? "are paid" : "is paid") : "would get"} ${formatPHP(p.paid)}.`, `${p.label}. ${why}${inAll}`];
+  const inAll = shares > 1 ? ` With your other share${shares > 2 ? "s" : ""} you ${settled ? "are paid" : "would get"} ${formatPHP(paidInAll(mine))} on this SOR.` : "";
+  const later = warrantySentence(p.warranty, conditions.warrantyHold, p.mine);
+  return [`${p.name} ${settled ? (p.mine ? "are paid" : "is paid") : "would get"} ${formatPHP(p.paid)}.`, `${p.label}. ${why}${later}${inAll}`];
 }
 
 /** One sentence per level, for the narrow layout. */

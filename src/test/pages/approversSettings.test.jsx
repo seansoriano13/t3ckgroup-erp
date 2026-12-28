@@ -84,6 +84,33 @@ describe("Settings > Approvers", () => {
     await waitFor(() => expect(db.rows("costing_signer_lists").filter((l) => l.list_key === "final_acquire")).toHaveLength(0));
   });
 
+  it("keeps the two Commission Final Approvers at their places, and swaps them", async () => {
+    const one = makeEmployee({ name: "First Decider" });
+    const two = makeEmployee({ name: "Second Decider" });
+    db.seed("ipas_signer_lists", { list_key: "commission_final_approvers", employee_id: two.id, place: 2 });
+    db.seed("ipas_signer_lists", { list_key: "commission_final_approvers", employee_id: one.id, place: 1 });
+    stubIpasRpcs({ actorId: mockUser.current.id, superAdmin: true });
+    const user = setupUser();
+    renderApprovers();
+
+    const list = await screen.findByTestId("approver-list-commission_final_approvers");
+    const place = (name) => within(within(list).getByRole("group", { name }));
+    expect(await place("Decides first").findByText("First Decider")).toBeInTheDocument();
+    expect(place("Second").getByText("Second Decider")).toBeInTheDocument();
+    // Two people at most: a filled place offers no other.
+    expect(within(list).queryByRole("button", { name: "Add person" })).not.toBeInTheDocument();
+
+    await user.click(within(list).getByRole("button", { name: "Swap places" }));
+    expect(await place("Decides first").findByText("Second Decider")).toBeInTheDocument();
+    expect(place("Second").getByText("First Decider")).toBeInTheDocument();
+
+    // Taking the first one off leaves the second where they are.
+    await user.click(place("Decides first").getByRole("button", { name: "Remove Second Decider" }));
+    expect(await within(list).findByText("Both people are needed.")).toBeInTheDocument();
+    expect(place("Second").getByText("First Decider")).toBeInTheDocument();
+    expect(db.rows("ipas_signer_lists").map((l) => [l.employee_id, l.place])).toEqual([[one.id, 2]]);
+  });
+
   it("shows a type's steps, locked and with its block or warn fixed", async () => {
     seedType();
     renderApprovers();
@@ -133,5 +160,15 @@ describe("Settings > Approvers", () => {
     const entries = await within(await screen.findByTestId("approver-log")).findAllByTestId("approver-log-entry");
     expect(entries).toHaveLength(1);
     expect(entries[0]).toHaveTextContent("Root Access added Co Approver to Markup list");
+  });
+
+  it("says in the history which place someone moved to", async () => {
+    const actor = makeEmployee({ name: "Root Access" });
+    const moved = makeEmployee({ name: "Second Decider" });
+    db.seed("ipas_signer_list_log", { list_key: "commission_final_approvers", employee_id: moved.id, action: "moved", place: 1, actor_id: actor.id, created_at: "2026-12-01T02:00:00.000Z" });
+    renderApprovers();
+
+    const entry = await within(await screen.findByTestId("approver-log")).findByTestId("approver-log-entry");
+    expect(entry).toHaveTextContent("Root Access moved Second Decider within Commission Final Approvers (Decides first)");
   });
 });
