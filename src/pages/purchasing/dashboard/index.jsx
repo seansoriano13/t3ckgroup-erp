@@ -1,13 +1,21 @@
 import { useRequestInGlobalWindow } from "@/hooks/useRequestInGlobalWindow";
-import { Navigate, useNavigate } from "react-router";
+import { Navigate, useNavigate, useSearchParams } from "react-router";
 
 import PageLoading from "../../../components/ui/PageLoading";
+import TabGroup from "../../../components/ui/TabGroup";
 import { useAuth } from "../../../context/AuthContext";
 import { useRecordParam } from "../../../hooks/useRecordParam";
 import { canReadSorRegister, getPermissionContext } from "../../../utils/permissions";
 import { linkFor } from "../../../utils/purchasingDashboard";
+import PaidNotHere from "./_components/PaidNotHere";
 import Tracker from "./_components/Tracker";
 import { useTrackerFilters } from "./_components/useTrackerFilters";
+
+/** The Dashboard's views, kept in the address as `?view=`; the first is the default and is not written. */
+const VIEWS = [
+  { value: "tracker", label: "By project" },
+  { value: "paid-not-here", label: "Paid but not here" },
+];
 
 /**
  * The Purchasing Dashboard: one tracker of every SOR's buying, from the first
@@ -17,12 +25,19 @@ import { useTrackerFilters } from "./_components/useTrackerFilters";
  * Request picked from it opens here (`?request=`, like the Purchase Requests
  * list); every other record opens the place that owns it. The old
  * `/purchasing/order-monitoring` redirects here, and a leftover `?tab=` is ignored.
+ * Paid but not here (#2005) is a second view beside the tracker.
  */
 function PurchasingDashboard({ canOpenSor }) {
   const navigate = useNavigate();
   const filters = useTrackerFilters();
   const { recordId, open } = useRecordParam("request");
   useRequestInGlobalWindow(recordId);
+
+  const [params, setParams] = useSearchParams();
+  const view = VIEWS.some((v) => v.value === params.get("view")) ? params.get("view") : VIEWS[0].value;
+  // A view starts clean: the other view's open record does not follow it.
+  const showView = (next) => setParams(next === VIEWS[0].value ? {} : { view: next });
+  const tabs = <TabGroup variant="underline" size="md" label="View" tabs={VIEWS} activeTab={view} onChange={showView} />;
 
   const openRow = (row) => {
     if (row.target_kind === "purchase_request") {
@@ -41,10 +56,9 @@ function PurchasingDashboard({ canOpenSor }) {
     else if (sor.rows[0]) openRow(sor.rows[0]);
   };
 
+  if (view === "paid-not-here") return <PaidNotHere tabs={tabs} />;
   return (
-    <>
-      <Tracker filters={filters} handlers={{ onOpenRow: openRow, onOpenOrder: openOrder, onOpenSor: openSor, canOpenSor }} suspended={Boolean(recordId)} />
-    </>
+    <Tracker filters={filters} handlers={{ onOpenRow: openRow, onOpenOrder: openOrder, onOpenSor: openSor, canOpenSor }} suspended={Boolean(recordId)} tabs={tabs} />
   );
 }
 
