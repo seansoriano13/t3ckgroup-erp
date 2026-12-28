@@ -1,5 +1,5 @@
 import { useRef, useState } from "react";
-import { ChevronRight, Maximize2, Minimize2, X } from "lucide-react";
+import { ArrowLeft, ChevronRight, Maximize2, Minimize2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
@@ -72,6 +72,11 @@ function writeExpanded(value) {
  * `actionsRef` (a callback ref) hands back the footer's actions node, so a form
  * that owns its own buttons can portal them into the footer.
  *
+ * `step` (ADR 0068) makes this window the next step of the form that opens it: that form steps out of
+ * sight, keeping what was typed, and "Back to <step>", Esc and Cancel return to it. `windowKind`
+ * overrides what the window counts as: a record that is not record-sized passes "record", a one-line
+ * question passes "confirm".
+ *
  * `layer` (src/lib/layers.js): a wide or record window sits on `record`, so its section
  * drawer (`record-drawer`) and the small dialogs opened from it (`dialog`) stack above it;
  * any other size sits on `dialog`. Pass `dialog-over` for one opened from a dialog.
@@ -88,7 +93,7 @@ export default function ModalShell({
   onOpenChange,
   badge = "P",
   badgeClassName,
-  escLabel = "to cancel",
+  escLabel,
   crumbs = [],
   title,
   recordName,
@@ -106,6 +111,8 @@ export default function ModalShell({
   className,
   bodyClassName,
   layer,
+  windowKind,
+  step,
   children,
 }) {
   const [expanded, setExpanded] = useState(readExpanded);
@@ -147,6 +154,8 @@ export default function ModalShell({
         initialFocus={windowRef}
         showCloseButton={false}
         data-modal-shell={size}
+        windowKind={windowKind ?? (isRecord ? "record" : "panel")}
+        step={step}
         // `data-expanded` lets a form inside grow a field when the window is expanded.
         data-expanded={(expandable && !isRecord && expanded) || undefined}
         layer={layer ?? (size === "wide" || isRecord ? "record" : "dialog")}
@@ -166,6 +175,12 @@ export default function ModalShell({
             className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"
           >
             {isRecord && <RecordBackButton />}
+            {step && (
+              <Button type="button" variant="outline" size="sm" onClick={close} className="h-8 gap-1.5 px-2.5 text-xs font-semibold max-sm:h-10">
+                <ArrowLeft size={14} className="shrink-0" />
+                Back to {step}
+              </Button>
+            )}
             <div
               data-modal-shell-badge
               aria-hidden="true"
@@ -240,7 +255,7 @@ export default function ModalShell({
                   <kbd className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-sans text-[9px] text-muted-foreground">
                     Esc
                   </kbd>
-                  <span>{escLabel}</span>
+                  <span>{escLabel ?? (step ? "to go back" : "to cancel")}</span>
                 </span>
                 {footerStart}
               </div>

@@ -763,7 +763,7 @@ export default function SideNav() {
 
       {/* Mobile Drawer */}
       <Drawer open={isMobileOpen} onOpenChange={setIsMobileOpen}>
-        <DrawerContent
+        <DrawerContent windowKind={null}
           side="left"
           finalFocus={menuButtonRef}
           className="md:hidden w-[260px] bg-sidebar text-sm font-sans overflow-y-auto scrollbar-hide pt-[env(safe-area-inset-top)]"

@@ -4,6 +4,7 @@ import { resetExternalStubs, resetStorageStubs, resetStubs, stubRpc, stubTableRp
 import { db } from "./db/store"
 import { resetFactories } from "./factories"
 import { waitForNetworkIdle } from "./network"
+import { takeWindowViolations } from "@/lib/windows"
 import { stubActionRunRpcs } from "./stubs/actionRunRpc"
 import { stubCertifyConditionRpc } from "./stubs/certifyConditionRpc"
 import { stubGroupTaskRateRpc } from "./stubs/groupTaskRateRpc"
@@ -69,6 +70,9 @@ afterEach(async () => {
   // The Supabase session store lives here when the environment provides one
   // (the jsdom environment does; plain Node does not).
   globalThis.localStorage?.clear()
+  // The window limit (ADR 0068): a screen that opened one window too many fails its test.
+  const tooMany = takeWindowViolations()
+  if (tooMany.length) throw new Error([...new Set(tooMany)].join("\n"))
 })
 
 // Issue #204 Part 2 — sor_action_runs' RPCs (sor_begin_action_run,

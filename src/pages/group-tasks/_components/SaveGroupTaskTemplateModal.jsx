@@ -50,6 +50,7 @@ export default function SaveGroupTaskTemplateModal({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSaving && onClose()}>
       <DialogContent
+        windowKind="confirm"
         showCloseButton={false}
         className="p-0 gap-0 shadow-2xl flex flex-col w-[480px] max-w-[95vw] rounded-2xl overflow-hidden border border-border bg-card"
       >
