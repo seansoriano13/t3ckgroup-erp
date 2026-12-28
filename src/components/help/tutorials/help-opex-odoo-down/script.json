@@ -1,0 +1,94 @@
+{
+  "module": "opex",
+  "number": "24.8",
+  "title": "Odoo doesn't answer. Can I still use the report?",
+  "level": "tricky",
+  "action": {
+    "label": "Open OPEX Report",
+    "to": "/finance/opex"
+  },
+  "steps": [
+    "When Odoo can't be read, the report shows the figures that were saved the last time, with their date.",
+    "The P0 lines and the expenses come from Odoo, so they don't show until it answers.",
+    "Wait a minute, then press Try again.",
+    "The list of reports always shows the last saved figures, so it works without Odoo."
+  ],
+  "end": 21.7,
+  "lines": [
+    {
+      "text": "A red box says that Odoo could not be read. Nothing is lost.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.62,
+      "do": [
+        {
+          "show": "down"
+        },
+        {
+          "ring": "css:.the-alert",
+          "on": "red",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "The figures on top are the ones that were saved the last time, and the date is here.",
+      "pause": 0.8,
+      "at": 4.77,
+      "dur": 4.394,
+      "do": [
+        {
+          "ring": "Odoo could not be read. The figures*",
+          "on": "saved",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The P0 lines and the expenses don't show for now, because they come from Odoo.",
+      "pause": 0.8,
+      "at": 9.964,
+      "dur": 4.81,
+      "do": [
+        {
+          "show": "parts",
+          "how": "up",
+          "on": "lines"
+        }
+      ],
+      "say": "The P zero lines and the expenses don't show for now, because they come from Odoo."
+    },
+    {
+      "text": "Wait a minute, then tap Try again.",
+      "pause": 0.8,
+      "at": 15.574,
+      "dur": 1.899,
+      "do": [
+        {
+          "show": "down",
+          "how": "down",
+          "on": "Wait",
+          "look": "css:.the-alert"
+        },
+        {
+          "tap": "Try again",
+          "then": "back",
+          "on": "Try"
+        }
+      ]
+    },
+    {
+      "text": "When Odoo answers, everything is fresh again.",
+      "pause": 1,
+      "at": 18.273,
+      "dur": 2.424,
+      "do": [
+        {
+          "ring": "Read from Odoo*",
+          "on": "answers",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

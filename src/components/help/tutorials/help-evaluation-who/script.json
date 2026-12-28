@@ -1,0 +1,112 @@
+{
+  "module": "evaluation",
+  "number": "14.2",
+  "title": "Who fills in what?",
+  "level": "basic",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "Costs: Purchasing types what each item costs us.",
+    "Final Acquire: the planned cost. The ERP works it out, and a decider can change it.",
+    "Other costs: Purchasing types the amounts. Sales can type a percent.",
+    "Offers: Sales types the client's budget and our Final Offer.",
+    "Specs: Technical checks each product, then the evaluation is approved.",
+    "Press People to see or change who is in charge of each part."
+  ],
+  "end": 29.19,
+  "lines": [
+    {
+      "text": "Many people fill in one S0 Evaluation. The steps show whose turn it is.",
+      "do": [
+        {
+          "show": "steps"
+        },
+        {
+          "ring": "css:.steps",
+          "on": "steps",
+          "pad": 6
+        }
+      ],
+      "say": "Many people fill in one S zero Evaluation. The steps show whose turn it is.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.986
+    },
+    {
+      "text": "Purchasing types what the items cost us, and the other costs.",
+      "do": [
+        {
+          "ring": "css:.step-costs",
+          "on": "Purchasing",
+          "pad": 3
+        },
+        {
+          "ring": "css:.step-other",
+          "on": "other",
+          "pad": 3
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.136,
+      "dur": 3.391
+    },
+    {
+      "text": "Sales types the client's budget, and our offer.",
+      "do": [
+        {
+          "ring": "css:.step-offers",
+          "on": "Sales",
+          "pad": 3
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.327,
+      "dur": 2.679
+    },
+    {
+      "text": "Technical checks that the products fit what the client asked for.",
+      "do": [
+        {
+          "ring": "css:.step-specs",
+          "on": "Technical",
+          "pad": 3
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.806,
+      "dur": 3.247
+    },
+    {
+      "text": "Final Acquire is our planned cost. The ERP works it out, and a decider can change it.",
+      "do": [
+        {
+          "ring": "css:.step-final",
+          "on": "Final",
+          "pad": 3
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.853,
+      "dur": 5.995
+    },
+    {
+      "text": "To see who is in charge of each part, go up and tap People.",
+      "pause": 1.2,
+      "do": [
+        {
+          "show": "top",
+          "on": "go"
+        },
+        {
+          "tap": "People",
+          "then": "people",
+          "on": "tap"
+        }
+      ],
+      "at": 24.648,
+      "dur": 3.34
+    }
+  ]
+}

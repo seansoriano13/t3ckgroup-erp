@@ -1,8 +1,8 @@
-import { lazy, Suspense, useState } from "react";
+import { lazy, Suspense, useMemo, useState } from "react";
 import { useLocation, useSearchParams } from "react-router";
 import { BookOpen, Search } from "lucide-react";
 import ProtectedRoute from "../../components/ProtectedRoute.jsx";
-import { HELP_MODULES } from "@/components/help/modules";
+import { modulesFor } from "@/components/help/modules";
 import { searchTutorials } from "@/components/help/search";
 import TutorialList from "@/components/help/TutorialList";
 import { TUTORIALS } from "@/components/help/tutorials";
@@ -13,6 +13,7 @@ import { FilterSelect } from "@/components/ui/FilterDropdown";
 import { Input } from "@/components/ui/input";
 import PageShell from "@/components/ui/PageShell";
 import SectionHeader from "@/components/ui/SectionHeader";
+import { useAuth } from "@/context/AuthContext";
 
 const ReelViewer = lazy(
   () => import("@/components/release-notes/reels/ReelViewer"),
@@ -21,10 +22,20 @@ const WrittenAnswers = lazy(() => import("@/components/help/WrittenAnswers"));
 
 const ALL = "all";
 const SAVED = "saved";
-const MODULES = HELP_MODULES.map((module) => ({
-  ...module,
-  tutorials: TUTORIALS.filter((t) => t.module === module.id),
-})).filter((m) => m.tutorials.length > 0);
+
+/** The parts a person sees, each with its tutorials, and all of those together. */
+function useMyHelp() {
+  const { user } = useAuth();
+  return useMemo(() => {
+    const modules = modulesFor(user)
+      .map((module) => ({
+        ...module,
+        tutorials: TUTORIALS.filter((t) => t.module === module.id),
+      }))
+      .filter((m) => m.tutorials.length > 0);
+    return { modules, mine: modules.flatMap((m) => m.tutorials) };
+  }, [user]);
+}
 
 /**
  * Help: every "How do I…" as a video under a minute (docs/help-tutorials.md), for every employee.
@@ -36,14 +47,15 @@ export default function HelpPage() {
   const { state } = useLocation();
   const [query, setQuery] = useState("");
   const { watched, saved } = useReleaseReels();
+  const { modules, mine } = useMyHelp();
 
   const asked = params.get("module");
-  const kept = TUTORIALS.filter((t) => saved.has(t.id));
+  const kept = mine.filter((t) => saved.has(t.id));
   const tab =
     asked === SAVED && kept.length > 0
       ? SAVED
-      : (MODULES.find((m) => m.id === asked)?.id ?? ALL);
-  const watching = TUTORIALS.find((t) => t.id === params.get("watch"));
+      : (modules.find((m) => m.id === asked)?.id ?? ALL);
+  const watching = mine.find((t) => t.id === params.get("watch"));
 
   /** Changes the address: a null takes that part out of it. */
   const go = (changes, options) =>
@@ -73,7 +85,7 @@ export default function HelpPage() {
     </Button>
   );
   const searching = query.trim() !== "";
-  const found = searching ? searchTutorials(TUTORIALS, query) : [];
+  const found = searching ? searchTutorials(mine, query) : [];
   const list = (tutorials) => (
     <TutorialList
       tutorials={tutorials}
@@ -107,7 +119,7 @@ export default function HelpPage() {
                     ...(kept.length > 0
                       ? [{ value: SAVED, label: `Saved (${kept.length})` }]
                       : []),
-                    ...MODULES.map(({ id, name, tutorials }) => ({
+                    ...modules.map(({ id, name, tutorials }) => ({
                       value: id,
                       label: `${name} (${tutorials.length})`,
                     })),
@@ -140,8 +152,9 @@ export default function HelpPage() {
         {!searching && tab === SAVED && list(kept)}
         {!searching && tab !== SAVED && (
           <div className="space-y-8">
-            {MODULES.filter((m) => tab === ALL || m.id === tab).map(
-              ({ id, name, tutorials }) => (
+            {modules
+              .filter((m) => tab === ALL || m.id === tab)
+              .map(({ id, name, tutorials }) => (
                 <section key={id} aria-label={name} className="space-y-2">
                   <SectionHeader
                     title={name}
@@ -149,15 +162,14 @@ export default function HelpPage() {
                   />
                   {list(tutorials)}
                 </section>
-              ),
-            )}
+              ))}
           </div>
         )}
         {watching && (
           <Suspense fallback={null}>
             <ReelViewer
               key={state?.reelFrom?.key}
-              reels={TUTORIALS.filter((t) => t.module === watching.module)}
+              reels={mine.filter((t) => t.module === watching.module)}
               reelId={watching.id}
               from={state?.reelFrom}
               commentId={params.get("comment")}

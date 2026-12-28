@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "Put your Group Task on the Calendar, so its days show there too.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.281,
       "do": [
         {
           "show": "task"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.281
     },
     {
       "text": "Open the task, tap More, and tap Add to Calendar.",
-      "pause": 0.8,
-      "at": 4.431,
-      "dur": 2.943,
       "do": [
         {
           "tap": "More",
@@ -44,26 +41,26 @@
           "how": "up",
           "on": "Add"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.431,
+      "dur": 2.943
     },
     {
       "text": "The form is filled in already: the title, the members, and the days.",
-      "pause": 0.8,
-      "at": 8.174,
-      "dur": 3.775,
       "do": [
         {
           "show": "days",
           "on": "days",
           "look": "Days"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.174,
+      "dur": 3.775
     },
     {
       "text": "Check the time for each day, and tap Send request.",
-      "pause": 0.8,
-      "at": 12.749,
-      "dur": 2.896,
       "do": [
         {
           "show": "send",
@@ -73,13 +70,14 @@
           "tap": "css:button.send-it",
           "on": "Send"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.749,
+      "dur": 2.896
     },
     {
       "text": "Later, the same button opens it in the Calendar.",
       "pause": 1,
-      "at": 16.445,
-      "dur": 2.615,
       "do": [
         {
           "show": "opened",
@@ -92,7 +90,9 @@
           "on": "opens",
           "pad": 5
         }
-      ]
+      ],
+      "at": 16.445,
+      "dur": 2.615
     }
   ]
 }

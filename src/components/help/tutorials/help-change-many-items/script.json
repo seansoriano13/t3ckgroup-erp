@@ -1,0 +1,91 @@
+{
+  "module": "purchase-requests",
+  "number": "18.10",
+  "title": "Can I change many items at once?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Tick the small box beside each item. A bar appears on top.",
+    "Press the status you want. The bar offers only what fits every ticked item.",
+    "Made a mistake? Press Undo in the green notice. It stays for about ten seconds.",
+    "Cannot source and Cancelled ask for one reason, kept in the Chat for every item."
+  ],
+  "end": 22.98,
+  "lines": [
+    {
+      "text": "Ten items to update? You don't have to open them one by one.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.583,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Tick the small box beside each one. A bar shows up on top.",
+      "pause": 0.8,
+      "at": 4.733,
+      "dur": 3.648,
+      "do": [
+        {
+          "tap": "css:.x-tick",
+          "then": "ticked",
+          "on": "Tick",
+          "look": "css:.x-list"
+        },
+        {
+          "ring": "css:.x-bar",
+          "on": "bar",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Tap the new status, and all of them change together.",
+      "pause": 0.8,
+      "at": 9.181,
+      "dur": 2.752,
+      "do": [
+        {
+          "tap": "css:.x-buy",
+          "then": "changed",
+          "on": "Tap",
+          "look": "css:.x-list"
+        }
+      ]
+    },
+    {
+      "text": "Oops, wrong one? Tap Undo in the notice, within ten seconds.",
+      "pause": 0.8,
+      "at": 12.733,
+      "dur": 3.417,
+      "do": [
+        {
+          "tap": "Undo",
+          "then": "back",
+          "on": "Undo",
+          "look": "css:.x-list"
+        }
+      ]
+    },
+    {
+      "text": "If you cancel many items, the ERP asks for one reason, and the chat keeps it.",
+      "pause": 1,
+      "at": 16.95,
+      "dur": 5.027,
+      "do": [
+        {
+          "show": "reason",
+          "how": "up",
+          "on": "cancel",
+          "look": "css:.x-why"
+        }
+      ]
+    }
+  ]
+}

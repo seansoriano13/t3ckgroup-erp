@@ -1,0 +1,128 @@
+{
+  "module": "ipas",
+  "number": "21.6",
+  "title": "How do I record a payment, with its proof?",
+  "level": "everyday",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Open the IPAS, then 2 · Payments. Find what you paid and press Record as paid.",
+    "Fill the date, the amount and the Method.",
+    "If the order is in another currency, add the Pesos taken from the bank. You can add it later, when the bank's paper comes.",
+    "Attach the proof of payment and press Save as paid.",
+    "It leaves the list to pay, and you find it in 3 · Costs."
+  ],
+  "end": 21.89,
+  "lines": [
+    {
+      "text": "You paid something for an order. Now record it.",
+      "do": [
+        {
+          "show": "payments"
+        },
+        {
+          "person": "Ella, Finance"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.59
+    },
+    {
+      "text": "Find it in Payments, and tap Record as paid.",
+      "do": [
+        {
+          "tap": "css:.pay",
+          "then": "form",
+          "on": "Record",
+          "look": "css:.date"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.74,
+      "dur": 2.562
+    },
+    {
+      "text": "Check the date and the amount, and pick how you paid.",
+      "do": [
+        {
+          "show": "filled",
+          "on": "Check",
+          "look": [
+            "css:.date",
+            "css:.amount"
+          ]
+        },
+        {
+          "ring": [
+            "css:.date",
+            "css:.amount"
+          ],
+          "on": "date",
+          "pad": 6
+        },
+        {
+          "ring": "css:.method",
+          "on": "how",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.102,
+      "dur": 2.769
+    },
+    {
+      "text": "Paid in dollars? Type the pesos the bank took, now or later.",
+      "do": [
+        {
+          "ring": "css:.pesos",
+          "on": "pesos",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.671,
+      "dur": 3.78
+    },
+    {
+      "text": "Attach the proof, and tap Save as paid.",
+      "do": [
+        {
+          "show": "proof",
+          "on": "Attach",
+          "look": "css:.proof"
+        },
+        {
+          "ring": "css:.proof",
+          "on": "proof",
+          "pad": 6
+        },
+        {
+          "tap": "css:.save",
+          "then": "costs",
+          "how": "up",
+          "on": "Save",
+          "look": "css:.paid"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.251,
+      "dur": 2.303
+    },
+    {
+      "text": "It leaves the list to pay, and moves to Costs.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.paid",
+          "on": "Costs",
+          "pad": 4
+        }
+      ],
+      "at": 18.354,
+      "dur": 2.533
+    }
+  ]
+}

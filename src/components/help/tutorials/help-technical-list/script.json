@@ -1,0 +1,116 @@
+{
+  "module": "technical",
+  "number": "15.1",
+  "title": "Which products wait for my verdict?",
+  "level": "basic",
+  "action": {
+    "label": "Open Technical",
+    "to": "/technical"
+  },
+  "steps": [
+    "Open the menu and press Technical, under Sales. You see it when you're the Technical in-charge of a deal.",
+    "To check holds every deal that still has a product without your verdict.",
+    "Progress shows how many of its products you have judged.",
+    "Press a deal to open it. Each product that waits says Not judged.",
+    "When every product has a verdict, the deal moves to Done."
+  ],
+  "end": 25,
+  "lines": [
+    {
+      "text": "You're the Technical in-charge of a deal. So you say if each product is what the client asked for.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.317,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Leo, technical",
+          "on": "Technical"
+        }
+      ]
+    },
+    {
+      "text": "Open the menu, and tap Technical.",
+      "pause": 0.8,
+      "at": 6.467,
+      "dur": 2.045,
+      "do": [
+        {
+          "show": "menu",
+          "how": "side",
+          "on": "menu"
+        },
+        {
+          "tap": "Technical",
+          "then": "list",
+          "on": "tap"
+        }
+      ]
+    },
+    {
+      "text": "Under To check are the deals that wait for you.",
+      "pause": 0.8,
+      "at": 9.312,
+      "dur": 2.392,
+      "do": [
+        {
+          "ring": "css:.to-check",
+          "on": "check",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Here you see how many products you've judged. None of these four yet.",
+      "pause": 0.8,
+      "at": 12.504,
+      "dur": 3.479,
+      "do": [
+        {
+          "ring": "css:.progress",
+          "on": "many",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Tap the deal. Every product that says Not judged needs your verdict.",
+      "pause": 0.8,
+      "at": 16.783,
+      "dur": 3.925,
+      "do": [
+        {
+          "tap": "Rescue kit for the pier",
+          "then": "open",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "ring": "first:Not judged",
+          "on": "Not",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "When you've judged them all, the deal moves to Done.",
+      "pause": 1,
+      "at": 21.508,
+      "dur": 2.487,
+      "do": [
+        {
+          "show": "done",
+          "how": "side",
+          "on": "deal"
+        },
+        {
+          "ring": "css:.done",
+          "on": "Done",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

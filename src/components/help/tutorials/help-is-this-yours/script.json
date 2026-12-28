@@ -1,0 +1,98 @@
+{
+  "module": "purchase-requests",
+  "number": "18.17",
+  "title": "\"Is this from your purchase request?\" What do I answer?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "The ERP asks this when a new product on the S0 looks the same as something already ordered under Other requests.",
+    "Press Is this yours? and compare the two: the product and the quantity.",
+    "Same product, ordered only once: press Yes, same product. The P0 and its delivery move to the S0 line, and the other request closes.",
+    "You need both, or it's something else: press No, they are different. Both stay.",
+    "Purchasing and the sales side can answer."
+  ],
+  "end": 25.29,
+  "lines": [
+    {
+      "text": "You see this question on an item: Is this yours? Here's what it means.",
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "ring": "css:.x-yours",
+          "on": "question",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.888
+    },
+    {
+      "text": "Someone already asked for this product, and it's ordered. Now it's on the S0 too.",
+      "do": [
+        {
+          "tap": "css:.x-yours",
+          "then": "ask",
+          "how": "up",
+          "on": "already"
+        }
+      ],
+      "say": "Someone already asked for this product, and it's ordered. Now it's on the S zero too.",
+      "pause": 0.8,
+      "at": 5.038,
+      "dur": 4.813
+    },
+    {
+      "text": "Is it the same thing, ordered just once? Tap Yes, same product.",
+      "do": [
+        {
+          "ring": "css:.x-yes",
+          "on": "Yes",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.651,
+      "dur": 3.905
+    },
+    {
+      "text": "Do you need both? Tap No, they are different. Then both stay.",
+      "do": [
+        {
+          "ring": "css:.x-no",
+          "on": "No",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.356,
+      "dur": 3.174
+    },
+    {
+      "text": "After a yes, the P0 moves to the S0 line, so nobody buys it twice.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "css:.x-yes",
+          "then": "merged",
+          "how": "down",
+          "on": "yes",
+          "look": "css:.x-item"
+        },
+        {
+          "ring": "css:.x-item",
+          "on": "moves",
+          "pad": 2
+        }
+      ],
+      "say": "After a yes, the P zero moves to the S zero line, so nobody buys it twice.",
+      "at": 19.33,
+      "dur": 4.961
+    }
+  ]
+}

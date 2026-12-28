@@ -1,0 +1,97 @@
+{
+  "module": "evaluation",
+  "number": "14.16",
+  "title": "How do I link an evaluation to its SOR?",
+  "level": "tricky",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "This is for an evaluation marked No SOR, started from an S0 alone.",
+    "Open it and press Link to a SOR. The person who started it, its Sales in-charge or a decider can do this.",
+    "Search by SOR number, SO number or project, then press Add beside the SOR.",
+    "The SOR must have no evaluation yet, and it must be on the same S0, or have no S0 number.",
+    "It says SORs couldn't be searched? For now, the search works only for people with Purchasing access, so ask IT for help.",
+    "Press Link to this SOR. From then on, the SOR's own team can open it. The two people named before no longer get in just by being named."
+  ],
+  "end": 27.47,
+  "lines": [
+    {
+      "text": "You started this evaluation from an S0 alone. Now the deal has its own SOR, so link the two.",
+      "do": [
+        {
+          "show": "alone"
+        },
+        {
+          "person": "Dan, purchasing",
+          "on": "started"
+        },
+        {
+          "ring": "css:.no-sor",
+          "on": "alone",
+          "pad": 8
+        }
+      ],
+      "say": "You started this evaluation from an S zero alone. Now the deal has its own SOR, so link the two.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 7.149
+    },
+    {
+      "text": "Tap Link to a SOR.",
+      "do": [
+        {
+          "tap": "Link to a SOR",
+          "then": "blank",
+          "how": "up",
+          "on": "Link",
+          "look": "css:.find"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.299,
+      "dur": 1.826
+    },
+    {
+      "text": "Look for the SOR by its number or project, and tap Add beside it.",
+      "do": [
+        {
+          "show": "found",
+          "on": "project",
+          "look": "css:.find"
+        },
+        {
+          "tap": "css:.add",
+          "then": "picked",
+          "on": "Add"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.925,
+      "dur": 4.373
+    },
+    {
+      "text": "It must be for the same S0, and have no evaluation of its own.",
+      "do": [],
+      "say": "It must be for the same S zero, and have no evaluation of its own.",
+      "pause": 0.8,
+      "at": 16.098,
+      "dur": 4.068
+    },
+    {
+      "text": "Tap Link to this SOR. From now on, the SOR's own team can open it.",
+      "pause": 1.2,
+      "do": [
+        {
+          "tap": "Link to this SOR",
+          "then": "linked",
+          "how": "down",
+          "on": "Link"
+        }
+      ],
+      "at": 20.966,
+      "dur": 5.308
+    }
+  ]
+}

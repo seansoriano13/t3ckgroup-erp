@@ -1,0 +1,113 @@
+{
+  "module": "ipas",
+  "number": "21.10",
+  "title": "Which order should I pay next?",
+  "level": "everyday",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "In the side menu, the number beside IPAS is how many orders have a payment waiting. Press it.",
+    "Or, on the IPAS page, press Filters, then All IPAS, and pick Payment Forecast.",
+    "The most urgent order is on top. When two are equally urgent, the older request comes first.",
+    "Open an order. Payment, near the top, says what to pay and how urgent each one is.",
+    "When you record what was paid, the order leaves the list, unless another request is still open."
+  ],
+  "end": 22.48,
+  "lines": [
+    {
+      "text": "What should Finance pay next? The Payment Forecast tells you.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.371,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Ella, Finance"
+        }
+      ]
+    },
+    {
+      "text": "In the menu, the number beside IPAS shows how many orders are waiting.",
+      "pause": 0.8,
+      "at": 4.521,
+      "dur": 3.809,
+      "do": [
+        {
+          "show": "menu",
+          "how": "side",
+          "on": "menu",
+          "look": "css:.count"
+        },
+        {
+          "ring": "css:.count",
+          "on": "number",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap it, and you see only those orders.",
+      "pause": 0.8,
+      "at": 9.13,
+      "dur": 2.129,
+      "do": [
+        {
+          "tap": "css:.count",
+          "then": "forecast",
+          "how": "side",
+          "on": "Tap"
+        }
+      ]
+    },
+    {
+      "text": "The most urgent one is on top.",
+      "pause": 0.8,
+      "at": 12.059,
+      "dur": 1.645,
+      "do": [
+        {
+          "ring": "css:.top",
+          "on": "urgent",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Open it, and you see what to pay, and how urgent it is.",
+      "pause": 0.8,
+      "at": 14.504,
+      "dur": 3.116,
+      "do": [
+        {
+          "tap": "css:.top",
+          "then": "order",
+          "how": "up",
+          "on": "Open",
+          "look": "css:.payment"
+        },
+        {
+          "ring": "css:.payment",
+          "on": "pay",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Once everything it asks for is paid, it leaves the list.",
+      "pause": 1,
+      "at": 18.42,
+      "dur": 3.055,
+      "do": [
+        {
+          "show": "fewer",
+          "how": "down",
+          "on": "leaves"
+        }
+      ]
+    }
+  ]
+}

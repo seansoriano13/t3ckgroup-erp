@@ -1,20 +1,40 @@
 import {
+  Activity,
+  BadgeCheck,
   Bell,
   CalendarDays,
+  Calculator,
+  ClipboardCheck,
   ClipboardList,
   Clock,
+  Coins,
+  FileText,
   FolderOpen,
+  Handshake,
+  LayoutDashboard,
   Megaphone,
   MessageCircle,
+  PackageCheck,
   Play,
+  ReceiptText,
+  Scale,
+  Settings,
+  Ship,
+  ShoppingBag,
+  ShoppingCart,
   SprayCan,
+  UserCog,
   Users,
   UserRound,
+  Workflow,
+  Wrench,
 } from "lucide-react";
+import { openableModules } from "@/utils/changelogAccess";
 
 /**
  * The parts of the ERP that help covers, in the order they are listed. `paths` are the pages whose "?"
- * opens it. `bg` and `ink` colour its tutorials; the same in dark mode, like the reels.
+ * opens it. `menu` names the side menu entries that show it: a person who can open none of them does not
+ * see it in Help. A part with no `menu` is for everyone. `bg` and `ink` colour its tutorials; the same in dark mode, like the reels.
  */
 export const HELP_MODULES = [
   {
@@ -105,13 +125,177 @@ export const HELP_MODULES = [
     bg: "#fda4af",
     ink: "#17151a",
   },
+  {
+    id: "approvals",
+    name: "Approvals",
+    icon: ClipboardCheck,
+    paths: ["/approvals"],
+    menu: ["approvals.tasks", "hr.leavesManager"],
+    bg: "#ffe08a",
+    ink: "#17151a",
+  },
+  {
+    id: "sors",
+    name: "SORS",
+    icon: Handshake,
+    paths: ["/sors"],
+    menu: ["sales.sors"],
+    bg: "#86e0c3",
+    ink: "#17151a",
+  },
+  {
+    id: "evaluation",
+    name: "S0 Evaluation",
+    icon: Calculator,
+    paths: ["/costing-matrix"],
+    menu: ["sales.costingMatrix"],
+    bg: "#c9b8ff",
+    ink: "#17151a",
+  },
+  {
+    id: "technical",
+    name: "Technical",
+    icon: Wrench,
+    paths: ["/technical"],
+    menu: ["sales.technical"],
+    bg: "#a8d8ff",
+    ink: "#17151a",
+  },
+  {
+    id: "commission",
+    name: "Commission",
+    icon: Coins,
+    paths: ["/sors/commission"],
+    menu: ["sales.commissionDashboard"],
+    bg: "#ffd98f",
+    ink: "#17151a",
+  },
+  {
+    id: "retail",
+    name: "Retail",
+    icon: ShoppingBag,
+    paths: ["/retail"],
+    menu: ["sales.retail"],
+    bg: "#ffb8c9",
+    ink: "#17151a",
+  },
+  {
+    id: "purchase-requests",
+    name: "Purchase Requests",
+    icon: ShoppingCart,
+    paths: ["/purchasing"],
+    bg: "#b5e48c",
+    ink: "#17151a",
+  },
+  {
+    id: "canvass",
+    name: "Canvass",
+    icon: Scale,
+    paths: ["/purchasing/canvasses"],
+    menu: ["purchasing.canvasses"],
+    bg: "#f7c59f",
+    ink: "#17151a",
+  },
+  {
+    id: "purchasing-dashboard",
+    name: "Purchasing Dashboard",
+    icon: LayoutDashboard,
+    paths: ["/purchasing/dashboard"],
+    menu: ["purchasing.dashboard"],
+    bg: "#9bdcf0",
+    ink: "#17151a",
+  },
+  {
+    id: "ipas",
+    name: "IPAS",
+    icon: Ship,
+    paths: ["/purchasing/ipas"],
+    menu: ["purchasing.ipas"],
+    bg: "#b7c7ff",
+    ink: "#17151a",
+  },
+  {
+    id: "transmittals",
+    name: "Transmittals",
+    icon: PackageCheck,
+    paths: ["/purchasing/transmittals"],
+    menu: ["purchasing.transmittals"],
+    bg: "#ffcf70",
+    ink: "#17151a",
+  },
+  {
+    id: "accreditation",
+    name: "Supplier Accreditation",
+    icon: BadgeCheck,
+    paths: ["/purchasing/accreditations"],
+    menu: ["purchasing.accreditations"],
+    bg: "#a4e6b8",
+    ink: "#17151a",
+  },
+  {
+    id: "opex",
+    name: "OPEX Report",
+    icon: ReceiptText,
+    paths: ["/finance/opex"],
+    menu: ["finance.opex"],
+    bg: "#e6c8ff",
+    ink: "#17151a",
+  },
+  {
+    id: "hr",
+    name: "HR: people and time off",
+    icon: UserCog,
+    paths: ["/hr"],
+    menu: ["hr.employeeDirectory"],
+    bg: "#ffb59e",
+    ink: "#17151a",
+  },
+  {
+    id: "settings",
+    name: "Settings and access",
+    icon: Settings,
+    paths: ["/settings"],
+    menu: ["hr.employeeDirectory", "admin.flowCanvas"],
+    bg: "#c3d3e0",
+    ink: "#17151a",
+  },
+  {
+    id: "flow-canvas",
+    name: "Flow Canvas",
+    icon: Workflow,
+    paths: ["/super-admin/flow-canvas"],
+    menu: ["admin.flowCanvas"],
+    bg: "#97e3dc",
+    ink: "#17151a",
+  },
+  {
+    id: "activity-log",
+    name: "Activity Log and bug reports",
+    icon: Activity,
+    paths: ["/super-admin/activity-log", "/bug-reports"],
+    menu: ["hr.activityLog", "admin.bugReports"],
+    bg: "#f5b5e0",
+    ink: "#17151a",
+  },
 ];
 
 const under = (path, page) => path === page || path.startsWith(`${page}/`);
-/** The part of Help a page belongs to, if it has one. */
-export const moduleForPath = (pathname) =>
-  HELP_MODULES.find((module) =>
-    module.paths.some((page) =>
-      page === "/" ? pathname === "/" : under(pathname, page),
-    ),
+/** The part of Help a page belongs to, if it has one: the one with the closest address. */
+export const moduleForPath = (pathname) => {
+  const fits = HELP_MODULES.flatMap((module) =>
+    module.paths
+      .filter((page) =>
+        page === "/" ? pathname === "/" : under(pathname, page),
+      )
+      .map((page) => ({ module, page })),
   );
+  return fits.sort((a, b) => b.page.length - a.page.length)[0]?.module;
+};
+
+/** The parts of Help for this person: those about pages that they can open. */
+export const modulesFor = (user) => {
+  const openable = openableModules(user);
+  return HELP_MODULES.filter(
+    ({ menu }) => !menu || menu.some((key) => openable.has(key)),
+  );
+};

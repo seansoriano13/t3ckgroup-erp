@@ -1,0 +1,113 @@
+{
+  "module": "settings",
+  "number": "26.4",
+  "title": "How do I make a new Access Group?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Access",
+    "to": "/settings?tab=access&view=group"
+  },
+  "steps": [
+    "Only a Super Admin can make one. In Settings, open Access and press By group.",
+    "Press New group.",
+    "Type its name, and a short description people will understand.",
+    "Turn on each right it should give, and press Save.",
+    "Under People in it, press Add person. They get the access right away."
+  ],
+  "end": 21.7,
+  "lines": [
+    {
+      "text": "Does a team need its own mix of access? Make a group for it. Only a Super Admin can.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.08
+    },
+    {
+      "text": "In Access, tap By group, then New group.",
+      "do": [
+        {
+          "tap": "By group",
+          "then": "bygroup",
+          "on": "By"
+        },
+        {
+          "tap": "New group",
+          "then": "form",
+          "how": "up",
+          "on": "New",
+          "look": "Name*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.23,
+      "dur": 2.294
+    },
+    {
+      "text": "Type a name, and say in a few words what it's for.",
+      "do": [
+        {
+          "show": "named",
+          "on": "name",
+          "look": "Name*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.324,
+      "dur": 2.611
+    },
+    {
+      "text": "Turn on what the group should open, and tap Save.",
+      "do": [
+        {
+          "show": "rights",
+          "on": "Turn",
+          "look": "css:.right-tasks"
+        },
+        {
+          "ring": "css:.right-tasks",
+          "on": "open",
+          "pad": 0
+        },
+        {
+          "tap": "Save",
+          "then": "made",
+          "how": "down",
+          "on": "Save",
+          "look": "What Booth Team gives"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.735,
+      "dur": 2.49
+    },
+    {
+      "text": "Then tap Add person, for everyone who should be in it. They get the access at once.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "empty",
+          "on": "Then",
+          "look": "People in it"
+        },
+        {
+          "tap": "Add person",
+          "then": "names",
+          "on": "Add",
+          "look": "Leo Demo"
+        },
+        {
+          "show": "people",
+          "on": "everyone",
+          "look": "css:.members"
+        }
+      ],
+      "at": 16.025,
+      "dur": 4.671
+    }
+  ]
+}

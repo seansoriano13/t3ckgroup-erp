@@ -1,0 +1,102 @@
+{
+  "module": "settings",
+  "number": "26.7",
+  "title": "How do I add a meeting room, or switch one off?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Venues",
+    "to": "/settings?tab=venues"
+  },
+  "steps": [
+    "HR and Super Admins can do this. In Settings, open Venues.",
+    "Type the name of the new room, and press Add.",
+    "Use the arrows to change the order. To rename a room, type over its name.",
+    "Turn its switch off when nobody should book it. It's no longer offered in the Activity form.",
+    "Meetings already in that room stay as they are.",
+    "A room that no meeting has ever used can be deleted, with the bin."
+  ],
+  "end": 21.1,
+  "lines": [
+    {
+      "text": "Is there a new meeting room? HR or a Super Admin adds it in Settings, under Venues.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.178,
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "tap": "css:.sections",
+          "then": "menu",
+          "on": "Settings",
+          "look": "Venues"
+        },
+        {
+          "tap": "Venues",
+          "then": "venues",
+          "on": "Venues"
+        }
+      ]
+    },
+    {
+      "text": "Type its name, and tap Add.",
+      "pause": 0.8,
+      "at": 6.328,
+      "dur": 1.706,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:.new-venue"
+        },
+        {
+          "tap": "Add",
+          "then": "added",
+          "on": "Add",
+          "look": "css:.added-row"
+        }
+      ]
+    },
+    {
+      "text": "The room is on the list now, and people can book it.",
+      "pause": 0.8,
+      "at": 8.834,
+      "dur": 2.73,
+      "do": [
+        {
+          "ring": "css:.added-row",
+          "on": "list",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "Is a room closed for a while? Turn its switch off.",
+      "pause": 0.8,
+      "at": 12.364,
+      "dur": 2.687,
+      "do": [
+        {
+          "tap": "css:.old-row [role=switch]",
+          "then": "off",
+          "on": "Turn",
+          "look": "css:.old-row"
+        }
+      ]
+    },
+    {
+      "text": "Nobody can pick it for a new meeting. Meetings already there stay as they are.",
+      "pause": 1,
+      "at": 15.851,
+      "dur": 4.249,
+      "do": [
+        {
+          "ring": "css:.old-row",
+          "on": "new",
+          "pad": 0
+        }
+      ]
+    }
+  ]
+}

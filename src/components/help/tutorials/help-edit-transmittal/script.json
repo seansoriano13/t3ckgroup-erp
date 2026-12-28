@@ -1,0 +1,111 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.11",
+  "title": "Can I change a slip after I submit it?",
+  "level": "tricky",
+  "steps": [
+    "Yes. The person who made it, and Purchasing, can press Edit at the top, even after the slip is closed. A cancelled slip can't change.",
+    "Change what's wrong, like a number or a line, then press Save changes.",
+    "The signatures stay, and lines that were already on the slip keep their ratings.",
+    "You can't change Checking anymore, because it decided who signs.",
+    "The slip's chat shows who changed what."
+  ],
+  "end": 19.08,
+  "lines": [
+    {
+      "text": "You submitted the slip, but a number is wrong. You can still fix it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.591,
+      "do": [
+        {
+          "show": "slip",
+          "look": "css:.lines"
+        },
+        {
+          "ring": "css:.lines",
+          "on": "number",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Tap Edit at the top.",
+      "pause": 0.8,
+      "at": 4.741,
+      "dur": 1.221,
+      "do": [
+        {
+          "tap": "Edit",
+          "then": "form",
+          "on": "Edit"
+        }
+      ]
+    },
+    {
+      "text": "Correct the number, then tap Save changes.",
+      "pause": 0.8,
+      "at": 6.762,
+      "dur": 2.559,
+      "do": [
+        {
+          "show": "changed",
+          "on": "Correct",
+          "look": "css:.item"
+        },
+        {
+          "ring": "css:.qty",
+          "on": "number",
+          "pad": 5
+        },
+        {
+          "tap": "Save changes",
+          "then": "saved",
+          "on": "Save",
+          "look": "css:.lines"
+        }
+      ]
+    },
+    {
+      "text": "The slip's chat shows who changed what, so everyone can see it.",
+      "pause": 0.8,
+      "at": 10.121,
+      "dur": 3.395,
+      "do": [
+        {
+          "show": "chat",
+          "on": "chat",
+          "look": "css:.edited"
+        },
+        {
+          "ring": "css:.edited",
+          "on": "who",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "One thing can't change after you submit. That's who checks the goods.",
+      "pause": 1,
+      "at": 14.316,
+      "dur": 3.76,
+      "do": [
+        {
+          "show": "locked",
+          "how": "side",
+          "on": "One",
+          "look": "css:.checking"
+        },
+        {
+          "ring": "css:.checking",
+          "on": "who",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

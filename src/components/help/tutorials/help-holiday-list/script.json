@@ -1,0 +1,106 @@
+{
+  "module": "hr",
+  "number": "25.8",
+  "title": "How do I add a company holiday?",
+  "level": "everyday",
+  "cover": 2,
+  "action": {
+    "label": "Open HR & Schedule",
+    "to": "/settings?tab=hr"
+  },
+  "steps": [
+    "Go to Settings, then HR & Schedule, and find Holidays. Choose the year at the top of the list.",
+    "Type the date and the name, and choose the kind.",
+    "Is it for one city or province only? Type it under Place.",
+    "Press Add. It shows on everyone's Calendar.",
+    "Leave filed over several days skips it. A special working day, or one with a place, is shown but not skipped."
+  ],
+  "end": 23.52,
+  "lines": [
+    {
+      "text": "The company's holiday list is in Settings, under HR and Schedule.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.056,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "ring": "Holidays",
+          "on": "holiday",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "When someone files a week of leave, the ERP skips the company holidays, so they use no hours.",
+      "pause": 0.8,
+      "at": 5.206,
+      "dur": 5.986,
+      "do": [
+        {
+          "show": "days",
+          "on": "holidays",
+          "look": [
+            "css:.first",
+            "css:.sixth"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "To add one, type the date and the name.",
+      "pause": 0.8,
+      "at": 11.992,
+      "dur": 2.152,
+      "do": [
+        {
+          "show": "typed",
+          "on": "type",
+          "look": [
+            "css:.date",
+            "css:.name"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Choose the kind. If it's only for one place, type the place, too.",
+      "pause": 0.8,
+      "at": 14.944,
+      "dur": 3.677,
+      "do": [
+        {
+          "ring": "css:.kind",
+          "on": "kind",
+          "pad": 5
+        },
+        {
+          "ring": "css:.place",
+          "on": "place",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Tap Add. It's now on the list, and on everyone's Calendar.",
+      "pause": 0.8,
+      "at": 19.421,
+      "dur": 3.296,
+      "do": [
+        {
+          "tap": "css:.add",
+          "then": "added",
+          "on": "Tap",
+          "look": "Sample Company Day"
+        },
+        {
+          "ring": "css:.new",
+          "on": "list",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

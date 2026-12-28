@@ -1,0 +1,104 @@
+{
+  "module": "retail",
+  "number": "17.7",
+  "title": "Why isn't my new order in Retail yet?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Retail",
+    "to": "/retail"
+  },
+  "steps": [
+    "The ERP gets new orders from Odoo about every 5 minutes. Wait a little.",
+    "You don't have to refresh the page. A new order turns green for a moment when it comes in.",
+    "Still not there? In Odoo, the customer must be your Shopee or Lazada shop, not the buyer.",
+    "The order must also be confirmed. A quotation or a cancelled order isn't shown.",
+    "Check the dates and the filters at the top of Retail too."
+  ],
+  "end": 27.76,
+  "lines": [
+    {
+      "text": "You just made an order in Odoo, and it isn't here yet. Give it a few minutes.",
+      "do": [
+        {
+          "show": "before"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.075
+    },
+    {
+      "text": "The ERP gets new orders from Odoo about every five minutes.",
+      "do": [],
+      "pause": 0.8,
+      "at": 5.225,
+      "dur": 4.195
+    },
+    {
+      "text": "You don't have to refresh. The new order comes in by itself, and turns green for a moment.",
+      "do": [
+        {
+          "show": "arrived",
+          "on": "comes",
+          "look": "css:.new"
+        },
+        {
+          "ring": "css:.new",
+          "on": "green",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.22,
+      "dur": 5.07
+    },
+    {
+      "text": "Still not there? In Odoo, the customer must be your Shopee or Lazada shop, and the order must be confirmed.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Customer",
+              "The Shopee or Lazada shop, not the buyer"
+            ],
+            [
+              "Status",
+              "Confirmed. A quotation doesn't count"
+            ]
+          ],
+          "on": "Odoo",
+          "says": [
+            "customer",
+            "confirmed"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.09,
+      "dur": 6.562
+    },
+    {
+      "text": "Also check the dates and the filters at the top of Retail.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "top",
+          "on": "check",
+          "look": "css:.range"
+        },
+        {
+          "ring": "css:.range",
+          "on": "dates",
+          "pad": 5
+        },
+        {
+          "ring": "css:.filters",
+          "on": "filters",
+          "pad": 5
+        }
+      ],
+      "at": 23.452,
+      "dur": 3.308
+    }
+  ]
+}

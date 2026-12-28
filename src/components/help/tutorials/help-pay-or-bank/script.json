@@ -1,0 +1,108 @@
+{
+  "module": "approvals",
+  "number": "12.8",
+  "title": "HR: do I pay the overtime, or save it as Offset?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Time Off & Overtime",
+    "to": "/approvals/leaves"
+  },
+  "steps": [
+    "Open the overtime request. It's at HR's step after the department head answers.",
+    "Under Hours are, press Pay as overtime if the hours will be paid. No balance changes.",
+    "Press Credit as Offset if the person will use the hours as time off later. They're added to the person's Offset balance.",
+    "Approve works only after you choose one.",
+    "Press Approve."
+  ],
+  "end": 23.5,
+  "lines": [
+    {
+      "text": "An overtime request came to you. Will it be paid, or used as time off?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.402,
+      "do": [
+        {
+          "show": "open"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "you"
+        }
+      ]
+    },
+    {
+      "text": "You choose here. Until you do, you can't tap Approve.",
+      "pause": 0.8,
+      "at": 5.552,
+      "dur": 2.863,
+      "do": [
+        {
+          "ring": "css:.choice",
+          "on": "here",
+          "pad": 6
+        },
+        {
+          "ring": "Approve",
+          "on": "Approve",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Pay as overtime means the hours are paid. No balance changes.",
+      "pause": 0.8,
+      "at": 9.215,
+      "dur": 4.142,
+      "do": [
+        {
+          "ring": "Pay as overtime",
+          "on": "Pay",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Credit as Offset saves the hours, so the person can take time off later.",
+      "pause": 0.8,
+      "at": 14.157,
+      "dur": 4.263,
+      "do": [
+        {
+          "tap": "Credit as Offset",
+          "then": "offset",
+          "on": "Credit"
+        },
+        {
+          "ring": "Credit as Offset",
+          "on": "saves",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap Approve, and they're added to the person's Offset balance.",
+      "pause": 1,
+      "at": 19.22,
+      "dur": 3.283,
+      "do": [
+        {
+          "tap": "Approve",
+          "then": "seen",
+          "how": "side",
+          "on": "Approve",
+          "look": "css:dl[data-balances]"
+        },
+        {
+          "person": "Ana, who filed it",
+          "on": "added"
+        },
+        {
+          "ring": "css:dl[data-balances]",
+          "on": "balance",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

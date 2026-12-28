@@ -1,0 +1,120 @@
+{
+  "module": "ipas",
+  "number": "21.5",
+  "title": "How do I ask for a payment?",
+  "level": "everyday",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Open the IPAS, then 2 · Payments, and press Add payment.",
+    "Pick For payment (not paid yet).",
+    "Pick what it's for: Down payment, Balance or Full payment. Type the amount, or a % of the order.",
+    "Set the Priority, and press Save all.",
+    "It stays under For payment until someone records it as paid, or you withdraw it.",
+    "For a charge such as Brokerage Fee, open Not asked yet and press Ask for payment beside it."
+  ],
+  "end": 21.76,
+  "lines": [
+    {
+      "text": "Does the supplier need to be paid? Ask for it in the IPAS.",
+      "do": [
+        {
+          "show": "payments"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.245
+    },
+    {
+      "text": "In Payments, tap Add payment.",
+      "do": [
+        {
+          "tap": "css:.add",
+          "then": "form",
+          "on": "Add",
+          "look": "css:.choice"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.395,
+      "dur": 1.829
+    },
+    {
+      "text": "Tap For payment, because it isn't paid yet.",
+      "do": [
+        {
+          "tap": "css:.choice",
+          "then": "chosen",
+          "on": "For",
+          "look": "css:.choice"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.024,
+      "dur": 2.346
+    },
+    {
+      "text": "Pick what it's for, and type the amount or the percent.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "Pick",
+          "look": "css:.what"
+        },
+        {
+          "ring": "css:.what",
+          "on": "for",
+          "pad": 6
+        },
+        {
+          "ring": "css:.percent",
+          "on": "percent",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.17,
+      "dur": 2.816
+    },
+    {
+      "text": "Say how urgent it is, and tap Save all.",
+      "do": [
+        {
+          "show": "urgent",
+          "on": "Say",
+          "look": "css:.priority"
+        },
+        {
+          "ring": "css:.priority",
+          "on": "urgent",
+          "pad": 6
+        },
+        {
+          "tap": "css:.save",
+          "then": "asked",
+          "on": "Save",
+          "look": "css:.ask"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.786,
+      "dur": 2.337
+    },
+    {
+      "text": "Now it's in the list to pay. You can still change it, or take it back.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.ask",
+          "on": "list",
+          "pad": 4
+        }
+      ],
+      "at": 16.923,
+      "dur": 3.838
+    }
+  ]
+}

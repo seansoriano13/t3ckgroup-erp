@@ -1,0 +1,94 @@
+{
+  "module": "ipas",
+  "number": "21.13",
+  "title": "How do I note where an order really is?",
+  "level": "everyday",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Open the IPAS and press Add remark, near the top. If there is one already, press Edit.",
+    "Type one short line, such as: Waiting for the forwarder's booking.",
+    "Press Save remark.",
+    "Everyone who opens the IPAS sees it. Change it when things move, or empty it to take it away."
+  ],
+  "end": 18.92,
+  "lines": [
+    {
+      "text": "Sometimes the Status alone doesn't tell the whole story.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3,
+      "do": [
+        {
+          "show": "record"
+        },
+        {
+          "ring": "css:.status",
+          "on": "Status",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "So leave a short remark. Near the top, tap Add remark.",
+      "pause": 0.8,
+      "at": 4.15,
+      "dur": 3.363,
+      "do": [
+        {
+          "tap": "css:.add",
+          "then": "form",
+          "on": "Add",
+          "look": "css:.form"
+        }
+      ]
+    },
+    {
+      "text": "Type where the order really is, and tap Save remark.",
+      "pause": 0.8,
+      "at": 8.313,
+      "dur": 2.899,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:.form"
+        },
+        {
+          "tap": "css:.save",
+          "then": "saved",
+          "on": "Save",
+          "look": "css:.remark"
+        }
+      ]
+    },
+    {
+      "text": "Now anyone who opens this order sees it.",
+      "pause": 0.8,
+      "at": 12.012,
+      "dur": 2.428,
+      "do": [
+        {
+          "ring": "css:.remark",
+          "on": "sees",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "When things change, tap Edit and write the new one.",
+      "pause": 1,
+      "at": 15.24,
+      "dur": 2.683,
+      "do": [
+        {
+          "ring": "css:.edit",
+          "on": "Edit",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

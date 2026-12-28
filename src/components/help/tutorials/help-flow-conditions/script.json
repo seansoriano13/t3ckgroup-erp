@@ -1,0 +1,142 @@
+{
+  "module": "flow-canvas",
+  "number": "27.4",
+  "title": "How do I stop a sale from leaving a stage too early?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "On the Flow Canvas, open the draft with Edit draft, and press the stage.",
+    "Press Conditions, then Add.",
+    "Pick the Kind. Attachment asks for a file. Self-certified is a tick by a person. Deadline only warns, it never blocks.",
+    "Type what is needed in Label. Keep Blocks the way out on, or turn it off to only show it.",
+    "Press Save condition, and publish the flow.",
+    "A condition stops a sale going forward. It doesn't stop one that is moved back."
+  ],
+  "end": 25.03,
+  "lines": [
+    {
+      "text": "A sale shouldn't move on without the signed bid form. Make that a condition.",
+      "do": [
+        {
+          "show": "stage",
+          "look": "css:.bid"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.024
+    },
+    {
+      "text": "Tap the stage, then Conditions, then Add.",
+      "do": [
+        {
+          "tap": "css:.bid",
+          "then": "panel",
+          "how": "up",
+          "on": "stage"
+        },
+        {
+          "tap": "Conditions",
+          "then": "list",
+          "on": "Conditions",
+          "look": "What a deal owes*"
+        },
+        {
+          "tap": "Add",
+          "then": "kinds",
+          "on": "Add",
+          "look": "Attachment"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.174,
+      "dur": 2.414
+    },
+    {
+      "text": "Pick the kind. Attachment means a file, and Self-certified means somebody ticks it.",
+      "do": [
+        {
+          "ring": [
+            "Attachment",
+            "A document has to be*"
+          ],
+          "on": "Attachment",
+          "pad": 8
+        },
+        {
+          "ring": [
+            "Self-certified",
+            "Somebody confirms it by hand*"
+          ],
+          "on": "Self-certified",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.388,
+      "dur": 4.89
+    },
+    {
+      "text": "Type what you need as the label.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "label",
+          "look": "css:input[placeholder^=e]"
+        },
+        {
+          "ring": "css:input[placeholder^=e]",
+          "on": "label",
+          "up": 1,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.078,
+      "dur": 1.618
+    },
+    {
+      "text": "With Blocks the way out on, the sale can't move forward until it's done.",
+      "do": [
+        {
+          "show": "blocks",
+          "on": "Blocks",
+          "look": "Blocks the way out"
+        },
+        {
+          "ring": "Blocks the way out",
+          "on": "out",
+          "up": 2,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.496,
+      "dur": 3.766
+    },
+    {
+      "text": "Tap Save condition. It counts after you publish.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Save condition",
+          "then": "saved",
+          "how": "down",
+          "on": "Save",
+          "look": "Signed bid form"
+        },
+        {
+          "ring": "Signed bid form",
+          "on": "counts",
+          "up": 3,
+          "pad": 5
+        }
+      ],
+      "at": 21.062,
+      "dur": 2.964
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "module": "canvass",
+  "number": "19.2",
+  "title": "How do I add suppliers and their prices?",
+  "level": "basic",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "In the Canvass, press Add a supplier. Type the name, or pick it from Odoo's list.",
+    "Add how long the quote holds and the lead time, if you know them. Press Add supplier.",
+    "In that supplier's column, type the price of one piece beside each product. It saves when you leave the box.",
+    "They don't sell a product? Leave its box empty.",
+    "Add at least three suppliers. Without them, you can't pick a winner."
+  ],
+  "end": 26.09,
+  "lines": [
+    {
+      "text": "Three suppliers sent you their prices. Tap Add a supplier.",
+      "do": [
+        {
+          "show": "empty"
+        },
+        {
+          "tap": "css:.x-add",
+          "then": "form",
+          "how": "up",
+          "on": "Tap",
+          "look": "css:.x-window"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.267
+    },
+    {
+      "text": "Type the name. If the list shows it, pick it there.",
+      "do": [
+        {
+          "show": "found",
+          "on": "Type",
+          "look": "css:.x-window"
+        },
+        {
+          "ring": "css:.x-list",
+          "on": "pick",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.417,
+      "dur": 2.602
+    },
+    {
+      "text": "Add how long the price is good, and how soon they deliver. Then tap Add supplier.",
+      "do": [
+        {
+          "show": "filled",
+          "on": "Add",
+          "look": "css:.x-window"
+        },
+        {
+          "ring": "css:.x-dates",
+          "on": "long",
+          "pad": 6
+        },
+        {
+          "tap": "css:.x-save",
+          "then": "column",
+          "how": "down",
+          "on": "tap",
+          "look": "css:.x-row"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.819,
+      "dur": 4.786
+    },
+    {
+      "text": "Now type the price of one piece, beside each product.",
+      "do": [
+        {
+          "ring": "css:.x-price",
+          "on": "type",
+          "pad": 5
+        },
+        {
+          "show": "priced",
+          "on": "beside",
+          "look": "css:.x-grid"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.405,
+      "dur": 3.273
+    },
+    {
+      "text": "It saves by itself, and the total is worked out for you.",
+      "do": [
+        {
+          "ring": "css:.x-total",
+          "on": "total",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.478,
+      "dur": 3.24
+    },
+    {
+      "text": "Add the others the same way. You need three before you can pick a winner.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "three",
+          "on": "others",
+          "look": "css:.x-strip"
+        },
+        {
+          "ring": "css:.x-strip",
+          "on": "three",
+          "pad": 5
+        }
+      ],
+      "at": 21.518,
+      "dur": 3.57
+    }
+  ]
+}

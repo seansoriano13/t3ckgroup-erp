@@ -1,0 +1,110 @@
+{
+  "module": "canvass",
+  "number": "19.9",
+  "title": "It says Quote expired. What do I do?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "The date in Quote holds until has passed, so the supplier may charge a new price.",
+    "Ask the supplier if the price is still good.",
+    "Press the pencil beside the supplier's name, change Quote holds until, and press Save supplier.",
+    "If the price changed too, type the new one in the column.",
+    "The mark is only a warning. You can still pick that supplier."
+  ],
+  "end": 19.9,
+  "lines": [
+    {
+      "text": "A red mark says Quote expired. The date this supplier gave has passed.",
+      "do": [
+        {
+          "show": "grid"
+        },
+        {
+          "ring": "css:.x-red",
+          "on": "Quote",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.09
+    },
+    {
+      "text": "Ask them first: is the price still good?",
+      "do": [
+        {
+          "look": "css:.x-head",
+          "on": "price"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.24,
+      "dur": 2.266
+    },
+    {
+      "text": "Got a new date? Tap the pencil beside their name.",
+      "do": [
+        {
+          "show": "swiped",
+          "on": "Got",
+          "look": "css:.x-head"
+        },
+        {
+          "tap": "css:.x-pencil",
+          "then": "form",
+          "how": "up",
+          "on": "pencil",
+          "look": "css:.x-window"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.306,
+      "dur": 2.625
+    },
+    {
+      "text": "Change the date here, then tap Save supplier.",
+      "do": [
+        {
+          "show": "filled",
+          "on": "date",
+          "look": "css:.x-window"
+        },
+        {
+          "ring": "css:.x-date",
+          "on": "here",
+          "pad": 5
+        },
+        {
+          "tap": "css:.x-save",
+          "then": "good",
+          "how": "down",
+          "on": "Save",
+          "look": "css:.x-head"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.731,
+      "dur": 2.554
+    },
+    {
+      "text": "The red mark is gone. If the price changed too, type the new one.",
+      "pause": 1,
+      "do": [
+        {
+          "look": "css:.x-head",
+          "on": "gone"
+        },
+        {
+          "ring": "css:.x-price",
+          "on": "type",
+          "pad": 5
+        }
+      ],
+      "at": 15.085,
+      "dur": 3.815
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "module": "evaluation",
+  "number": "14.12",
+  "title": "Why is the Go button gray?",
+  "level": "tricky",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "The line under the buttons says why Go is off.",
+    "Every line needs a Final Offer first: Sales types the offer in the Offers step.",
+    "A Go waits for the specs to be approved: Technical checks each product, then someone on the evaluation list approves it.",
+    "Write a reason to decide: type your reason. All three buttons need one.",
+    "Revise and No-go don't wait for the specs."
+  ],
+  "end": 26.73,
+  "lines": [
+    {
+      "text": "You're a decider, and Go is gray. The reason is written right under the buttons.",
+      "do": [
+        {
+          "show": "specs"
+        },
+        {
+          "person": "Cara, a decider",
+          "on": "decider"
+        },
+        {
+          "ring": "css:.pick-go",
+          "on": "gray",
+          "pad": 5
+        },
+        {
+          "ring": "css:.the-why",
+          "on": "under",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.353
+    },
+    {
+      "text": "This one waits for the specs. Technical checks the products, then the evaluation gets approved.",
+      "do": [
+        {
+          "ring": "css:.the-specs",
+          "on": "waits",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.503,
+      "dur": 5.666
+    },
+    {
+      "text": "It may also wait for Sales, if an item has no Final Offer yet.",
+      "do": [
+        {
+          "show": "offers",
+          "on": "Sales"
+        },
+        {
+          "ring": "css:.the-why",
+          "on": "Final",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.969,
+      "dur": 4.014
+    },
+    {
+      "text": "Or you just need to type your reason. Without one, all three buttons stay gray.",
+      "do": [
+        {
+          "show": "words",
+          "on": "Or"
+        },
+        {
+          "ring": "css:.the-reason",
+          "on": "type",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.783,
+      "dur": 4.342
+    },
+    {
+      "text": "Revise and No-go don't wait for the specs. A reason is enough.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "specs",
+          "on": "Revise"
+        },
+        {
+          "ring": [
+            "css:.pick-revise",
+            "css:.pick-no"
+          ],
+          "on": "wait",
+          "pad": 6
+        }
+      ],
+      "at": 21.925,
+      "dur": 3.808
+    }
+  ]
+}

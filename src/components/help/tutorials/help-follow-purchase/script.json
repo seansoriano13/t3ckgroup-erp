@@ -1,0 +1,110 @@
+{
+  "module": "purchase-requests",
+  "number": "18.2",
+  "title": "How do I follow my Purchase Request?",
+  "level": "basic",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Your requests are in Purchase Requests. Approval says if it was approved. Buyer says who is buying it.",
+    "Press the request to see each thing you asked for and its status.",
+    "Press the speech bubble to open its Chat. It also lists everything that happened to the request.",
+    "Type your question and press Send. The Buyer gets a notice.",
+    "Look here now and then: there may be no notice at the moment something is ordered."
+  ],
+  "end": 22.6,
+  "lines": [
+    {
+      "text": "You asked for something. Has it been bought yet?",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.433
+    },
+    {
+      "text": "Here you see if it was approved, and who is buying it.",
+      "do": [
+        {
+          "ring": "css:.x-row",
+          "on": "see",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.583,
+      "dur": 2.818
+    },
+    {
+      "text": "Tap your request. Each thing you asked for has its own status.",
+      "do": [
+        {
+          "tap": "Tape and boxes for the warehouse",
+          "then": "open",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "ring": "css:.x-status",
+          "on": "status",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.201,
+      "dur": 3.391
+    },
+    {
+      "text": "To ask something, tap the speech bubble.",
+      "do": [
+        {
+          "tap": "css:.x-chat",
+          "then": "chat",
+          "how": "up",
+          "on": "tap",
+          "look": "css:.x-messages"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.392,
+      "dur": 2.092
+    },
+    {
+      "text": "Type your question, and tap Send. The Buyer gets a notice.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:.x-box"
+        },
+        {
+          "tap": "css:.x-send",
+          "then": "sent",
+          "on": "Send",
+          "look": "css:.x-last"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.284,
+      "dur": 3.428
+    },
+    {
+      "text": "The chat also keeps everything that happened to your request.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.x-messages",
+          "on": "everything",
+          "pad": 2
+        }
+      ],
+      "at": 18.512,
+      "dur": 3.092
+    }
+  ]
+}

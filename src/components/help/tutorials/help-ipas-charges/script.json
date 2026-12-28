@@ -1,0 +1,135 @@
+{
+  "module": "ipas",
+  "number": "21.7",
+  "title": "How do I add freight and other charges?",
+  "level": "everyday",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Open the IPAS, then 2 · Payments, and open Not asked yet. The usual charges wait there.",
+    "Press Ask for payment beside a charge, or Record as paid if the money has gone out.",
+    "Press Not needed if this order doesn't have that charge.",
+    "For freight, or a charge that isn't there, press Add charge. Say if it's paid, pick the kind, fill the rest and press Save all.",
+    "All charges count in the Landed Cost."
+  ],
+  "end": 24.28,
+  "lines": [
+    {
+      "text": "An order has other costs too, like the broker, or the truck.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.377,
+      "do": [
+        {
+          "show": "payments"
+        },
+        {
+          "ring": "css:.usual",
+          "on": "broker",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Tap Not asked yet, to see the usual ones.",
+      "pause": 0.8,
+      "at": 4.527,
+      "dur": 2.37,
+      "do": [
+        {
+          "tap": "css:.usual",
+          "then": "open",
+          "on": "Not",
+          "look": "css:.usual"
+        }
+      ]
+    },
+    {
+      "text": "Ask for the payment, or record it if it's already paid.",
+      "pause": 0.8,
+      "at": 7.697,
+      "dur": 2.945,
+      "do": [
+        {
+          "ring": "css:.askrow",
+          "on": "Ask",
+          "pad": 4
+        },
+        {
+          "ring": "css:.paidrow",
+          "on": "record",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Does this order not have that charge? Tap Not needed.",
+      "pause": 0.8,
+      "at": 11.442,
+      "dur": 2.996,
+      "do": [
+        {
+          "tap": "css:.drop",
+          "then": "dropped",
+          "on": "Tap",
+          "look": "css:.usual"
+        }
+      ]
+    },
+    {
+      "text": "For freight, tap Add charge. Say if it's paid, and pick Freight.",
+      "pause": 0.8,
+      "at": 15.238,
+      "dur": 3.388,
+      "do": [
+        {
+          "show": "top",
+          "on": "freight",
+          "look": "css:.add"
+        },
+        {
+          "tap": "css:.add",
+          "then": "form",
+          "on": "Add",
+          "look": "css:.choices"
+        },
+        {
+          "show": "freight",
+          "on": "pick",
+          "look": "css:.kind"
+        },
+        {
+          "ring": "css:.kind",
+          "on": "Freight",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Type the amount, and tap Save all. It counts in what the goods cost you.",
+      "pause": 1,
+      "at": 19.426,
+      "dur": 3.858,
+      "do": [
+        {
+          "show": "typed",
+          "on": "amount",
+          "look": "css:.amount"
+        },
+        {
+          "tap": "css:.save",
+          "then": "saved",
+          "on": "Save",
+          "look": "css:.freight"
+        },
+        {
+          "ring": "css:.freight",
+          "on": "counts",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

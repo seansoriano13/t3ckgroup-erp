@@ -1,0 +1,107 @@
+{
+  "module": "opex",
+  "number": "24.3",
+  "title": "An item has no price in Odoo. Can I type it?",
+  "level": "everyday",
+  "action": {
+    "label": "Open OPEX Report",
+    "to": "/finance/opex"
+  },
+  "steps": [
+    "Open the report. Needs a look counts the items with no price.",
+    "In P0 lines, press the item marked Zero price.",
+    "Type the price of one piece, in pesos, and press Save price.",
+    "The item now says Typed price, and the figures change with it.",
+    "To take your price away, press Back to Odoo's zero."
+  ],
+  "end": 22.63,
+  "lines": [
+    {
+      "text": "Needs a look says that one item has no price. So the report counts it as zero.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.857,
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "ring": "css:.the-look",
+          "on": "look",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "In P0 lines, tap the item marked Zero price.",
+      "pause": 0.8,
+      "at": 6.007,
+      "dur": 3.366,
+      "do": [
+        {
+          "show": "lines",
+          "how": "up",
+          "on": "lines",
+          "look": "css:.zero"
+        },
+        {
+          "tap": "css:.zero",
+          "then": "form",
+          "on": "Zero",
+          "look": "css:.price-form"
+        }
+      ],
+      "say": "In P zero lines, tap the item marked Zero price."
+    },
+    {
+      "text": "Type the price of one piece, in pesos. Then tap Save price.",
+      "pause": 0.8,
+      "at": 10.173,
+      "dur": 3.767,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:.price-form"
+        },
+        {
+          "tap": "Save price",
+          "then": "saved",
+          "on": "Save",
+          "look": "css:.zero"
+        }
+      ]
+    },
+    {
+      "text": "Now it says Typed price, and it counts.",
+      "pause": 0.8,
+      "at": 14.74,
+      "dur": 2.144,
+      "do": [
+        {
+          "ring": "Typed price",
+          "on": "Typed",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The revenue went down with it. Only this report changed, not Odoo.",
+      "pause": 1,
+      "at": 17.684,
+      "dur": 3.942,
+      "do": [
+        {
+          "show": "after",
+          "how": "down",
+          "on": "revenue"
+        },
+        {
+          "ring": "css:.the-revenue",
+          "on": "down",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

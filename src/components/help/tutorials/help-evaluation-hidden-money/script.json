@@ -1,0 +1,115 @@
+{
+  "module": "evaluation",
+  "number": "14.11",
+  "title": "Why can't I see the price, or the cost?",
+  "level": "tricky",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "What you see depends on your part in the deal. It is not an error.",
+    "With no SOR, Sales sees the client's budget and our offer. Purchasing sees the budget and the costs.",
+    "On an SOR, the deal's sales team and Purchasing see both. Purchasing doesn't see the bid decision.",
+    "Technical and the Compliance Officer see the products, with no money.",
+    "Deciders and Super Admins see everything."
+  ],
+  "end": 27.73,
+  "lines": [
+    {
+      "text": "Is a price or a cost missing on your screen? That's on purpose. It depends on your part in the deal.",
+      "do": [
+        {
+          "show": "sales"
+        },
+        {
+          "person": "Ana, sales",
+          "on": "price"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.691
+    },
+    {
+      "text": "When there's no SOR yet, Sales sees the client's budget and our offer, but no costs.",
+      "do": [
+        {
+          "ring": "css:.budget",
+          "on": "budget",
+          "pad": 8
+        },
+        {
+          "ring": "css:.our-offer",
+          "on": "offer",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.841,
+      "dur": 5.832
+    },
+    {
+      "text": "Purchasing sees the costs and the budget, but not our offer.",
+      "do": [
+        {
+          "show": "buyer",
+          "how": "side",
+          "on": "Purchasing"
+        },
+        {
+          "person": "Dan, purchasing",
+          "on": "Purchasing"
+        },
+        {
+          "ring": "css:.item-cost",
+          "on": "costs",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.473,
+      "dur": 3.379
+    },
+    {
+      "text": "Once it's on an SOR, the deal's sales team and Purchasing see both.",
+      "do": [
+        {
+          "show": "both",
+          "how": "side",
+          "on": "SOR"
+        },
+        {
+          "ring": "css:.our-cost",
+          "on": "team",
+          "pad": 8
+        },
+        {
+          "ring": "css:.our-offer",
+          "on": "both",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.652,
+      "dur": 4.551
+    },
+    {
+      "text": "Technical checks only the products, so there's no money on that screen.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "technical",
+          "how": "side",
+          "on": "Technical"
+        },
+        {
+          "person": "Leo, technical",
+          "on": "Technical"
+        }
+      ],
+      "at": 23.003,
+      "dur": 3.727
+    }
+  ]
+}

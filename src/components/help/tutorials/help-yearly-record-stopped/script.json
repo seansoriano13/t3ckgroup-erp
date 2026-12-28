@@ -1,0 +1,95 @@
+{
+  "module": "settings",
+  "number": "26.18",
+  "title": "The yearly record stopped partway. What do I do?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Yearly record",
+    "to": "/settings?tab=yearly-record"
+  },
+  "steps": [
+    "In Settings, open Yearly record. Red words under the year tell you what stopped.",
+    "Press Make yearly record again. It starts from the first file.",
+    "The last finished record stays there, and you can still download it.",
+    "History, at the bottom, shows every try.",
+    "If the ready record lists PDFs that could not be made, open those records in the ERP and print them there.",
+    "If it stops again, report it with the red bug button at the top."
+  ],
+  "end": 23.9,
+  "lines": [
+    {
+      "text": "You made the yearly record, but it says it stopped part way.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.109,
+      "do": [
+        {
+          "show": "stopped"
+        },
+        {
+          "ring": "css:.stopped",
+          "on": "stopped",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Nothing is lost. Your records are still in the ERP, and the last finished copy is still here.",
+      "pause": 0.8,
+      "at": 4.259,
+      "dur": 5.954,
+      "do": [
+        {
+          "ring": "Download all",
+          "on": "copy",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Tap Make yearly record again.",
+      "pause": 0.8,
+      "at": 11.013,
+      "dur": 1.61,
+      "do": [
+        {
+          "tap": "Make yearly record",
+          "then": "again",
+          "on": "Make",
+          "look": "css:.progress"
+        }
+      ]
+    },
+    {
+      "text": "It starts from the first file. You can leave the page while it works.",
+      "pause": 0.8,
+      "at": 13.423,
+      "dur": 3.391,
+      "do": [
+        {
+          "ring": "css:.progress",
+          "on": "first",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The history below shows every try. If it stops again, report it with the red bug button.",
+      "pause": 1,
+      "at": 17.614,
+      "dur": 5.29,
+      "do": [
+        {
+          "show": "history",
+          "on": "history",
+          "look": "History"
+        },
+        {
+          "ring": "css:.bug",
+          "on": "red",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

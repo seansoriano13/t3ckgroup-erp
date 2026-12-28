@@ -1,0 +1,125 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.4",
+  "title": "How do I check a supplier's papers?",
+  "level": "everyday",
+  "steps": [
+    "Open the application in Accreditations. Purchasing gets a notice when a supplier submits.",
+    "Go down to the papers. Press Open to read each file.",
+    "Press Approve if it's right.",
+    "If something is wrong, press Decline, type what the supplier should send instead, and press Decline paper.",
+    "Purchasing checks the business papers and the company profile. Finance checks the tax and bank papers. A Super Admin can change this in Settings.",
+    "Pressed the wrong one? Press Change beside your answer.",
+    "When every required paper is approved, the application goes to the approver by itself."
+  ],
+  "end": 25.01,
+  "lines": [
+    {
+      "text": "A supplier sent their papers. Open the application, and go down to the papers.",
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "ring": "Submitted",
+          "on": "sent",
+          "pad": 5
+        },
+        {
+          "show": "papers",
+          "on": "down",
+          "look": "css:.dti"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.854
+    },
+    {
+      "text": "Tap Open to read the file. Is it right? Tap Approve.",
+      "do": [
+        {
+          "ring": "css:.open",
+          "on": "Open",
+          "pad": 4
+        },
+        {
+          "tap": "css:.approve",
+          "then": "approved",
+          "on": "Approve",
+          "look": "css:.dti"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.004,
+      "dur": 3.352
+    },
+    {
+      "text": "Is something wrong? Tap Decline.",
+      "do": [
+        {
+          "look": "css:.permit",
+          "on": "wrong"
+        },
+        {
+          "tap": "css:.decline",
+          "then": "typed",
+          "on": "Decline",
+          "look": "css:.box"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.156,
+      "dur": 1.998
+    },
+    {
+      "text": "Type what to send instead. The supplier reads this, so make it clear.",
+      "do": [
+        {
+          "ring": "css:.box",
+          "on": "Type",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.954,
+      "dur": 3.902
+    },
+    {
+      "text": "Then tap Decline paper.",
+      "do": [
+        {
+          "tap": "Decline paper",
+          "then": "declined",
+          "on": "Decline",
+          "look": "css:.permit"
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.656,
+      "dur": 1.529
+    },
+    {
+      "text": "Finance checks the tax and bank papers. Purchasing checks the rest.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "tax",
+          "on": "Finance",
+          "look": "css:.tax"
+        },
+        {
+          "ring": "css:.tax",
+          "on": "tax",
+          "pad": 4
+        }
+      ],
+      "at": 19.985,
+      "dur": 4.025
+    }
+  ]
+}

@@ -1,0 +1,99 @@
+{
+  "module": "sors",
+  "number": "13.6",
+  "title": "How do I add the S0 to an SOR?",
+  "level": "everyday",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "The S0 is the number of the Odoo quotation or sales order, like S01237. One S0 goes on one SOR only.",
+    "Open the SOR and press the pencil at the top.",
+    "Go down to Sales Reference and press the small pencil beside No S0.",
+    "Type the number and press Save beside it. The S0 is saved at once, and its products come in from Odoo.",
+    "You can change the S0 while the SOR is in its first stage. After that it's locked, and only a Super Admin can change it."
+  ],
+  "end": 24.04,
+  "lines": [
+    {
+      "text": "You made the quotation in Odoo. Now put its number, the S0, on your SOR.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.112,
+      "do": [
+        {
+          "show": "sor"
+        }
+      ],
+      "say": "You made the quotation in Odoo. Now put its number, the S zero, on your SOR."
+    },
+    {
+      "text": "Tap the pencil at the top. Go down to Sales Reference, and tap the small pencil.",
+      "pause": 0.8,
+      "at": 6.262,
+      "dur": 4.629,
+      "do": [
+        {
+          "tap": "css:.edit-sor",
+          "then": "form",
+          "on": "pencil",
+          "how": "up",
+          "look": "Sales reference"
+        },
+        {
+          "tap": "css:.add-s0",
+          "then": "typing",
+          "on": "small",
+          "look": "Sales reference"
+        }
+      ]
+    },
+    {
+      "text": "Type the S0, and tap Save beside it.",
+      "pause": 0.8,
+      "at": 11.691,
+      "dur": 2.618,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:.s0-box"
+        },
+        {
+          "tap": "css:.save-s0",
+          "then": "saved",
+          "on": "Save",
+          "look": "Sales reference"
+        }
+      ],
+      "say": "Type the S zero, and tap Save beside it."
+    },
+    {
+      "text": "The ERP finds it in Odoo, and brings in the products.",
+      "pause": 0.8,
+      "at": 15.109,
+      "dur": 3.597,
+      "do": [
+        {
+          "show": "products",
+          "how": "side",
+          "on": "brings"
+        }
+      ]
+    },
+    {
+      "text": "Check the number well. It locks when the sale leaves its first stage.",
+      "pause": 1,
+      "at": 19.506,
+      "dur": 3.538,
+      "do": [
+        {
+          "ring": "first:S90105",
+          "on": "number",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

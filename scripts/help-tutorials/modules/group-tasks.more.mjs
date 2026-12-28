@@ -176,12 +176,10 @@ export default {
       async record({ open, shot }) {
         await again()
         const id = await db(people)
-        const request = (await db((client) => client.query("select id from public.purchase_requests where opportunity_id is null"))).rows[0].id
+        const made = await db((client) => client.query("insert into public.purchase_requests (buyer_id, created_by, access_until, requesters, title) values ($1, $2, 'terminal', '[]', 'New labels') returning id", [id.dan, id.cara]))
+        const request = made.rows[0].id
         await remove("purchase_request_members where request_id = $1 and employee_id = $2", [request, id.hugo])
         await db((client) => client.query("insert into public.purchase_request_members (request_id, employee_id, side, added_by) values ($1, $2, 'sales', $2)", [request, id.hugo]))
-        // A short title, since a long one runs under the button that takes the link away
-        const call = (title) => put("purchase_requests set title = $1 where id = $2", [title, request])
-        await call("New labels")
         const page = await openGroup(open, "hugo")
         const add = page.locator("section[aria-label=References] button").first()
         await add.evaluate((el) => el.classList.add("add-reference"))
@@ -197,8 +195,8 @@ export default {
         await page.waitForTimeout(2500)
         await shot(page, "linked")
         await shot(await openGroup(open, "ben"), "hidden")
-        await call("Labels for the stock room")
-        await remove("purchase_request_members where request_id = $1 and employee_id = $2", [request, id.hugo])
+        await remove("purchase_request_members where request_id = $1", [request])
+        await remove("purchase_requests where id = $1", [request])
       },
     },
     "help-group-task-calendar": {
@@ -344,17 +342,16 @@ export default {
       level: "tricky",
       action,
       steps: [
-        "Yes. Heads, HR and Super Admins can: open the Group Task and press the name of that member.",
-        "Press the trash can beside the name, then Confirm Deletion.",
-        "If everyone who is left is done, the task goes to its Evaluator by itself.",
-        "The ratings can be submitted only when every member who is left is done.",
+        "Yes. The person who made the task, its Evaluator, a head or a Super Admin can open it and press Send to evaluation.",
+        "It goes to the Evaluator right away, even when a member is not done.",
+        "Before the ratings are submitted, the ERP says how many members did not finish. The Evaluator can press Submit anyway.",
+        "Should that member not be rated at all? Heads, HR and Super Admins can take the member out first: press the name, the trash can, then Confirm Deletion.",
       ],
       lines: [
         { text: "Ana is done, but Ben's part isn't needed anymore.", do: [{ show: "task" }, { person: "Hugo, department head", on: "Ben's" }] },
-        { text: "If Ben stays on the list, the task keeps waiting.", do: [{ ring: "Members*", on: "stays", up: 2, pad: 4 }] },
-        { text: "So take Ben out. Tap the name, and then the trash can beside it.", do: [{ show: "ben", on: "name" }, { tap: "css:button.remove-member", then: "sure", on: "trash", look: "Confirm Deletion" }] },
-        { text: "Tap Confirm Deletion.", do: [{ tap: "Confirm Deletion", then: "sent", how: "down", on: "Confirm" }] },
-        { text: "Only finished parts are left, so the task goes to its Evaluator by itself.", pause: 1, do: [{ ring: "Awaiting Evaluation", on: "Evaluator", pad: 5 }] },
+        { text: "If nobody does anything, the task keeps waiting for Ben.", do: [{ ring: "Members*", on: "waiting", up: 2, pad: 4 }] },
+        { text: "The person who made it, or a head, can move it on. Tap Send to evaluation.", do: [{ tap: "Send to evaluation", then: "sent", how: "down", on: "Tap" }] },
+        { text: "Now it waits for its Evaluator. They can rate it, even with one part not done.", pause: 1, do: [{ ring: "Awaiting Evaluation", on: "waits", pad: 5 }] },
       ],
       async record({ open, shot }) {
         await again()
@@ -362,16 +359,7 @@ export default {
         await put("committee_task_members set status = 'DONE' where employee_id = (select id from public.employees where name = 'Ana Demo')")
         const page = await openGroup(open, "hugo")
         await shot(page, "task")
-        await page.getByText("Ben Demo").first().click()
-        await page.waitForTimeout(800)
-        const trash = page.getByRole("button", { name: "Remove Member" })
-        await trash.evaluate((el) => el.classList.add("remove-member"))
-        await shot(page, "ben")
-        await trash.click()
-        await page.waitForTimeout(900)
-        await withNotice(page)
-        await shot(page, "sure")
-        await page.getByText("Confirm Deletion").last().click()
+        await page.getByRole("button", { name: "Send to evaluation" }).click()
         await page.waitForTimeout(3500)
         await shot(await openGroup(open, "hugo"), "sent")
       },
@@ -492,20 +480,36 @@ export default {
       steps: [
         "The ERP reminds the Evaluator after 3, 6 and 9 days.",
         "After 12 days, it tells the person who created the task, and the heads of the Evaluator's department.",
-        "Is the Evaluator away? A Super Admin can open the task and press Rate in their place.",
-        "Not sure who the Evaluator is? The name is after Evaluated by.",
+        "Is the Evaluator away? The person who created the task, or a head who was told, can open it, press the name after Evaluated by, and pick someone else.",
+        "A Super Admin can do that too, or press Rate in their place.",
       ],
       lines: [
         { text: "Your group finished days ago, but nobody has rated it.", do: [{ show: "task" }, { ring: "Awaiting Evaluation", on: "nobody", pad: 5 }] },
         { text: "The ERP reminds the Evaluator after three days, after six, and after nine.", do: [{ rows: [["After 3 days", "The Evaluator gets a notice"], ["After 6 days", "One more"], ["After 9 days", "The last one"]], on: "reminds", says: ["reminds", "six", "nine"] }] },
         { text: "After twelve days, it tells the heads, and the person who made the task.", do: [{ rows: [["After 12 days", "The heads are told"], ["And the creator", "The one who made the task"]], on: "After", says: ["twelve", "person"] }] },
-        { text: "Is the Evaluator away? A Super Admin can open the task, and rate it in their place.", pause: 1, do: [{ show: "head", how: "side", on: "Is" }, { person: "Ivy, Super Admin", on: "Super" }, { ring: "Rate", on: "rate", pad: 5 }] },
+        { text: "Is the Evaluator away? Whoever made the task can hand the rating to someone else.", do: [{ show: "head", how: "side", on: "Is" }, { person: "Hugo, who made the task", on: "Whoever" }] },
+        { text: "Tap the name after Evaluated by, and pick another person.", pause: 1, do: [{ tap: "css:.evaluator-at", then: "names", on: "name" }, { tap: "css:.dan-at", then: "changed", on: "pick" }, { ring: "css:.evaluator-at", on: "person", pad: 5 }] },
       ],
       async record({ open, shot }) {
         await again()
         await allDone()
+        await put("committee_tasks set evaluator_id = (select id from public.employees where name = 'Cara Demo') where title = $1", [DAY])
         await shot(await openGroup(open, "ana"), "task")
-        await shot(await openGroup(open, "ivy"), "head")
+        const page = await openGroup(open, "hugo")
+        const name = (who) => page.getByRole("button", { name: who }).filter({ visible: true }).last()
+        const mark = (target, as) => target.evaluate((el, cls) => el.classList.add(cls), as)
+        await mark(name("Cara Demo"), "evaluator-at")
+        await shot(page, "head")
+        await name("Cara Demo").click()
+        await page.waitForTimeout(800)
+        const dan = page.getByText("Dan Demo", { exact: true }).filter({ visible: true }).last()
+        await mark(dan, "dan-at")
+        await shot(page, "names")
+        await dan.click()
+        await page.waitForTimeout(3500)
+        const after = await openGroup(open, "hugo")
+        await mark(after.getByRole("button", { name: "Dan Demo" }).filter({ visible: true }).last(), "evaluator-at")
+        await shot(after, "changed")
       },
     },
     "help-group-task-cancel": {

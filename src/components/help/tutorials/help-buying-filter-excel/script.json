@@ -1,0 +1,116 @@
+{
+  "module": "purchasing-dashboard",
+  "number": "20.4",
+  "title": "How do I filter the dashboard, or get it in Excel?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchasing Dashboard",
+    "to": "/purchasing/dashboard"
+  },
+  "steps": [
+    "Press a box at the top, such as To purchase, to see only the projects at that step. Press it again to see all.",
+    "Press Filters for more: the Buyer, the supplier, how old it is, and other choices.",
+    "The Sort box in Filters puts the most urgent first, or the newest activity first.",
+    "On a computer, you can also press SOR, Next move or Deadline at the top of the table to sort by it.",
+    "Press the download button. The Excel file has the projects you see now, in the same order."
+  ],
+  "end": 19.43,
+  "lines": [
+    {
+      "text": "Only want to see what must be bought? Tap To purchase.",
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "tap": "css:.chip-buy",
+          "then": "bought",
+          "on": "Tap",
+          "look": "css:.tower"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.9
+    },
+    {
+      "text": "Tap it again, and you see everything.",
+      "do": [
+        {
+          "show": "top2",
+          "on": "Tap",
+          "look": "css:.chip-buy"
+        },
+        {
+          "tap": "css:.chip-buy",
+          "then": "top",
+          "on": "again"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.05,
+      "dur": 1.926
+    },
+    {
+      "text": "There's more under Filters. Pick one buyer, or one supplier.",
+      "do": [
+        {
+          "tap": "css:.filters",
+          "then": "filters",
+          "how": "up",
+          "on": "Filters",
+          "look": "css:.buyer"
+        },
+        {
+          "ring": "css:.buyer",
+          "on": "buyer",
+          "pad": 3
+        },
+        {
+          "ring": "css:.supplier",
+          "on": "supplier",
+          "pad": 3
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.776,
+      "dur": 3.549
+    },
+    {
+      "text": "With Sort, you choose what comes first. The most urgent, or the newest.",
+      "do": [
+        {
+          "ring": "css:.sort",
+          "on": "Sort",
+          "pad": 3
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.125,
+      "dur": 3.69
+    },
+    {
+      "text": "To get the list in Excel, tap the download button.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "top",
+          "on": "list",
+          "how": "down",
+          "look": "css:.excel"
+        },
+        {
+          "ring": "css:.excel",
+          "on": "Excel",
+          "pad": 5
+        },
+        {
+          "tap": "css:.excel",
+          "on": "download"
+        }
+      ],
+      "at": 15.615,
+      "dur": 2.816
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "module": "ipas",
+  "number": "21.4",
+  "title": "How do I change the Status, and what do the steps mean?",
+  "level": "basic",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Open the IPAS and press Status near the top.",
+    "Pick the step the order has reached. It saves at once, and the Chat gets a line about it. You can also go back a step.",
+    "Purchasing and Logistics can change it.",
+    "The question mark beside it says what the steps mean.",
+    "Done can't be picked. It comes when the IPAS is filed."
+  ],
+  "end": 21.5,
+  "lines": [
+    {
+      "text": "The Status says where the order is now.",
+      "do": [
+        {
+          "show": "record"
+        },
+        {
+          "ring": "css:.status",
+          "on": "where",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 1.983
+    },
+    {
+      "text": "Tap it, and pick the step the order has reached.",
+      "do": [
+        {
+          "tap": "css:.status",
+          "then": "list",
+          "on": "Tap"
+        },
+        {
+          "tap": "css:.pick",
+          "then": "after",
+          "on": "step",
+          "look": "css:.status"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.133,
+      "dur": 2.392
+    },
+    {
+      "text": "It saves at once, and the chat keeps a note of it.",
+      "do": [
+        {
+          "ring": "css:.status",
+          "on": "saves",
+          "pad": 4
+        },
+        {
+          "show": "chat",
+          "on": "chat",
+          "look": "css:.line"
+        },
+        {
+          "ring": "css:.line",
+          "on": "keeps",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.325,
+      "dur": 2.653
+    },
+    {
+      "text": "Not sure what a step means? Tap the question mark.",
+      "do": [
+        {
+          "show": "after",
+          "on": "sure",
+          "look": "css:.ask"
+        },
+        {
+          "tap": "css:.ask",
+          "then": "guide",
+          "how": "up",
+          "on": "question"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.778,
+      "dur": 2.814
+    },
+    {
+      "text": "Customs is a normal step, not a problem.",
+      "do": [
+        {
+          "ring": "css:.customs",
+          "on": "normal",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.392,
+      "dur": 2.558
+    },
+    {
+      "text": "And you can't pick Done. It comes by itself when the order is filed.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.done",
+          "on": "Done",
+          "pad": 2
+        }
+      ],
+      "at": 16.75,
+      "dur": 3.745
+    }
+  ]
+}

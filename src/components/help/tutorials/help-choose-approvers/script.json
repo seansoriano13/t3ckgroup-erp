@@ -1,0 +1,125 @@
+{
+  "module": "settings",
+  "number": "26.3",
+  "title": "How do I choose who approves what?",
+  "level": "basic",
+  "action": {
+    "label": "Open Approvers",
+    "to": "/settings?tab=approvers"
+  },
+  "steps": [
+    "Only a Super Admin sees this. Open Settings, and pick Approvers from the list at the top.",
+    "Find the kind of approval. They're grouped, such as Purchasing.",
+    "Press Add person under its list, and pick a name. It's saved right away.",
+    "To take someone off a list, press the x beside their name.",
+    "Department heads and HR aren't chosen here. Set them on the employee, in the Employee Directory.",
+    "Who changed the lists, at the bottom, keeps the last 20 changes."
+  ],
+  "end": 26.2,
+  "lines": [
+    {
+      "text": "For Super Admins. Who may approve a Purchase Request? In Settings, open Approvers.",
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "tap": "css:.sections",
+          "then": "menu",
+          "on": "Settings",
+          "look": "Approvers"
+        },
+        {
+          "tap": "Approvers",
+          "then": "lists",
+          "on": "Approvers"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.943
+    },
+    {
+      "text": "Each approval has a list of people under it.",
+      "do": [
+        {
+          "ring": "css:.request-list",
+          "on": "list",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.093,
+      "dur": 2.417
+    },
+    {
+      "text": "Tap Add person, and pick a name. It's saved right away.",
+      "do": [
+        {
+          "tap": "first:Add person",
+          "then": "names",
+          "on": "Add",
+          "look": "Hugo Demo"
+        },
+        {
+          "tap": "Hugo Demo",
+          "then": "added",
+          "on": "name",
+          "look": "css:.request-list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.31,
+      "dur": 3.201
+    },
+    {
+      "text": "Tap the x to take someone off the list.",
+      "do": [
+        {
+          "ring": "css:.x-hugo",
+          "on": "x",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.311,
+      "dur": 1.989
+    },
+    {
+      "text": "Heads and HR aren't chosen here. They're set on the employee, in the Employee Directory.",
+      "do": [
+        {
+          "show": "heads",
+          "on": "Heads",
+          "look": "Heads and HR"
+        },
+        {
+          "ring": "Set on the employee, not here.",
+          "on": "employee",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.1,
+      "dur": 5.464
+    },
+    {
+      "text": "At the bottom, you can see who changed a list, and when.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "log",
+          "on": "bottom",
+          "look": "Who changed the lists"
+        },
+        {
+          "ring": "css:.last-change",
+          "on": "changed",
+          "pad": 6
+        }
+      ],
+      "at": 22.364,
+      "dur": 2.832
+    }
+  ]
+}

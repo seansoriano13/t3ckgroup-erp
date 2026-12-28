@@ -1,0 +1,97 @@
+{
+  "module": "evaluation",
+  "number": "14.1",
+  "title": "What is the S0 Evaluation for?",
+  "level": "basic",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "It answers one question about a deal: should we bid, and at what price?",
+    "ABC is the client's budget. Our offer should not go over it.",
+    "Go floor is the lowest offer that still earns what the company wants.",
+    "Sales, Purchasing and Technical fill it in. Then a decider picks Go, Revise or No-go, with a reason.",
+    "S0 is the start of a sale order's number in Odoo, like S01237."
+  ],
+  "end": 25.14,
+  "lines": [
+    {
+      "text": "A client asks for a price. Should we bid, and for how much? That's what the S0 Evaluation is for.",
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "ring": "css:.the-deal",
+          "on": "much"
+        }
+      ],
+      "say": "A client asks for a price. Should we bid, and for how much? That's what the S zero Evaluation is for.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 6.35
+    },
+    {
+      "text": "ABC is the client's budget. The client can't accept an offer above it.",
+      "do": [
+        {
+          "ring": "css:.the-abc",
+          "on": "ABC",
+          "pad": 10
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.5,
+      "dur": 4.484
+    },
+    {
+      "text": "The Go floor is the lowest offer that still earns enough.",
+      "do": [
+        {
+          "ring": "css:.the-floor",
+          "on": "floor",
+          "pad": 10
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.784,
+      "dur": 3.114
+    },
+    {
+      "text": "The dot is our offer. Keep it between the two.",
+      "do": [
+        {
+          "ring": "css:.the-bar",
+          "on": "dot",
+          "pad": 10
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.698,
+      "dur": 2.57
+    },
+    {
+      "text": "When everything is filled in, a decider picks Go, Revise, or No-go.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "decide",
+          "how": "up",
+          "on": "decider"
+        },
+        {
+          "person": "Cara, a decider",
+          "on": "decider"
+        },
+        {
+          "ring": "css:.choices",
+          "on": "Go",
+          "pad": 8
+        }
+      ],
+      "at": 20.068,
+      "dur": 4.073
+    }
+  ]
+}

@@ -1,0 +1,130 @@
+{
+  "module": "ipas",
+  "number": "21.1",
+  "title": "What is an IPAS?",
+  "level": "basic",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "An IPAS is the record of one supplier order from Odoo. It follows the order until everything is paid, received and signed.",
+    "1 · Order: the items, the supplier's papers and the sale it is for.",
+    "2 · Payments: what still has to be paid. 3 · Costs: what was paid, and the Landed Cost, which is what the goods really cost.",
+    "4 · Delivery: where the goods are. 5 · Documents: the files.",
+    "6 · Sign-offs: who signed, and who signs next."
+  ],
+  "end": 26.65,
+  "lines": [
+    {
+      "text": "An IPAS follows one order to a supplier, until it's paid, received and signed.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "tap": "North Supply (sample)",
+          "then": "record",
+          "how": "up",
+          "on": "signed"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.767
+    },
+    {
+      "text": "At the top, you see the supplier, and how far the order is.",
+      "do": [
+        {
+          "look": "css:.title",
+          "on": "At"
+        },
+        {
+          "ring": "css:.status",
+          "on": "far",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.917,
+      "dur": 3.176
+    },
+    {
+      "text": "Below, there are six sections. Order shows what was bought.",
+      "do": [
+        {
+          "show": "sections",
+          "on": "Below",
+          "look": [
+            "css:.s1",
+            "css:.s3"
+          ]
+        },
+        {
+          "ring": "css:.s1",
+          "on": "Order",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.893,
+      "dur": 3.156
+    },
+    {
+      "text": "Payments shows what must still be paid. Costs shows what was paid.",
+      "do": [
+        {
+          "ring": "css:.s2",
+          "on": "Payments",
+          "pad": 0
+        },
+        {
+          "ring": "css:.s3",
+          "on": "Costs",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.849,
+      "dur": 3.523
+    },
+    {
+      "text": "Delivery says where the goods are, and Documents keeps the files.",
+      "do": [
+        {
+          "ring": "css:.s4",
+          "on": "Delivery",
+          "pad": 0
+        },
+        {
+          "ring": "css:.s5",
+          "on": "Documents",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.172,
+      "dur": 3.438
+    },
+    {
+      "text": "Sign-offs shows who has signed. Tap any section to open it.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.s6",
+          "on": "has",
+          "pad": 0
+        },
+        {
+          "tap": "css:.s1",
+          "then": "order",
+          "on": "open",
+          "look": "css:.s1"
+        }
+      ],
+      "at": 22.41,
+      "dur": 3.244
+    }
+  ]
+}

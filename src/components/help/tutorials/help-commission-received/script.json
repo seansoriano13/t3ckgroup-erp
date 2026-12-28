@@ -1,0 +1,107 @@
+{
+  "module": "commission",
+  "number": "16.3",
+  "title": "How do I confirm that I got my commission?",
+  "level": "basic",
+  "action": {
+    "label": "Open my commission",
+    "to": "/sors/commission/mine"
+  },
+  "steps": [
+    "When Finance marks a release Released, you get a notice: Commission released. Press it.",
+    "Your card opens on My commission, with your SORs, your total, the reference number and your department's total.",
+    "Check that the money really reached you, and that the total is right.",
+    "Press Received, then press Confirm Received. This cannot be undone.",
+    "Is something wrong? Press Not received instead, and say what is wrong."
+  ],
+  "end": 21.48,
+  "lines": [
+    {
+      "text": "Finance released your commission, and you got this notice. Tap it.",
+      "do": [
+        {
+          "show": "notices",
+          "look": "Commission released"
+        },
+        {
+          "tap": "Commission released",
+          "then": "card",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.625
+    },
+    {
+      "text": "Your card opens. It shows each sale, your total, and the reference number.",
+      "do": [
+        {
+          "ring": "css:.lines-at",
+          "on": "sale",
+          "pad": 4
+        },
+        {
+          "ring": "Total",
+          "on": "total",
+          "up": 1,
+          "pad": 4
+        },
+        {
+          "ring": "Released on*",
+          "on": "reference",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.775,
+      "dur": 4.186
+    },
+    {
+      "text": "First, check that the money really reached you.",
+      "do": [
+        {
+          "wide": true
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.761,
+      "dur": 2.338
+    },
+    {
+      "text": "Then tap Received, and confirm. You can't undo this one.",
+      "do": [
+        {
+          "tap": "Received",
+          "then": "sure",
+          "how": "up",
+          "on": "Received"
+        },
+        {
+          "tap": "css:.sure-at",
+          "then": "done",
+          "on": "confirm"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.899,
+      "dur": 3.181
+    },
+    {
+      "text": "That's it. Finance and HR can see that you got yours.",
+      "pause": 1,
+      "do": [
+        {
+          "look": "css:.state-at"
+        },
+        {
+          "ring": "css:.state-at",
+          "on": "see",
+          "pad": 6
+        }
+      ],
+      "at": 16.88,
+      "dur": 3.599
+    }
+  ]
+}

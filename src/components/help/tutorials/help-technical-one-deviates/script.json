@@ -1,0 +1,116 @@
+{
+  "module": "technical",
+  "number": "15.5",
+  "title": "One product deviates. What happens to the whole verdict?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Technical",
+    "to": "/technical"
+  },
+  "steps": [
+    "One product that deviates is enough. The whole Technical verdict is then Deviates.",
+    "You can't choose the whole verdict yourself. It follows from the products, once each one has a verdict.",
+    "In the box under Technical verdict, type which product deviates and why. The evaluation can't be approved without it.",
+    "The deal isn't lost because of it. The approver reads your remarks, and can still approve the evaluation.",
+    "If Sales or Purchasing changes the offer, open the product and change its verdict. The whole verdict changes with it."
+  ],
+  "end": 22.91,
+  "lines": [
+    {
+      "text": "Three products comply, but one deviates.",
+      "do": [
+        {
+          "show": "products"
+        },
+        {
+          "person": "Leo, technical",
+          "on": "products"
+        },
+        {
+          "ring": "css:.fourth",
+          "on": "one",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.389
+    },
+    {
+      "text": "So the whole verdict is Deviates. One product is enough.",
+      "do": [
+        {
+          "show": "verdict",
+          "on": "whole",
+          "look": "css:.the-verdict"
+        },
+        {
+          "ring": "Deviates",
+          "on": "Deviates",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.539,
+      "dur": 3.278
+    },
+    {
+      "text": "You don't pick this yourself. It follows from the products.",
+      "do": [
+        {
+          "ring": "Follows from the products*",
+          "on": "follows",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.617,
+      "dur": 3.001
+    },
+    {
+      "text": "Now write which product deviates, and why. Without that, nobody can approve the evaluation.",
+      "do": [
+        {
+          "ring": "css:.the-remarks",
+          "on": "write",
+          "pad": 5
+        },
+        {
+          "show": "written",
+          "on": "why",
+          "look": "css:.the-remarks"
+        },
+        {
+          "ring": "css:.the-remarks",
+          "on": "Without",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.418,
+      "dur": 5.575
+    },
+    {
+      "text": "The deal isn't lost. The approver reads your remarks, and can still approve it.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "cara",
+          "how": "side",
+          "on": "approver"
+        },
+        {
+          "person": "Cara, approver",
+          "on": "approver"
+        },
+        {
+          "ring": "css:.the-verdict",
+          "on": "remarks",
+          "pad": 4
+        }
+      ],
+      "at": 17.793,
+      "dur": 4.12
+    }
+  ]
+}

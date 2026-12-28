@@ -1,0 +1,98 @@
+{
+  "module": "opex",
+  "number": "24.6",
+  "title": "Why is a P0 missing from my OPEX Report?",
+  "level": "tricky",
+  "action": {
+    "label": "Open OPEX Report",
+    "to": "/finance/opex"
+  },
+  "steps": [
+    "The report finds a P0 by the Project tag of the S0, or by its Source Document when that names the S0.",
+    "With neither one, the P0 doesn't show. Put the Project tag on its items in Odoo.",
+    "Then press Read again on the report.",
+    "Can't tag it? Press More, then Add P0, and type its number.",
+    "A P0 that's still a draft shows, but it doesn't count until it's confirmed."
+  ],
+  "end": 22.37,
+  "lines": [
+    {
+      "text": "You know that there's one more P0 for this project, but the report doesn't show it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.789,
+      "do": [
+        {
+          "show": "before"
+        }
+      ],
+      "say": "You know that there's one more P zero for this project, but the report doesn't show it."
+    },
+    {
+      "text": "The report finds a P0 in two ways: by its Project tag, or by its Source Document.",
+      "pause": 0.8,
+      "at": 5.939,
+      "dur": 5.527,
+      "do": [
+        {
+          "rows": [
+            [
+              "Project tag",
+              "The tag of the S0, on the items of the P0"
+            ],
+            [
+              "Source Document",
+              "It names the S0"
+            ]
+          ],
+          "says": [
+            "Project",
+            "Source"
+          ],
+          "on": "two"
+        }
+      ],
+      "say": "The report finds a P zero in two ways: by its Project tag, or by its Source Document."
+    },
+    {
+      "text": "If the P0 has neither one, add the Project tag to it in Odoo.",
+      "pause": 0.8,
+      "at": 12.266,
+      "dur": 3.98,
+      "do": [
+        {
+          "show": "before",
+          "on": "neither"
+        }
+      ],
+      "say": "If the P zero has neither one, add the Project tag to it in Odoo."
+    },
+    {
+      "text": "Then come back here, and tap Read again.",
+      "pause": 0.8,
+      "at": 17.046,
+      "dur": 2.111,
+      "do": [
+        {
+          "tap": "Read again",
+          "then": "after",
+          "on": "Read",
+          "look": "css:.new-p0"
+        }
+      ]
+    },
+    {
+      "text": "There it is, and it counts.",
+      "pause": 1,
+      "at": 19.957,
+      "dur": 1.412,
+      "do": [
+        {
+          "ring": "css:.new-p0",
+          "on": "There",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}
