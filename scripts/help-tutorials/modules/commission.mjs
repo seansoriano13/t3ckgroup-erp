@@ -79,6 +79,15 @@ export const mark = (target, name) => target.evaluate((el, as) => el.classList.a
 const INVENTED = new Set(["12", "2", "10", "25", "40", "30", "50", "100", "60", "20", "12.5", "7.5", "5", "15", "0", "80", "6", "8"])
 /** Keeps a screen with its amounts covered, its windows at a phone's height, and only the invented percents on it. */
 const shown = async (page, name, shot) => {
+  // The Formula tab's sections that no video is about stay out of the recording
+  await page.evaluate(() => {
+    const out = [...document.querySelectorAll("h3")]
+      .filter((h) => /^(What each grade is worth|KPI table|Negligence rates|Sales target)/.test(h.textContent))
+      .map((h) => h.closest("section"))
+      .map((section) => [section, document.createComment("")])
+    for (const [section, place] of out) section.replaceWith(place)
+    window.sectionsBack = () => out.forEach(([section, place]) => place.replaceWith(section))
+  })
   const strange = await page.evaluate(() => {
     const said = document.body.innerText.match(/\d+(?:\.\d+)?(?=\s?%)/g) ?? []
     for (const box of document.querySelectorAll("input[type=number]")) if (/percent|%/i.test(`${box.ariaLabel} ${box.closest("label,div")?.parentElement?.innerText}`) && box.value) said.push(box.value)
@@ -128,7 +137,10 @@ const shown = async (page, name, shot) => {
     window.amountsBack = () => back.reverse().forEach(([thing, key, value]) => (thing[key] = value))
   })
   await shot(page, name)
-  await page.evaluate(() => window.amountsBack())
+  await page.evaluate(() => {
+    window.amountsBack()
+    window.sectionsBack()
+  })
 }
 const finished = (tutorials) =>
   Object.fromEntries(Object.entries(tutorials).map(([key, { record, ...rest }]) => [key, { ...rest, record: ({ shot, ...tools }) => record({ ...tools, shot: (page, name) => shown(page, name, shot) }) }]))
@@ -189,7 +201,7 @@ export default {
       ],
       lines: [
         { text: "Want to know what you earn on each sale? Open the menu, and tap Commission.", do: [{ show: "home" }, { tap: "css:.menu-at", then: "menu", on: "menu", how: "side", look: "Commission" }, { tap: "Commission", then: "page", on: "Commission", how: "side" }] },
-        { text: "You see every project the company has won, with its release, and your own amount.", do: [{ ring: "css:.release-at", on: "release", pad: 5 }, { ring: "css:.amount-at", on: "amount", pad: 6 }] },
+        { text: "You see every project the company has won, with its release, and your own amount.", do: [{ look: "Won projects", on: "every" }, { ring: "css:.release-at", on: "release", pad: 5 }, { ring: "css:.amount-at", on: "amount", pad: 6 }] },
         { text: "Contract values, and what others get, stay hidden.", do: [{ ring: "css:.projects-at", on: "hidden", pad: 2 }] },
         { text: "Now tap My commission. Your releases are at the top.", do: [{ show: "page", on: "Now", look: "My commission" }, { tap: "My commission", then: "mine", on: "My", how: "side", look: "css:.card-at" }, { ring: "css:.card-at", on: "releases", pad: 4 }] },
         { text: "Below, you see each sale that gives you a share, with your role and your percentage.", do: [{ show: "shares", on: "Below", look: "Commission Shares" }, { ring: "css:.rows-at", on: "sale", pad: 4 }, { ring: "css:.role-at", on: "role", pad: 1 }] },
@@ -315,7 +327,7 @@ export default {
       action: mine,
       steps: [
         "When Finance marks a release Released, you get a notice: Commission released. Press it.",
-        "Your card opens on My commission, with your SORs, your total and the reference number.",
+        "Your card opens on My commission, with your SORs, your total, the reference number and your department's total.",
         "Check that the money really reached you, and that the total is right.",
         "Press Received, then press Confirm Received. This cannot be undone.",
         "Is something wrong? Press Not received instead, and say what is wrong.",
@@ -372,11 +384,12 @@ export default {
       action: releases,
       steps: [
         "Open Commission, then the Releases tab. Not ready yet lists each SOR and what it is missing. Press one.",
-        "Finance: under Full Collection, pick the date the client finished paying. Then press Tick.",
+        "Finance: under Full Collection, pick the date the client finished paying. Then press Tick. That date decides which release the SOR joins.",
+        "Does the client keep back a part until the warranty ends? Type that amount beside the date. The same part of every share waits until the client returns it.",
         "Finance: press Tick on Finance Validation too.",
         "Operations: the holder of an Operations position ticks Project Completion.",
         "HR: tick HR Clearance.",
-        "The SOR also needs a Contract Date and a contract value. When all is there, it says Ready.",
+        "The SOR also needs a Contract Date, which is the PO date, and a contract value. When all is there, it says Ready.",
         "Management Approval is not a tick. It is given when the SOR's line on a release is approved.",
       ],
       lines: [
@@ -393,7 +406,7 @@ export default {
         const page = await openReleases(open, "ella", "Not ready yet")
         const row = page.locator("tr").filter({ hasText: "Sample School" })
         await mark(row, "school-at")
-        await mark(row.locator("td").last(), "missing-at")
+        await mark(row.locator("td").nth(2), "missing-at")
         await see(page, page.getByText("Not ready yet").first(), 0.1)
         await shot(page, "list")
         await row.click()
@@ -404,9 +417,9 @@ export default {
         }
         await names()
         await shot(page, "window")
-        await mark(condition(page, "Full Collection").locator("input"), "date-at")
+        await mark(condition(page, "Full Collection").locator("input[type=date]"), "date-at")
         await mark(condition(page, "Full Collection").getByText("Tick", { exact: true }), "full-at")
-        await condition(page, "Full Collection").locator("input").fill("2026-09-18")
+        await condition(page, "Full Collection").locator("input[type=date]").fill("2026-09-18")
         await page.waitForTimeout(400)
         await shot(page, "picked")
         await condition(page, "Full Collection").getByText("Tick", { exact: true }).click()
@@ -426,24 +439,27 @@ export default {
     },
     "help-release-draft": {
       number: "16.5",
-      title: "How do I make a release and approve it?",
+      title: "How do we make a release, and who approves it?",
       level: "everyday",
       action: releases,
       steps: [
-        "This is for a Super Admin or someone on the Commission Management list. Open Commission, then Releases.",
-        "Press New release. Choose May or November, check the year, then press Make draft.",
-        "Every ready SOR that was fully paid by the end of the coverage joins the draft by itself.",
+        "A Super Admin or someone on the Commission Management list opens Commission, then Releases, and presses New release.",
+        "Choose May or November, check the year, then press Make draft.",
+        "Every ready SOR joins by itself when its PO date is in that half of the year or earlier, and the client paid by the cut-off.",
+        "The November release takes PO dates up to September 30, paid by October 31. The May release takes PO dates up to March 31, paid by April 30. Change cut-off moves the last day.",
         "Open each line. Check the figures and the people, then press Approve line.",
-        "When no line is waiting, press Approve release, then press it again to confirm.",
-        "After that, its lines, adjustments and conditions cannot change. Finance marks it Released next.",
+        "Then the two Commission Final Approvers each open the release and press Approve release. Nobody else can, not even a Super Admin.",
+        "Only people who are Regular on the day of the second approval are paid. The company keeps the share of anyone else. The draft lists them under Not Regular.",
+        "After the second approval, its lines, adjustments and conditions cannot change. Finance marks it Released next.",
+        "A Super Admin names the two Final Approvers in Settings > Approvers.",
       ],
       lines: [
-        { text: "Your sales are ready. Now put them on a release, and approve it.", do: [{ show: "list" }] },
-        { text: "Tap New release. Pick May or November, then tap Make draft.", do: [{ tap: "New release", then: "new", how: "up", on: "New" }, { ring: "November", on: "November", pad: 4 }, { tap: "Make draft", then: "draft", how: "up", on: "Make" }] },
-        { text: "Each ready sale that was fully paid in time joins by itself.", do: [{ ring: "css:.both-at", on: "sale", pad: 4 }] },
-        { text: "Open each one. Check the figures and the people, then tap Approve line.", do: [{ tap: "Sample School", then: "line", on: "Open", look: "Sample School" }, { show: "people", on: "people", look: "Hugo Demo" }, { tap: "css:.approve-at", then: "people", on: "Approve" }] },
-        { text: "When no line is waiting, tap Approve release, and confirm.", do: [{ show: "checked", on: "no", look: "No line is waiting." }, { tap: "Approve release", then: "sure", how: "up", on: "Approve" }, { tap: "css:.sure-at", then: "done", on: "confirm" }] },
-        { text: "Nothing on it can change now. Finance takes it from here.", pause: 1, do: [{ ring: "Approved by*", on: "change", pad: 6 }] },
+        { text: "Tap New release. Pick May or November, then tap Make draft.", do: [{ person: "Ivy, manages the releases" }, { show: "list" }, { tap: "New release", then: "new", how: "up", on: "New" }, { ring: "November", on: "November", pad: 4 }, { tap: "Make draft", then: "draft", how: "up", on: "Make" }] },
+        { text: "Sales with a PO date in that half of the year join by themselves, if the client paid by the cut-off.", do: [{ ring: "Cycle*", on: "PO", pad: 5 }, { ring: "css:.both-at", on: "join", pad: 4 }, { ring: "Cut-off*", on: "paid", pad: 5 }] },
+        { text: "Open each one. Check the people, then tap Approve line.", do: [{ tap: "Sample School", then: "line", on: "Open", look: "Sample School" }, { show: "people", on: "people", look: "Hugo Demo" }, { tap: "css:.approve-at", then: "lined", on: "Approve", look: "css:.approved-at" }] },
+        { text: "Then the two Final Approvers each approve the whole release. The first one taps Approve release, and confirms.", do: [{ person: "Hugo, Final Approver" }, { show: "first", how: "side", on: "two", look: "css:.both-names" }, { ring: "css:.both-names", on: "each", pad: 5 }, { tap: "css:.final-at", then: "sure", on: "taps" }, { tap: "css:.sure-at", then: "half", on: "confirms", look: "css:.both-names" }] },
+        { text: "It waits for the second one, who does the same.", do: [{ person: "Cara, Final Approver" }, { show: "second", how: "side", on: "second", look: "css:.final-at" }, { tap: "css:.final-at", then: "sure2", on: "does" }] },
+        { text: "Now nothing on it can change. Only people who are Regular on this day get paid.", pause: 1, do: [{ show: "done", on: "Now", look: "Approved by*" }, { ring: "Approved by*", on: "nothing", pad: 6 }] },
       ],
       async record({ open, shot }) {
         const deals = await fresh()
@@ -454,7 +470,7 @@ export default {
         await press(page, "November")
         await shot(page, "new")
         await press(page, "Make draft", 2500)
-        await dated("2026-10-05")
+        await dated("2026-11-03")
         await again(page, "To be released")
         await mark(inWindow(page).locator('[aria-label="Release lines"]').last(), "both-at")
         await shot(page, "draft")
@@ -462,24 +478,42 @@ export default {
         await shot(page, "line")
         const approve = inWindow(page).getByRole("button", { name: /Approve line/ }).last()
         await mark(approve, "approve-at")
-        await see(page, inWindow(page).getByText("Hugo Demo").first(), 0.1)
+        await see(page, inWindow(page).getByText("Hugo Demo", { exact: true }).last(), 0.1)
         await shot(page, "people")
         await approve.click()
         await page.waitForTimeout(2000)
+        await dated("2026-11-05")
         const { rows: [{ id }] } = await db((c) => c.query("select id from public.commission_releases"))
-        const { lines } = await rpc("ivy", "commission_release", { p_release_id: id })
-        for (const line of lines.filter((l) => !l.approved))
-          await rpc("ivy", "approval_answer", { p_type: "commission_line", p_record: line.id, p_step: "approve", p_answer: "approved", p_reason: null, p_detail: { fingerprint: line.fingerprint }, p_seen_state: "waiting" })
-        await dated("2026-10-12")
-        await again(page, "No line is waiting.")
-        await shot(page, "checked")
-        await press(page, "Approve release")
-        await mark(page.getByRole("button", { name: "Approve release", exact: true }).last(), "sure-at")
-        await shot(page, "sure")
-        await press(page, "Approve release", 2500)
-        await dated("2026-10-12")
+        await approveLines(id)
         await again(page, "To be released")
-        await shot(page, "done")
+        const lines = inWindow(page).locator('[aria-label="Release lines"]').last()
+        await mark(lines, "approved-at")
+        await see(page, lines, 0.35)
+        await shot(page, "lined")
+        const asked = async (who, ready, name) => {
+          const window = await openReleases(open, who, ready, `&release=${id}`)
+          await mark(inWindow(window).locator('ul[aria-label="Final approval"]'), "both-names")
+          const button = window.getByRole("button", { name: "Approve release", exact: true }).last()
+          await mark(button, "final-at")
+          await shot(window, name)
+          return window
+        }
+        const hugo = await asked("hugo", "Final approval", "first")
+        await press(hugo, "Approve release", 1500)
+        await mark(hugo.getByRole("button", { name: "Approve release", exact: true }).last(), "sure-at")
+        await shot(hugo, "sure")
+        await press(hugo, "Approve release", 2500)
+        await dated("2026-11-09")
+        await again(hugo, "Final approval")
+        await mark(inWindow(hugo).locator('ul[aria-label="Final approval"]'), "both-names")
+        await shot(hugo, "half")
+        const cara = await asked("cara", "Final approval", "second")
+        await press(cara, "Approve release", 1500)
+        await shot(cara, "sure2")
+        await press(cara, "Approve release", 2500)
+        await dated("2026-11-10")
+        await again(cara, "To be released")
+        await shot(cara, "done")
       },
     },
     "help-release-mark": {
@@ -488,7 +522,7 @@ export default {
       level: "everyday",
       action: releases,
       steps: [
-        "This is for Finance or a Super Admin. The release must be Approved first.",
+        "This is for Finance or a Super Admin. Both Commission Final Approvers must have approved the release first.",
         "Open Commission, then Releases, and press the approved release. Press Mark released.",
         "Type the reference number: the voucher, the payroll batch or the check number.",
         "Pick the date it was released. You may attach a proof file.",
@@ -496,7 +530,7 @@ export default {
         "Each person with an amount gets a notice. Under Received Confirmations you see who has confirmed.",
       ],
       lines: [
-        { text: "The release is approved, and you've paid it out. Now mark it Released.", do: [{ show: "list" }] },
+        { text: "Both Final Approvers said yes, and you've paid it out. Now mark the release as Released.", do: [{ show: "list" }] },
         { text: "In Releases, open the approved one. Then tap Mark released.", do: [{ tap: "November 2026", then: "release", how: "up", on: "open" }, { tap: "Mark released", then: "blank", how: "up", on: "Mark" }] },
         { text: "Type the reference number, like the voucher or the check number. Then pick the date.", do: [{ show: "filled", on: "reference" }, { ring: "css:.number-at", on: "voucher", pad: 5 }, { ring: "css:.day-at", on: "date", pad: 5 }] },
         { text: "Add a proof file, if you have one.", do: [{ ring: "Attach proof (optional)", on: "proof", pad: 5 }] },
@@ -536,21 +570,22 @@ export default {
       level: "everyday",
       action: { label: "Open Computation", to: "/sors/commission?tab=computation" },
       steps: [
-        "Open Commission, then the Computation tab. Finance, Super Admins and the Commission Management list see it.",
-        "Type the contract value, VAT included, and the client. Or pick an SOR under Fill from an SOR, and it fills them in.",
-        "Pick the Project type. It decides how the Sales part is split.",
-        "Under the form, tap a department to look inside it, then a person to type their name. Zoom out goes back.",
+        "Open Commission, then the Computation tab. Finance, Super Admins, the Commission Management list and the Commission Final Approvers see it.",
+        "Press the box under Fill from an SOR. Search by SOR number, client or project, and pick it. It fills in the value, the client, the project type and the names.",
+        "No SOR yet? Type the contract value, VAT included, and the client. Then pick the Project type: it decides how the Sales part is split.",
+        "Under the fields, the picture shows how it splits. Press a department to look inside it, then a person. Zoom out goes back.",
+        "The name of the person you follow is under the picture. You can change it there.",
         "Press All names and amounts to see everyone at once.",
         "Press Save. It gets its own number and stays in Saved computations.",
-        "To print, press Save and print. Choose Formal for signing, or Colour with the dial.",
+        "To print, press Save and print. Choose Formal for signing, or Colour with the picture.",
         "Saving it pays nobody. The percentages in this video are samples.",
       ],
       lines: [
         { text: "Need to work out one commission by hand? Use the Computation tab.", do: [{ show: "blank" }] },
-        { text: "Type the contract value, and the client. Or pick an SOR, and it fills them in.", do: [{ show: "typed", on: "contract", look: "css:.value-at" }, { ring: "css:.value-at", on: "value", pad: 5 }, { ring: "css:.client-at", on: "client", pad: 5 }, { ring: "css:.sor-at", on: "SOR", pad: 5 }] },
-        { text: "Pick the Project type. It changes how the Sales part is split.", do: [{ ring: ["Single", "Strategic"], on: "Project", pad: 8 }] },
-        { text: "Below, see what each department gets. Tap one, then tap a person to type their name.", do: [{ show: "pool", on: "Below" }, { tap: "css:.sales-at", then: "sales", on: "Tap" }, { tap: "css:.owner-at", then: "owner", on: "person" }, { ring: "css:.name-at", on: "name", pad: 5 }] },
-        { text: "To see everyone at once, tap All names and amounts.", do: [{ tap: "css:.all-at", then: "all", on: "tap", look: "css:.all-at" }] },
+        { text: "Under Fill from an SOR, search for a number, a client, or a project. Then tap the one you want.", do: [{ tap: "css:.sor-at", then: "search", on: "Fill", look: "css:.sor-at" }, { ring: "css:.search-at", on: "number", pad: 3 }, { tap: "css:.found-at", then: "typed", on: "tap", look: "css:.value-at" }] },
+        { text: "It fills in the rest. No SOR yet? Type the contract value and the client yourself.", do: [{ ring: ["css:.value-at", "css:.client-at"], on: "rest", pad: 5 }, { ring: "css:.value-at", on: "value", pad: 5 }, { ring: "css:.client-at", on: "client", pad: 5 }] },
+        { text: "Below, see what each department gets. Tap one to look inside, then tap a person.", do: [{ show: "pool", on: "Below", look: "css:.stage-at" }, { tap: "css:.sales-at", then: "sales", on: "Tap", look: "css:.stage-at" }, { tap: "css:.owner-at", then: "owner", on: "person", look: "css:.name-at" }] },
+        { text: "Their name is under the picture. To see everyone at once, tap All names and amounts.", do: [{ ring: "css:.name-at", on: "name", pad: 5 }, { tap: "css:.all-at", then: "all", on: "tap", look: "css:.all-at" }] },
         { text: "Then tap Save. It gets its own number. All the percentages here are samples.", pause: 1, do: [{ tap: "css:.save-at", then: "saved", on: "Save" }, { ring: "CC-*", on: "number", pad: 6 }, { wide: true, on: "percentages" }] },
       ],
       async record({ open, shot }) {
@@ -558,24 +593,33 @@ export default {
         await db((c) => c.query("select setval(pg_get_serial_sequence('public.commission_computations', 'number'), 11)")).catch(() => {})
         const page = await open("ella", "/sors/commission?tab=computation", "New computation")
         await page.waitForTimeout(1500)
-        await shot(page, "blank")
         const value = page.locator("input[inputmode=decimal]").first()
         const client = page.getByRole("textbox", { name: /^Client/ })
-        await value.fill("500000")
-        await client.fill("Sample Marina")
-        await client.blur()
+        const sor = page.getByText("Choose an SOR").first()
+        await mark(sor.locator("xpath=ancestor-or-self::button[1]"), "sor-at")
+        await shot(page, "blank")
+        await sor.click()
+        await page.waitForTimeout(500)
+        const search = page.getByPlaceholder("Search by SOR, client or project")
+        await search.fill("tower")
+        await page.waitForTimeout(700)
+        await mark(search.locator(".."), "search-at")
+        const found = page.getByText(/^SOR-203/).last()
+        await mark(found, "found-at")
+        await shot(page, "search")
+        await found.click()
         await page.mouse.move(5, 5)
         await page.waitForTimeout(1200)
+        await page.evaluate(() => document.activeElement?.blur())
         await mark(value.locator("xpath=ancestor::div[contains(@class,'border')][1]"), "value-at")
         await mark(client, "client-at")
-        await mark(page.getByText("Choose an SOR").first().locator("xpath=ancestor-or-self::button[1]"), "sor-at")
-        await scrollTo(value, 0.3)
         await page.waitForTimeout(400)
         await shot(page, "typed")
         const stage = page.getByTestId("zoom-stage")
         const inside = (name) => stage.getByRole("button", { name })
         await scrollTo(stage, 0.4)
         await page.waitForTimeout(400)
+        await mark(stage, "stage-at")
         await mark(inside(/Sales/), "sales-at")
         await shot(page, "pool")
         await inside(/Sales/).click()
@@ -585,9 +629,6 @@ export default {
         await inside(/Ana|Deal Owner/).click()
         await page.waitForTimeout(1200)
         const owner = page.locator('input[aria-label="Deal Owner, name"]').first()
-        await owner.fill("Ana Demo")
-        await owner.blur()
-        await page.waitForTimeout(800)
         await mark(owner, "name-at")
         const all = page.getByText("All names and amounts").first()
         await mark(all, "all-at")
@@ -622,16 +663,18 @@ export default {
         "Each SOR keeps the rates in force on its Contract Date.",
         "Departments: press Edit allocations. The total must be 100 percent before you can save.",
         "Positions: open a department. Press Edit for the percentages, or Holders for the people.",
+        "Each holder can have a Start day and an End day. A sale's share goes to whoever held the position on its PO date.",
+        "Manager position: whoever holds it is the department's head, and also sees what each person in it gets.",
         "Split rules, for the people on a sale: a Sales Director may change these too.",
         "The percentages in this video are samples.",
       ],
       lines: [
-        { text: "The rates, the shares, and who holds each position. They're all on the Formula tab.", do: [{ show: "page" }] },
+        { text: "The rates, the shares, and who holds each position are all on the Formula tab.", do: [{ show: "page" }] },
         { text: "For a new rate, tap Add rate. Type the percent, and pick the day it starts.", do: [{ tap: "Add rate", then: "rate", on: "Add", look: "css:.form-at" }, { ring: "css:.percent-at", on: "percent", pad: 5 }, { ring: "css:.from-at", on: "day", pad: 5 }] },
         { text: "Older sales don't change. Each one keeps the rates of its Contract Date.", do: [{ show: "page", on: "Older" }, { ring: "Live rates*", on: "keeps", pad: 6 }] },
         { text: "Tap Edit allocations to change what each department gets. The total must be one hundred.", do: [{ tap: "Edit allocations", then: "shares", on: "Edit", look: "Departments" }, { ring: "Total*", on: "total", pad: 6 }] },
-        { text: "Open a department to see its positions. Tap Holders to choose who holds one.", do: [{ show: "positions", on: "Open", look: "Operations" }, { ring: "css:.holders-at", on: "Holders", pad: 5 }] },
-        { text: "A Super Admin changes all of these. A Sales Director can change the split rules only. The percentages here are samples.", pause: 1, do: [{ show: "positions", on: "changes" }, { ring: "Split rules", on: "split", pad: 6 }, { wide: true, on: "percentages" }] },
+        { text: "Open a department, and tap Holders. Each person can have a start day and an end day.", do: [{ show: "positions", on: "Open", look: "Operations" }, { tap: "css:.holders-at", then: "holding", on: "Holders", look: "css:.days-at" }, { ring: "css:.days-at", on: "start", pad: 5 }] },
+        { text: "A Super Admin changes all of these. The percentages here are samples.", pause: 1, do: [{ show: "page", on: "changes" }, { wide: true, on: "percentages" }] },
       ],
       async record({ open, shot }) {
         await fresh()
@@ -659,6 +702,13 @@ export default {
         await see(page, page.getByText("Operations", { exact: true }).last(), 0.15)
         await mark(page.getByRole("button", { name: "Edit Warehouse holders" }), "holders-at")
         await shot(page, "positions")
+        await page.getByRole("button", { name: "Edit Warehouse holders" }).click()
+        await page.waitForTimeout(900)
+        const days = page.locator('input[aria-label="Ben Demo start day as Warehouse"]')
+        await days.fill("2026-01-05")
+        await days.blur()
+        await mark(days.locator("xpath=ancestor::div[contains(@class,'grid')][1]"), "days-at")
+        await shot(page, "holding")
       },
     },
     "help-commission-changed": {
@@ -669,9 +719,11 @@ export default {
       steps: [
         "What you see under Commission Shares is an estimate, worked out again each time you open it.",
         "It moves when the contract value, the Project Type or the people on the SOR change.",
-        "It also moves when the company changes the shares or who holds a position.",
+        "It also moves when the company changes the shares, or who held a position on the PO date.",
         "The rates stay those of the Contract Date.",
-        "It is fixed when its line on a release is approved. Your release card shows that amount, not the live one.",
+        "It is fixed when the release is approved. Your release card shows that amount, not the live one.",
+        "Only people who are Regular on the day the release is approved are paid.",
+        "Your card also says why, if anything was taken off. From the half that starts on April 1, 2027, a KPI Score or a Negligence Case can lower a share, and from the May 2028 release the yearly sales target can too.",
         "Does something look wrong? Ask the Deal Owner or Finance what changed.",
         "The percentages in this video are samples.",
       ],
@@ -680,7 +732,7 @@ export default {
         { text: "It moves when one of these changes. The contract value, the project type, the people on the sale, or the company's shares.", do: [{ rows: [["The contract value", "Up or down, and yours follows"], ["The Project Type", "Each one is split another way"], ["The people on the sale", "A role with two people is shared"], ["The company's shares", "Set by a Super Admin"]], on: "contract", says: ["contract", "project", "people", "shares"] }] },
         { text: "Look at this sale. One salesperson did it alone, so this was the share.", do: [{ show: "before", on: "Look", look: "Sample Tower" }, { ring: "css:.role-at", on: "share", pad: 5 }] },
         { text: "Then it became a project with a supporting team. The share changed, so the amount did too.", do: [{ show: "after", on: "became", look: "Sample Tower" }, { ring: "css:.role-at", on: "share", pad: 5 }, { ring: "css:.amount-at", on: "amount", pad: 5 }] },
-        { text: "Once it's released, look at your release card. That amount is fixed.", pause: 1, do: [{ show: "card", on: "Once", look: "css:.card-at" }, { ring: "css:.card-at", on: "card", pad: 4 }] },
+        { text: "Once it's released, look at your release card. That amount is fixed. If anything was taken off, it says why.", pause: 1, do: [{ show: "card", on: "Once", look: "css:.card-at" }, { ring: "css:.card-at", on: "card", pad: 4 }] },
       ],
       async record({ open, shot }) {
         const deals = await fresh()
@@ -718,7 +770,7 @@ export default {
         "In this video your own amounts are covered too. In the ERP you do see them.",
       ],
       lines: [
-        { text: "You open the Pool tab in Commission, and some amounts are only dots. Nothing is broken.", do: [{ show: "pool" }, { ring: "Pool", on: "Pool", pad: 6 }, { ring: "css:.dots-at", on: "dots", pad: 8 }] },
+        { text: "You open the Pool tab in Commission, and some amounts are only dots. Nothing is broken.", do: [{ show: "pool" }, { ring: "first:Pool", on: "Pool", pad: 6 }, { ring: "css:.dots-at", on: "dots", pad: 8 }] },
         { text: "The page tells you why. You see your own amounts, and your department's total.", do: [{ ring: "css:.why-at", on: "why", pad: 6 }] },
         { text: "Open a sale, and it's the same. The contract value and the pool are hidden.", do: [{ show: "receipt", how: "up", on: "Open", look: "Sample Tower" }, { ring: "css:.top-at", on: "contract", pad: 4 }] },
         { text: "You see everyone's percentage, but only your own amount. We covered yours here, just for this video.", do: [{ show: "people", on: "percentage", look: "Who gets the Sales fund" }, { ring: "css:.me-at", on: "own", pad: 2 }] },

@@ -13,24 +13,29 @@
     "Each SOR keeps the rates in force on its Contract Date.",
     "Departments: press Edit allocations. The total must be 100 percent before you can save.",
     "Positions: open a department. Press Edit for the percentages, or Holders for the people.",
+    "Each holder can have a Start day and an End day. A sale's share goes to whoever held the position on its PO date.",
+    "Manager position: whoever holds it is the department's head, and also sees what each person in it gets.",
     "Split rules, for the people on a sale: a Sales Director may change these too.",
     "The percentages in this video are samples."
   ],
-  "end": 36.28,
+  "end": 33.12,
   "lines": [
     {
-      "text": "The rates, the shares, and who holds each position. They're all on the Formula tab.",
+      "text": "The rates, the shares, and who holds each position are all on the Formula tab.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.479,
       "do": [
         {
           "show": "page"
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.525
+      ]
     },
     {
       "text": "For a new rate, tap Add rate. Type the percent, and pick the day it starts.",
+      "pause": 0.8,
+      "at": 5.629,
+      "dur": 4.183,
       "do": [
         {
           "tap": "Add rate",
@@ -48,13 +53,13 @@
           "on": "day",
           "pad": 5
         }
-      ],
-      "pause": 0.8,
-      "at": 5.675,
-      "dur": 4.183
+      ]
     },
     {
       "text": "Older sales don't change. Each one keeps the rates of its Contract Date.",
+      "pause": 0.8,
+      "at": 10.612,
+      "dur": 4.22,
       "do": [
         {
           "show": "page",
@@ -65,13 +70,13 @@
           "on": "keeps",
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 10.658,
-      "dur": 4.22
+      ]
     },
     {
       "text": "Tap Edit allocations to change what each department gets. The total must be one hundred.",
+      "pause": 0.8,
+      "at": 15.632,
+      "dur": 5.638,
       "do": [
         {
           "tap": "Edit allocations",
@@ -84,13 +89,13 @@
           "on": "total",
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 15.678,
-      "dur": 5.638
+      ]
     },
     {
-      "text": "Open a department to see its positions. Tap Holders to choose who holds one.",
+      "text": "Open a department, and tap Holders. Each person can have a start day and an end day.",
+      "pause": 0.8,
+      "at": 22.07,
+      "dur": 4.929,
       "do": [
         {
           "show": "positions",
@@ -98,35 +103,33 @@
           "look": "Operations"
         },
         {
-          "ring": "css:.holders-at",
+          "tap": "css:.holders-at",
+          "then": "holding",
           "on": "Holders",
-          "pad": 5
-        }
-      ],
-      "pause": 0.8,
-      "at": 22.116,
-      "dur": 4.607
-    },
-    {
-      "text": "A Super Admin changes all of these. A Sales Director can change the split rules only. The percentages here are samples.",
-      "pause": 1,
-      "do": [
-        {
-          "show": "positions",
-          "on": "changes"
+          "look": "css:.days-at"
         },
         {
-          "ring": "Split rules",
-          "on": "split",
-          "pad": 6
+          "ring": "css:.days-at",
+          "on": "start",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "A Super Admin changes all of these. The percentages here are samples.",
+      "pause": 1,
+      "at": 27.799,
+      "dur": 4.324,
+      "do": [
+        {
+          "show": "page",
+          "on": "changes"
         },
         {
           "wide": true,
           "on": "percentages"
         }
-      ],
-      "at": 27.523,
-      "dur": 7.76
+      ]
     }
   ]
 }

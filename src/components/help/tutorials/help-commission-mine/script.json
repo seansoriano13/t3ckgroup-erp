@@ -20,9 +20,6 @@
   "lines": [
     {
       "text": "Want to know what you earn on each sale? Open the menu, and tap Commission.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.801,
       "do": [
         {
           "show": "home"
@@ -40,14 +37,18 @@
           "on": "Commission",
           "how": "side"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.801
     },
     {
       "text": "You see every project the company has won, with its release, and your own amount.",
-      "pause": 0.8,
-      "at": 4.951,
-      "dur": 4.633,
       "do": [
+        {
+          "look": "Won projects",
+          "on": "every"
+        },
         {
           "ring": "css:.release-at",
           "on": "release",
@@ -58,26 +59,26 @@
           "on": "amount",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.951,
+      "dur": 4.633
     },
     {
       "text": "Contract values, and what others get, stay hidden.",
-      "pause": 0.8,
-      "at": 10.384,
-      "dur": 2.852,
       "do": [
         {
           "ring": "css:.projects-at",
           "on": "hidden",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.384,
+      "dur": 2.852
     },
     {
       "text": "Now tap My commission. Your releases are at the top.",
-      "pause": 0.8,
-      "at": 14.036,
-      "dur": 2.97,
       "do": [
         {
           "show": "page",
@@ -96,13 +97,13 @@
           "on": "releases",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.036,
+      "dur": 2.97
     },
     {
       "text": "Below, you see each sale that gives you a share, with your role and your percentage.",
-      "pause": 0.8,
-      "at": 17.806,
-      "dur": 4.211,
       "do": [
         {
           "show": "shares",
@@ -119,20 +120,23 @@
           "on": "role",
           "pad": 1
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.806,
+      "dur": 4.211
     },
     {
       "text": "All of these are estimates. A release sets the amount you really get.",
       "pause": 1,
-      "at": 22.817,
-      "dur": 3.934,
       "do": [
         {
           "ring": "An estimate*",
           "on": "estimates",
           "pad": 6
         }
-      ]
+      ],
+      "at": 22.817,
+      "dur": 3.934
     }
   ]
 }

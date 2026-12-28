@@ -1,36 +1,37 @@
 {
   "module": "commission",
   "number": "16.5",
-  "title": "How do I make a release and approve it?",
+  "title": "How do we make a release, and who approves it?",
   "level": "everyday",
   "action": {
     "label": "Open Commission",
     "to": "/sors/commission?tab=releases"
   },
   "steps": [
-    "This is for a Super Admin or someone on the Commission Management list. Open Commission, then Releases.",
-    "Press New release. Choose May or November, check the year, then press Make draft.",
-    "Every ready SOR that was fully paid by the end of the coverage joins the draft by itself.",
+    "A Super Admin or someone on the Commission Management list opens Commission, then Releases, and presses New release.",
+    "Choose May or November, check the year, then press Make draft.",
+    "Every ready SOR joins by itself when its PO date is in that half of the year or earlier, and the client paid by the cut-off.",
+    "The November release takes PO dates up to September 30, paid by October 31. The May release takes PO dates up to March 31, paid by April 30. Change cut-off moves the last day.",
     "Open each line. Check the figures and the people, then press Approve line.",
-    "When no line is waiting, press Approve release, then press it again to confirm.",
-    "After that, its lines, adjustments and conditions cannot change. Finance marks it Released next."
+    "Then the two Commission Final Approvers each open the release and press Approve release. Nobody else can, not even a Super Admin.",
+    "Only people who are Regular on the day of the second approval are paid. The company keeps the share of anyone else. The draft lists them under Not Regular.",
+    "After the second approval, its lines, adjustments and conditions cannot change. Finance marks it Released next.",
+    "A Super Admin names the two Final Approvers in Settings > Approvers."
   ],
-  "end": 26.72,
+  "end": 32.11,
   "lines": [
     {
-      "text": "Your sales are ready. Now put them on a release, and approve it.",
-      "do": [
-        {
-          "show": "list"
-        }
-      ],
+      "text": "Tap New release. Pick May or November, then tap Make draft.",
       "pause": 0.8,
       "at": 0.35,
-      "dur": 3.33
-    },
-    {
-      "text": "Tap New release. Pick May or November, then tap Make draft.",
+      "dur": 3.544,
       "do": [
+        {
+          "person": "Ivy, manages the releases"
+        },
+        {
+          "show": "list"
+        },
         {
           "tap": "New release",
           "then": "new",
@@ -48,26 +49,36 @@
           "how": "up",
           "on": "Make"
         }
-      ],
-      "pause": 0.8,
-      "at": 4.48,
-      "dur": 3.544
+      ]
     },
     {
-      "text": "Each ready sale that was fully paid in time joins by itself.",
+      "text": "Sales with a PO date in that half of the year join by themselves, if the client paid by the cut-off.",
+      "pause": 0.8,
+      "at": 4.694,
+      "dur": 6.249,
       "do": [
         {
+          "ring": "Cycle*",
+          "on": "PO",
+          "pad": 5
+        },
+        {
           "ring": "css:.both-at",
-          "on": "sale",
+          "on": "join",
           "pad": 4
+        },
+        {
+          "ring": "Cut-off*",
+          "on": "paid",
+          "pad": 5
         }
-      ],
-      "pause": 0.8,
-      "at": 8.824,
-      "dur": 3.732
+      ]
     },
     {
-      "text": "Open each one. Check the figures and the people, then tap Approve line.",
+      "text": "Open each one. Check the people, then tap Approve line.",
+      "pause": 0.8,
+      "at": 11.743,
+      "dur": 3.33,
       "do": [
         {
           "tap": "Sample School",
@@ -82,50 +93,84 @@
         },
         {
           "tap": "css:.approve-at",
-          "then": "people",
-          "on": "Approve"
+          "then": "lined",
+          "on": "Approve",
+          "look": "css:.approved-at"
         }
-      ],
-      "pause": 0.8,
-      "at": 13.356,
-      "dur": 4.226
+      ]
     },
     {
-      "text": "When no line is waiting, tap Approve release, and confirm.",
+      "text": "Then the two Final Approvers each approve the whole release. The first one taps Approve release, and confirms.",
+      "pause": 0.8,
+      "at": 15.873,
+      "dur": 6.561,
       "do": [
         {
-          "show": "checked",
-          "on": "no",
-          "look": "No line is waiting."
+          "person": "Hugo, Final Approver"
         },
         {
-          "tap": "Approve release",
+          "show": "first",
+          "how": "side",
+          "on": "two",
+          "look": "css:.both-names"
+        },
+        {
+          "ring": "css:.both-names",
+          "on": "each",
+          "pad": 5
+        },
+        {
+          "tap": "css:.final-at",
           "then": "sure",
-          "how": "up",
-          "on": "Approve"
+          "on": "taps"
         },
         {
           "tap": "css:.sure-at",
-          "then": "done",
-          "on": "confirm"
+          "then": "half",
+          "on": "confirms",
+          "look": "css:.both-names"
         }
-      ],
-      "pause": 0.8,
-      "at": 18.382,
-      "dur": 3.42
+      ]
     },
     {
-      "text": "Nothing on it can change now. Finance takes it from here.",
-      "pause": 1,
+      "text": "It waits for the second one, who does the same.",
+      "pause": 0.8,
+      "at": 23.234,
+      "dur": 2.402,
       "do": [
         {
+          "person": "Cara, Final Approver"
+        },
+        {
+          "show": "second",
+          "how": "side",
+          "on": "second",
+          "look": "css:.final-at"
+        },
+        {
+          "tap": "css:.final-at",
+          "then": "sure2",
+          "on": "does"
+        }
+      ]
+    },
+    {
+      "text": "Now nothing on it can change. Only people who are Regular on this day get paid.",
+      "pause": 1,
+      "at": 26.436,
+      "dur": 4.678,
+      "do": [
+        {
+          "show": "done",
+          "on": "Now",
+          "look": "Approved by*"
+        },
+        {
           "ring": "Approved by*",
-          "on": "change",
+          "on": "nothing",
           "pad": 6
         }
-      ],
-      "at": 22.602,
-      "dur": 3.123
+      ]
     }
   ]
 }

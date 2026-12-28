@@ -9,11 +9,12 @@
   },
   "steps": [
     "Open Commission, then the Releases tab. Not ready yet lists each SOR and what it is missing. Press one.",
-    "Finance: under Full Collection, pick the date the client finished paying. Then press Tick.",
+    "Finance: under Full Collection, pick the date the client finished paying. Then press Tick. That date decides which release the SOR joins.",
+    "Does the client keep back a part until the warranty ends? Type that amount beside the date. The same part of every share waits until the client returns it.",
     "Finance: press Tick on Finance Validation too.",
     "Operations: the holder of an Operations position ticks Project Completion.",
     "HR: tick HR Clearance.",
-    "The SOR also needs a Contract Date and a contract value. When all is there, it says Ready.",
+    "The SOR also needs a Contract Date, which is the PO date, and a contract value. When all is there, it says Ready.",
     "Management Approval is not a tick. It is given when the SOR's line on a release is approved."
   ],
   "end": 27.71,

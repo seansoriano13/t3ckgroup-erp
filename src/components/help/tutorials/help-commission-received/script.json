@@ -9,7 +9,7 @@
   },
   "steps": [
     "When Finance marks a release Released, you get a notice: Commission released. Press it.",
-    "Your card opens on My commission, with your SORs, your total and the reference number.",
+    "Your card opens on My commission, with your SORs, your total, the reference number and your department's total.",
     "Check that the money really reached you, and that the total is right.",
     "Press Received, then press Confirm Received. This cannot be undone.",
     "Is something wrong? Press Not received instead, and say what is wrong."
