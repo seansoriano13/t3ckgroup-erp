@@ -45,8 +45,7 @@ as $$
       cross join gate
      where gate.ok
        and i.state = 'open'
-       -- A Direct delivery, or a Delivered or Done order, counts as here.
-       and not coalesce(i.direct_delivery, false)
+       -- Delivered or Done counts as here. A Direct delivery never passes our Warehouse, so only its Status says so.
        and not public._ipas_has_arrived(i.status, i.status_before_payment, i.delivered_on)
   ),
   -- What submitted, uncancelled Transmittals have brought in, per PO line. A typed quantity received

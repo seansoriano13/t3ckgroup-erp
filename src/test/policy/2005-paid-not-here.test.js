@@ -187,7 +187,7 @@ describe("what is on the list", () => {
         expect((await rowOf(ipas)).missing[0].missing).toBe(10)
     })
 
-    it("leaves out an unpaid, filed, cancelled, Delivered or Direct delivery order", async () => {
+    it("leaves out an unpaid, filed, cancelled, or Delivered order", async () => {
         const unpaid = await raise()
         const gone = []
         for (const patch of [
@@ -196,7 +196,7 @@ describe("what is on the list", () => {
             { status: "delivered" },
             { status: "done" },
             { status: "for_payment", status_before_payment: "delivered" },
-            { direct_delivery: true },
+            { direct_delivery: true, status: "delivered" },
         ]) {
             const ipas = await raise({ paid: [[100, 1]] })
             expect(await rowOf(ipas)).not.toBeNull()
@@ -205,6 +205,12 @@ describe("what is on the list", () => {
         }
         expect(await rowOf(unpaid)).toBeNull()
         expect(gone).toEqual([null, null, null, null, null, null])
+    })
+
+    it("keeps a paid Direct delivery until its Status says Delivered", async () => {
+        const ipas = await raise({ paid: [[100, 1]] })
+        await setIpas(ipas.id, { direct_delivery: true })
+        expect(await rowOf(ipas)).not.toBeNull()
     })
 
     it("carries the expected day, and puts the longest wait on top", async () => {
