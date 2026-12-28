@@ -22,6 +22,15 @@
     },
     {
         "date": "2026-12-28",
+        "time": "14:18",
+        "title": "Commission: the Computation form stays in its column",
+        "version": "1.115.2",
+        "changes": [
+            "Commission > Computation: picking an SOR with a long client name no longer pushes the fields under the Commission Pool. The long name is cut short with three dots."
+        ]
+    },
+    {
+        "date": "2026-12-28",
         "time": "13:38",
         "title": "Windows open again without clearing the cache",
         "version": "1.115.1",

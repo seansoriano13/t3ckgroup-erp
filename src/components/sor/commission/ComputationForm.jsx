@@ -46,7 +46,7 @@ function FromSor({ onPick }) {
         placeholder="Choose an SOR"
         disabled={isLoading}
         options={ledger.map((d) => ({ value: d.id, label: `${d.sorCode || d.opportunityNo || "—"} · ${d.clientName}` }))}
-        className="w-full data-[size=default]:h-11"
+        className="w-full data-[size=default]:h-11 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
       />
     </FieldBox>
   );
@@ -230,8 +230,8 @@ export default function ComputationForm({ record, start, unsavedCopy, saved, spl
 
       {/* A column of flex and not of grid until both fit: a sticky child of a grid stays inside its own row. */}
       <div className="flex flex-col gap-6 @[960px]/form:grid @[960px]/form:grid-cols-[300px_minmax(0,1fr)] @[1040px]/form:grid-cols-[340px_minmax(0,1fr)] @[960px]/form:grid-rows-[auto_1fr] @[960px]/form:gap-x-5 @[1040px]/form:gap-x-8">
-        <div className="grid items-start gap-x-8 gap-y-[18px] @[640px]/form:grid-cols-2 @[960px]/form:grid-cols-1">
-          <div className="grid gap-[18px]">
+        <div className="grid grid-cols-1 items-start gap-x-8 gap-y-[18px] @[640px]/form:grid-cols-2 @[960px]/form:grid-cols-1">
+          <div className="grid grid-cols-1 gap-[18px]">
             {!record && <FromSor onPick={(deal) => deal && setDraft((d) => fillFromSor(d, deal, splits))} />}
             <div className="space-y-1.5">
               <FieldBox plain required label="Contract value" hint="VAT included" htmlFor={`${id}-contractValue`} />
@@ -265,7 +265,7 @@ export default function ComputationForm({ record, start, unsavedCopy, saved, spl
             </div>
           </div>
 
-          <div className="grid gap-[18px]">
+          <div className="grid grid-cols-1 gap-[18px]">
             <div className="space-y-1.5">
               <p className="text-sm font-semibold text-foreground">Project type</p>
               <ProjectTypeSwitch large value={draft.projectType} onChange={(type) => setDraft((d) => withProjectType(d, type, splits))} />
