@@ -23965,6 +23965,7 @@ CREATE OR REPLACE FUNCTION public._repair_check_holder(p_fn text, p_holder uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the repair functions).
 begin
   if p_holder is not null and not public._repair_employee_can_read(p_holder) then
     raise exception '%: that person can''t open the Repair list', p_fn using errcode = '22023';
@@ -24030,6 +24031,7 @@ CREATE OR REPLACE FUNCTION public._repair_photo_open(p_name text)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- Says only whether an item is open; the storage policies check the caller with repair_can_write().
   select exists (select 1 from public.repairs r where r.id::text = split_part(p_name, '/', 1) and r.state = 'open');
 $function$
 ;
@@ -51429,6 +51431,7 @@ CREATE OR REPLACE FUNCTION public.repair_list()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- The caller is checked by repair_can_read() below.
   select r.id, r.transmittal_id, t.number, r.ipas_id, i.number, i.po_number,
          r.opportunity_id, o.sales_reference, o.project_title, r.product,
          case when r.transmittal_line_id is null or r.transmittal_line_id not in (select public.transmittal_blind_line_ids()) then r.quantity end,
@@ -51452,6 +51455,7 @@ CREATE OR REPLACE FUNCTION public.repair_people()
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- The caller is checked by repair_can_write() below.
   select e.id, e.name from public.employees e
    where public.repair_can_write() and public._repair_employee_can_read(e.id)
    order by e.name;
@@ -51555,6 +51559,7 @@ CREATE OR REPLACE FUNCTION public.repair_sor_search(p_term text)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- The caller is checked by repair_can_write() below.
   select o.id, o.sales_reference, o.project_title
     from public.sales_opportunities o
    where public.repair_can_write()

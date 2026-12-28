@@ -244,6 +244,7 @@ returns table (
   holder_id uuid, holder_name text, next_step text, next_date date, state text, closing_note text,
   closed_by_name text, closed_at timestamptz, rated_good_at timestamptz, since timestamptz, added_by_name text
 ) language sql stable security definer set search_path = public as $$
+  -- The caller is checked by repair_can_read() below.
   select r.id, r.transmittal_id, t.number, r.ipas_id, i.number, i.po_number,
          r.opportunity_id, o.sales_reference, o.project_title, r.product,
          case when r.transmittal_line_id is null or r.transmittal_line_id not in (select public.transmittal_blind_line_ids()) then r.quantity end,
@@ -264,6 +265,7 @@ $$;
 /** Who can be named as having an item: the people who can open it, so the hand-over notice opens. */
 create or replace function public.repair_people()
 returns table (id uuid, name text) language sql stable security definer set search_path = public as $$
+  -- The caller is checked by repair_can_write() below.
   select e.id, e.name from public.employees e
    where public.repair_can_write() and public._repair_employee_can_read(e.id)
    order by e.name;
@@ -273,6 +275,7 @@ $$;
 create or replace function public.repair_sor_search(p_term text)
 returns table (id uuid, sales_reference text, project_title text)
 language sql stable security definer set search_path = public as $$
+  -- The caller is checked by repair_can_write() below.
   select o.id, o.sales_reference, o.project_title
     from public.sales_opportunities o
    where public.repair_can_write()
@@ -322,6 +325,7 @@ $$;
 
 create or replace function public._repair_check_holder(p_fn text, p_holder uuid)
 returns void language plpgsql stable security definer set search_path = public as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the repair functions).
 begin
   if p_holder is not null and not public._repair_employee_can_read(p_holder) then
     raise exception '%: that person can''t open the Repair list', p_fn using errcode = '22023';
@@ -467,6 +471,7 @@ on conflict (id) do nothing;
 /** The item a stored photo's path names (<item>/<file>), when it is still open. */
 create or replace function public._repair_photo_open(p_name text)
 returns boolean language sql stable security definer set search_path = public as $$
+  -- Says only whether an item is open; the storage policies check the caller with repair_can_write().
   select exists (select 1 from public.repairs r where r.id::text = split_part(p_name, '/', 1) and r.state = 'open');
 $$;
 
