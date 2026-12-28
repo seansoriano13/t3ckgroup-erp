@@ -22,13 +22,13 @@ describe("prepareIpasForPrint", () => {
     mocks.downloadSignature.mockReset().mockResolvedValue(null)
   })
 
-  it("prints the filing copy of a filed IPAS in full", async () => {
+  it("prints the filing copy of a filed IPAS, the account number still masked", async () => {
     mocks.getForPrint.mockResolvedValue(makePrintableIpas({ row: FILED }))
 
     const vm = await prepareIpasForPrint("ipas-50", { filingCopy: true })
 
     expect(vm.filingCopy).toBe(true)
-    expect(vm.section3.bank).toMatchObject({ accountNumber: "0012 3456 7890 4417", masked: false })
+    expect(vm.section3.bank).toMatchObject({ accountNumber: "•••• 4417", masked: true })
   })
 
   it.each(["open", "cancelled"])("ignores the filing copy request on a %s IPAS and prints it masked", async (state) => {

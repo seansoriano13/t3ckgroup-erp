@@ -307,6 +307,9 @@ export const NOTIFICATION_TARGETS = {
   IPAS_SIGNOFF_READY: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_PO_CHANGED: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_ACCOUNT_FLAGGED: { module: "purchasing", icon: "FileText", target: ipasTarget },
+  IPAS_ACCOUNT_CALLED: { module: "purchasing", icon: "Clock", target: ipasTarget },
+  IPAS_ACCOUNT_CONFIRMED: { module: "purchasing", icon: "CheckCircle2", target: ipasTarget },
+  IPAS_ACCOUNT_REJECTED: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_SECTION_3_CLEARED: { module: "purchasing", icon: "FileText", target: ipasTarget },
   // #2004: the expected arrival day.
   IPAS_ARRIVAL_TOMORROW: { module: "purchasing", icon: "Clock", target: ipasTarget },

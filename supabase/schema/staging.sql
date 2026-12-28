@@ -1545,6 +1545,28 @@ create table if not exists public."ipas" (
   "status_remark_at" timestamp with time zone
 );
 
+create table if not exists public."ipas_account_checks" (
+  "id" uuid not null default gen_random_uuid(),
+  "ipas_id" uuid not null,
+  "supplier_id" text,
+  "account_key" text not null,
+  "account_last4" text not null,
+  "status" text not null default 'waiting'::text,
+  "spoke_to" text,
+  "called_on" date,
+  "number_source" text,
+  "called_by" uuid,
+  "called_at" timestamp with time zone,
+  "confirmed_by" uuid,
+  "confirmed_at" timestamp with time zone,
+  "rejected_by" uuid,
+  "rejected_at" timestamp with time zone,
+  "grandfathered" boolean not null default false,
+  "superseded_at" timestamp with time zone,
+  "created_at" timestamp with time zone not null default now()
+);
+
+
 create table if not exists public."ipas_bank_details" (
   "ipas_id" uuid not null,
   "bank_name" text,
@@ -1623,6 +1645,7 @@ create table if not exists public."ipas_events" (
   "detail" jsonb not null default '{}'::jsonb,
   "created_at" timestamp with time zone not null default now()
 );
+
 
 create table if not exists public."ipas_file_rules" (
   "id" boolean not null default true,
@@ -3261,6 +3284,7 @@ alter table group_task_templates add constraint "group_task_templates_pkey" PRIM
 alter table hr_day_shift_config add constraint "hr_day_shift_config_pkey" PRIMARY KEY (weekday);
 alter table hr_leave_categories add constraint "hr_leave_categories_pkey" PRIMARY KEY (id);
 alter table ipas add constraint "ipas_pkey" PRIMARY KEY (id);
+alter table ipas_account_checks add constraint "ipas_account_checks_pkey" PRIMARY KEY (id);
 alter table ipas_bank_details add constraint "ipas_bank_details_pkey" PRIMARY KEY (ipas_id);
 alter table ipas_charges add constraint "ipas_charges_pkey" PRIMARY KEY (id);
 alter table ipas_compliance_requirement_files add constraint "ipas_compliance_requirement_files_pkey" PRIMARY KEY (id);
@@ -3696,6 +3720,9 @@ alter table ipas add constraint "ipas_status_chk" CHECK (((status IS NULL) OR (_
 alter table ipas add constraint "ipas_supplier_origin_import_chk" CHECK (((source = 'import'::text) OR ((shipped_out_on IS NULL) AND (onboard_on IS NULL) AND (arrived_in_ph_on IS NULL) AND (arrived_in_whs_on IS NULL))));
 alter table ipas add constraint "ipas_wholesale_discount_chk" CHECK (((wholesale_discount_pct >= (0)::numeric) AND (wholesale_discount_pct < (100)::numeric)));
 alter table ipas add constraint "ipas_withholding_chk" CHECK (((withholding IS NULL) OR (withholding = ANY (ARRAY['1'::text, '2'::text, 'not_applicable'::text]))));
+alter table ipas_account_checks add constraint "ipas_account_checks_number_source_chk" CHECK (((number_source IS NULL) OR (length(number_source) <= 300)));
+alter table ipas_account_checks add constraint "ipas_account_checks_spoke_to_chk" CHECK (((spoke_to IS NULL) OR (length(spoke_to) <= 200)));
+alter table ipas_account_checks add constraint "ipas_account_checks_status_chk" CHECK ((status = ANY (ARRAY['waiting'::text, 'called'::text, 'confirmed'::text, 'rejected'::text])));
 alter table ipas_bank_details add constraint "ipas_bank_details_account_name_chk" CHECK (((account_name IS NULL) OR (length(account_name) <= 200)));
 alter table ipas_bank_details add constraint "ipas_bank_details_account_number_chk" CHECK (((account_number IS NULL) OR (length(account_number) <= 100)));
 alter table ipas_bank_details add constraint "ipas_bank_details_bank_name_chk" CHECK (((bank_name IS NULL) OR (length(bank_name) <= 200)));
@@ -4121,6 +4148,10 @@ alter table ipas add constraint "ipas_freight_service_id_fkey" FOREIGN KEY (frei
 alter table ipas add constraint "ipas_import_clearance_typed_by_fkey" FOREIGN KEY (import_clearance_typed_by) REFERENCES employees(id);
 alter table ipas add constraint "ipas_item_location_id_fkey" FOREIGN KEY (item_location_id) REFERENCES ipas_options(id);
 alter table ipas add constraint "ipas_status_remark_by_fkey" FOREIGN KEY (status_remark_by) REFERENCES employees(id);
+alter table ipas_account_checks add constraint "ipas_account_checks_called_by_fkey" FOREIGN KEY (called_by) REFERENCES employees(id);
+alter table ipas_account_checks add constraint "ipas_account_checks_confirmed_by_fkey" FOREIGN KEY (confirmed_by) REFERENCES employees(id);
+alter table ipas_account_checks add constraint "ipas_account_checks_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
+alter table ipas_account_checks add constraint "ipas_account_checks_rejected_by_fkey" FOREIGN KEY (rejected_by) REFERENCES employees(id);
 alter table ipas_bank_details add constraint "ipas_bank_details_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_bank_details add constraint "ipas_bank_details_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
 alter table ipas_charges add constraint "ipas_charges_ask_id_fkey" FOREIGN KEY (ask_id) REFERENCES ipas_payment_asks(id) ON DELETE SET NULL;
@@ -4557,6 +4588,8 @@ CREATE INDEX ipas_import_clearance_typed_by_idx ON public.ipas USING btree (impo
 CREATE INDEX ipas_item_location_id_idx ON public.ipas USING btree (item_location_id);
 CREATE UNIQUE INDEX ipas_live_po_number_key ON public.ipas USING btree (po_number) WHERE (state <> 'cancelled'::text);
 CREATE INDEX ipas_state_idx ON public.ipas USING btree (state, created_at DESC);
+CREATE UNIQUE INDEX ipas_account_checks_one_idx ON public.ipas_account_checks USING btree (ipas_id, COALESCE(supplier_id, ''::text), account_key);
+CREATE INDEX ipas_account_checks_supplier_idx ON public.ipas_account_checks USING btree (supplier_id, account_key);
 CREATE INDEX ipas_bank_details_updated_by_idx ON public.ipas_bank_details USING btree (updated_by);
 CREATE INDEX ipas_charges_ask_id_idx ON public.ipas_charges USING btree (ask_id);
 CREATE INDEX ipas_charges_created_by_idx ON public.ipas_charges USING btree (created_by);
@@ -4897,6 +4930,7 @@ alter table public."group_task_templates" enable row level security;
 alter table public."hr_day_shift_config" enable row level security;
 alter table public."hr_leave_categories" enable row level security;
 alter table public."ipas" enable row level security;
+alter table public."ipas_account_checks" enable row level security;
 alter table public."ipas_bank_details" enable row level security;
 alter table public."ipas_charges" enable row level security;
 alter table public."ipas_compliance_requirement_files" enable row level security;
@@ -6095,6 +6129,11 @@ create policy "ipas_read" on public."ipas"
   for select
   to authenticated
   using (( SELECT ipas_can_read() AS ipas_can_read));
+create policy "ipas_account_checks_read" on public."ipas_account_checks"
+  as permissive
+  for select
+  to authenticated
+  using (ipas_can_read_bank_details());
 create policy "ipas_bank_details_read" on public."ipas_bank_details"
   as permissive
   for select
@@ -19661,12 +19700,224 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._ipas_account_finance_ids()
+ RETURNS uuid[]
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(array_agg(distinct h.employee_id), '{}'::uuid[])
+    from _access_held h join employees e on e.id = h.employee_id
+   where h.right_key = 'finance' and h.level = 'full' and not coalesce(e.is_deleted, false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_account_guard_ask()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'UPDATE' and not (
+    new.amount > old.amount or new.ipas_id is distinct from old.ipas_id or new.currency is distinct from old.currency
+  ) then
+    return new;
+  end if;
+  -- A charge is paid to another party, except the freight the supplier puts on its own bill.
+  if new.purpose = 'charge' and not exists (
+    select 1 from public.ipas i, public.ipas_options o
+     where i.id = new.ipas_id and i.freight_billed_by_supplier
+       and o.id = new.charge_kind_id and lower(btrim(o.label)) = 'freight'
+  ) then
+    return new;
+  end if;
+  perform public._ipas_account_refuse(new.ipas_id);
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_account_guard_payment()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- A correction stays possible; more money, another IPAS or becoming a Full payment does not.
+  if tg_op = 'INSERT'
+     or new.amount > old.amount
+     or new.ipas_id is distinct from old.ipas_id
+     or (new.kind = 'full_payment' and old.kind is distinct from 'full_payment') then
+    perform public._ipas_account_refuse(new.ipas_id);
+  end if;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._ipas_account_key(p_account text)
  RETURNS text
  LANGUAGE sql
  IMMUTABLE
 AS $function$
   select regexp_replace(coalesce(p_account, ''), '[[:space:]-]', '', 'g');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_account_last4(p_key text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+AS $function$
+  -- A number of four characters or fewer would be shown whole, so it shows one.
+  select case when length(p_key) > 4 then right(p_key, 4) else right(p_key, 1) end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_account_notify(p_ipas ipas, p_recipients uuid[], p_sender uuid, p_type text, p_title text, p_text text)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select distinct r, p_sender, p_type, p_title,
+         left(concat_ws(' — ', p_ipas.number, nullif(p_ipas.odoo_copy -> 'supplier' ->> 'name', '')) || ': ' || p_text, 280),
+         p_ipas.id::text
+    from unnest(p_recipients) r
+   where r is not null and r is distinct from p_sender;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_account_number_typed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_key text := public._ipas_account_key(new.account_number);
+  v_supplier text;
+begin
+  if tg_op = 'UPDATE' and public._ipas_account_key(old.account_number) = v_key then
+    return null;
+  end if;
+  -- A blanked number keeps the open check, so blanking opens nothing.
+  if v_key = '' then
+    return null;
+  end if;
+  select nullif(odoo_copy -> 'supplier' ->> 'id', '') into v_supplier from public.ipas where id = new.ipas_id;
+
+  update public.ipas_account_checks
+     set superseded_at = now()
+   where ipas_id = new.ipas_id and status in ('waiting', 'called') and superseded_at is null
+     and not (account_key = v_key and supplier_id is not distinct from v_supplier);
+
+  if public._ipas_account_trusted(v_supplier, new.ipas_id, v_key) then
+    return null;
+  end if;
+
+  -- Typing a number again starts its check over.
+  insert into public.ipas_account_checks as c (ipas_id, supplier_id, account_key, account_last4, status)
+  values (
+    new.ipas_id, v_supplier, v_key, public._ipas_account_last4(v_key),
+    case when public._ipas_account_rejected(v_supplier, new.ipas_id, v_key) then 'rejected' else 'waiting' end
+  )
+  on conflict (ipas_id, (coalesce(supplier_id, '')), account_key) do update
+     set status = case when c.status = 'rejected' then 'rejected' else excluded.status end,
+         spoke_to = case when c.status = 'rejected' then c.spoke_to end,
+         called_on = case when c.status = 'rejected' then c.called_on end,
+         number_source = case when c.status = 'rejected' then c.number_source end,
+         called_by = case when c.status = 'rejected' then c.called_by end,
+         called_at = case when c.status = 'rejected' then c.called_at end,
+         superseded_at = null;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_account_refuse(p_ipas_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_reason text := public._ipas_account_stop(p_ipas_id);
+begin
+  if v_reason = 'rejected' then
+    raise exception 'ipas_account_check: Payment is stopped until this account is checked. The supplier said this account is not theirs.'
+      using errcode = '22023';
+  elsif v_reason is not null then
+    raise exception 'ipas_account_check: Payment is stopped until this account is checked.' using errcode = '22023';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_account_rejected(p_supplier text, p_ipas_id uuid, p_key text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select exists (
+    select 1 from ipas_account_checks c
+     where c.account_key = p_key and c.status = 'rejected'
+       and case when p_supplier is null then c.ipas_id = p_ipas_id and c.supplier_id is null else c.supplier_id = p_supplier end
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_account_stop(p_ipas_id uuid)
+ RETURNS text
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_supplier text;
+  v_key text;
+  v_reason text;
+begin
+  select nullif(i.odoo_copy -> 'supplier' ->> 'id', ''), public._ipas_account_key(b.account_number)
+    into v_supplier, v_key
+    from public.ipas i
+    left join public.ipas_bank_details b on b.ipas_id = i.id
+   where i.id = p_ipas_id;
+
+  if coalesce(v_key, '') <> '' then
+    if public._ipas_account_rejected(v_supplier, p_ipas_id, v_key) then
+      v_reason := 'rejected';
+    elsif not public._ipas_account_trusted(v_supplier, p_ipas_id, v_key) then
+      v_reason := case when exists (
+        select 1 from public.ipas_account_checks c
+         where c.ipas_id = p_ipas_id and c.account_key = v_key and c.supplier_id is not distinct from v_supplier
+           and c.status = 'called'
+      ) then 'called' else 'waiting' end;
+    end if;
+  elsif exists (select 1 from public.ipas_account_checks c where c.ipas_id = p_ipas_id and c.status = 'rejected') then
+    v_reason := 'rejected';
+  elsif exists (
+    select 1 from public.ipas_account_checks c
+     where c.ipas_id = p_ipas_id and c.status in ('waiting', 'called') and c.superseded_at is null
+       and not public._ipas_account_trusted(c.supplier_id, p_ipas_id, c.account_key)
+  ) then
+    v_reason := 'blank';
+  end if;
+
+  if v_reason is not null and public._ipas_paid_in_full(p_ipas_id) then
+    return null;
+  end if;
+  return v_reason;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_account_trusted(p_supplier text, p_ipas_id uuid, p_key text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select not public._ipas_account_rejected(p_supplier, p_ipas_id, p_key)
+     and exists (
+       select 1 from ipas_account_checks c
+        where c.account_key = p_key and c.status = 'confirmed'
+          and case when p_supplier is null then c.ipas_id = p_ipas_id and c.supplier_id is null else c.supplier_id = p_supplier end
+     );
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_ask_meta(p_ask ipas_payment_asks)
@@ -21281,6 +21532,38 @@ AS $function$
     from public.ipas_payment_asks a
    cross join lateral public._ipas_ask_meta(a) as m
    where a.ipas_id = p_ipas_id and a.closed_at is null;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_paid_in_full(p_ipas_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v public.ipas;
+  v_total numeric;
+  v_amount numeric;
+  v_paid numeric;
+  v_full boolean;
+begin
+  select * into v from public.ipas where id = p_ipas_id;
+  select coalesce(sum(amount), 0), coalesce(bool_or(kind = 'full_payment'), false)
+    into v_paid, v_full
+    from public.ipas_payments where ipas_id = p_ipas_id;
+  if v_full then return true; end if;
+
+  v_total := (v.odoo_copy #>> '{po,amount_total}')::numeric;
+  if v_total is null and jsonb_typeof(v.odoo_copy -> 'lines') = 'array' then
+    select sum((l ->> 'price_subtotal')::numeric) into v_total from jsonb_array_elements(v.odoo_copy -> 'lines') l;
+  end if;
+  if v_total is not null and v.freight_billed_by_supplier and coalesce(v.freight_amount, 0) > 0
+     and upper(btrim(coalesce(v.freight_currency, ''))) = upper(btrim(coalesce(v.odoo_copy #>> '{po,currency}', ''))) then
+    v_total := v_total + v.freight_amount;
+  end if;
+  v_amount := coalesce(v.pi_qt_amount, v_total);
+  return v_amount is not null and v_paid > 0 and v_paid >= v_amount;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_payers_notify_ask()
@@ -41437,6 +41720,224 @@ AS $function$
   select public.invoke_cron_edge_function('sor-follow-up-reminders');
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_account_check_state(p_ipas_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_supplier text;
+  v_key text;
+  v_check jsonb;
+begin
+  if not public.ipas_can_read_bank_details() then
+    return null;
+  end if;
+  select nullif(i.odoo_copy -> 'supplier' ->> 'id', ''), public._ipas_account_key(b.account_number)
+    into v_supplier, v_key
+    from public.ipas i left join public.ipas_bank_details b on b.ipas_id = i.id
+   where i.id = p_ipas_id;
+
+  select jsonb_build_object(
+      'id', c.id, 'status', c.status, 'spoke_to', c.spoke_to, 'called_on', c.called_on,
+      'number_source', c.number_source, 'called_by', c.called_by, 'called_by_name', caller.name,
+      'confirmed_by_name', confirmer.name, 'confirmed_at', c.confirmed_at,
+      'rejected_by_name', rejecter.name, 'rejected_at', c.rejected_at, 'grandfathered', c.grandfathered)
+    into v_check
+    from public.ipas_account_checks c
+    left join public.employees caller on caller.id = c.called_by
+    left join public.employees confirmer on confirmer.id = c.confirmed_by
+    left join public.employees rejecter on rejecter.id = c.rejected_by
+   where c.account_key = v_key
+     and case when v_supplier is null then c.ipas_id = p_ipas_id and c.supplier_id is null else c.supplier_id = v_supplier end
+     and (c.ipas_id = p_ipas_id or c.status in ('confirmed', 'rejected'))
+   order by (c.status = 'rejected') desc, (c.status = 'confirmed') desc, (c.ipas_id = p_ipas_id) desc, c.created_at desc
+   limit 1;
+
+  return jsonb_build_object(
+    'reason', public._ipas_account_stop(p_ipas_id),
+    'last4', case when coalesce(v_key, '') <> '' then public._ipas_account_last4(v_key) end,
+    'check', v_check);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_account_confirm(p_check_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_ipas public.ipas;
+  v_row public.ipas_account_checks;
+  v_key text;
+begin
+  if v_actor is null then
+    raise exception 'ipas_account_confirm: not signed in' using errcode = '42501';
+  end if;
+  if not public.has_finance_access() then
+    raise exception 'ipas_account_confirm: only Finance confirms an account' using errcode = '42501';
+  end if;
+  select * into v_row from public.ipas_account_checks where id = p_check_id;
+  if v_row.id is null then
+    raise exception 'ipas_account_confirm: that check was not found' using errcode = '22023';
+  end if;
+  v_ipas := public._ipas_lock_open('ipas_account_confirm', v_row.ipas_id);
+  select * into v_row from public.ipas_account_checks where id = p_check_id for update;
+  select public._ipas_account_key(account_number) into v_key from public.ipas_bank_details where ipas_id = v_ipas.id;
+  if v_key is distinct from v_row.account_key
+     or nullif(v_ipas.odoo_copy -> 'supplier' ->> 'id', '') is distinct from v_row.supplier_id then
+    raise exception 'ipas_account_confirm: the account on this IPAS changed; reload and check the new one' using errcode = '22023';
+  end if;
+  if v_row.status <> 'called' or public._ipas_account_rejected(v_row.supplier_id, v_row.ipas_id, v_row.account_key) then
+    raise exception 'ipas_account_confirm: there is no call waiting for a confirmation' using errcode = '22023';
+  end if;
+  if v_row.called_by = v_actor then
+    raise exception 'ipas_account_confirm: you wrote down the call, so someone else in Finance confirms it' using errcode = '42501';
+  end if;
+
+  update public.ipas_account_checks set status = 'confirmed', confirmed_by = v_actor, confirmed_at = now() where id = v_row.id;
+  -- Other IPAS waiting on the same supplier and account are covered by this one.
+  update public.ipas_account_checks
+     set superseded_at = now()
+   where id <> v_row.id and supplier_id = v_row.supplier_id and account_key = v_row.account_key
+     and status in ('waiting', 'called') and superseded_at is null;
+
+  perform public._ipas_write_event(v_ipas.id, v_actor, 'account_check_confirmed', jsonb_build_object('last4', v_row.account_last4));
+  perform public._ipas_account_notify(
+    v_ipas, array[v_row.called_by], v_actor, 'IPAS_ACCOUNT_CONFIRMED', 'Bank account confirmed',
+    'Finance confirmed the account ending ' || v_row.account_last4 || '. Payment is open again.');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_account_record_call(p_ipas_id uuid, p_spoke_to text, p_called_on date, p_number_source text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_ipas public.ipas;
+  v_key text;
+  v_supplier text;
+  v_who text := nullif(btrim(p_spoke_to), '');
+  v_source text := nullif(btrim(p_number_source), '');
+  v_row public.ipas_account_checks;
+  v_before public.ipas_account_checks;
+begin
+  if v_actor is null then
+    raise exception 'ipas_account_record_call: not signed in' using errcode = '42501';
+  end if;
+  if not public.has_purchasing_access() then
+    raise exception 'ipas_account_record_call: only Purchasing writes down the call' using errcode = '42501';
+  end if;
+  v_ipas := public._ipas_lock_open('ipas_account_record_call', p_ipas_id);
+  select public._ipas_account_key(account_number) into v_key from public.ipas_bank_details where ipas_id = v_ipas.id;
+  v_supplier := nullif(v_ipas.odoo_copy -> 'supplier' ->> 'id', '');
+  if coalesce(v_key, '') = '' then
+    raise exception 'ipas_account_record_call: type the Account # first' using errcode = '22023';
+  end if;
+  if public._ipas_account_rejected(v_supplier, v_ipas.id, v_key) then
+    raise exception 'ipas_account_record_call: the supplier said this account is not theirs' using errcode = '22023';
+  end if;
+  if public._ipas_account_trusted(v_supplier, v_ipas.id, v_key) then
+    raise exception 'ipas_account_record_call: this account is already confirmed' using errcode = '22023';
+  end if;
+  if v_who is null then
+    raise exception 'ipas_account_record_call: type who you spoke to' using errcode = '22023';
+  end if;
+  if v_source is null then
+    raise exception 'ipas_account_record_call: type where the phone number came from' using errcode = '22023';
+  end if;
+  if length(v_who) > 200 or length(v_source) > 300 then
+    raise exception 'ipas_account_record_call: keep the name under 200 characters and the source under 300' using errcode = '22023';
+  end if;
+  -- History is read more widely than bank details.
+  if position(v_key in public._ipas_account_key(v_who)) > 0 or position(v_key in public._ipas_account_key(v_source)) > 0 then
+    raise exception 'ipas_account_record_call: leave the account number out of these boxes' using errcode = '22023';
+  end if;
+  if p_called_on is null or p_called_on > public._ipas_today() then
+    raise exception 'ipas_account_record_call: the day of the call is today or earlier' using errcode = '22023';
+  end if;
+  perform public._ipas_check_date('ipas_account_record_call', p_called_on, 'the day of the call');
+
+  select * into v_before from public.ipas_account_checks
+   where ipas_id = v_ipas.id and account_key = v_key and supplier_id is not distinct from v_supplier;
+
+  insert into public.ipas_account_checks as c
+    (ipas_id, supplier_id, account_key, account_last4, status, spoke_to, called_on, number_source, called_by, called_at)
+  values (v_ipas.id, v_supplier, v_key, public._ipas_account_last4(v_key), 'called', v_who, p_called_on, v_source, v_actor, now())
+  on conflict (ipas_id, (coalesce(supplier_id, '')), account_key) do update
+     set status = 'called', spoke_to = excluded.spoke_to, called_on = excluded.called_on,
+         number_source = excluded.number_source, called_by = excluded.called_by, called_at = excluded.called_at,
+         superseded_at = null
+  returning * into v_row;
+
+  perform public._ipas_write_event(v_ipas.id, v_actor, 'account_check_called', jsonb_build_object(
+    'last4', v_row.account_last4, 'spoke_to', v_who, 'called_on', p_called_on, 'number_source', v_source,
+    'previous_spoke_to', v_before.spoke_to, 'previous_called_on', v_before.called_on
+  ));
+  perform public._ipas_account_notify(
+    v_ipas, public._ipas_account_finance_ids(), v_actor, 'IPAS_ACCOUNT_CALLED', 'A bank account waits for your confirmation',
+    'Purchasing called about the account ending ' || v_row.account_last4 || '. Payment stays stopped until Finance confirms.');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_account_reject(p_ipas_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_ipas public.ipas;
+  v_key text;
+  v_supplier text;
+  v_last4 text;
+begin
+  if v_actor is null then
+    raise exception 'ipas_account_reject: not signed in' using errcode = '42501';
+  end if;
+  if not (public.has_purchasing_access() or public.has_finance_access()) then
+    raise exception 'ipas_account_reject: only Purchasing or Finance says an account is not theirs' using errcode = '42501';
+  end if;
+  v_ipas := public._ipas_lock_open('ipas_account_reject', p_ipas_id);
+  select public._ipas_account_key(account_number) into v_key from public.ipas_bank_details where ipas_id = v_ipas.id;
+  v_supplier := nullif(v_ipas.odoo_copy -> 'supplier' ->> 'id', '');
+  if coalesce(v_key, '') = '' then
+    raise exception 'ipas_account_reject: there is no Account # on this IPAS' using errcode = '22023';
+  end if;
+  if public._ipas_account_rejected(v_supplier, v_ipas.id, v_key) then
+    raise exception 'ipas_account_reject: this account is already locked' using errcode = '22023';
+  end if;
+  if public._ipas_account_trusted(v_supplier, v_ipas.id, v_key) then
+    raise exception 'ipas_account_reject: this account is already confirmed' using errcode = '22023';
+  end if;
+  v_last4 := public._ipas_account_last4(v_key);
+
+  insert into public.ipas_account_checks (ipas_id, supplier_id, account_key, account_last4)
+  values (v_ipas.id, v_supplier, v_key, v_last4)
+  on conflict (ipas_id, (coalesce(supplier_id, '')), account_key) do nothing;
+
+  update public.ipas_account_checks
+     set status = 'rejected', rejected_by = v_actor, rejected_at = now(), superseded_at = null
+   where account_key = v_key
+     and case when v_supplier is null then ipas_id = v_ipas.id and supplier_id is null else supplier_id = v_supplier end;
+
+  perform public._ipas_write_event(v_ipas.id, v_actor, 'account_check_rejected', jsonb_build_object('last4', v_last4));
+  perform public._ipas_account_notify(
+    v_ipas,
+    public._ipas_account_finance_ids() || array(
+      select id from public.employees where call_sign = '101' and not coalesce(is_deleted, false)),
+    v_actor, 'IPAS_ACCOUNT_REJECTED', 'Not the supplier''s account',
+    'The supplier said the account ending ' || v_last4 || ' is not theirs. It is locked: do not pay it.');
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_actual_checking_hand_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -60917,6 +61418,7 @@ CREATE TRIGGER ipas_status_to_chat AFTER UPDATE ON public.ipas FOR EACH ROW WHEN
 CREATE TRIGGER ipas_suggest_documents AFTER INSERT ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_suggest_documents_on_insert();
 CREATE TRIGGER ipas_updated_at BEFORE UPDATE ON public.ipas FOR EACH ROW EXECUTE FUNCTION set_ipas_updated_at();
 CREATE TRIGGER ipas_withholding_guard BEFORE INSERT OR UPDATE OF withholding, source ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_withholding_guard();
+CREATE TRIGGER ipas_bank_details_account_check AFTER INSERT OR UPDATE ON public.ipas_bank_details FOR EACH ROW EXECUTE FUNCTION _ipas_account_number_typed();
 CREATE TRIGGER ipas_bank_details_freeze BEFORE INSERT OR DELETE OR UPDATE ON public.ipas_bank_details FOR EACH ROW EXECUTE FUNCTION ipas_children_freeze_guard();
 CREATE TRIGGER ipas_bank_details_updated_at BEFORE UPDATE ON public.ipas_bank_details FOR EACH ROW EXECUTE FUNCTION set_ipas_updated_at();
 CREATE TRIGGER ipas_charge_closes_ask AFTER INSERT OR UPDATE OF ask_id ON public.ipas_charges FOR EACH ROW EXECUTE FUNCTION _ipas_charge_closes_ask();
@@ -60940,11 +61442,13 @@ CREATE TRIGGER ipas_options_guard BEFORE UPDATE ON public.ipas_options FOR EACH 
 CREATE TRIGGER ipas_options_required_before_guard BEFORE INSERT OR UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION ipas_options_required_before_guard();
 CREATE TRIGGER ipas_options_system_key_guard BEFORE INSERT OR UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION ipas_options_system_key_guard();
 CREATE TRIGGER ipas_options_updated_at BEFORE UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION set_ipas_updated_at();
+CREATE TRIGGER ipas_payment_asks_account_check BEFORE INSERT OR UPDATE ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION _ipas_account_guard_ask();
 CREATE TRIGGER ipas_payment_asks_lc_clear AFTER INSERT OR DELETE OR UPDATE OF amount, currency, purpose, charge_kind_id, closed_at ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION ipas_lc_ask_changed();
 CREATE TRIGGER ipas_payment_asks_notify_payers AFTER INSERT ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION _ipas_payers_notify_ask();
 CREATE TRIGGER ipas_payment_asks_status_back AFTER DELETE OR UPDATE OF closed_at ON public.ipas_payment_asks FOR EACH ROW EXECUTE FUNCTION _ipas_payment_asks_status_back();
 CREATE TRIGGER ipas_payment_files_file_link BEFORE INSERT OR UPDATE OF url ON public.ipas_payment_files FOR EACH ROW EXECUTE FUNCTION ipas_file_link_guard('url');
 CREATE TRIGGER ipas_payment_closes_ask AFTER INSERT OR UPDATE OF ask_id ON public.ipas_payments FOR EACH ROW EXECUTE FUNCTION _ipas_payment_closes_ask();
+CREATE TRIGGER ipas_payments_account_check BEFORE INSERT OR UPDATE ON public.ipas_payments FOR EACH ROW EXECUTE FUNCTION _ipas_account_guard_payment();
 CREATE TRIGGER ipas_payments_file_link BEFORE INSERT OR UPDATE OF proof_url ON public.ipas_payments FOR EACH ROW EXECUTE FUNCTION ipas_file_link_guard('proof_url');
 CREATE TRIGGER ipas_payments_freeze BEFORE INSERT OR DELETE OR UPDATE ON public.ipas_payments FOR EACH ROW EXECUTE FUNCTION ipas_children_freeze_guard();
 CREATE TRIGGER ipas_payments_lc_clear AFTER INSERT OR DELETE OR UPDATE ON public.ipas_payments FOR EACH ROW EXECUTE FUNCTION ipas_lc_money_changed();
