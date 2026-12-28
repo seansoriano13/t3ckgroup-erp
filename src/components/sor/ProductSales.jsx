@@ -39,7 +39,10 @@ export default function ProductSales({ orders, empty }) {
             <TableBody>
               {products.map((product) => (
                 <TableRow key={product.key}>
-                  <TableCell className="py-1.5 font-bold text-foreground">{product.name}</TableCell>
+                  <TableCell className="py-1.5 font-bold text-foreground">
+                    {/* Two lines on a phone, where a title would otherwise be cut after one. */}
+                    <span className="line-clamp-2">{product.name}</span>
+                  </TableCell>
                   <TableCell className="py-1.5 text-right font-semibold tabular-nums text-foreground">
                     {formatQuantity(product.quantity)}
                   </TableCell>
