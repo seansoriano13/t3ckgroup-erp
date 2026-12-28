@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { Check, X } from "lucide-react";
 
 import MoveButton from "@/components/record/MoveButton";
-import Spinner from "@/components/ui/Spinner";
 import RecordWithRail from "@/components/record/RecordWithRail";
 import YourMoveCard from "@/components/record/YourMoveCard";
 import { CHROME } from "@/components/record/sectionChrome";
@@ -50,7 +49,7 @@ export default function RequestApprovalRail({ request, children }) {
   const requestId = request.id;
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { data: approval, isLoading } = useRequestApproval(requestId);
+  const { data: approval } = useRequestApproval(requestId);
   const [declining, setDeclining] = useState(false);
   const [failure, setFailure] = useState(null);
 
@@ -71,16 +70,15 @@ export default function RequestApprovalRail({ request, children }) {
     origin: CHROME.CARD,
   });
 
-  // The body waits for this answer: drawn first and wrapped in the rail after, it would start over and lose
-  // what was just opened in it (the Canvass a link asks for).
-  if (isLoading) {
+  // The body keeps its place whether or not there is a rail: wrapped in one only after this answer came, it would
+  // start over and lose what was just opened in it (the Canvass a link asks for).
+  if (!approval?.state) {
     return (
-      <div className="flex justify-center py-16">
-        <Spinner />
-      </div>
+      <>
+        <RecordWithRail>{children}</RecordWithRail>
+      </>
     );
   }
-  if (!approval?.state) return children;
 
   const { state, can_answer: canAnswer } = approval;
   const approve = (from) =>

@@ -55,7 +55,8 @@ export default function RecordWithRail({
       </div>
     );
   }
-  const hidePhoneMoveBar = phone && editing;
+  // No rail (yet): the body sits alone, in the same place, so it is not drawn anew when the rail comes.
+  const hidePhoneMoveBar = !rail || (phone && editing);
   // "Next move" when the viewer is not one of the people the move is named for.
   const word = mine ? "Your move" : "Next move";
   const label = phone && status ? `${word} · ${status}` : word;
