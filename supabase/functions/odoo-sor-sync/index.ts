@@ -1,8 +1,15 @@
 import {
   callOdoo,
   isConfigured,
-  jsonResponse
+  jsonResponse,
+  readTree,
 } from "../_shared/odoo.ts";
+import {
+  matchOrders,
+  ordersDomain,
+  RETAIL_LINES_SPEC,
+  type OrderToRead,
+} from "../_shared/retailLines.ts";
 import {
   changedColumns,
   foldNoteFacts,
@@ -49,6 +56,12 @@ const FULL_RUN_NOTES_LOOKBACK_HOURS = 48;
 // The 5-minute run asks which notes were written this recently. Six runs' worth,
 // so a few failed runs in a row lose nothing; the nightly run covers a longer gap.
 const PENDING_RUN_NOTES_LOOKBACK_MINUTES = 30;
+
+// Orders whose products one scheduled run reads, in one Odoo call.
+const DUE_LINES_PER_RUN = 20;
+// One call of `?mode=lines-backfill` (old orders, started by the owner).
+const BACKFILL_DEFAULT = 10;
+const BACKFILL_MAX = 50;
 
 /**
  * `pending` (every 5 minutes): reads notes only for orders that are new, changed,
@@ -423,6 +436,62 @@ async function runSync(
   };
 }
 
+// ---------------------------------------------------------------------------
+// Products on Retail Orders (#1988). Odoo is only read.
+// ---------------------------------------------------------------------------
+
+/** Reads these orders' product lines from Odoo and stores them. A failed Odoo read stores nothing. */
+async function readOrderLines(orders: OrderToRead[]) {
+  if (orders.length === 0) return { read: 0, withProducts: 0, unknownToOdoo: 0 };
+  const found = await readTree("sale.order", { domain: ordersDomain(orders), specification: RETAIL_LINES_SPEC });
+  const matched = matchOrders(orders, found);
+  for (const { id, lines } of matched) {
+    const { error } = await supabase.rpc("save_retail_order_lines", { p_order_id: id, p_lines: lines });
+    if (error) throw error;
+  }
+  return {
+    read: matched.length,
+    withProducts: matched.filter((m) => m.lines?.length).length,
+    unknownToOdoo: matched.filter((m) => m.lines === null).length,
+  };
+}
+
+/** New orders, changed orders and yesterday's misses: whatever is due by today. */
+async function readDueLines() {
+  const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10); // Asia/Manila
+  const { data, error } = await supabase
+    .from("retail_orders")
+    .select("id, odoo_so_id, odoo_so_number")
+    .lte("lines_due_on", today)
+    // Never-tried orders first, so orders Odoo keeps missing cannot hold up new ones.
+    .order("lines_tried_on", { ascending: true, nullsFirst: true })
+    .order("id", { ascending: true })
+    .limit(DUE_LINES_PER_RUN);
+  if (error) throw error;
+  return await readOrderLines(data);
+}
+
+/**
+ * The one-time fill-in of orders stored before products were read: newest first,
+ * a few per call. An order tried once is not picked again, so calling until
+ * `remaining` is 0 ends. Never scheduled.
+ */
+async function backfillLines(limit: number) {
+  const neverTried = () =>
+    supabase.from("retail_orders").select("id, odoo_so_id, odoo_so_number", { count: "exact" })
+      .is("lines_tried_on", null)
+      .is("lines_due_on", null);
+  const { data, error } = await neverTried()
+    .order("ordered_at", { ascending: false, nullsFirst: false })
+    .order("id", { ascending: true })
+    .limit(limit);
+  if (error) throw error;
+  const stats = await readOrderLines(data);
+  const { count, error: countError } = await neverTried().limit(1);
+  if (countError) throw countError;
+  return { ...stats, remaining: count ?? 0 };
+}
+
 // Scheduling lives in the database: pg_cron calls this function every 5 minutes
 // and nightly with ?mode=full (migration 20261002120000_retail_sync_cron_and_realtime).
 // An in-function Deno.cron used to run here hourly; it stopped firing on staging.
@@ -454,11 +523,26 @@ Deno.serve(async (req: Request) => {
     const since = params.get("since");
     const until = params.get("until");
     // `?mode=full` is the nightly run: also re-read orders whose notes were touched recently.
+    // `?mode=lines-backfill&limit=N` fills in the products of old orders, and nothing else.
     const modeParam = params.get("mode");
-    if (modeParam !== null && modeParam !== "full") {
-      return jsonResponse({ success: false, error: "mode must be 'full' or left out." }, 400);
+    if (modeParam === "lines-backfill") {
+      const asked = Math.floor(Number(params.get("limit") ?? BACKFILL_DEFAULT));
+      const limit = asked >= 1 ? Math.min(asked, BACKFILL_MAX) : BACKFILL_DEFAULT;
+      const stats = await backfillLines(limit);
+      console.log("[odoo-sor-sync] Products fill-in:", stats);
+      return jsonResponse({ success: true, message: "Products filled in", stats });
     }
-    const stats = await runSync(since, until, modeParam === "full" ? "full" : "pending");
+    if (modeParam !== null && modeParam !== "full") {
+      return jsonResponse({ success: false, error: "mode must be 'full', 'lines-backfill' or left out." }, 400);
+    }
+    const stats: Record<string, unknown> = await runSync(since, until, modeParam === "full" ? "full" : "pending");
+    // A products read that fails must not fail the sync: those orders stay due for the next run.
+    try {
+      stats.products = await readDueLines();
+    } catch (err: any) {
+      console.error("[odoo-sor-sync] Products read failed:", err);
+      stats.products = { error: err.message };
+    }
     console.log("[odoo-sor-sync] Sync complete:", stats);
     return jsonResponse({ success: true, message: "Sync complete", stats });
   } catch (err: any) {

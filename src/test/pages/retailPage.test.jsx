@@ -52,6 +52,36 @@ describe("Retail page", () => {
     mockUser.current = superAdmin;
   });
 
+  // #1988: the products come from our own tables, never from Odoo while the page opens.
+  it("lists every product on an order, says when there is none, and groups by product", async () => {
+    const order = retailOrder({ amount: 1000 });
+    retailOrder({ amount: 700 });
+    for (const [line, name, quantity] of [[1, "Test Tent", 2], [2, "Test Mat", 1]]) {
+      db.seed("retail_order_lines", {
+        retail_order_id: order.id,
+        odoo_line_id: line,
+        odoo_product_id: line,
+        product_name: name,
+        quantity,
+        unit_price: 300,
+      });
+    }
+
+    renderPage();
+
+    await userEvent.click((await screen.findAllByRole("button", { name: /order/i }, { timeout: 5000 }))[0]);
+    expect(await screen.findByText("Test Tent", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("Test Mat", { exact: false })).toBeInTheDocument();
+    expect(screen.getByText("No product yet")).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole("tab", { name: "By product" }));
+    const table = screen.getByRole("table", { name: "Products sold" });
+    const tent = within(table).getByText("Test Tent").closest("tr");
+    expect(within(tent).getByText("Shopee T3ck Outdoor", { exact: false })).toHaveTextContent("Shopee T3ck Outdoor 2");
+    expect(within(tent).getByText(formatPHP(600))).toBeInTheDocument();
+    expect(screen.getByText("Not counted here: 1 order with no product yet.")).toBeInTheDocument();
+  });
+
   it("totals the orders in range", async () => {
     retailOrder({ amount: 1000 });
     retailOrder({ amount: 3000, marketplace: "Lazada", partner_name: "Lazada Store" });
