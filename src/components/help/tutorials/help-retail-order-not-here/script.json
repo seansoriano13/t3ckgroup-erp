@@ -18,27 +18,24 @@
   "lines": [
     {
       "text": "You just made an order in Odoo, and it isn't here yet. Give it a few minutes.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.075,
       "do": [
         {
           "show": "before"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.075
     },
     {
       "text": "The ERP gets new orders from Odoo about every five minutes.",
+      "do": [],
       "pause": 0.8,
       "at": 5.225,
-      "dur": 4.195,
-      "do": []
+      "dur": 4.195
     },
     {
       "text": "You don't have to refresh. The new order comes in by itself, and turns green for a moment.",
-      "pause": 0.8,
-      "at": 10.22,
-      "dur": 5.07,
       "do": [
         {
           "show": "arrived",
@@ -50,13 +47,13 @@
           "on": "green",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.22,
+      "dur": 5.07
     },
     {
       "text": "Still not there? In Odoo, the customer must be your Shopee or Lazada shop, and the order must be confirmed.",
-      "pause": 0.8,
-      "at": 16.09,
-      "dur": 6.562,
       "do": [
         {
           "rows": [
@@ -75,13 +72,14 @@
             "confirmed"
           ]
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.09,
+      "dur": 6.562
     },
     {
       "text": "Also check the dates and the filters at the top of Retail.",
       "pause": 1,
-      "at": 23.452,
-      "dur": 3.308,
       "do": [
         {
           "show": "top",
@@ -98,7 +96,9 @@
           "on": "filters",
           "pad": 5
         }
-      ]
+      ],
+      "at": 23.452,
+      "dur": 3.308
     }
   ]
 }

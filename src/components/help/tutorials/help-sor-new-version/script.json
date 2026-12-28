@@ -1,0 +1,101 @@
+{
+  "module": "sors",
+  "number": "13.26",
+  "title": "A newer version is available. Do I press Update or Not now?",
+  "level": "tricky",
+  "steps": [
+    "A version is one set of stages and rules of the Sales Flow. An SOR keeps the version it started with until someone updates it.",
+    "The Deal Team, the head of the Deal Owner's department and Super Admins can update it.",
+    "Read what it says after Updating will run. Those tasks or steps start as soon as you update.",
+    "Press Update. The SOR stays on its stage, and follows the new rules from there.",
+    "Press Not now to keep the old version. It asks again another time.",
+    "Only a Super Admin can put an SOR back on an older version."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 27.54,
+  "lines": [
+    {
+      "text": "This sale says a newer version is available. What does that mean?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.434,
+      "do": [
+        {
+          "show": "sor",
+          "look": "css:.newer"
+        },
+        {
+          "ring": "css:.newer",
+          "on": "newer",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The Sales Flow was changed. New stages, or new rules. This sale still follows the old ones.",
+      "pause": 0.8,
+      "at": 4.584,
+      "dur": 5.78,
+      "do": [
+        {
+          "ring": "Client Project · v1.0",
+          "on": "old",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "First, read what updating will do. Here, it offers a new Group Task.",
+      "pause": 0.8,
+      "at": 11.164,
+      "dur": 4.011,
+      "do": [
+        {
+          "ring": "css:.runs",
+          "on": "read",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Is that fine? Tap Update. The sale stays on its stage, and follows the new rules.",
+      "pause": 0.8,
+      "at": 15.975,
+      "dur": 4.878,
+      "do": [
+        {
+          "tap": "Update to v2.0",
+          "then": "updated",
+          "on": "Update",
+          "look": "css:.stage-chip"
+        },
+        {
+          "ring": "css:.stage-chip",
+          "on": "stage",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Not sure yet? Tap Not now. Nothing changes, and it asks you again another time.",
+      "pause": 1,
+      "at": 21.653,
+      "dur": 4.883,
+      "do": [
+        {
+          "show": "sor",
+          "on": "Not",
+          "look": "css:.newer"
+        },
+        {
+          "ring": "Not now",
+          "on": "now",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

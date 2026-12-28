@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "Every sale on Shopee or Lazada has its own number. But here, two orders have the same one.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 5.808,
       "do": [
         {
           "show": "pair"
@@ -34,53 +31,54 @@
           "on": "same",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.808
     },
     {
       "text": "Maybe one sale was typed into Odoo twice. Then its income also counts twice.",
+      "do": [],
       "pause": 0.8,
       "at": 6.958,
-      "dur": 4.925,
-      "do": []
+      "dur": 4.925
     },
     {
       "text": "The line below tells you which other order it is.",
-      "pause": 0.8,
-      "at": 12.683,
-      "dur": 2.839,
       "do": [
         {
           "ring": "css:.note",
           "on": "line",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.683,
+      "dur": 2.839
     },
     {
       "text": "Open both in Odoo. If it's one sale, cancel the extra order there.",
-      "pause": 0.8,
-      "at": 16.322,
-      "dur": 4.287,
       "do": [
         {
           "ring": "css:.odoo",
           "on": "Open",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.322,
+      "dur": 4.287
     },
     {
       "text": "If they're two sales, one of the notes has the wrong order ID. Correct it.",
+      "do": [],
       "pause": 0.8,
       "at": 21.409,
-      "dur": 4.258,
-      "do": []
+      "dur": 4.258
     },
     {
       "text": "In about five minutes, both are gone from this list.",
       "pause": 1,
-      "at": 26.467,
-      "dur": 2.679,
       "do": [
         {
           "show": "gone",
@@ -92,7 +90,9 @@
           "on": "gone",
           "pad": 8
         }
-      ]
+      ],
+      "at": 26.467,
+      "dur": 2.679
     }
   ]
 }

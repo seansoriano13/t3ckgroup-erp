@@ -300,7 +300,7 @@ export default {
       async record({ open, shot }) {
         const app = await application("draft")
         const page = await supplier(open, app)
-        await mark(page.locator("main section input").first().locator("xpath=.."), "first")
+        await mark(page.locator("main section input").first().locator("xpath=../.."), "first")
         await shot(page, "top")
         await save(app)
         await files(app, { only: /^DTI/ })

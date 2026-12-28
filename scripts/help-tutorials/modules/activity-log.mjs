@@ -37,19 +37,19 @@ const reports = (list) =>
     await run("delete from notifications")
     await run("delete from bug_report_notes")
     await run("delete from bug_reports")
-    for (const { who, text, ago, page = "/", files = [], purged, resolved, notes = [] } of list) {
+    for (const { who, text, ago, page = "/", files = [], purged, resolved, notes = [], version = "1.112.0" } of list) {
       const [{ id: report }] = await run(
-        "insert into bug_reports (reporter_id, description, attachments, page_url, user_agent, app_version, environment, created_at, resolved_at, resolved_by, attachments_purged_at) values ($1, $2, $3, $4, $5, '1.114.0', 'production', $6, $7, $8, $9) returning id",
+        "insert into bug_reports (reporter_id, description, attachments, page_url, user_agent, app_version, environment, created_at, resolved_at, resolved_by, attachments_purged_at) values ($1, $2, $3, $4, $5, $10, 'production', $6, $7, $8, $9) returning id",
         id[who], text, JSON.stringify(files), page, "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140.0.0.0 Mobile Safari/537.36",
-        at(-ago, 9, 40), resolved ? at(-resolved, 15) : null, resolved ? id.ivy : null, purged ? at(-purged, 9) : null,
+        at(-ago, 9, 40), resolved ? at(-resolved, 15) : null, resolved ? id.ivy : null, purged ? at(-purged, 9) : null, version,
       )
       for (const [author, body, days, hour] of notes) await run("insert into bug_report_notes (report_id, author_id, kind, body, created_at) values ($1, $2, $3, $4, $5)", report, id[author], ["resolved", "reopened"].includes(body) ? body : "note", ["resolved", "reopened"].includes(body) ? null : body, at(-days, hour))
     }
   })
 const EXPORT = { who: "ana", text: "The Export button does nothing\nI pressed it three times in My Tasks, on my phone.", ago: 1, page: "/tasks" }
 const CALENDAR = { who: "ben", text: "The Calendar opens on the wrong week", ago: 3, page: "/meetings", notes: [["ivy", "Which phone do you use?", 3, 13], ["ben", "An Android phone, from the warehouse.", 2, 9]] }
-const PRINT = { who: "dan", text: "The printed slip cuts off the last line", ago: 12, page: "/purchasing/transmittals", resolved: 10, notes: [["ivy", "Fixed. Can you print it again?", 10, 14], ["ivy", "resolved", 10, 15], ["dan", "It happened again today, on a long slip.", 1, 10]] }
-const OLD = { who: "ella", text: "The report took a long time to open\nI added two pictures of the screen.", ago: 400, page: "/finance", purged: 20, resolved: 396, notes: [["ivy", "Fixed. It opens much faster now.", 396, 14], ["ivy", "resolved", 396, 15]] }
+const PRINT = { version: "1.88.3", who: "dan", text: "The printed slip cuts off the last line", ago: 12, page: "/purchasing/transmittals", resolved: 10, notes: [["ivy", "Fixed. Can you print it again?", 10, 14], ["ivy", "resolved", 10, 15], ["dan", "It happened again today, on a long slip.", 1, 10]] }
+const OLD = { version: "1.20.0", who: "ella", text: "The report took a long time to open\nI added two pictures of the screen.", ago: 400, page: "/finance", purged: 20, resolved: 396, notes: [["ivy", "Fixed. It opens much faster now.", 396, 14], ["ivy", "resolved", 396, 15]] }
 
 const PAGES = [["Dashboard", 5], ["My Tasks", 6], ["Calendar", 3], ["Chat", 4], ["Group Tasks", 2], ["My Requests", 1], ["Release Notes", 1]]
 /** How often each person comes, out of ten working days; Leo has not come for a while. */
@@ -130,6 +130,16 @@ const tab = async (page, name, ready, listed) => {
   await pick.click()
   await page.getByText(ready).first().waitFor()
   await page.waitForTimeout(1800)
+}
+/** Ivy on the Usage tab. With `shot`, the way there is kept too. */
+const usage = async (open, shot) => {
+  const page = await open("ivy", "/super-admin/activity-log", /changed the priority/)
+  await mark(page.getByLabel("Section").first(), "the-tabs")
+  await shot?.(page, "log")
+  await tab(page, "Usage", "Active people", () => shot?.(page, "menu"))
+  await mark(page.getByText("Active people", { exact: true }).first().locator("xpath=.."), "the-figure")
+  await mark(page.getByLabel("From", { exact: true }).locator("xpath=ancestor::div[contains(@class,'space-y-2')][1]"), "the-days")
+  return page
 }
 /** Opens a report from the list, and gives its window. */
 const openReport = async (page, words) => {
@@ -265,7 +275,7 @@ export default {
       level: "tricky",
       action: bugs,
       steps: [
-        "The files of a bug report are deleted a year after it was sent, to save space.",
+        "The files of a bug report are deleted a year after it was sent.",
         "The report then says: Files deleted after a year.",
         "The words, the notes and the dates stay.",
         "They can't be brought back. If you still need a file, save it before the year is over.",
@@ -287,6 +297,116 @@ export default {
         await mark(sheet.locator("ol p", { hasText: "I added two pictures" }).first(), "the-words")
         await mark(sheet.locator("li", { hasText: "It opens much faster" }).last(), "the-note")
         await shot(page, "bug")
+      },
+    },
+    "help-usage": {
+      number: "28.3",
+      title: "How much is the ERP used?",
+      level: "everyday",
+      action: log,
+      steps: [
+        "Open Activity Log and pick Usage. Only Super Admins see it.",
+        "Pick the days: the last 7 to 90 days, or your own dates.",
+        "Active people counts everyone who opened at least one page in those days.",
+        "Up or Down compares it with the same number of days before.",
+        "Further down are the most used pages, each department, and who used the app and when they were last online.",
+      ],
+      lines: [
+        { text: "Do people really use the ERP? In the Activity Log, pick Usage.", do: [{ show: "log" }, { tap: "css:.the-tabs", then: "menu", on: "Log" }, { tap: "css:.pick-usage", then: "usage", how: "side", on: "Usage" }] },
+        { text: "Active people are all who opened a page in these days.", do: [{ ring: "css:.the-figure", on: "people", pad: 6 }] },
+        { text: "You can pick other days here, up to ninety.", do: [{ ring: "css:.the-days", on: "days", pad: 6 }] },
+        { text: "Scroll down to see which pages are used the most.", do: [{ show: "pages", how: "up", on: "down" }] },
+        { text: "Near the end is every person, with the days they came, and when they were last online.", pause: 1, do: [{ show: "people", how: "up", on: "end" }, { ring: "css:.the-person", on: "days", pad: 2 }] },
+      ],
+      async record({ open, shot }) {
+        await history()
+        await visits()
+        const page = await usage(open, shot)
+        await shot(page, "usage")
+        await to(page, page.getByText("Most used pages", { exact: true }).first(), 0.08)
+        await shot(page, "pages")
+        const person = page.locator("tr", { hasText: "Hugo Demo" }).last()
+        await to(page, page.getByText("Who used the app", { exact: true }).first(), 0.08)
+        await mark(person, "the-person")
+        await shot(page, "people")
+      },
+    },
+    "help-who-watches": {
+      number: "28.4",
+      title: "Who watches the reels and the help videos?",
+      level: "everyday",
+      action: log,
+      steps: [
+        "Open Activity Log and pick Reels. Only Super Admins see it.",
+        "Pick Release reels or Help videos, and the days.",
+        "Each reel has a line: how many people opened it, and how many watched to the end.",
+        "Where people stop shows the moment when they leave.",
+        "Under Who watched, pick Has not watched any to see who hasn't started yet.",
+      ],
+      lines: [
+        { text: "Do people watch these videos? In the Activity Log, pick Reels.", do: [{ show: "log" }, { tap: "css:.the-tabs", then: "menu", on: "Log" }, { tap: "css:.pick-reels", then: "reels", how: "side", on: "Reels" }] },
+        { text: "On top is how many people watched one, and how many got to the end.", do: [{ ring: "css:.the-figure", on: "people", pad: 6 }, { ring: "css:.the-end", on: "end", pad: 6 }] },
+        { text: "Tap Help videos to count only those.", do: [{ tap: "Help videos", then: "help", on: "Help" }] },
+        { text: "Every video has its own numbers.", do: [{ show: "each", how: "up", on: "own" }] },
+        { text: "And at Who watched, pick Has not watched any. Those people may need a little push.", pause: 1, do: [{ show: "who", how: "up", on: "Who" }, { show: "none", on: "Has" }] },
+      ],
+      async record({ open, shot }) {
+        await history()
+        await watches()
+        const page = await open("ivy", "/super-admin/activity-log", /changed the priority/)
+        await mark(page.getByLabel("Section").first(), "the-tabs")
+        await shot(page, "log")
+        await tab(page, "Reels", "People who watched a reel", () => shot(page, "menu"))
+        await mark(page.getByText("People who watched a reel").first().locator("xpath=.."), "the-figure")
+        await mark(page.getByText("Watched to the end", { exact: true }).first().locator("xpath=.."), "the-end")
+        await shot(page, "reels")
+        await page.getByText("Help videos", { exact: true }).first().click()
+        await page.getByText("People who watched a help video").first().waitFor()
+        await page.waitForTimeout(1500)
+        await shot(page, "help")
+        await to(page, page.getByText("Each help video", { exact: true }).first(), 0.08)
+        await shot(page, "each")
+        await to(page, page.getByText("Who watched", { exact: true }).first(), 0.08)
+        await shot(page, "who")
+        await page.getByText(/^Everyone \(/).first().click()
+        await page.getByText(/^Has not watched any/).last().click()
+        await page.waitForTimeout(900)
+        await to(page, page.getByText("Who watched", { exact: true }).first(), 0.08)
+        await shot(page, "none")
+      },
+    },
+    "help-usage-counts": {
+      number: "28.6",
+      title: "Does Usage see what people type?",
+      level: "tricky",
+      action: log,
+      steps: [
+        "No. Usage only counts which pages are opened: the page, the person, the day and how many times.",
+        "It doesn't keep what people type or search, or which record they open.",
+        "Actions per module counts how many things were done in each part of the ERP, not what they were.",
+        "The page counts are deleted after 90 days.",
+        "Only Super Admins can see Usage.",
+      ],
+      lines: [
+        { text: "Does Usage read what you type? No. It only counts which pages people open.", do: [{ show: "usage" }, { show: "pages", how: "up", on: "pages" }] },
+        { text: "It keeps four things: the page, the person, the day, and how many times.", do: [{ rows: [["Page", "Like My Tasks or Calendar"], ["Person", "Who opened it"], ["Day", "And the last time that day"], ["Times", "How often it was opened"]], says: ["page", "person", "day", "times"], on: "four" }] },
+        { text: "So it knows that you opened My Tasks, but not which task, and not what you wrote.", do: [{ show: "table", on: "opened", look: "css:.my-tasks" }, { ring: "css:.my-tasks", on: "Tasks", pad: 2 }] },
+        { text: "These counts are deleted after ninety days, and only Super Admins see them.", pause: 1, do: [{ show: "usage", how: "down", on: "deleted" }, { ring: "css:.the-days", on: "ninety", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await history()
+        await visits()
+        const page = await usage(open)
+        await shot(page, "usage")
+        await to(page, page.getByText("Most used pages", { exact: true }).first(), 0.08)
+        await shot(page, "pages")
+        const show = page.getByRole("button", { name: /^Show all \d+ pages/ })
+        await show.click()
+        await page.waitForTimeout(700)
+        const row = page.locator("#usage-pages-table tr", { hasText: "My Tasks" }).first()
+        await to(page, row, 0.35)
+        await mark(row, "my-tasks")
+        await shot(page, "table")
       },
     },
   }),

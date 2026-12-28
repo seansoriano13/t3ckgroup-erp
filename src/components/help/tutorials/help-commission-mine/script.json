@@ -73,7 +73,7 @@
         {
           "ring": "css:.role-at",
           "on": "role",
-          "pad": 6
+          "pad": 1
         },
         {
           "ring": "css:.amount-at",

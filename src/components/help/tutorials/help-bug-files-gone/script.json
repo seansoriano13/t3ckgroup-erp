@@ -1,0 +1,78 @@
+{
+  "module": "activity-log",
+  "number": "28.7",
+  "title": "Where did the files of a bug report go?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Bug Reports",
+    "to": "/bug-reports"
+  },
+  "steps": [
+    "The files of a bug report are deleted a year after it was sent, to save space.",
+    "The report then says: Files deleted after a year.",
+    "The words, the notes and the dates stay.",
+    "They can't be brought back. If you still need a file, save it before the year is over."
+  ],
+  "end": 19.82,
+  "lines": [
+    {
+      "text": "This old bug report had two pictures, and now they're gone.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.306,
+      "do": [
+        {
+          "show": "bug"
+        },
+        {
+          "ring": "Files deleted after a year.",
+          "on": "gone",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "That's how it should be. Files are deleted a year after the report was sent.",
+      "pause": 0.8,
+      "at": 4.456,
+      "dur": 4.152,
+      "do": []
+    },
+    {
+      "text": "What was written stays: the report itself, and every note under it.",
+      "pause": 0.8,
+      "at": 9.408,
+      "dur": 3.491,
+      "do": [
+        {
+          "ring": "css:.the-words",
+          "on": "report",
+          "pad": 6
+        },
+        {
+          "ring": "css:.the-note",
+          "on": "note",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Deleted files can't come back. So if you still need one, save it before the year is over.",
+      "pause": 1,
+      "at": 13.699,
+      "dur": 5.123,
+      "do": [
+        {
+          "show": "list",
+          "how": "down",
+          "on": "save"
+        },
+        {
+          "ring": "Everything employees reported*",
+          "on": "year",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

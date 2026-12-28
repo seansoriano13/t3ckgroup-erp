@@ -1,6 +1,7 @@
 import { sales } from "../business.mjs"
-import { inWindow, paper, scrollTo } from "../screen.mjs"
+import { inWindow, paper, scrollTo, withNotice } from "../screen.mjs"
 import { at, db, people, seed } from "../seed.mjs"
+import { openSor } from "./sors.mjs"
 
 const action = { label: "Open Flow Canvas", to: "/super-admin/flow-canvas" }
 
@@ -21,7 +22,7 @@ export const fresh = async ({ draft = true, versions = [] } = {}) => {
   await db(async (c) => {
     const { ivy } = await people(c)
     await c.query("set session_replication_role = replica")
-    await c.query("delete from sale_types where name in ('Client Project (copy)', 'Client-Project', 'Rental')")
+    await c.query("delete from sale_types where name like 'Client Project (copy)%'")
     for (const [name, [x, y]] of Object.entries(PLACES)) await c.query("update flow_stages set pos_x = $2, pos_y = $3, created_at = $4 where name = $1", [name, x, y, at(-41)])
     await c.query(`update flow_snapshots s set created_at = $1, snapshot_data = ${PICTURE} from sales_flows f where f.id = s.flow_id`, [at(-40, 10)])
     for (const [i, note] of versions.entries())
@@ -112,6 +113,37 @@ const taskForm = async (page, shot) => {
 const mark = (target, name) => target.evaluate((el, c) => el.classList.add(c), name)
 /** A name for something with no words on it, for the video to point at. */
 const named = (page, label, name) => mark(page.getByRole("button", { name: label, exact: true }).first(), name)
+
+/** Publishes the draft, up to the window that offers to update the running sales. */
+const publish = async (page) => {
+  await page.getByRole("button", { name: /^Publish v/ }).click()
+  await inWindow(page).getByText("Changes since the latest version").waitFor()
+  await page.waitForTimeout(600)
+  await inWindow(page).getByRole("button", { name: "Publish", exact: true }).click()
+}
+/** The page on a computer, where the list of versions is. A phone has no room for it. */
+const onPc = async (open) => {
+  const page = await open("ivy", "/super-admin/flow-canvas", "Tidy layout")
+  await page.setViewportSize({ width: 1700, height: 1000 })
+  await page.reload()
+  await page.getByText("Versions", { exact: true }).waitFor()
+  await page.waitForTimeout(2500)
+  return page
+}
+/** Where the list of versions stands on a computer. */
+const RAIL = { x: 0, y: 105, width: 390, height: 844, of: "Versions" }
+/** A part of the computer's screen, the size of the phone, with the places in `marks` to point at. */
+const cut = async (page, { of, ...clip }, marks = {}) => {
+  if (of) clip.x = (await page.getByText(of, { exact: true }).boundingBox()).x - 45
+  await page.waitForTimeout(600)
+  const places = {}
+  for (const [name, target] of Object.entries(marks)) {
+    const box = await target.boundingBox()
+    places[name] = [box.x - clip.x, box.y - clip.y, box.width, box.height]
+  }
+  const data = (await page.screenshot({ type: "jpeg", quality: 90, clip })).toString("base64")
+  return paper(page, `<body style="margin:0"><img src="data:image/jpeg;base64,${data}" style="display:block;width:${clip.width}px"></body>`, { ...clip, x: 0, y: 0 }, places)
+}
 
 /** Says S zero, and puts the sample flow back after each video. */
 const finished = (tutorials) =>
@@ -436,6 +468,564 @@ export default {
         await aside.getByRole("button", { name: "Add", exact: true }).waitFor()
         await page.waitForTimeout(900)
         await shot(page, "saved")
+      },
+    },
+    "help-flow-registration-form": {
+      number: "27.7",
+      title: "How do I change what Sales fills in when they register a sale?",
+      level: "everyday",
+      action,
+      steps: [
+        "On the Flow Canvas, press Registration form. Each Sale Type has its own.",
+        "Press Add field, type the question in Label, and pick the type.",
+        "Turn on Required to register if nobody may leave it empty. Then press Save field.",
+        "Press a field to see its buttons: the pencil renames it, the eye hides it, and Req makes it required.",
+        "Fields marked Core can be renamed or moved, but not hidden.",
+        "The form changes right away for everyone. It doesn't wait for Publish.",
+      ],
+      lines: [
+        { text: "Do you need one more answer each time a sale is registered? Change the form.", do: [{ show: "page" }] },
+        { text: "Tap Registration form. This is what Sales fills in.", do: [{ tap: "Registration form", then: "form", how: "up", on: "Registration" }] },
+        { text: "Tap Add field, and type what you want to ask.", do: [{ tap: "Add field", then: "empty", on: "Add", look: "New field" }, { show: "typed", on: "type" }] },
+        { text: "Turn on Required to register if nobody may skip it. Then tap Save field.", do: [{ show: "required", on: "Turn", look: "Required to register" }, { ring: "Required to register", on: "Required", up: 1, pad: 5 }, { tap: "Save field", then: "saved", on: "Save", look: "css:.added" }] },
+        { text: "To hide a field, tap it, and then the eye.", do: [{ show: "buttons", on: "hide", look: "css:.eye" }, { ring: "css:.eye", on: "eye", pad: 6 }] },
+        { text: "This form changes right away. It doesn't wait for you to publish.", pause: 1, do: [{ wide: true }] },
+      ],
+      async record({ open, shot }) {
+        await fresh({ draft: false })
+        const page = await canvas(open)
+        await view(page, "Registered")
+        await shot(page, "page")
+        await page.getByRole("button", { name: "Registration form" }).click()
+        const form = inWindow(page)
+        await form.getByText("Company").first().waitFor()
+        await page.waitForTimeout(700)
+        await shot(page, "form")
+        await form.getByRole("button", { name: "Add field" }).click()
+        await form.getByText("New field").waitFor()
+        await scrollTo(form.getByText("New field"), 0.05)
+        await shot(page, "empty")
+        await form.getByPlaceholder("e.g. Bid Bond Reference").fill("Site address")
+        await form.getByPlaceholder("What should the salesperson enter?").last().fill("Where the items go")
+        await shot(page, "typed")
+        await form.getByRole("switch").first().click()
+        await shot(page, "required")
+        await form.getByRole("button", { name: "Save field" }).click()
+        const added = form.getByText("Site address").last()
+        await added.waitFor()
+        await page.waitForTimeout(900)
+        await scrollTo(added, 0.5)
+        await mark(added, "added")
+        await shot(page, "saved")
+        const eye = form.getByRole("button", { name: "Hide Site address" })
+        await eye.evaluate((el) => (el.parentElement.style.opacity = 1)) // as when a finger is on it
+        await mark(eye, "eye")
+        await shot(page, "buttons")
+      },
+    },
+    "help-flow-access": {
+      number: "27.8",
+      title: "How do I choose who can open all the sales of one type?",
+      level: "everyday",
+      action,
+      steps: [
+        "On the Flow Canvas, open the draft with Edit draft, and press the shield button.",
+        "Under Always sees, press Add people. They can open every SOR of this Sale Type.",
+        "Under Always edits, add the ones who may change them too. Put them in Always sees as well.",
+        "Under Restricted Stages, untick a role to keep it out of one stage, or shut out a group.",
+        "It counts as soon as it's saved. It doesn't wait for Publish.",
+        "The Deal Team of an SOR always sees it, so you don't need to add them.",
+      ],
+      lines: [
+        { text: "Normally, only the Deal Team and the people a stage calls in can open a sale.", do: [{ show: "page" }] },
+        { text: "Should others see every sale of this type? Tap the shield.", do: [{ tap: "css:.shield", then: "access", on: "shield", look: "These people see every SOR*" }] },
+        { text: "Under Always sees, add a person, a group, or a whole department.", do: [{ tap: "css:.sees", then: "list", on: "add", look: "Everyone in ADMIN*" }, { show: "added", on: "whole", look: "These people see every SOR*" }] },
+        { text: "Always edits lets them change the sale too. Put them in both lists.", do: [{ ring: ["Always edits", "These people can edit*"], on: "edits", pad: 8 }] },
+        { text: "Lower down, untick a role to keep it out of one stage.", do: [{ show: "stages", on: "Lower", look: "Restricted Stages" }, { ring: "css:.roles", on: "untick", pad: 6 }] },
+        { text: "This counts right away. You don't have to publish it.", pause: 1, do: [{ wide: true }] },
+      ],
+      async record({ open, shot }) {
+        await fresh()
+        const page = await canvas(open)
+        await view(page, "Registered")
+        await named(page, "Access settings", "shield")
+        await shot(page, "page")
+        await page.getByRole("button", { name: "Access settings" }).click()
+        const people = page.getByRole("button", { name: "Add people" }).first()
+        await people.waitFor()
+        await mark(people, "sees")
+        await page.waitForTimeout(600)
+        await shot(page, "access")
+        await people.click()
+        await page.getByText("Everyone in ADMIN department").waitFor()
+        await page.waitForTimeout(300)
+        await shot(page, "list")
+        await page.getByText("Everyone in ADMIN department").click()
+        await page.getByText("Everyone in ADMIN department").waitFor()
+        await page.waitForTimeout(1200)
+        await shot(page, "added")
+        await scrollTo(page.getByText("Restricted Stages"), 0.42)
+        await mark(page.getByText("Deal Owner", { exact: true }).first().locator("xpath=ancestor::li[1]").locator("div.flex-wrap").first(), "roles")
+        await shot(page, "stages")
+      },
+    },
+    "help-flow-follow-up": {
+      number: "27.9",
+      title: "How do I remind Sales to follow up at a stage?",
+      level: "everyday",
+      action,
+      steps: [
+        "On the Flow Canvas, open the draft with Edit draft, and press the stage.",
+        "In General, go down to Follow-up Cadence, and turn it on.",
+        "Type how many days may pass between follow-ups.",
+        "Keep Proof required on if they must attach a file, like a screenshot.",
+        "The Deal Owner is reminded. You can add more people under Recipients.",
+        "Publish the flow. SORs on the new version follow it.",
+        "Logging a follow-up in the SOR starts the days again.",
+      ],
+      lines: [
+        { text: "You sent a bid, and then nobody asked the client about it. Set a reminder.", do: [{ show: "stage", look: "css:.bid" }] },
+        { text: "Open the stage, and go down to Follow-up Cadence. Turn it on.", do: [{ tap: "css:.bid", then: "panel", how: "up", on: "Open" }, { show: "off", on: "down", look: "Follow-up Cadence" }, { show: "on", on: "Turn", look: "Follow-up Cadence" }] },
+        { text: "Type how many days may pass. This one reminds them every three days.", do: [{ show: "days", on: "Type" }, { ring: "Every", on: "days", up: 1, pad: 6 }] },
+        { text: "Proof required means they attach a file each time, like a screenshot.", do: [{ ring: "Proof required", on: "Proof", up: 1, pad: 6 }] },
+        { text: "The Deal Owner gets the reminder. You can add other people, too.", do: [{ ring: "Recipients", on: "Owner", up: 1, pad: 6 }] },
+        { text: "Now publish the flow. The days start again each time someone logs a follow-up.", pause: 1, do: [{ show: "end", on: "publish", how: "down", look: "Publish v1.1" }, { ring: "Publish v1.1", on: "flow", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        await fresh()
+        const page = await canvas(open)
+        await view(page, "Bid Submitted")
+        await mark(node(page, "Bid Submitted"), "bid")
+        await shot(page, "stage")
+        await stagePanel(page, "Bid Submitted")
+        await shot(page, "panel")
+        const box = panel(page).locator("section").filter({ hasText: "Follow-up Cadence" }).last()
+        await scrollTo(box, 0.3)
+        await shot(page, "off")
+        await box.getByRole("switch").first().click()
+        await box.getByText("Proof required").waitFor()
+        await page.waitForTimeout(900)
+        await scrollTo(box, 0.25)
+        await shot(page, "on")
+        await box.locator("input[type=number]").fill("3")
+        await box.locator("input[type=number]").blur()
+        await page.waitForTimeout(900)
+        await shot(page, "days")
+        await closePanel(page)
+        await shot(page, "end")
+      },
+    },
+    "help-flow-view-as": {
+      number: "27.10",
+      title: "How do I check what one person would see in a flow?",
+      level: "everyday",
+      action,
+      steps: [
+        "On the Flow Canvas, press the eye button, View as.",
+        "Pick a person, a group, or a role such as Deal Owner.",
+        "Stages where they have no access turn gray. Stages that call them in get an orange edge.",
+        "Each stage also says it in words at the bottom.",
+        "It checks only the rules of the flow. On one SOR, the person can still be in the Deal Team.",
+        "Press Clear to see the flow as usual. View as changes nothing.",
+      ],
+      lines: [
+        { text: "Can Ben see this sale at every stage? You can check it before you publish.", do: [{ show: "page" }] },
+        { text: "Tap the eye, and pick a person, a group, or a role.", do: [{ tap: "css:.eye", then: "empty", on: "eye", look: "View as" }, { tap: "Pick a role, group, or person", then: "list", on: "pick", look: "View as" }] },
+        { text: "Gray stages are closed to Ben.", do: [{ show: "gray", on: "Gray", look: "css:.bid" }, { ring: "No access for Ben Demo", on: "closed", pad: 6 }] },
+        { text: "The orange edge means this stage calls Ben in, because Ben has a task there.", do: [{ show: "called", on: "orange", look: "css:.won" }, { ring: "css:.won", on: "calls", pad: 6 }] },
+        { text: "It only looks at the flow. Ben may still be in the Deal Team of one sale.", do: [] },
+        { text: "Tap the eye again, then Clear, to see everything as usual.", pause: 1, do: [{ tap: "css:.eye", then: "chosen", on: "eye", look: "View as" }, { tap: "Clear", then: "clear", on: "Clear" }] },
+      ],
+      async record({ open, shot }) {
+        await fresh()
+        const page = await canvas(open)
+        const eye = page.getByRole("button", { name: "View as", exact: true })
+        await mark(eye, "eye")
+        await view(page, "Registered", { x: 24, size: 0.42 })
+        await shot(page, "page")
+        await eye.click()
+        await page.getByText("Pick a role, group, or person").waitFor()
+        await page.waitForTimeout(400)
+        await shot(page, "empty")
+        await page.getByText("Pick a role, group, or person").click()
+        await page.getByPlaceholder(/Search people/).fill("Ben")
+        await page.waitForTimeout(500)
+        await shot(page, "list")
+        await page.getByText("Ben Demo", { exact: true }).last().click()
+        await page.waitForTimeout(600)
+        await page.mouse.click(60, 740)
+        await page.waitForTimeout(500)
+        await view(page, "Bid Submitted")
+        await mark(node(page, "Bid Submitted"), "bid")
+        await eye.evaluate((el) => el.classList.add("eye"))
+        await shot(page, "gray")
+        await view(page, "Awarded")
+        await mark(node(page, "Awarded"), "won")
+        await shot(page, "called")
+        await eye.click()
+        await page.getByRole("button", { name: "Clear", exact: true }).waitFor()
+        await page.waitForTimeout(400)
+        await shot(page, "chosen")
+        await page.getByRole("button", { name: "Clear", exact: true }).click()
+        await page.mouse.click(60, 740)
+        await page.waitForTimeout(500)
+        await shot(page, "clear")
+      },
+    },
+    "help-flow-compare": {
+      number: "27.11",
+      title: "What did I change in this flow since the live version?",
+      level: "everyday",
+      action,
+      steps: [
+        "On the Flow Canvas, press the yellow label with the version and the number of changes.",
+        "Added is new in your draft. Removed is gone from it. Changed is still there, but different.",
+        "Press Publish to see the same list once more before it counts.",
+        "On a computer, the Versions list on the left can also compare your draft with an older version.",
+      ],
+      lines: [
+        { text: "You worked on a flow last week. What did you change since the live version?", do: [{ show: "page" }] },
+        { text: "Tap the yellow label. It already counts the changes for you.", do: [{ tap: "Client Project · v1.2*", then: "list", on: "yellow", look: "Unpublished changes" }] },
+        { text: "Added means it's new in your draft.", do: [{ ring: "Added: Site Visit", on: "new", pad: 6 }] },
+        { text: "Removed means it won't be there once you publish.", do: [{ ring: "Removed: Registered*", on: "Removed", pad: 6 }] },
+        { text: "On a computer, open Versions to compare your draft with an older version, too.", pause: 1, do: [{ show: "versions", on: "computer", how: "side", look: "css:.compare" }, { ring: "css:.compare", on: "compare", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await fresh({ versions: ["Bid papers come before the bid"] })
+        await siteVisit()
+        await change(async ({ c, stage }) => c.query("delete from flow_edges where from_stage_id = $1 and to_stage_id = $2", [await stage("Registered"), await stage("Lost")]))
+        const page = await canvas(open)
+        await view(page, "Registered", { x: 24, size: 0.42 })
+        await shot(page, "page")
+        await page.getByText(/^Client Project · v1.2/).click()
+        await page.getByText("Unpublished changes").waitFor()
+        await page.waitForTimeout(400)
+        await shot(page, "list")
+        const pc = await onPc(open)
+        await shot(await cut(pc, RAIL, { compare: pc.getByRole("button", { name: "Compare v1.0 with draft" }) }), "versions")
+      },
+    },
+    "help-flow-copy": {
+      number: "27.12",
+      title: "Can I copy a flow instead of building it again?",
+      level: "everyday",
+      action,
+      steps: [
+        "On the Flow Canvas, press the copy button, Duplicate flow.",
+        "Press the flow's name at the top, and pick the new one. Its name ends in (copy).",
+        "Press the pencil to rename it, change what you need, and publish it.",
+        "The copy has the stages, moves, conditions and actions. Set the fields, the registration form, the follow-up reminders and the access again.",
+        "The arrow down saves a flow as a file. The arrow up makes a new flow from that file.",
+        "SORs are never copied.",
+      ],
+      lines: [
+        { text: "You need a flow that's almost the same as this one. Don't build it again.", do: [{ show: "page" }] },
+        { text: "Tap the copy button. You get a new Sale Type.", do: [{ tap: "css:.copy", on: "copy" }] },
+        { text: "Tap the name on top, and pick the copy.", do: [{ tap: "css:.name", then: "names", on: "name", look: "Client Project (copy)" }, { tap: "Client Project (copy)", then: "copy", on: "pick" }] },
+        { text: "The stages, conditions, and actions are there. The fields, the forms, and the access are not.", do: [{ look: "css:.reg", on: "stages" }, { ring: "Registration form", on: "forms", pad: 5 }, { ring: "css:.shield", on: "access", pad: 5 }] },
+        { text: "Set those again, and publish. Only then can Sales use it.", do: [{ ring: "Publish v1.0", on: "publish", pad: 5 }] },
+        { text: "The arrow down saves a flow as a file. The arrow up makes a new flow from it.", pause: 1, do: [{ ring: "css:.down", on: "down", pad: 5 }, { ring: "css:.up", on: "up", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        await fresh({ draft: false })
+        const page = await canvas(open)
+        const names = async () => {
+          await named(page, "Duplicate flow", "copy")
+          await named(page, "Export flow", "down")
+          await named(page, "Access settings", "shield")
+          await mark(page.getByLabel("Import flow").first(), "up")
+          await mark(page.getByRole("button", { name: /^Client Project/ }).first(), "name")
+        }
+        await names()
+        await view(page, "Registered", { x: 24, size: 0.42 })
+        await shot(page, "page")
+        await page.getByRole("button", { name: "Duplicate flow" }).click()
+        await page.getByText("Flow duplicated as a new draft.").waitFor({ timeout: 30000 })
+        await page.getByRole("button", { name: /^Client Project/ }).first().click()
+        await page.getByText("Client Project (copy)", { exact: true }).waitFor()
+        await page.waitForTimeout(400)
+        await shot(page, "names")
+        await page.getByText("Client Project (copy)", { exact: true }).click()
+        await page.getByText("never published").waitFor()
+        await page.waitForTimeout(1200)
+        await view(page, "Registered", { x: 24, size: 0.42 })
+        await names()
+        await mark(node(page, "Registered"), "reg")
+        await shot(page, "copy")
+      },
+    },
+    "help-flow-running-sales": {
+      number: "27.13",
+      title: "What happens to running sales when I publish a new version?",
+      level: "tricky",
+      action,
+      steps: [
+        "Nothing at first. A running SOR stays on the version it started with. Only new SORs start on the new version.",
+        "Right after you publish, a window offers to update the running ones.",
+        "Press Update all SORs, Update only the ones I pick, or Update all except the ones I pick.",
+        "Tick the SORs, then press the red Update button. Keep the page open until it finishes.",
+        "To update one later, someone in its Deal Team opens the SOR and presses Update to the new version.",
+        "An SOR can't be updated while the new version doesn't have its stage.",
+      ],
+      lines: [
+        { text: "You publish a flow while five sales are running on it. Do they change?", do: [{ show: "draft" }] },
+        { text: "No. New sales start on the new version. Running sales stay on theirs.", do: [{ rows: [["New sales", "They start on the new version"], ["Running sales", "They stay on their version until you update them"]], on: "New", says: ["New", "Running"] }] },
+        { text: "Right after you publish, the ERP offers to update them.", do: [{ show: "offer", on: "offers", how: "up", look: "Update 5 SORs on*" }] },
+        { text: "You can update all of them, or tick only the ones you want.", do: [{ tap: "Update only the ones I pick", then: "pick", on: "only", look: "css:.deals" }, { show: "picked", on: "want" }] },
+        { text: "Then tap Update, and wait until it says it's done.", do: [{ tap: "Update 2 SORs", then: "result", on: "Update", look: "SORs updated" }] },
+        { text: "Want to update another one later? Open that sale, and tap Update there.", pause: 1, do: [{ show: "later", on: "Open", how: "side", look: "css:.newer" }, { ring: "css:.newer", on: "Update", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        await siteVisit()
+        const page = await canvas(open)
+        await view(page, "Registered", { x: 24, size: 0.42 })
+        await shot(page, "draft")
+        await publish(page)
+        await page.getByText("Update all SORs", { exact: true }).waitFor()
+        await page.waitForTimeout(800)
+        await shot(page, "offer")
+        const box = inWindow(page)
+        await box.getByText("Update only the ones I pick").click()
+        await box.getByText(/Sample Harbor/).waitFor()
+        await mark(box.getByText(/Sample Harbor/).locator("xpath=ancestor::ul[1]"), "deals")
+        await shot(page, "pick")
+        for (const client of ["Sample Harbor", "Sample Resort"]) await box.getByRole("checkbox", { name: new RegExp(client) }).click()
+        await shot(page, "picked")
+        await box.getByRole("button", { name: "Update 2 SORs" }).click()
+        await page.getByText("2 updated successfully.").waitFor()
+        await page.waitForTimeout(700)
+        await shot(page, "result")
+        const sor = await openSor(open, "ivy", deals.clinic)
+        const update = sor.getByRole("button", { name: "Update to v1.1" }).first()
+        await update.waitFor()
+        await mark(update, "newer")
+        await scrollTo(update, 0.4)
+        await shot(sor, "later")
+      },
+    },
+    "help-flow-version-number": {
+      number: "27.14",
+      title: "Why did the version jump from 1.4 to 2.0?",
+      level: "tricky",
+      action,
+      steps: [
+        "Small changes, like adding a stage, a move or a condition, raise the last number: 1.4 becomes 1.5.",
+        "Two changes raise the first number: a stage was deleted, or another stage is now the win. 1.4 becomes 2.0.",
+        "The Publish button shows the next number before you publish.",
+        "After a jump, look well at the window that offers to update running SORs. It warns you when the win has moved.",
+      ],
+      lines: [
+        { text: "Your flow was at version 1.4. So why is the next one 2.0?", do: [{ show: "big" }, { ring: "Publish v2.0", on: "next", pad: 5 }] },
+        { text: "Usually only the last number goes up. Add a stage, and it's 1.5.", do: [{ show: "small", on: "Add", look: "Publish v1.5" }, { ring: "Publish v1.5", on: "1.5", pad: 5 }] },
+        { text: "But two changes are big. One is deleting a stage.", do: [{ show: "stage", on: "deleting", how: "up", look: "css:.role" }, { ring: "Delete Stage", on: "stage", pad: 5 }] },
+        { text: "The other is moving the win to another stage, like here.", do: [{ ring: "Deals are won here", on: "win", pad: 5 }] },
+        { text: "Then the first number goes up, and the second starts at zero again.", do: [{ show: "big", on: "first", how: "down", look: "Publish v2.0" }, { ring: "Publish v2.0", on: "zero", pad: 5 }] },
+        { text: "Read the window after you publish. An updated sale may count as won at another stage.", pause: 1, do: [{ show: "offer", on: "window", how: "up", look: "css:.words" }, { ring: "css:.words", on: "won", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await fresh({ versions: ["Bid papers come before the bid", "Purchasing is told at Awarded", "New colors", "Shorter names"] })
+        await siteVisit()
+        const page = await canvas(open)
+        await view(page, "Registered", { x: 24, size: 0.42 })
+        await page.getByRole("button", { name: "Publish v1.5" }).waitFor()
+        await shot(page, "small")
+        await stagePanel(page, "Delivery")
+        await panel(page).getByRole("button", { name: "Make it the win" }).click()
+        await panel(page).getByText("Deals are won here").waitFor()
+        await page.waitForTimeout(900)
+        await mark(panel(page).getByText("Role in the flow").locator(".."), "role")
+        await shot(page, "stage")
+        await closePanel(page)
+        await view(page, "Awarded", { x: 24, size: 0.42 })
+        await page.getByRole("button", { name: "Publish v2.0" }).waitFor()
+        await shot(page, "big")
+        await publish(page)
+        await page.getByText("Update all SORs", { exact: true }).waitFor()
+        await page.waitForTimeout(800)
+        await mark(inWindow(page).getByText(/The Won Stage is different/), "words")
+        await shot(page, "offer")
+      },
+    },
+    "help-flow-won-lost": {
+      number: "27.15",
+      title: "Why can't I publish, or mark a sale as lost?",
+      level: "tricky",
+      action,
+      steps: [
+        "Look at the lines under the gray Publish button. They say what is missing.",
+        "This flow has no Won Stage: press the stage where a deal is won, then Make it the win.",
+        "Cannot be reached: draw a move to that stage.",
+        "This flow has no Lost Stage is only a warning. You can publish, but Mark as Lost won't work.",
+        "To fix it, press the stage for lost sales, then Make it terminal. Under Deals here end as, press Won, then Lost, so it's saved.",
+        "Publish, and update the running SORs. Mark as Lost works on the new version.",
+      ],
+      lines: [
+        { text: "Is the Publish button gray? The lines below it tell you why.", do: [{ show: "gray" }, { ring: "Publish v*", on: "gray", pad: 5 }] },
+        { text: "Here, the flow has no Won Stage. That's where a sale counts as won.", do: [{ ring: "css:.blocker", on: "no", pad: 6 }] },
+        { text: "Open that stage, and tap Make it the win.", do: [{ show: "won", on: "Open", how: "up", look: "css:.role" }, { tap: "Make it the win", then: "win", on: "win" }] },
+        { text: "This label warns you that there's no Lost Stage. Without one, Mark as Lost doesn't work.", do: [{ show: "warning", on: "label", how: "down", look: "css:.nolost" }, { ring: "css:.nolost", on: "warns", pad: 6 }] },
+        { text: "Open the stage for lost sales, and tap Make it terminal. Then tap Won, and Lost.", do: [{ show: "lost", on: "Open", how: "up", look: "css:.role" }, { tap: "Make it terminal", then: "terminal", on: "terminal", look: "Deals here end as" }, { tap: "css:.endwon", then: "aswon", on: "Won" }, { tap: "css:.endlost", then: "aslost", on: "Lost" }] },
+        { text: "The label is gone, and you can publish.", pause: 1, do: [{ show: "ready", on: "gone", how: "down", look: "Publish v*" }, { ring: "Publish v*", on: "publish", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        await fresh()
+        await siteVisit()
+        await change(async ({ c }) => {
+          await c.query("update sales_flows set won_stage_id = null")
+          await c.query("update flow_stages set is_terminal = false, terminal_outcome = null where name = 'Lost'")
+        })
+        const page = await canvas(open)
+        await view(page, "Awarded", { x: 24, y: 610, size: 0.42 })
+        const role = () => mark(panel(page).getByText("Role in the flow").locator(".."), "role")
+        const label = () => mark(page.getByText("This flow has no Lost Stage.").first(), "nolost")
+        await mark(page.getByText(/This flow has no Won Stage/).first(), "blocker")
+        await label()
+        await shot(page, "gray")
+        await stagePanel(page, "Awarded")
+        await role()
+        await shot(page, "won")
+        await panel(page).getByRole("button", { name: "Make it the win" }).click()
+        await panel(page).getByText("Deals are won here").waitFor()
+        await page.waitForTimeout(900)
+        await shot(page, "win")
+        await closePanel(page)
+        await label()
+        await shot(page, "warning")
+        await stagePanel(page, "Lost")
+        await role()
+        await shot(page, "lost")
+        await panel(page).getByRole("button", { name: "Make it terminal" }).click()
+        await panel(page).getByText("Deals here end as").waitFor()
+        await page.waitForTimeout(900)
+        const ends = async () => {
+          await mark(panel(page).getByRole("button", { name: "Won", exact: true }), "endwon")
+          await mark(panel(page).getByRole("button", { name: "Lost", exact: true }), "endlost")
+        }
+        await ends()
+        await shot(page, "terminal")
+        for (const [name, screen] of [["Won", "aswon"], ["Lost", "aslost"]]) {
+          await panel(page).getByRole("button", { name, exact: true }).click()
+          await page.waitForTimeout(1300)
+          await ends()
+          await shot(page, screen)
+        }
+        await closePanel(page)
+        await page.getByText("This flow has no Lost Stage.").first().waitFor({ state: "detached" })
+        await shot(page, "ready")
+      },
+    },
+    "help-flow-delete-stage": {
+      number: "27.16",
+      title: "Why can't I delete this stage?",
+      level: "tricky",
+      action,
+      steps: [
+        "The ERP refuses to delete a stage while SORs are at it. It says that something else still depends on this.",
+        "In SORS, find the ones at that stage, and move them to another stage first.",
+        "Then press the stage on the Flow Canvas, press Delete Stage, and confirm.",
+        "Its arrows go too. Join the stages on both sides again, or you can't publish.",
+        "After a refused delete, check the stage's arrows. If they are gone, add them again under Deals can move to.",
+        "The stage where deals are won can't be deleted. Make another stage the win first.",
+        "Deleting a stage makes the next version a big one, like 2.0.",
+      ],
+      lines: [
+        { text: "You want to delete a stage, but the ERP says no.", do: [{ show: "panel" }, { tap: "Delete Stage", then: "sure", how: "up", on: "delete" }, { tap: "css:.sure", then: "refused", how: "down", on: "no" }] },
+        { text: "It says that something still depends on it. That's a sale that is at this stage right now.", do: [{ ring: "Something else still depends*", on: "something", pad: 8 }] },
+        { text: "Look in SORS for the ones at Bid Submitted, and move them to another stage.", do: [{ show: "sors", on: "Look", how: "side", look: "first:Sample Clinic" }, { ring: ["first:Sample Clinic", "first:Bid Submitted"], on: "ones", pad: 8 }] },
+        { text: "Now delete the stage again. This time it's gone.", do: [{ show: "again", on: "delete", how: "side", look: "Delete Stage" }, { show: "gone", on: "gone", how: "down", look: "css:.blockers" }] },
+        { text: "Its arrows are gone, too. Join the other stages again, or you can't publish.", pause: 1, do: [{ ring: "css:.blockers", on: "arrows", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        await fresh()
+        const page = await canvas(open)
+        await view(page, "Bid Submitted", { x: 24, y: 640, size: 0.42 })
+        const remove = async () => {
+          await stagePanel(page, "Bid Submitted")
+          await shot(page, (await page.locator("[data-second]").count()) ? "again" : "panel")
+          await panel(page).getByRole("button", { name: "Delete Stage" }).click()
+          await page.waitForTimeout(600)
+          const sure = inWindow(page).getByRole("button", { name: "Delete Stage" })
+          await mark(sure, "sure")
+          return sure
+        }
+        let sure = await remove()
+        await shot(page, "sure")
+        await sure.click()
+        await page.getByText(/Something else still depends/).waitFor()
+        await withNotice(page)
+        await shot(page, "refused")
+        const list = await open("ivy", "/sors?employee=ALL", "Sample Clinic")
+        await list.waitForTimeout(1200)
+        await scrollTo(list.getByText("Sample Clinic").first(), 0.45)
+        await shot(list, "sors")
+        await db((c) => c.query("update sales_opportunities set flow_stage_id = (select id from flow_stages where name = 'S0 Evaluation') where client_name = 'Sample Clinic'"))
+        await page.waitForTimeout(6000)
+        await page.evaluate(() => document.body.setAttribute("data-second", ""))
+        sure = await remove()
+        await sure.click()
+        await node(page, "Bid Submitted").waitFor({ state: "detached" })
+        await page.waitForTimeout(6000)
+        await mark(page.getByText(/cannot be reached from/).first().locator(".."), "blockers")
+        await shot(page, "gone")
+      },
+    },
+    "help-flow-go-back": {
+      number: "27.17",
+      title: "How do I go back to an earlier version of a flow?",
+      level: "tricky",
+      action,
+      steps: [
+        "Do this on a computer. On a phone, the list of versions isn't within reach.",
+        "On the Flow Canvas, press Edit draft if the flow is published.",
+        "In Versions, on the left, press the version you want. It opens for reading only.",
+        "Press Revert to this version, then Revert. Your draft becomes a copy of it, and your unpublished changes are gone.",
+        "Press Publish. It gets a new number, and no version is lost.",
+        "The ERP refuses if the older version doesn't have a stage where SORs are now. Move those first.",
+      ],
+      lines: [
+        { text: "Did a change turn out wrong? You can bring back an earlier version, on a computer.", do: [{ show: "list" }, { ring: "css:.versions", on: "earlier", pad: 4 }] },
+        { text: "In Versions, pick the one that worked. It opens, but nothing changes yet.", do: [{ ring: "css:.older", on: "worked", pad: 6 }, { show: "reading", on: "opens", look: "css:.banner" }] },
+        { text: "Tap Revert to this version, and then Revert.", do: [{ tap: "css:.revert", then: "sure", on: "Revert", look: "css:.window" }, { tap: "css:.yes", then: "back", on: "then", look: "css:.chip" }] },
+        { text: "Your draft is now a copy of it. Changes that you didn't publish are gone.", do: [{ ring: "css:.chip", on: "draft", pad: 6 }] },
+        { text: "Publish it. It gets a new number, and every older version stays in the list.", pause: 1, do: [{ show: "published", on: "number", look: "css:.newest" }, { ring: "css:.newest", on: "list", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        await fresh({ versions: ["Bid papers come before the bid"] })
+        await siteVisit()
+        await db(async (c) => {
+          const { ivy } = await people(c)
+          await c.query(`insert into flow_snapshots (flow_id, version, version_minor, created_by, note, created_at, snapshot_data) select f.id, 1, 2, $1, 'Site visit before the price', $2, ${PICTURE} from sales_flows f`, [ivy, at(-3, 10)])
+        })
+        const pc = await onPc(open)
+        const versions = pc.getByText("Versions", { exact: true }).locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]")
+        const row = (words) => pc.getByText(words).first().locator("xpath=ancestor::div[contains(@class,'rounded-xl')][1]")
+        await shot(await cut(pc, RAIL, { versions, older: row("“Bid papers come before the bid”") }), "list")
+        await pc.getByText("“Bid papers come before the bid”").click()
+        const revert = pc.getByRole("button", { name: "Revert to this version" })
+        await revert.waitFor()
+        await pc.waitForTimeout(900)
+        const banner = revert.locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]")
+        const at620 = async () => {
+          const box = await banner.boundingBox()
+          return { x: box.x + box.width / 2 - 310, y: 105, width: 620, height: 890 }
+        }
+        const middle = await at620()
+        await shot(await cut(pc, middle, { banner, revert }), "reading")
+        await revert.click()
+        const window = inWindow(pc)
+        await window.getByText(/replaces your working draft/).waitFor()
+        await pc.waitForTimeout(500)
+        await shot(await cut(pc, middle, { window, yes: window.getByRole("button", { name: "Revert", exact: true }) }), "sure")
+        await window.getByRole("button", { name: "Revert", exact: true }).click()
+        await revert.waitFor({ state: "detached" })
+        await pc.waitForTimeout(7000)
+        await shot(await cut(pc, RAIL, { chip: row("Editing") }), "back")
+        await publish(pc)
+        await pc.getByText("Update all SORs", { exact: true }).waitFor()
+        await inWindow(pc).getByRole("button", { name: "Cancel" }).click()
+        await pc.waitForTimeout(7000)
+        await shot(await cut(pc, RAIL, { newest: row(/^v1\.3$/) }), "published")
       },
     },
   }),

@@ -15,7 +15,7 @@
     "label": "Open SORS",
     "to": "/sors"
   },
-  "end": 29.5,
+  "end": 31.46,
   "lines": [
     {
       "text": "This product is crossed out, but it's still on your list. Why?",
@@ -83,20 +83,20 @@
       ]
     },
     {
-      "text": "Or do you still need it? Add it again in Odoo, then open this SOR.",
+      "text": "Or do you still need it? Add it again in Odoo, then open this SOR. It comes in as a new line.",
       "pause": 1,
       "at": 24.313,
-      "dur": 4.19,
+      "dur": 6.148,
       "do": [
         {
           "show": "back",
           "how": "side",
           "on": "open",
-          "look": "css:.gone"
+          "look": "css:.again"
         },
         {
           "ring": "css:.again",
-          "on": "SOR",
+          "on": "new",
           "pad": 6
         }
       ]

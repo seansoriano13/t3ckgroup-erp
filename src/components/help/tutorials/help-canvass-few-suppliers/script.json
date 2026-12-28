@@ -1,0 +1,102 @@
+{
+  "module": "canvass",
+  "number": "19.8",
+  "title": "I only found one supplier. Can I still pick a winner?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "A winner needs three suppliers, or a note that says why there are fewer.",
+    "Add at least one supplier first. Then press No other supplier.",
+    "Type why, such as \"Only dealer in the country\", and press Save note.",
+    "Now Pick works. The note stays on top of the Canvass, where everyone who opens it can read it.",
+    "Found another supplier later? Add it as usual."
+  ],
+  "end": 17.66,
+  "lines": [
+    {
+      "text": "Only one supplier sells this, but a winner needs three. Are you stuck?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.878,
+      "do": [
+        {
+          "show": "grid"
+        },
+        {
+          "ring": "css:.x-count",
+          "on": "three",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "No. Tap No other supplier.",
+      "pause": 0.8,
+      "at": 5.028,
+      "dur": 1.744,
+      "do": [
+        {
+          "tap": "css:.x-none",
+          "then": "why",
+          "how": "up",
+          "on": "Tap",
+          "look": "css:.x-window"
+        }
+      ]
+    },
+    {
+      "text": "Say why nobody else can sell it, then tap Save note.",
+      "pause": 0.8,
+      "at": 7.572,
+      "dur": 3.096,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Say",
+          "look": "css:.x-window"
+        },
+        {
+          "tap": "css:.x-save",
+          "then": "noted",
+          "how": "down",
+          "on": "Save",
+          "look": "css:.x-note"
+        }
+      ]
+    },
+    {
+      "text": "Your note stays on top, so everyone knows why.",
+      "pause": 0.8,
+      "at": 11.468,
+      "dur": 2.784,
+      "do": [
+        {
+          "ring": "css:.x-note",
+          "on": "note",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "And now you can pick your winner.",
+      "pause": 1,
+      "at": 15.052,
+      "dur": 1.603,
+      "do": [
+        {
+          "show": "pick",
+          "on": "now",
+          "look": "css:.x-cell"
+        },
+        {
+          "ring": "css:.x-pick",
+          "on": "pick",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

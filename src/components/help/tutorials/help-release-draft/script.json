@@ -1,0 +1,134 @@
+{
+  "module": "commission",
+  "number": "16.5",
+  "title": "How do I make a release and approve it?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Commission",
+    "to": "/sors/commission?tab=releases"
+  },
+  "steps": [
+    "This is for a Super Admin or someone on the Commission Management list. Open Commission, then Releases.",
+    "Press New release. Choose May or November, check the year, then press Make draft.",
+    "Every ready SOR that was fully paid by the end of the coverage joins the draft by itself.",
+    "Open each line. Check the figures and the people, then press Approve line.",
+    "When no line is waiting, press Approve release, then press it again to confirm.",
+    "After that, its lines, adjustments and conditions cannot change. Finance marks it Released next."
+  ],
+  "end": 26.72,
+  "lines": [
+    {
+      "text": "Your sales are ready. Now put them on a release, and approve it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.33,
+      "do": [
+        {
+          "show": "list"
+        }
+      ]
+    },
+    {
+      "text": "Tap New release. Pick May or November, then tap Make draft.",
+      "pause": 0.8,
+      "at": 4.48,
+      "dur": 3.544,
+      "do": [
+        {
+          "tap": "New release",
+          "then": "new",
+          "how": "up",
+          "on": "New"
+        },
+        {
+          "ring": "November",
+          "on": "November",
+          "pad": 4
+        },
+        {
+          "tap": "Make draft",
+          "then": "draft",
+          "how": "up",
+          "on": "Make"
+        }
+      ]
+    },
+    {
+      "text": "Each ready sale that was fully paid in time joins by itself.",
+      "pause": 0.8,
+      "at": 8.824,
+      "dur": 3.732,
+      "do": [
+        {
+          "ring": [
+            "Sample School",
+            "Sample Tower"
+          ],
+          "on": "sale",
+          "pad": 12
+        }
+      ]
+    },
+    {
+      "text": "Open each one. Check the figures and the people, then tap Approve line.",
+      "pause": 0.8,
+      "at": 13.356,
+      "dur": 4.226,
+      "do": [
+        {
+          "tap": "Sample School",
+          "then": "line",
+          "on": "Open",
+          "look": "Sample School"
+        },
+        {
+          "show": "people",
+          "on": "people",
+          "look": "Hugo Demo"
+        },
+        {
+          "tap": "css:.approve-at",
+          "then": "people",
+          "on": "Approve"
+        }
+      ]
+    },
+    {
+      "text": "When no line is waiting, tap Approve release, and confirm.",
+      "pause": 0.8,
+      "at": 18.382,
+      "dur": 3.42,
+      "do": [
+        {
+          "show": "checked",
+          "on": "no",
+          "look": "No line is waiting."
+        },
+        {
+          "tap": "Approve release",
+          "then": "sure",
+          "how": "up",
+          "on": "Approve"
+        },
+        {
+          "tap": "css:.sure-at",
+          "then": "done",
+          "on": "confirm"
+        }
+      ]
+    },
+    {
+      "text": "Nothing on it can change now. Finance takes it from here.",
+      "pause": 1,
+      "at": 22.602,
+      "dur": 3.123,
+      "do": [
+        {
+          "ring": "Approved by*",
+          "on": "change",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

@@ -1,8 +1,7 @@
-import { functions } from "../../release-reels/recorder.mjs"
 import { date } from "../business.mjs"
 import { inWindow, scrollTo } from "../screen.mjs"
 import { at, db, pdf, put, rpc, upload } from "../seed.mjs"
-import { approved, closed, files, formAsPicture, head, id, mark, officeHours, openSection, orders, ready, record, signing, withoutAmounts, yourMove } from "./ipas.mjs"
+import { approved, closed, formAsPicture, head, mark, officeHours, openSection, orders, ready, record, withoutAmounts, yourMove } from "./ipas.mjs"
 
 const action = { label: "Open IPAS", to: "/purchasing/ipas" }
 
@@ -12,6 +11,19 @@ const payDown = async ({ a }, { pesos = null } = {}) => {
   const ask = await db(async (c) => (await c.query("select id from ipas_payment_asks where ipas_id = $1 and purpose = 'down_payment'", [a.id])).rows[0].id)
   const proof = await upload("ella", "attachments", "Bank slip.pdf", "application/pdf", pdf("Bank slip", "Sample only"))
   await rpc("ella", "ipas_save_payment", { p_ipas_id: a.id, p_payment_id: null, p_kind: "down_payment", p_paid_on: date(-1), p_amount: 2400, p_forex_rate: null, p_doc_stamp_php: null, p_misc_fee_php: null, p_charge_fee_php: null, p_method_id: await option("payment_method", "Bank TT"), p_check_no: null, p_proof_url: proof.url, p_proof_urls: [proof.url], p_ask_id: ask, p_php_debited: pesos })
+  await officeHours()
+}
+/** Dan asks for a delivery fee on the helmets' order. */
+const askFee = async ({ b }) => {
+  await rpc("dan", "ipas_ask_for_payment", { p_ipas_id: b.id, p_amount: 1500, p_purpose: "charge", p_priority: "high", p_charge_kind_id: await option("charge_kind", "Delivery Fee"), p_currency: "PHP" })
+  await officeHours()
+}
+/** Ella records that fee as paid, with its receipt. */
+const payFee = async ({ b }) => {
+  const ask = await db(async (c) => (await c.query("select id from ipas_payment_asks where ipas_id = $1 and closed_at is null", [b.id])).rows[0].id)
+  await rpc("ella", "ipas_add_charge", { p_ipas_id: b.id, p_kind_id: await option("charge_kind", "Delivery Fee"), p_charged_on: date(0), p_amount_php: 1500, p_ask_id: ask })
+  const { url } = await upload("ella", "attachments", "Delivery receipt.pdf", "application/pdf", pdf("Delivery receipt", "Sample only"))
+  await put("ipas_charges set attachment_url = $2 where ipas_id = $1", [b.id, url])
   await officeHours()
 }
 const queueRow = (page, name) => page.getByTestId("payment-queue-row").filter({ hasText: name }).first()
@@ -362,9 +374,7 @@ export default {
         const made = await orders()
         await ready(made)
         await approved(made)
-        const kind = await option("charge_kind", "Delivery Fee")
-        const ask = await rpc("dan", "ipas_ask_for_payment", { p_ipas_id: made.b.id, p_amount: 1500, p_purpose: "charge", p_priority: "high", p_charge_kind_id: kind, p_currency: "PHP" })
-        await officeHours()
+        await askFee(made)
         const costs = async (name) => {
           const page = await record(open, "dan", "P90502")
           await openSection(page, 3)
@@ -380,11 +390,7 @@ export default {
         await openSection(page, 2)
         await mark(queueRow(page, "Delivery Fee"), "fee")
         await shot(page, "queue")
-        const askId = Array.isArray(ask) ? ask[0].id : (ask?.id ?? (await db(async (c) => (await c.query("select id from ipas_payment_asks where ipas_id = $1 and closed_at is null", [made.b.id])).rows[0].id)))
-        await rpc("ella", "ipas_add_charge", { p_ipas_id: made.b.id, p_kind_id: kind, p_charged_on: date(0), p_amount_php: 1500, p_ask_id: askId })
-        const { url } = await upload("ella", "attachments", "Delivery receipt.pdf", "application/pdf", pdf("Delivery receipt", "Sample only"))
-        await put("ipas_charges set attachment_url = $2 where ipas_id = $1", [made.b.id, url])
-        await officeHours()
+        await payFee(made)
         const after = await costs("final")
         await openSection(after, 6, 0.12)
         await mark(inWindow(after).getByRole("button", { name: "Sign", exact: true }).first().locator("xpath=ancestor::li[1]"), "row")
@@ -628,6 +634,168 @@ export default {
         await openSection(ben, 6, 0.12)
         await mark(inWindow(ben).locator("#ipas-signoff-logistics"), "row")
         await shot(ben, "sign")
+      },
+    },
+    "help-ipas-po-changed": {
+      number: "21.26",
+      title: "What if the PO changes in Odoo after I raise the IPAS?",
+      level: "tricky",
+      action,
+      steps: [
+        "Don't raise a new IPAS. Open the one you have, and it reads the order from Odoo again.",
+        "Open 1 · Order. A blue box says what was added, removed or changed.",
+        "Look at the Supplier bill check. If the supplier sent a new bill, correct the P.I/QT Amount too, and attach the new bill in 5 · Documents.",
+        "Approvals already given for the order, the payments and the costs are cleared, because the order isn't the same anymore. Send it again in 6 · Sign-offs.",
+        "A filed IPAS doesn't change. It only shows a yellow box: Odoo has changed since filing.",
+      ],
+      lines: [
+        { text: "Someone changed the order in Odoo, and you have the IPAS already.", do: [{ show: "record" }] },
+        { text: "Don't raise a new one. Just open it, and it reads the order again.", do: [{ show: "order", how: "up", on: "open", look: "css:.blue" }] },
+        { text: "Under Order, a blue box says what changed.", do: [{ ring: "css:.blue", on: "blue", pad: 2 }] },
+        { text: "Then look at the supplier's bill. Does it still match?", do: [{ show: "bill", how: "down", on: "bill", look: "css:.check" }, { ring: "css:.verdict", on: "match", pad: 4 }] },
+        { text: "Was the order approved already? That's cleared, so send it for signing again.", pause: 1, do: [{ show: "send", how: "up", on: "cleared", look: "css:.row" }, { ring: "css:.row", on: "send", pad: 2 }] },
+      ],
+      async record({ open, shot }) {
+        const made = await orders()
+        await ready(made)
+        await approved(made)
+        const before = await record(open, "dan", "P90502")
+        await closed(before)
+        await scrollTo(inWindow(before).getByText("Dan Demo").first(), 0.5)
+        await shot(before, "record")
+        // Two helmets more, as Odoo would say it
+        const copy = structuredClone(await db(async (c) => (await c.query("select odoo_copy from ipas where id = $1", [made.b.id])).rows[0].odoo_copy))
+        copy.lines[0].quantity = 32
+        copy.lines[0].price_subtotal = 32 * 2150
+        copy.po.amount_untaxed = copy.po.amount_total = 32 * 2150
+        await rpc("dan", "ipas_record_odoo_copy", { p_ipas_id: made.b.id, p_odoo_copy: copy })
+        await officeHours()
+        const page = await record(open, "dan", "P90502")
+        await openSection(page, 1)
+        const blue = inWindow(page).getByText(/^Odoo PO changed/).first().locator("xpath=..")
+        await mark(blue, "blue")
+        await scrollTo(blue, 0.25)
+        await shot(page, "order")
+        const check = page.getByTestId("ipas-bill-check").last()
+        await mark(check, "check")
+        await mark(page.getByTestId("bill-check-verdict").last(), "verdict")
+        await scrollTo(check, 0.2)
+        await shot(page, "bill")
+        await openSection(page, 6, 0.12)
+        await mark(inWindow(page).locator("#ipas-signoff-send"), "row")
+        await shot(page, "send")
+      },
+    },
+    "help-ipas-cant-file": {
+      number: "21.27",
+      title: "Why can't I press Approve and file?",
+      level: "tricky",
+      action,
+      steps: [
+        "Press Sign beside Approve and file, and read the red box. It names what the IPAS still waits for.",
+        "Still open: a request for payment. Finance records it as paid in 2 · Payments, or withdraws it if nobody needs it anymore.",
+        "Still blank: the pesos of a payment in another currency. Type them in 3 · Costs, under Pesos taken from the bank.",
+        "Then open the window again, and the button works.",
+        "If the cost changed because of it, the costs are sent and approved again first.",
+        "No Sign button at all? Then it isn't your turn yet, or you gave the Check yourself.",
+      ],
+      lines: [
+        { text: "Everyone has signed, but Approve and file stays grey.", do: [{ show: "blocked", look: "css:.press" }, { ring: "css:.press", on: "file", pad: 4 }] },
+        { text: "Read the red box at the top. It says what is missing.", do: [{ look: "css:.red", on: "Read" }, { ring: "css:.red", on: "red", pad: 2 }] },
+        { text: "Here, a request for payment is still open.", do: [{ show: "queue", how: "down", on: "request", look: "css:.fee" }, { person: "Ella, Finance", on: "payment" }, { ring: "css:.fee", on: "open", pad: 2 }] },
+        { text: "Finance records it as paid. Or takes it back, if nobody needs it anymore.", do: [{ ring: "css:.pay", on: "paid", pad: 4 }, { ring: "css:.back", on: "back", pad: 4 }] },
+        { text: "The red box can also ask for the pesos of a payment. Type them under Costs.", do: [{ rows: [["Still open", "Pay the request, or take it back"], ["Still blank", "Type the pesos the bank took"]], on: "also" }] },
+        { text: "When nothing is left, the button works.", pause: 1, do: [{ show: "free", how: "up", on: "nothing", look: "css:.press" }, { person: "Cara, filing approver", on: "left" }, { ring: "css:.press", on: "button", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        const made = await orders()
+        await ready(made)
+        await askFee(made)
+        await approved(made)
+        await rpc("ella", "ipas_sign_check", { p_ipas_id: made.b.id, p_decline_signature: true })
+        await officeHours()
+        const window = async (name) => {
+          const page = await record(open, "cara", "P90502")
+          await openSection(page, 6, 0.12)
+          await inWindow(page).locator("#ipas-signoff-file").getByRole("button", { name: "Sign", exact: true }).click()
+          await formAsPicture(page)
+          await mark(inWindow(page).getByRole("button", { name: "Approve and file", exact: true }), "press")
+          const red = page.getByTestId("ipas-filing-open-asks")
+          if (await red.count()) await mark(red.last(), "red")
+          await shot(page, name)
+        }
+        await window("blocked")
+        const ella = await record(open, "ella", "P90502")
+        await openSection(ella, 2)
+        await mark(queueRow(ella, "Delivery Fee"), "fee")
+        await mark(inWindow(ella).getByRole("button", { name: "Record as paid: Delivery Fee" }), "pay")
+        await mark(inWindow(ella).getByRole("button", { name: "Withdraw Delivery Fee" }), "back")
+        await shot(ella, "queue")
+        await payFee(made)
+        await window("free")
+      },
+    },
+    "help-ipas-reopen": {
+      number: "21.28",
+      title: "A filed IPAS is wrong. Who can reopen it?",
+      level: "tricky",
+      action,
+      steps: [
+        "Only a Super Admin can. Tell them the IPAS number and what is wrong.",
+        "The Super Admin opens the IPAS, presses Reopen in the green box, writes the reason and presses Reopen again.",
+        "The IPAS is open again, and you can correct it.",
+        "The Check and the filing are cleared, so both are given again. The other approvals stay.",
+        "If you change something that was approved, such as the costs, that part is sent and approved again too.",
+        "The reason stays in History.",
+      ],
+      lines: [
+        { text: "A filed IPAS is locked. Nobody can change it.", do: [{ show: "filed", look: "css:.green" }, { ring: "css:.green", on: "locked", pad: 2 }] },
+        { text: "Is something wrong? Tell a Super Admin. Only they can open it again.", do: [{ show: "admin", on: "Super", look: "css:.green" }, { person: "Ivy, Super Admin", on: "Admin" }, { ring: "css:.reopen", on: "open", pad: 4 }] },
+        { text: "They tap Reopen, write the reason, and tap Reopen again.", do: [{ tap: "css:.reopen", then: "dialog", how: "up", on: "Reopen" }, { show: "filled", on: "write", look: "css:.reason" }, { tap: "css:.press", then: "open", how: "down", on: "again" }] },
+        { text: "Now Purchasing can correct it.", do: [{ show: "dan", on: "Purchasing" }, { person: "Dan, Purchasing", on: "Purchasing" }] },
+        { text: "Then Finance checks it again, and it's filed again.", pause: 1, do: [{ show: "signs", how: "up", on: "Finance", look: "css:.six" }, { ring: "css:.check", on: "checks", pad: 2 }, { ring: "css:.file", on: "filed", pad: 2 }] },
+      ],
+      async record({ open, shot }) {
+        const made = await orders()
+        await ready(made)
+        await approved(made)
+        await rpc("ella", "ipas_sign_check", { p_ipas_id: made.b.id, p_decline_signature: true })
+        await rpc("cara", "ipas_sign", { p_ipas_id: made.b.id, p_section: 7, p_role: "approved", p_decline_signature: true })
+        await officeHours()
+        const show = async (who, name) => {
+          const page = await record(open, who, "P90502")
+          const green = page.getByTestId("ipas-filed-notice")
+          if (await green.count()) {
+            await mark(green.last(), "green")
+            const press = green.last().getByRole("button", { name: "Reopen" })
+            if (await press.count()) await mark(press, "reopen")
+            await scrollTo(green.last(), 0.4)
+          } else await scrollTo(inWindow(page).getByText("Dan Demo").first(), 0.5)
+          await shot(page, name)
+          return page
+        }
+        await show("dan", "filed")
+        const page = await show("ivy", "admin")
+        await page.getByTestId("ipas-filed-notice").last().getByRole("button", { name: "Reopen" }).click()
+        await page.waitForTimeout(1000)
+        await shot(page, "dialog")
+        const dialog = inWindow(page)
+        await dialog.locator("textarea").fill("The supplier sent a corrected bill.")
+        await blur(page)
+        await page.waitForTimeout(400)
+        await mark(dialog.locator("textarea"), "reason")
+        const press = dialog.getByRole("button", { name: "Reopen", exact: true })
+        await mark(press, "press")
+        await shot(page, "filled")
+        await press.click()
+        await page.waitForTimeout(6500)
+        await officeHours()
+        await show("ivy", "open")
+        const dan = await show("dan", "dan")
+        await openSection(dan, 6, 0.12)
+        await mark(head(dan, 6), "six")
+        for (const key of ["check", "file"]) await mark(inWindow(dan).locator(`#ipas-signoff-${key}`), key)
+        await shot(dan, "signs")
       },
     },
   }),

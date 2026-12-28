@@ -140,12 +140,7 @@ export const mark = (locator, name) => locator.evaluate((el, n) => el.classList.
 /** The window on top, only as tall as what is in it: on a phone it fills the screen, and a camera close by would see it blank. */
 export const snug = async (page) => {
   await inWindow(page).evaluate((el) => {
-    const body = el.querySelector("[data-modal-shell-body]")
-    if (!body?.lastElementChild) return
-    const top = el.getBoundingClientRect().top
-    el.style.height = "auto"
-    el.style.bottom = "auto"
-    if (Math.abs(el.getBoundingClientRect().top - top) > 1) el.style.transform = "none"
+    if (el.querySelector("[data-modal-shell-body]")) el.style.setProperty("bottom", "auto", "important")
   })
   await page.waitForTimeout(300)
 }

@@ -1,0 +1,105 @@
+{
+  "module": "activity-log",
+  "number": "28.2",
+  "title": "How do I answer a bug report?",
+  "level": "basic",
+  "action": {
+    "label": "Open Bug Reports",
+    "to": "/bug-reports"
+  },
+  "steps": [
+    "Open Bug Reports. People with Bug Reports access and Super Admins see every report.",
+    "Press a report to read it. Its files, the page and the browser are there too.",
+    "Write a note and press Send note. The person who sent the report gets a notice.",
+    "When it's fixed, press Mark resolved.",
+    "Mark resolved sends no notice, so write that it's fixed in a note."
+  ],
+  "end": 20.71,
+  "lines": [
+    {
+      "text": "When someone reports a bug, it waits for you under Open.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.102,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "ring": "css:.the-bug",
+          "on": "waits",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Tap it to read what went wrong. It also says which page and which browser it was.",
+      "pause": 0.8,
+      "at": 4.252,
+      "dur": 4.67,
+      "do": [
+        {
+          "tap": "The Export button does nothing",
+          "then": "bug",
+          "how": "side",
+          "on": "Tap"
+        },
+        {
+          "ring": "css:.the-facts",
+          "on": "page",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Write back, and tap Send note. Ana gets a notice.",
+      "pause": 0.8,
+      "at": 9.722,
+      "dur": 2.954,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Write",
+          "look": "css:.the-box"
+        },
+        {
+          "tap": "Send note",
+          "then": "sent",
+          "on": "Send",
+          "look": "css:.the-note"
+        }
+      ]
+    },
+    {
+      "text": "Is it fixed? Then tap Mark resolved.",
+      "pause": 0.8,
+      "at": 13.476,
+      "dur": 2.328,
+      "do": [
+        {
+          "tap": "Mark resolved",
+          "then": "resolved",
+          "on": "Mark"
+        },
+        {
+          "ring": "Resolved",
+          "on": "resolved",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "That button sends no notice, so say it in a note as well.",
+      "pause": 1,
+      "at": 16.604,
+      "dur": 3.107,
+      "do": [
+        {
+          "ring": "css:.the-note",
+          "on": "note",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

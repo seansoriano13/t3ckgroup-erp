@@ -1,0 +1,115 @@
+{
+  "module": "sors",
+  "number": "13.27",
+  "title": "It says my SOR has no Contract Date. What do I do?",
+  "level": "tricky",
+  "steps": [
+    "The Contract Date is the date of the client's purchase order or contract. It decides which commission rates are used for the sale.",
+    "Some Sales Flows fill it in at a certain stage. If yours didn't, type it in yourself.",
+    "Open the SOR, press the pencil at the top, and go down to Contract Date.",
+    "Pick the date on the client's paper, then press Save at the top.",
+    "Check the date before you save. Once it's saved, only a Super Admin can change it."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 25.36,
+  "lines": [
+    {
+      "text": "You won the sale. But a message says it has no Contract Date yet.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.785,
+      "do": [
+        {
+          "show": "won"
+        },
+        {
+          "ring": "Moved to Won, but*",
+          "on": "message",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "That's the date on the client's purchase order, or on the contract.",
+      "pause": 0.8,
+      "at": 4.935,
+      "dur": 3.385,
+      "do": []
+    },
+    {
+      "text": "It decides which commission rates are used. So fill it in right away.",
+      "pause": 0.8,
+      "at": 9.12,
+      "dur": 3.758,
+      "do": [
+        {
+          "show": "sor",
+          "on": "fill",
+          "look": "css:.edit-sor"
+        }
+      ]
+    },
+    {
+      "text": "Tap the pencil, and go down to Contract Date.",
+      "pause": 0.8,
+      "at": 13.678,
+      "dur": 2.666,
+      "do": [
+        {
+          "tap": "css:.edit-sor",
+          "then": "form",
+          "how": "up",
+          "on": "pencil",
+          "look": "Contract Date"
+        },
+        {
+          "ring": "Contract Date",
+          "on": "Date",
+          "up": 1,
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Pick the date, then tap Save at the top.",
+      "pause": 0.8,
+      "at": 17.144,
+      "dur": 2.155,
+      "do": [
+        {
+          "show": "calendar",
+          "on": "Pick",
+          "look": "css:.react-datepicker"
+        },
+        {
+          "show": "picked",
+          "on": "then",
+          "look": "css:.save"
+        },
+        {
+          "tap": "css:.save",
+          "then": "saved",
+          "on": "Save",
+          "look": "Contract Date"
+        }
+      ]
+    },
+    {
+      "text": "Check it well first. After you save, only a Super Admin can change it.",
+      "pause": 1,
+      "at": 20.099,
+      "dur": 4.264,
+      "do": [
+        {
+          "ring": "Contract Date",
+          "on": "Check",
+          "up": 1,
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

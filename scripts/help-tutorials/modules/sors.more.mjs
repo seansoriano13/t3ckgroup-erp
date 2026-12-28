@@ -1,7 +1,7 @@
 import { functions } from "../../release-reels/recorder.mjs"
 import { inWindow, scrollTo, withNotice } from "../screen.mjs"
 import { at, db, pdf, people, put, remove, rpc, seed } from "../seed.mjs"
-import { asks, chip, fresh, goTab, mark, openSor, tab } from "./sors.mjs"
+import { asks, chip, fresh, goTab, mark, openSor } from "./sors.mjs"
 
 const action = { label: "Open SORS", to: "/sors" }
 
@@ -22,6 +22,26 @@ const calledIn = (who, id) =>
     await c.query("set session_replication_role = replica")
     await c.query("insert into public.sor_stage_participants (opportunity_id, employee_id, source, opened_visit_id, until_rule) select $1, $2, 'assignment', id, 'stage_left' from public.sor_stage_visits where opportunity_id = $1 and left_at is null", [id, person])
   })
+/** The Notes of the open SOR. */
+const notes = async (page) => {
+  await inWindow(page).locator("button").filter({ hasText: /^Notes/ }).first().click()
+  await page.waitForTimeout(1500)
+}
+/** Types a note that calls someone in: the at sign with the first `letters`, the `name` from the list, then the words. `listed` runs while the names are up. */
+const write = async (page, letters, name, words, listed) => {
+  const box = inWindow(page).locator("textarea, [contenteditable=true]").last()
+  await box.click()
+  await box.pressSequentially(letters)
+  await page.waitForTimeout(900)
+  const person = page.getByText(name, { exact: true }).last()
+  await mark(box, "mention")
+  await mark(person, "pick")
+  await listed?.()
+  await person.click()
+  await page.keyboard.type(words)
+  await page.waitForTimeout(500)
+  await mark(box, "mention")
+}
 /** The menu of stages, which opens from the coloured button. */
 const stages = async (page) => {
   await page.getByRole("button", { name: /^Stage:/ }).click()
@@ -221,11 +241,10 @@ export default {
         await ivy.getByRole("form", { name: "Edit S0" }).getByRole("button").first().click()
         await ivy.waitForTimeout(2500)
         await inTheMorning(deals.clinic)
-        const notes = await openSor(open, "ivy", deals.clinic)
-        await inWindow(notes).locator("button").filter({ hasText: /^Notes/ }).first().click()
-        await notes.waitForTimeout(1800)
-        await mark(notes.getByText(/^Locked S0 changed/).last(), "kept")
-        await shot(notes, "notes")
+        const later = await openSor(open, "ivy", deals.clinic)
+        await notes(later)
+        await mark(later.getByText(/^Locked S0 changed/).last(), "kept")
+        await shot(later, "notes")
         await put("sales_opportunities set sales_reference = null where id = $1", [deals.clinic])
         const none = await openSor(open, "ana", deals.clinic)
         await reference(none)
@@ -348,7 +367,7 @@ export default {
         { text: "Someone took it off the quotation, or this SOR got another S0.", do: [] },
         { text: "It stays here, because Purchasing may already be working on it. But it isn't counted in the total.", do: [{ ring: "css:.sum", on: "total", pad: 4 }] },
         { text: "Was it already asked for? Tell Purchasing that you don't need it now.", do: [{ show: "products", on: "asked", look: "css:.gone" }] },
-        { text: "Or do you still need it? Add it again in Odoo, then open this SOR.", pause: 1, do: [{ show: "back", how: "side", on: "open", look: "css:.gone" }, { ring: "css:.again", on: "SOR", pad: 6 }] },
+        { text: "Or do you still need it? Add it again in Odoo, then open this SOR. It comes in as a new line.", pause: 1, do: [{ show: "back", how: "side", on: "open", look: "css:.again" }, { ring: "css:.again", on: "new", pad: 6 }] },
       ],
       async record({ open, shot }) {
         const deals = await fresh()
@@ -523,14 +542,14 @@ export default {
       level: "tricky",
       steps: [
         "You're called in when someone gives you a task in the SOR, assigns you, or mentions you in its Notes.",
-        "You see the stage you were called in for: what it needs, its tasks, its files and its notes. You also see the products, but no prices.",
+        "The top says Called in at, and the stage. You see what that stage needs, its tasks, its files and its notes. You also see the products, but no prices.",
         "You can't move the SOR to another stage or edit it.",
         "Usually your access closes when the SOR leaves that stage. The Sales Flow can also keep it open longer.",
         "After that, opening the SOR shows only the stage it's on now, and the dates of your own visits.",
         "Do you need it again? Ask the team to mention you in its Notes.",
       ],
       lines: [
-        { text: "Leo was called in to help on one stage of this sale.", do: [{ person: "Leo, technical team", show: "stage" }] },
+        { text: "Leo was called in to help on one stage of this sale.", do: [{ person: "Leo, technical team", show: "stage" }, { ring: "Called in at*", on: "one", pad: 6 }] },
         { text: "He sees what this stage needs, its tasks, and its notes.", do: [{ ring: "css:.needs", on: "needs", pad: 6 }] },
         { text: "He sees the products too, but no prices.", do: [{ show: "products", how: "side", on: "products", look: "Quantity" }] },
         { text: "When the sale moves to its next stage, Leo's part is over, and it closes for him.", do: [{ show: "closed", how: "side", on: "closes" }] },
@@ -582,20 +601,8 @@ export default {
         await mark(none.getByText(/^Ask Ana Demo/), "whom")
         await shot(none, "none")
         const page = await openSor(open, "ana", deals.clinic)
-        await inWindow(page).locator("button").filter({ hasText: /^Notes/ }).first().click()
-        await page.waitForTimeout(1500)
-        const box = inWindow(page).locator("textarea, [contenteditable=true]").last()
-        await box.click()
-        await box.pressSequentially("@Le")
-        await page.waitForTimeout(900)
-        const name = page.getByText("Leo Demo", { exact: true }).last()
-        await mark(name, "pick")
-        await mark(box, "mention")
-        await shot(page, "typing")
-        await name.click()
-        await page.keyboard.type("please check the measurements.")
-        await page.waitForTimeout(500)
-        await mark(box, "mention")
+        await notes(page)
+        await write(page, "@Le", "Leo Demo", "please check the measurements.", () => shot(page, "typing"))
         await shot(page, "written")
         await page.keyboard.press("Enter")
         await page.waitForTimeout(3000)
@@ -603,6 +610,149 @@ export default {
         const inside = await openSor(open, "leo", deals.clinic)
         await chip(inside)
         await shot(inside, "in")
+      },
+    },
+    "help-sor-restricted": {
+      number: "13.25",
+      title: "Why does it say This stage is restricted?",
+      level: "tricky",
+      steps: [
+        "Each Sales Flow can keep a stage for certain people only. It's a setting, not an error.",
+        "While the SOR is on that stage, you can still open it, but you can't move it.",
+        "In Notes, you see that there are notes from that stage, but not what they say.",
+        "In History, you see only the dates of that stage and the word Restricted.",
+        "Do you need to read something there? Ask someone who can see the stage to mention you in Notes.",
+        "Does it need to move? Ask someone on the team who can see the stage, or a Super Admin.",
+      ],
+      lines: [
+        { text: "Your sale reached a stage that's restricted. So you can't move it from here.", do: [{ show: "sor", look: "css:.why" }, { ring: "css:.why", on: "restricted", pad: 6 }] },
+        { text: "In Notes, you see that something was written, but you can't read it.", do: [{ show: "notes", how: "up", on: "Notes" }, { ring: "css:.hidden-notes", on: "read", pad: 6 }] },
+        { text: "It's not an error. Each Sales Flow can keep a stage for certain people only.", do: [{ rows: [["Restricted stage", "Only some people see inside"], ["You", "Still see the rest of the sale"]], on: "keep", says: ["keep", "people"] }] },
+        { text: "Do you need something from that stage? Ask someone who can see it, to mention you in the Notes.", do: [{ person: "Hugo, Sales Director", show: "hugo", on: "someone" }, { ring: "css:.asked", on: "mention", pad: 6 }] },
+        { text: "Now you can read that stage. But someone else still has to move the sale.", pause: 1, do: [{ person: "Ana, Deal Owner", show: "read", how: "side", on: "read" }, { ring: "css:.asked", on: "stage", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        await db((c) => c.query("insert into public.flow_stage_access (stage_id, shut_out_roles) values ($1, $2)", [deals.S.bid, ["deal_owner", "registrar"]]))
+        try {
+          await remove("sales_opportunity_logs where opportunity_id = $1", [deals.clinic])
+          const page = await openSor(open, "ana", deals.clinic)
+          await mark(page.getByText(/^This stage is restricted, so/).first(), "why")
+          await shot(page, "sor")
+          await notes(page)
+          await inWindow(page).getByText(/^Notes from/).last().evaluate((el) => el.closest("li").classList.add("hidden-notes"))
+          await shot(page, "notes")
+          const words = "@Ana Demo we answer the client on Friday."
+          const hugo = await openSor(open, "hugo", deals.clinic)
+          await notes(hugo)
+          await write(hugo, "@An", "Ana Demo", "we answer the client on Friday.")
+          await hugo.keyboard.press("Enter")
+          await hugo.waitForTimeout(3000)
+          await inTheMorning(deals.clinic)
+          for (const [who, name] of [["hugo", "hugo"], ["ana", "read"]]) {
+            const again = await openSor(open, who, deals.clinic)
+            await notes(again)
+            await inWindow(again).getByText(words.slice(-20)).last().evaluate((el) => (el.closest("li") ?? el).classList.add("asked"))
+            await shot(again, name)
+          }
+        } finally {
+          await db((c) => c.query("delete from public.flow_stage_access where stage_id = $1", [deals.S.bid]))
+        }
+      },
+    },
+    "help-sor-new-version": {
+      number: "13.26",
+      title: "A newer version is available. Do I press Update or Not now?",
+      level: "tricky",
+      steps: [
+        "A version is one set of stages and rules of the Sales Flow. An SOR keeps the version it started with until someone updates it.",
+        "The Deal Team, the head of the Deal Owner's department and Super Admins can update it.",
+        "Read what it says after Updating will run. Those tasks or steps start as soon as you update.",
+        "Press Update. The SOR stays on its stage, and follows the new rules from there.",
+        "Press Not now to keep the old version. It asks again another time.",
+        "Only a Super Admin can put an SOR back on an older version.",
+      ],
+      lines: [
+        { text: "This sale says a newer version is available. What does that mean?", do: [{ show: "sor", look: "css:.newer" }, { ring: "css:.newer", on: "newer", pad: 6 }] },
+        { text: "The Sales Flow was changed. New stages, or new rules. This sale still follows the old ones.", do: [{ ring: "Client Project · v1.0", on: "old", pad: 6 }] },
+        { text: "First, read what updating will do. Here, it offers a new Group Task.", do: [{ ring: "css:.runs", on: "read", pad: 6 }] },
+        { text: "Is that fine? Tap Update. The sale stays on its stage, and follows the new rules.", do: [{ tap: "Update to v2.0", then: "updated", on: "Update", look: "css:.stage-chip" }, { ring: "css:.stage-chip", on: "stage", pad: 6 }] },
+        { text: "Not sure yet? Tap Not now. Nothing changes, and it asks you again another time.", pause: 1, do: [{ show: "sor", on: "Not", look: "css:.newer" }, { ring: "Not now", on: "now", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        await db(async (c) => {
+          const { hugo, leo } = await people(c)
+          await c.query("set session_replication_role = replica")
+          const config = { title: "Site visit", description: "Measure the room.", dueDateOffsetDays: "3", createdBy: hugo, confirmMode: "confirm", decider: [{ type: "role", role: "deal_owner" }], members: [{ employeeId: leo, role: "HELPER", customRole: "", checklist: null, taskDescription: "Measure the room" }], access: { until: "terminal" } }
+          await c.query("insert into public.flow_stage_actions (stage_id, kind, config, sort_order) values ($1, 'create_group_task', $2, 0)", [deals.S.bid, JSON.stringify(config)])
+          await c.query(
+            `insert into public.flow_snapshots (flow_id, version, created_by, note, snapshot_data)
+             select flow_id, 2, created_by, 'Adds the site visit', snapshot_data || jsonb_build_object('actions', (select jsonb_agg(to_jsonb(x)) from public.flow_stage_actions x)) from public.flow_snapshots where version = 1`,
+          )
+        })
+        const page = await openSor(open, "ana", deals.clinic)
+        await page.getByText(/^Updating will run/).waitFor()
+        await chip(page)
+        await mark(page.getByText(/^A newer version/), "newer")
+        await mark(page.getByText(/^Updating will run/), "runs")
+        await shot(page, "sor")
+        await page.getByRole("button", { name: "Update to v2.0" }).click()
+        await page.waitForTimeout(7500)
+        await chip(page)
+        await shot(page, "updated")
+      },
+    },
+    "help-sor-contract-date": {
+      number: "13.27",
+      title: "It says my SOR has no Contract Date. What do I do?",
+      level: "tricky",
+      steps: [
+        "The Contract Date is the date of the client's purchase order or contract. It decides which commission rates are used for the sale.",
+        "Some Sales Flows fill it in at a certain stage. If yours didn't, type it in yourself.",
+        "Open the SOR, press the pencil at the top, and go down to Contract Date.",
+        "Pick the date on the client's paper, then press Save at the top.",
+        "Check the date before you save. Once it's saved, only a Super Admin can change it.",
+      ],
+      lines: [
+        { text: "You won the sale. But a message says it has no Contract Date yet.", do: [{ show: "won" }, { ring: "Moved to Won, but*", on: "message", pad: 8 }] },
+        { text: "That's the date on the client's purchase order, or on the contract.", do: [] },
+        { text: "It decides which commission rates are used. So fill it in right away.", do: [{ show: "sor", on: "fill", look: "css:.edit-sor" }] },
+        { text: "Tap the pencil, and go down to Contract Date.", do: [{ tap: "css:.edit-sor", then: "form", how: "up", on: "pencil", look: "Contract Date" }, { ring: "Contract Date", on: "Date", up: 1, pad: 6 }] },
+        { text: "Pick the date, then tap Save at the top.", do: [{ show: "calendar", on: "Pick", look: "css:.react-datepicker" }, { show: "picked", on: "then", look: "css:.save" }, { tap: "css:.save", then: "saved", on: "Save", look: "Contract Date" }] },
+        { text: "Check it well first. After you save, only a Super Admin can change it.", pause: 1, do: [{ ring: "Contract Date", on: "Check", up: 1, pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        const page = await openSor(open, "ana", deals.clinic)
+        await stages(page)
+        await page.locator("li").filter({ hasText: /^Awarded$/ }).click()
+        await page.getByText(/^Moved to Won, but/).waitFor()
+        await page.waitForTimeout(900)
+        await withNotice(page)
+        await shot(page, "won")
+        const sor = await openSor(open, "ana", deals.clinic)
+        const pencil = sor.getByRole("button", { name: "Edit SOR" })
+        await mark(pencil, "edit-sor")
+        await shot(sor, "sor")
+        await pencil.click()
+        await sor.waitForTimeout(1800)
+        const date = sor.getByText(/^contract date$/i).last()
+        await scrollTo(date, 0.35)
+        await sor.waitForTimeout(300)
+        await mark(inWindow(sor).getByRole("button", { name: "Save", exact: true }).first(), "save")
+        await shot(sor, "form")
+        await date.locator("xpath=ancestor::*[contains(., 'Select date')][1]").getByText("Select date").first().click()
+        await sor.waitForTimeout(700)
+        await shot(sor, "calendar")
+        await sor.locator(".react-datepicker__day--today").last().click()
+        await sor.waitForTimeout(700)
+        await shot(sor, "picked")
+        await inWindow(sor).getByRole("button", { name: "Save", exact: true }).first().click()
+        await sor.waitForTimeout(6500)
+        await scrollTo(sor.getByText(/^contract date$/i).last(), 0.4)
+        await sor.waitForTimeout(300)
+        await shot(sor, "saved")
       },
     },
   }),

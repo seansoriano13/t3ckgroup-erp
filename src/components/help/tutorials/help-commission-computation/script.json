@@ -1,0 +1,133 @@
+{
+  "module": "commission",
+  "number": "16.7",
+  "title": "Can I work out a commission by hand?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Computation",
+    "to": "/sors/commission?tab=computation"
+  },
+  "steps": [
+    "Open Commission, then the Computation tab. Finance, Super Admins and the Commission Management list see it.",
+    "Type the contract value, VAT included, and the client's name.",
+    "Pick the Project Type. It decides how the Sales part is split.",
+    "Below, see what each department and each position gets. You can type the names too.",
+    "Press Save. It gets its own number and stays in Saved computations.",
+    "Press Print, then Formal for signing, or Colour with the dial.",
+    "Saving it pays nobody. The percentages in this video are samples."
+  ],
+  "end": 27.29,
+  "lines": [
+    {
+      "text": "Need to work out one commission by hand? Use the Computation tab.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.984,
+      "do": [
+        {
+          "show": "blank"
+        }
+      ]
+    },
+    {
+      "text": "Type the contract value, and the name of the client.",
+      "pause": 0.8,
+      "at": 5.134,
+      "dur": 2.728,
+      "do": [
+        {
+          "show": "typed",
+          "on": "contract",
+          "look": "css:.value-at"
+        },
+        {
+          "ring": "css:.value-at",
+          "on": "value",
+          "pad": 5
+        },
+        {
+          "ring": "css:.client-at",
+          "on": "client",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Pick the Project Type. It changes how the Sales part is split.",
+      "pause": 0.8,
+      "at": 8.662,
+      "dur": 3.649,
+      "do": [
+        {
+          "ring": [
+            "Single",
+            "Strategic"
+          ],
+          "on": "Project",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Scroll down to see what each department gets, and each person. You can type the names too.",
+      "pause": 0.8,
+      "at": 13.111,
+      "dur": 5.107,
+      "do": [
+        {
+          "show": "shares",
+          "on": "down",
+          "look": "css:.sales-at"
+        },
+        {
+          "ring": "css:.sales-at",
+          "on": "person",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Tap Save to keep it. It gets its own number.",
+      "pause": 0.8,
+      "at": 19.018,
+      "dur": 2.562,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Tap"
+        },
+        {
+          "tap": "Save",
+          "then": "saved",
+          "on": "Save"
+        },
+        {
+          "ring": "CC-*",
+          "on": "number",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap Print to get it on paper. The percentages here are only samples.",
+      "pause": 1,
+      "at": 22.38,
+      "dur": 3.908,
+      "do": [
+        {
+          "tap": "Print",
+          "then": "print",
+          "on": "Print"
+        },
+        {
+          "ring": [
+            "Formal",
+            "With the dial*"
+          ],
+          "on": "paper",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

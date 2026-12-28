@@ -1,0 +1,89 @@
+{
+  "module": "canvass",
+  "number": "19.5",
+  "title": "Where do I put the supplier's quotation?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Type the supplier's price first. Then press Details under that price.",
+    "Press Attach and choose the PDF or photo. You can keep up to three files on each price.",
+    "A small picture shows under the price. Press it to open the file.",
+    "Wrong file? Open Details again and press remove.",
+    "Only people who can see prices see these files."
+  ],
+  "end": 22.04,
+  "lines": [
+    {
+      "text": "The supplier sent a quotation. Keep it right beside the price.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.753,
+      "do": [
+        {
+          "show": "grid"
+        }
+      ]
+    },
+    {
+      "text": "Under that price, tap Details.",
+      "pause": 0.8,
+      "at": 4.903,
+      "dur": 1.882,
+      "do": [
+        {
+          "tap": "css:.x-details",
+          "then": "details",
+          "on": "tap",
+          "look": "css:.x-liner"
+        }
+      ]
+    },
+    {
+      "text": "Tap Attach, and choose the photo or the PDF.",
+      "pause": 0.8,
+      "at": 7.585,
+      "dur": 2.767,
+      "do": [
+        {
+          "tap": "css:.x-attach",
+          "then": "attached",
+          "on": "Attach",
+          "look": "css:.x-liner"
+        }
+      ]
+    },
+    {
+      "text": "Now a small picture of it shows under the price. Tap it to open the file.",
+      "pause": 0.8,
+      "at": 11.152,
+      "dur": 4.065,
+      "do": [
+        {
+          "show": "picture",
+          "on": "picture",
+          "look": "css:.x-file"
+        },
+        {
+          "ring": "css:.x-file",
+          "on": "Tap",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Each price can keep up to three files. Only people who can see prices can see them.",
+      "pause": 1,
+      "at": 16.017,
+      "dur": 5.019,
+      "do": [
+        {
+          "look": "css:.x-cell",
+          "on": "three"
+        }
+      ]
+    }
+  ]
+}

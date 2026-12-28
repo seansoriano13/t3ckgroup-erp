@@ -1,6 +1,6 @@
 import { commission } from "../business.mjs"
 import { inWindow, menu, scrollTo } from "../screen.mjs"
-import { db, notify, people, put, rpc, seed } from "../seed.mjs"
+import { at, db, notify, people, put, rpc, seed } from "../seed.mjs"
 
 /**
  * Every rate and share in these tutorials is the invented one of `commission()` in business.mjs. `shown` stops the
@@ -35,7 +35,7 @@ const inOrder = { created_at: ["commission_releases", "commission_release_lines"
 export const dated = async (day) => {
   for (const [column, tables] of Object.entries(inOrder))
     for (const table of tables) await put(`${table} set ${column} = $1::timestamptz + (${column} - now()) where ${column} > now() - interval '30 minutes' and ${column} <= now() + interval '1 minute'`, [`${day}T10:40:00+08:00`])
-  for (const [table, column] of [["commission_release_lines", "approved_at"], ["commission_releases", "approved_at"], ["commission_releases", "released_at"], ["commission_release_adjustments", "set_at"], ["commission_release_confirmations", "created_at"], ["commission_release_conditions", "undone_at"], ["commission_release_conditions", "ticked_at"], ["commission_change_log", "created_at"]])
+  for (const [table, column] of [["commission_release_lines", "approved_at"], ["commission_releases", "approved_at"], ["commission_releases", "released_at"], ["commission_release_adjustments", "set_at"], ["commission_release_confirmations", "created_at"], ["commission_release_conditions", "undone_at"], ["commission_release_conditions", "ticked_at"], ["commission_change_log", "created_at"], ["approval_answers", "answered_at"]])
     await put(`${table} set ${column} = $1::timestamptz + (${column} - now()) where ${column} > now() - interval '30 minutes'`, [`${day}T10:40:00+08:00`])
 }
 /** Makes the November 2026 release with the deals that are ready. `to`: "draft", "lines" (all approved), "approved" or "released". */
@@ -119,6 +119,32 @@ const see = async (page, target, place = 0.3) => {
   await scrollTo(target, place)
   await page.waitForTimeout(350)
 }
+/** The Releases tab, or one release or one SOR's conditions on it. */
+const openReleases = async (open, who, ready, more = "") => {
+  const page = await open(who, `/sors/commission?tab=releases${more}`, ready)
+  await page.waitForTimeout(1500)
+  return page
+}
+/** The page again, once what was just done has its day. */
+const again = async (page, ready) => {
+  await page.reload()
+  await page.getByText(ready).first().waitFor()
+  await page.waitForTimeout(1800)
+}
+/** Opens the line of `client` in a release, and brings it to the top. */
+const openLine = async (page, client) => {
+  const line = inWindow(page).getByText(client, { exact: true }).first()
+  await line.click()
+  await page.getByText("Fully collected").first().waitFor()
+  await page.waitForTimeout(1500)
+  await see(page, line, 0.04)
+}
+const press = async (page, name, wait = 900) => {
+  await page.getByRole("button", { name, exact: true }).last().click()
+  await page.waitForTimeout(wait)
+}
+/** One Release Condition in the window. */
+const condition = (page, label) => inWindow(page).locator(`li[aria-label="${label}"]`)
 /** The part of a person's page called `name`: "Releases", "Commission Shares". */
 const part = (page, name) => page.locator(`section[aria-label="${name}"]`)
 
@@ -145,7 +171,7 @@ export default {
         { text: "Want to know your commission on each sale? You have your own page for that.", do: [{ show: "home" }] },
         { text: "Open the menu, and tap Commission.", do: [{ tap: "css:.menu-at", then: "menu", on: "menu", how: "side", look: "Commission" }, { tap: "Commission", then: "page", on: "Commission", how: "side" }] },
         { text: "Under Commission Shares, you see each sale that gives you a share.", do: [{ show: "shares", on: "Commission", look: "Commission Shares" }, { ring: "css:.rows-at", on: "sale", pad: 4 }] },
-        { text: "Here's your role, and your percentage. It's only a sample. Your amount is on the right.", do: [{ ring: "css:.role-at", on: "role", pad: 6 }, { ring: "css:.amount-at", on: "amount", pad: 6 }] },
+        { text: "Here's your role, and your percentage. It's only a sample. Your amount is on the right.", do: [{ ring: "css:.role-at", on: "role", pad: 1 }, { ring: "css:.amount-at", on: "amount", pad: 6 }] },
         { text: "Tap Projected for the sales that aren't signed yet.", do: [{ tap: "Projected", then: "projected", on: "Projected", look: "Commission Shares" }] },
         { text: "All of these are estimates. A release sets the amount you really get.", pause: 1, do: [{ ring: "An estimate*", on: "estimates", pad: 6 }] },
       ],
@@ -273,6 +299,622 @@ export default {
         await page.waitForTimeout(1500)
         await mark(card.getByText("Received", { exact: true }).first(), "state-at")
         await shot(page, "done")
+      },
+    },
+    "help-release-conditions": {
+      number: "16.4",
+      title: "What must be ticked before a commission is released?",
+      level: "everyday",
+      action: releases,
+      steps: [
+        "Open Commission, then the Releases tab. Not ready yet lists each SOR and what it is missing. Press one.",
+        "Finance: under Full Collection, pick the date the client finished paying. Then press Tick.",
+        "Finance: press Tick on Finance Validation too.",
+        "Operations: the holder of an Operations position ticks Project Completion.",
+        "HR: tick HR Clearance.",
+        "The SOR also needs a Contract Date and a contract value. When all is there, it says Ready.",
+        "Management Approval is not a tick. It is given when the SOR's line on a release is approved.",
+      ],
+      lines: [
+        { text: "Before a commission can be released, its sale needs four ticks.", do: [{ show: "list" }] },
+        { text: "In Commission, open Releases. You see what each sale is missing. Tap one.", do: [{ look: "css:.school-at", on: "open" }, { ring: "css:.missing-at", on: "missing", pad: 5 }, { tap: "Sample School", then: "window", how: "up", on: "Tap" }] },
+        { text: "Finance gives two of them. Pick the day the client finished paying, and tap Tick.", do: [{ show: "picked", on: "Pick", look: "Full Collection*" }, { ring: "css:.date-at", on: "day", pad: 5 }, { tap: "css:.full-at", then: "one", on: "Tick" }] },
+        { text: "Then tick Finance Validation too.", do: [{ tap: "css:.valid-at", then: "ready", on: "tick" }] },
+        { text: "Operations ticks Project Completion, and HR ticks HR Clearance.", do: [{ ring: "css:.project-at", on: "Project", pad: 4 }, { ring: "css:.hr-at", on: "HR", pad: 4 }] },
+        { text: "With all four, the sale says Ready. Now it can join a release.", pause: 1, do: [{ ring: "Ready", on: "Ready", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        await tick(deals.school, { only: ["project_completion", "hr_clearance"] })
+        const page = await openReleases(open, "ella", "Not ready yet")
+        const row = page.locator("tr").filter({ hasText: "Sample School" })
+        await mark(row, "school-at")
+        await mark(row.locator("td").last(), "missing-at")
+        await see(page, page.getByText("Not ready yet").first(), 0.1)
+        await shot(page, "list")
+        await row.click()
+        await inWindow(page).getByText("HR Clearance").waitFor()
+        await page.waitForTimeout(1500)
+        const names = async () => {
+          for (const [label, name] of [["Project Completion", "project-at"], ["HR Clearance", "hr-at"]]) await mark(condition(page, label), name)
+        }
+        await names()
+        await shot(page, "window")
+        await mark(condition(page, "Full Collection").locator("input"), "date-at")
+        await mark(condition(page, "Full Collection").getByText("Tick", { exact: true }), "full-at")
+        await condition(page, "Full Collection").locator("input").fill("2026-09-18")
+        await page.waitForTimeout(400)
+        await shot(page, "picked")
+        await condition(page, "Full Collection").getByText("Tick", { exact: true }).click()
+        await page.waitForTimeout(1500)
+        await dated("2026-09-25")
+        await again(page, "HR Clearance")
+        await mark(condition(page, "Finance Validation").getByText("Tick", { exact: true }), "valid-at")
+        await names()
+        await shot(page, "one")
+        await condition(page, "Finance Validation").getByText("Tick", { exact: true }).click()
+        await page.waitForTimeout(1500)
+        await dated("2026-09-25")
+        await again(page, "HR Clearance")
+        await names()
+        await shot(page, "ready")
+      },
+    },
+    "help-release-draft": {
+      number: "16.5",
+      title: "How do I make a release and approve it?",
+      level: "everyday",
+      action: releases,
+      steps: [
+        "This is for a Super Admin or someone on the Commission Management list. Open Commission, then Releases.",
+        "Press New release. Choose May or November, check the year, then press Make draft.",
+        "Every ready SOR that was fully paid by the end of the coverage joins the draft by itself.",
+        "Open each line. Check the figures and the people, then press Approve line.",
+        "When no line is waiting, press Approve release, then press it again to confirm.",
+        "After that, its lines, adjustments and conditions cannot change. Finance marks it Released next.",
+      ],
+      lines: [
+        { text: "Your sales are ready. Now put them on a release, and approve it.", do: [{ show: "list" }] },
+        { text: "Tap New release. Pick May or November, then tap Make draft.", do: [{ tap: "New release", then: "new", how: "up", on: "New" }, { ring: "November", on: "November", pad: 4 }, { tap: "Make draft", then: "draft", how: "up", on: "Make" }] },
+        { text: "Each ready sale that was fully paid in time joins by itself.", do: [{ ring: ["Sample School", "Sample Tower"], on: "sale", pad: 12 }] },
+        { text: "Open each one. Check the figures and the people, then tap Approve line.", do: [{ tap: "Sample School", then: "line", on: "Open", look: "Sample School" }, { show: "people", on: "people", look: "Hugo Demo" }, { tap: "css:.approve-at", then: "people", on: "Approve" }] },
+        { text: "When no line is waiting, tap Approve release, and confirm.", do: [{ show: "checked", on: "no", look: "No line is waiting." }, { tap: "Approve release", then: "sure", how: "up", on: "Approve" }, { tap: "css:.sure-at", then: "done", on: "confirm" }] },
+        { text: "Nothing on it can change now. Finance takes it from here.", pause: 1, do: [{ ring: "Approved by*", on: "change", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        for (const deal of ["tower", "school"]) await tick(deals[deal])
+        const page = await openReleases(open, "ivy", "New release")
+        await shot(page, "list")
+        await press(page, "New release")
+        await press(page, "November")
+        await shot(page, "new")
+        await press(page, "Make draft", 2500)
+        await dated("2026-10-05")
+        await again(page, "To be released")
+        await shot(page, "draft")
+        await openLine(page, "Sample School")
+        await shot(page, "line")
+        const approve = inWindow(page).getByRole("button", { name: /Approve line/ }).last()
+        await mark(approve, "approve-at")
+        await see(page, inWindow(page).getByText("Hugo Demo").first(), 0.1)
+        await shot(page, "people")
+        await approve.click()
+        await page.waitForTimeout(2000)
+        const { rows: [{ id }] } = await db((c) => c.query("select id from public.commission_releases"))
+        const { lines } = await rpc("ivy", "commission_release", { p_release_id: id })
+        for (const line of lines.filter((l) => !l.approved))
+          await rpc("ivy", "approval_answer", { p_type: "commission_line", p_record: line.id, p_step: "approve", p_answer: "approved", p_reason: null, p_detail: { fingerprint: line.fingerprint }, p_seen_state: "waiting" })
+        await dated("2026-10-12")
+        await again(page, "No line is waiting.")
+        await shot(page, "checked")
+        await press(page, "Approve release")
+        await mark(page.getByRole("button", { name: "Approve release", exact: true }).last(), "sure-at")
+        await shot(page, "sure")
+        await press(page, "Approve release", 2500)
+        await dated("2026-10-12")
+        await again(page, "To be released")
+        await shot(page, "done")
+      },
+    },
+    "help-release-mark": {
+      number: "16.6",
+      title: "How do I mark a release as paid out?",
+      level: "everyday",
+      action: releases,
+      steps: [
+        "This is for Finance or a Super Admin. The release must be Approved first.",
+        "Open Commission, then Releases, and press the approved release. Press Mark released.",
+        "Type the reference number: the voucher, the payroll batch or the check number.",
+        "Pick the date it was released. You may attach a proof file.",
+        "Press Mark released. This cannot be undone.",
+        "Each person with an amount gets a notice. Under Received Confirmations you see who has confirmed.",
+      ],
+      lines: [
+        { text: "The release is approved, and you've paid it out. Now mark it Released.", do: [{ show: "list" }] },
+        { text: "In Releases, open the approved one. Then tap Mark released.", do: [{ tap: "November 2026", then: "release", how: "up", on: "open" }, { tap: "Mark released", then: "blank", how: "up", on: "Mark" }] },
+        { text: "Type the reference number, like the voucher or the check number. Then pick the date.", do: [{ show: "filled", on: "reference" }, { ring: "css:.number-at", on: "voucher", pad: 5 }, { ring: "css:.day-at", on: "date", pad: 5 }] },
+        { text: "Add a proof file, if you have one.", do: [{ ring: "Attach proof (optional)", on: "proof", pad: 5 }] },
+        { text: "Check it well, because you can't undo this. Then tap Mark released.", do: [{ tap: "css:.sure-at", then: "done", on: "Mark" }] },
+        { text: "Everyone on it gets a notice. Below, you see who has confirmed.", pause: 1, do: [{ show: "people", on: "Below", look: "Received Confirmations" }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        for (const deal of ["tower", "school"]) await tick(deals[deal])
+        await makeRelease("approved")
+        const page = await openReleases(open, "ella", "November 2026")
+        await shot(page, "list")
+        await page.getByText("November 2026").first().click()
+        await page.getByText("Mark released").waitFor()
+        await page.waitForTimeout(1500)
+        await shot(page, "release")
+        await press(page, "Mark released")
+        await shot(page, "blank")
+        const asked = inWindow(page)
+        await asked.locator("input").first().fill("Voucher SAMPLE-0112")
+        await asked.locator("input[type=date]").fill(at(0).slice(0, 10))
+        await mark(asked.locator("input").first(), "number-at")
+        await mark(asked.locator("input[type=date]"), "day-at")
+        await mark(asked.getByRole("button", { name: "Mark released" }), "sure-at")
+        await page.waitForTimeout(400)
+        await shot(page, "filled")
+        await press(page, "Mark released", 2500)
+        await again(page, "Received Confirmations")
+        await shot(page, "done")
+        await see(page, page.getByText("Received Confirmations"), 0.08)
+        await shot(page, "people")
+      },
+    },
+    "help-commission-computation": {
+      number: "16.7",
+      title: "Can I work out a commission by hand?",
+      level: "everyday",
+      action: { label: "Open Computation", to: "/sors/commission?tab=computation" },
+      steps: [
+        "Open Commission, then the Computation tab. Finance, Super Admins and the Commission Management list see it.",
+        "Type the contract value, VAT included, and the client's name.",
+        "Pick the Project Type. It decides how the Sales part is split.",
+        "Below, see what each department and each position gets. You can type the names too.",
+        "Press Save. It gets its own number and stays in Saved computations.",
+        "Press Print, then Formal for signing, or Colour with the dial.",
+        "Saving it pays nobody. The percentages in this video are samples.",
+      ],
+      lines: [
+        { text: "Need to work out one commission by hand? Use the Computation tab.", do: [{ show: "blank" }] },
+        { text: "Type the contract value, and the name of the client.", do: [{ show: "typed", on: "contract", look: "css:.value-at" }, { ring: "css:.value-at", on: "value", pad: 5 }, { ring: "css:.client-at", on: "client", pad: 5 }] },
+        { text: "Pick the Project Type. It changes how the Sales part is split.", do: [{ ring: ["Single", "Strategic"], on: "Project", pad: 8 }] },
+        { text: "Scroll down to see what each department gets, and each person. You can type the names too.", do: [{ show: "shares", on: "down", look: "css:.sales-at" }, { ring: "css:.sales-at", on: "person", pad: 4 }] },
+        { text: "Tap Save to keep it. It gets its own number.", do: [{ show: "typed", on: "Tap" }, { tap: "Save", then: "saved", on: "Save" }, { ring: "CC-*", on: "number", pad: 6 }] },
+        { text: "Tap Print to get it on paper. The percentages here are only samples.", pause: 1, do: [{ tap: "Print", then: "print", on: "Print" }, { ring: ["Formal", "With the dial*"], on: "paper", pad: 8 }] },
+      ],
+      async record({ open, shot }) {
+        await fresh()
+        await db((c) => c.query("select setval(pg_get_serial_sequence('public.commission_computations', 'number'), 11)")).catch(() => {})
+        const page = await open("ella", "/sors/commission?tab=computation", "New computation")
+        await page.waitForTimeout(1500)
+        await shot(page, "blank")
+        const value = page.locator("input[inputmode=decimal]").first()
+        await value.fill("500000")
+        const client = page.locator('label, div').filter({ hasText: /^Client/ }).locator("input").first()
+        await client.fill("Sample Marina")
+        await client.blur()
+        await mark(value.locator("xpath=ancestor::div[contains(@class,'h-14')][1]"), "value-at")
+        await mark(client, "client-at")
+        const sales = page.locator('section[aria-label="Sales"]')
+        await sales.locator("input").first().fill("Ana Demo")
+        await sales.locator("input").last().fill("Hugo Demo")
+        await sales.locator("input").last().blur()
+        await page.mouse.move(5, 5)
+        await page.waitForTimeout(1500)
+        await scrollTo(value, 0.35)
+        await page.waitForTimeout(400)
+        await shot(page, "typed")
+        await mark(sales, "sales-at")
+        await see(page, sales, 0.12)
+        await shot(page, "shares")
+        await press(page, "Save", 2500)
+        await db((c) => c.query("update public.commission_computations set created_at = $1, updated_at = $1", [at(0, 10, 5)]))
+        await again(page, /^CC-/)
+        await scrollTo(page.locator("input[inputmode=decimal]").first(), 0.35)
+        await page.waitForTimeout(400)
+        await shot(page, "saved")
+        await press(page, "Print")
+        await shot(page, "print")
+        await db((c) => c.query("delete from public.commission_computation_events; delete from public.commission_computations"))
+      },
+    },
+    "help-commission-rates": {
+      number: "16.8",
+      title: "Where do we set the rates and the shares?",
+      level: "everyday",
+      action: { label: "Open Formula", to: "/sors/commission?tab=formula" },
+      steps: [
+        "Open Commission, then the Formula tab. Only a Super Admin changes rates, departments and positions.",
+        "New rate: press Add rate. Pick the type, type the percent, pick the date it starts, then press Save rate.",
+        "Each SOR keeps the rates in force on its Contract Date.",
+        "Departments: press Edit allocations. The total must be 100 percent before you can save.",
+        "Positions: open a department. Press Edit for the percentages, or Holders for the people.",
+        "Split rules, for the people on a sale: a Sales Director may change these too.",
+        "The percentages in this video are samples.",
+      ],
+      lines: [
+        { text: "The rates, the shares, and who holds each position. They're all on the Formula tab.", do: [{ show: "page" }] },
+        { text: "For a new rate, tap Add rate. Type the percent, and pick the day it starts.", do: [{ tap: "Add rate", then: "rate", on: "Add", look: "css:.form-at" }, { ring: "css:.percent-at", on: "percent", pad: 5 }, { ring: "css:.from-at", on: "day", pad: 5 }] },
+        { text: "Older sales don't change. Each one keeps the rates of its Contract Date.", do: [{ show: "page", on: "Older" }, { ring: "Live rates*", on: "keeps", pad: 6 }] },
+        { text: "Tap Edit allocations to change what each department gets. The total must be one hundred.", do: [{ tap: "Edit allocations", then: "shares", on: "Edit", look: "Departments" }, { ring: "Total*", on: "total", pad: 6 }] },
+        { text: "Open a department to see its positions. Tap Holders to choose who holds one.", do: [{ show: "positions", on: "Open", look: "Operations" }, { ring: "css:.holders-at", on: "Holders", pad: 5 }] },
+        { text: "Only a Super Admin can change these. The percentages here are only samples.", pause: 1, do: [{ wide: true }] },
+      ],
+      async record({ open, shot }) {
+        await fresh()
+        const page = await open("ivy", "/sors/commission?tab=formula", "Split rules")
+        await page.waitForTimeout(1500)
+        await see(page, page.getByText("Add rate"), 0.3)
+        await shot(page, "page")
+        await press(page, "Add rate")
+        const form = page.locator("form").last()
+        await mark(form, "form-at")
+        await form.locator("input[type=number]").fill("15")
+        await form.locator("input[type=date]").fill("2027-02-01")
+        await mark(form.locator("input[type=number]"), "percent-at")
+        await mark(form.locator("input[type=date]"), "from-at")
+        await page.waitForTimeout(400)
+        await shot(page, "rate")
+        await form.getByRole("button", { name: "Cancel" }).click()
+        await see(page, page.getByText("Departments", { exact: true }), 0.12)
+        await press(page, "Edit allocations")
+        await shot(page, "shares")
+        await press(page, "Cancel")
+        await page.getByText("Operations", { exact: true }).last().click()
+        await page.getByText("Warehouse").waitFor()
+        await page.waitForTimeout(1200)
+        await see(page, page.getByText("Operations", { exact: true }).last(), 0.15)
+        await mark(page.getByRole("button", { name: "Edit Warehouse holders" }), "holders-at")
+        await shot(page, "positions")
+      },
+    },
+    "help-commission-changed": {
+      number: "16.9",
+      title: "Why did my commission amount change?",
+      level: "tricky",
+      action: mine,
+      steps: [
+        "What you see under Commission Shares is an estimate, worked out again each time you open it.",
+        "It moves when the contract value, the Project Type or the people on the SOR change.",
+        "It also moves when the company changes the shares or who holds a position.",
+        "The rates stay those of the Contract Date.",
+        "It is fixed when its line on a release is approved. Your release card shows that amount, not the live one.",
+        "Does something look wrong? Ask the Deal Owner or Finance what changed.",
+        "The percentages in this video are samples.",
+      ],
+      lines: [
+        { text: "Is your amount not the same as last week? It can still move until a release is approved.", do: [{ show: "before" }] },
+        { text: "It moves when one of these changes. The contract value, the project type, the people on the sale, or the company's shares.", do: [{ rows: [["The contract value", "Up or down, and yours follows"], ["The Project Type", "Each one is split another way"], ["The people on the sale", "A role with two people is shared"], ["The company's shares", "Set by a Super Admin"]], on: "these", says: ["contract", "project", "people", "shares"] }] },
+        { text: "Look at this sale. One salesperson did it alone, so this was the share.", do: [{ show: "before", on: "Look" }, { ring: "css:.role-at", on: "share", pad: 1 }] },
+        { text: "Then it became a project with a supporting team. The share changed, so the amount did too.", do: [{ show: "after", on: "became" }, { ring: "css:.role-at", on: "share", pad: 1 }, { ring: "css:.amount-at", on: "amount", pad: 5 }] },
+        { text: "Once it's released, look at your release card. That amount is fixed.", pause: 1, do: [{ show: "card", on: "Once" }, { ring: "css:.card-at", on: "card", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        const page = await open("ana", "/sors/commission/mine", "Commission Shares")
+        const see1 = async (name) => {
+          await page.waitForTimeout(1300)
+          const row = part(page, "Commission Shares").locator("tr").filter({ hasText: "Sample Tower" })
+          await mark(row.getByText(/^Deal Owner/), "role-at")
+          await mark(row.getByText(/^₱/), "amount-at")
+          await see(page, page.getByText("Commission Shares"), 0.12)
+          await shot(page, name)
+        }
+        await see1("before")
+        await put("sales_opportunities set project_type = 'CP', support_sales_1_id = $2 where id = $1", [deals.tower, deals.P.leo])
+        await again(page, "Commission Shares")
+        await see1("after")
+        for (const deal of ["tower", "school"]) await tick(deals[deal])
+        await makeRelease("released")
+        await again(page, "November 2026")
+        await mark(part(page, "November 2026 release"), "card-at")
+        await shot(page, "card")
+      },
+    },
+    "help-commission-dots": {
+      number: "16.10",
+      title: "Why do I see dots instead of some amounts?",
+      level: "tricky",
+      action: { label: "Open Commission", to: "/sors/commission?tab=pool" },
+      steps: [
+        "The dots are on purpose. The page says: You see your own amounts only.",
+        "You see your own amounts, and the percentages. Contract values, totals and other people's amounts are hidden.",
+        "Everything shows only to a Super Admin, Finance access and the Commission Management list.",
+        "HR sees which SORs are ready and who has confirmed, but no amounts of others.",
+        "To try the rules on any amount, open the Formula tab and use Try it.",
+        "In this video your own amounts are covered too. In the ERP you do see them.",
+      ],
+      lines: [
+        { text: "You open Commission, and some amounts are only dots. Nothing is broken.", do: [{ show: "pool" }, { ring: "css:.dots-at", on: "dots", pad: 8 }] },
+        { text: "The page tells you why. You see your own amounts only.", do: [{ ring: "You see your own amounts only.", on: "why", pad: 6 }] },
+        { text: "Open a sale, and it's the same. The contract value and the pool are hidden.", do: [{ show: "receipt", how: "up", on: "Open", look: "Sample Tower" }, { ring: "css:.top-at", on: "contract", pad: 4 }] },
+        { text: "You see everyone's percentage, but only your own amount. We covered yours here, just for this video.", do: [{ show: "people", on: "percentage", look: "Who gets the Sales fund" }, { ring: "css:.me-at", on: "own", pad: 2 }] },
+        { text: "Who sees everything? Super Admins, Finance, and the Commission Management list.", pause: 1, do: [{ rows: [["Super Admin", "Every amount"], ["Finance", "Every amount"], ["Commission Management list", "Every amount"], ["Everyone else", "Their own amounts"]], on: "everything", says: ["Super", "Finance", "Commission", "list"] }] },
+      ],
+      async record({ open, shot }) {
+        await fresh()
+        const page = await open("ana", "/sors/commission?tab=pool", "Where the pool goes")
+        await page.waitForTimeout(2500)
+        await mark(page.getByText("••••••").first(), "dots-at")
+        await shot(page, "pool")
+        await see(page, page.getByText("Sample Tower").first(), 0.4)
+        await page.getByText("Sample Tower").first().click()
+        await page.waitForTimeout(1500)
+        const receipt = inWindow(page)
+        await mark(receipt.locator(".grid-cols-3").first(), "top-at")
+        await shot(page, "receipt")
+        await mark(receipt.locator("li").filter({ hasText: "Ana Demo" }).first(), "me-at")
+        await see(page, receipt.getByText("Who gets the Sales fund"), 0.06)
+        await shot(page, "people")
+      },
+    },
+    "help-commission-no-holder": {
+      number: "16.11",
+      title: "Nobody holds a position. Who gets its share?",
+      level: "tricky",
+      action: { label: "Open Formula", to: "/sors/commission?tab=formula" },
+      steps: [
+        "Nobody gets it. It is not given to the others: the release shows it as Not assigned.",
+        "On the Formula tab, open the department. A position with nobody says: No holder: unattributed.",
+        "A Super Admin presses Holders, adds the person, then presses Save holders.",
+        "Two people on one position share it evenly, unless you type a percent for each.",
+        "It counts on every SOR whose line is not approved yet. An approved line keeps its figures.",
+        "Is it only for one SOR? Open that SOR, then Commission, and press Change beside the position.",
+        "The percentages in this video are samples.",
+      ],
+      lines: [
+        { text: "A position has nobody in it. So who gets its share?", do: [{ show: "department" }, { ring: "No holder: unattributed", on: "nobody", pad: 6 }] },
+        { text: "Nobody does. It isn't given to the others. On a release, it's counted as Not assigned.", do: [{ show: "line", how: "side", on: "release", look: "css:.not-at" }, { ring: "css:.not-at", on: "Not", pad: 6 }] },
+        { text: "To fill it, open the Formula tab, and open the department. Then tap Holders.", do: [{ show: "department", how: "side", on: "Formula", look: "Administration" }, { tap: "css:.holders-at", then: "adding", on: "Holders", look: "Office Assistant" }] },
+        { text: "Add the person, then tap Save holders.", do: [{ show: "added", on: "Add" }, { tap: "Save holders", then: "saved", on: "Save", look: "Office Assistant" }] },
+        { text: "It counts from now on, for every sale that isn't approved on a release yet.", pause: 1, do: [{ ring: "Gina Demo", on: "counts", pad: 8 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        for (const deal of ["tower", "school"]) await tick(deals[deal])
+        const release = await makeRelease("draft")
+        try {
+          const page = await openReleases(open, "ivy", "To be released", `&release=${release}`)
+          await openLine(page, "Sample Tower")
+          await mark(inWindow(page).locator("dl div").filter({ hasText: "Not assigned" }).last(), "not-at")
+          await shot(page, "line")
+          const formula = await open("ivy", "/sors/commission?tab=formula", "Split rules")
+          await formula.waitForTimeout(1500)
+          await formula.getByText("Administration", { exact: true }).last().click()
+          await formula.getByText("No holder: unattributed").waitFor()
+          await formula.waitForTimeout(1000)
+          const top = () => see(formula, formula.getByText("Administration", { exact: true }).last(), 0.12)
+          await top()
+          await mark(formula.getByRole("button", { name: "Edit Office Assistant holders" }), "holders-at")
+          await shot(formula, "department")
+          await formula.getByRole("button", { name: "Edit Office Assistant holders" }).click()
+          await formula.waitForTimeout(900)
+          await shot(formula, "adding")
+          await formula.getByText("Add holder").click()
+          await formula.waitForTimeout(700)
+          await formula.getByText("Gina Demo", { exact: true }).last().click()
+          await formula.waitForTimeout(500)
+          await formula.keyboard.press("Escape")
+          await formula.waitForTimeout(500)
+          await shot(formula, "added")
+          await formula.getByRole("button", { name: "Save holders" }).click()
+          await formula.waitForTimeout(7000)
+          await shot(formula, "saved")
+        } finally {
+          await fresh()
+        }
+      },
+    },
+    "help-commission-not-received": {
+      number: "16.12",
+      title: "I didn't get my commission. What do I press?",
+      level: "tricky",
+      action: mine,
+      steps: [
+        "Open Commission, or press the Commission released notice. Don't press Received yet: it cannot be undone.",
+        "On the card, press Not received. Say what is wrong, then press Send.",
+        "Finance and HR are told. Your card says In dispute.",
+        "Finance opens the release, presses Answer beside your name, and writes back.",
+        "You get a notice. Check again, then press Received or Not received.",
+      ],
+      lines: [
+        { text: "It says released, but the money isn't there? Then don't tap Received.", do: [{ person: "Ana, sales" }, { show: "card", look: "css:.card-at" }, { look: "css:.card-at", on: "don't" }] },
+        { text: "Tap Not received. Say what's wrong, and send it.", do: [{ tap: "Not received", then: "why", how: "up", on: "Not" }, { ring: "css:.why-at", on: "wrong", pad: 5 }, { tap: "Send", then: "dispute", on: "send" }] },
+        { text: "Finance and HR are told, and your card says In dispute.", do: [{ ring: "In dispute", on: "says", pad: 6 }] },
+        { text: "Finance opens the release, and taps Answer beside your name.", do: [{ person: "Ella, Finance" }, { show: "people", how: "side", on: "opens", look: "css:.ana-at" }, { tap: "css:.answer-at", then: "answer", how: "up", on: "Answer" }] },
+        { text: "You get a notice, and their answer is on your card. Check again, then tap one of the two.", pause: 1, do: [{ person: "Ana, sales" }, { show: "back", how: "side", on: "notice", look: "css:.card-at" }, { ring: "css:.said-at", on: "answer", pad: 5 }, { ring: ["Not received", "Received"], on: "two", pad: 8 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        for (const deal of ["tower", "school"]) await tick(deals[deal])
+        const release = await makeRelease("released")
+        // Released two days ago, so nobody on the list is late yet
+        await put("commission_releases set released_at = $2, released_on = $3 where id = $1", [release, at(-2, 10), at(-2).slice(0, 10)])
+        const page = await open("ana", `/sors/commission/mine?release=${release}`, "Not received")
+        await page.waitForTimeout(1500)
+        const card = part(page, "November 2026 release")
+        await mark(card, "card-at")
+        await shot(page, "card")
+        await press(page, "Not received")
+        const box = inWindow(page).locator("input")
+        await box.fill("Nothing in my account yet.")
+        await mark(box, "why-at")
+        await shot(page, "why")
+        await press(page, "Send", 2000)
+        await again(page, "In dispute")
+        await shot(page, "dispute")
+        const finance = await openReleases(open, "ella", "Received Confirmations", `&release=${release}`)
+        const row = finance.locator('li[aria-label="Ana Demo"]').first()
+        await mark(row, "ana-at")
+        await mark(row.getByRole("button"), "answer-at")
+        await see(finance, finance.getByText("Received Confirmations"), 0.08)
+        await shot(finance, "people")
+        await row.getByRole("button").click()
+        await finance.waitForTimeout(800)
+        await inWindow(finance).locator("input").fill("The bank was late. Please check today.")
+        await shot(finance, "answer")
+        await press(finance, "Send answer", 2000)
+        await again(page, "Not received")
+        await mark(card, "card-at")
+        await mark(card.getByText(/The bank was late/).last(), "said-at")
+        await shot(page, "back")
+      },
+    },
+    "help-commission-paid-late": {
+      number: "16.13",
+      title: "The client paid late. Do we lose the commission?",
+      level: "tricky",
+      action: releases,
+      steps: [
+        "No. The SOR joins the next release by itself.",
+        "The November release covers sales fully paid by September 30. The May release covers those paid by March 31.",
+        "Finance picks the date the client finished paying when they tick Full Collection. That date decides it.",
+        "All four Release Conditions must be done too, with a Contract Date and a contract value.",
+        "A sale missed by one release waits. Nobody has to add it to the next one.",
+      ],
+      lines: [
+        { text: "The client finished paying after the release closed. Is that commission lost? No, it isn't.", do: [{ show: "late", look: "css:.paid-at" }, { ring: "css:.paid-at", on: "paying", pad: 5 }] },
+        { text: "The November release takes sales that are fully paid by the end of September. May takes them until the end of March.", do: [{ rows: [["November release", "Fully paid by September 30"], ["May release", "Fully paid by March 31"]], on: "November", says: ["November", "May"] }] },
+        { text: "This client finished in October. So it missed November.", do: [{ show: "late", on: "This", look: "css:.paid-at" }, { ring: "css:.paid-at", on: "October", pad: 5 }] },
+        { text: "It just joins the next one. Here's the draft for May, and there it is.", do: [{ show: "may", how: "side", on: "Here's" }, { ring: ["Sample Clinic", "SOR-202*"], on: "there", pad: 8 }] },
+        { text: "Nobody has to add it. It only needs its four ticks.", pause: 1, do: [{ wide: true }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        for (const deal of ["tower", "school"]) await tick(deals[deal])
+        await makeRelease("released")
+        await tick(deals.clinic, { paid: "2026-10-16", on: "2026-10-20" })
+        const page = await openReleases(open, "ella", "Release Conditions", `&conditions=${deals.clinic}`)
+        await inWindow(page).getByText("Full Collection").waitFor()
+        await mark(condition(page, "Full Collection").getByText(/paid 16 Oct|paid Oct 16/), "paid-at")
+        await shot(page, "late")
+        const may = await makeRelease("draft", "may", 2027)
+        await db((c) => c.query("select 1"))
+        const next = await openReleases(open, "ivy", "To be released", `&release=${may}`)
+        await shot(next, "may")
+      },
+    },
+    "help-condition-undo": {
+      number: "16.14",
+      title: "I ticked a condition by mistake. How do I undo it?",
+      level: "tricky",
+      action: releases,
+      steps: [
+        "Open Commission, then Releases. Press Ready to find an SOR with all its ticks, then press it.",
+        "Press Undo beside the tick. Whoever may tick it may also undo it.",
+        "Type why, then press Undo tick. Everyone who can open that SOR can read your reason.",
+        "It says Waiting again. If the SOR was on a draft release, it leaves the draft.",
+        "Tick it again later, and the SOR goes back on the draft.",
+        "Once that release is approved, the tick can no longer be undone.",
+      ],
+      lines: [
+        { text: "Did you tick the wrong sale? You can take it back.", do: [{ show: "list" }] },
+        { text: "Under Releases, tap Ready, and open the sale. Then tap Undo beside the tick.", do: [{ ring: "css:.ready-at", on: "Ready", pad: 4 }, { tap: "Sample School", then: "window", how: "up", on: "open" }, { tap: "css:.undo-at", then: "why", on: "Undo" }] },
+        { text: "Type why, then tap Undo tick. Everyone who can open the sale can read it.", do: [{ show: "typed", on: "Type", look: "Finance Validation*" }, { ring: "css:.why-at", on: "why", pad: 5 }, { tap: "Undo tick", then: "undone", on: "Undo", look: "Finance Validation*" }] },
+        { text: "It says Waiting again, and your reason stays below it.", do: [{ ring: "css:.valid-at", on: "Waiting", pad: 4 }] },
+        { text: "If the sale was on a draft release, it's taken off, until you tick it again.", do: [{ wide: true }] },
+        { text: "After that release is approved, you can't undo it anymore.", pause: 1, do: [{ look: "css:.valid-at", on: "approved" }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        for (const deal of ["tower", "school"]) await tick(deals[deal])
+        const page = await openReleases(open, "ella", "Not ready yet")
+        const ready = page.getByRole("button", { name: "Ready", exact: true })
+        await ready.click()
+        await page.getByText("Sample School").first().waitFor()
+        await page.waitForTimeout(600)
+        await mark(ready, "ready-at")
+        await shot(page, "list")
+        await page.getByText("Sample School").first().click()
+        await inWindow(page).getByText("HR Clearance").waitFor()
+        await page.waitForTimeout(1500)
+        const valid = condition(page, "Finance Validation")
+        await mark(valid.getByText("Undo", { exact: true }), "undo-at")
+        await shot(page, "window")
+        await valid.getByText("Undo", { exact: true }).click()
+        await page.waitForTimeout(500)
+        await shot(page, "why")
+        await valid.locator("input").fill("Ticked the wrong SOR.")
+        await mark(valid.locator("input"), "why-at")
+        await page.waitForTimeout(300)
+        await shot(page, "typed")
+        await valid.getByText("Undo tick", { exact: true }).click()
+        await page.waitForTimeout(1500)
+        await dated("2026-09-28")
+        await again(page, "HR Clearance")
+        await mark(condition(page, "Finance Validation"), "valid-at")
+        await shot(page, "undone")
+      },
+    },
+    "help-release-hold-back": {
+      number: "16.15",
+      title: "Can we hold back a sale, or lower one share?",
+      level: "tricky",
+      action: releases,
+      steps: [
+        "This is for a Super Admin or the Commission Management list, while the release is a Draft.",
+        "One person: open the line and press Adjust beside the name. Type the percent taken off and why, then press Save adjustment.",
+        "The company keeps that part. The person sees the percent on their release card.",
+        "The whole SOR: press Hold back at the bottom of the line, and say why. It joins the next draft.",
+        "Was it paid some other way? Press Paid outside the app. It then never joins any release.",
+        "Is the line approved already? Press Take approval back first.",
+        "The percentages in this video are samples.",
+      ],
+      lines: [
+        { text: "On a draft release, you can lower one person's share, or hold back a whole sale.", do: [{ show: "draft" }] },
+        { text: "Open the sale. Beside the person, tap Adjust.", do: [{ tap: "Sample Tower", then: "line", on: "Open", look: "Sample Tower" }, { show: "people", on: "person", look: "Ana Demo" }, { tap: "css:.adjust-at", then: "ask", how: "up", on: "Adjust" }] },
+        { text: "Type the percent to take off, and why. The company keeps that part.", do: [{ show: "typed", on: "Type" }, { ring: "css:.percent-at", on: "percent", pad: 5 }, { ring: "css:.why-at", on: "why", pad: 5 }, { tap: "Save adjustment", then: "adjusted", on: "company", look: "Ana Demo" }] },
+        { text: "It stays on record, and the person sees the percent on their card.", do: [{ ring: "css:.off-at", on: "record", pad: 5 }] },
+        { text: "To hold back the whole sale, tap Hold back, and say why.", do: [{ show: "bottom", on: "hold", look: "Hold back" }, { tap: "Hold back", then: "hold", how: "up", on: "Hold", look: "css:.hold-at" }] },
+        { text: "It leaves this release, and joins the next draft.", pause: 1, do: [{ show: "held", on: "leaves" }, { ring: "Held back (1)", on: "leaves", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        for (const deal of ["tower", "school"]) await tick(deals[deal])
+        const release = await makeRelease("draft")
+        const page = await openReleases(open, "ivy", "To be released", `&release=${release}`)
+        await shot(page, "draft")
+        await openLine(page, "Sample Tower")
+        await shot(page, "line")
+        const ana = () => inWindow(page).locator('li[aria-label="Ana Demo"]').first()
+        await mark(ana().getByRole("button", { name: "Adjust Ana Demo" }), "adjust-at")
+        await see(page, ana(), 0.25)
+        await shot(page, "people")
+        await ana().getByRole("button", { name: "Adjust Ana Demo" }).click()
+        await page.waitForTimeout(800)
+        await shot(page, "ask")
+        const asked = inWindow(page).locator("input")
+        await asked.first().fill("20")
+        await asked.last().fill("Papers were sent late.")
+        await mark(asked.first(), "percent-at")
+        await mark(asked.last(), "why-at")
+        await shot(page, "typed")
+        await press(page, "Save adjustment", 2000)
+        await dated("2026-10-06")
+        await again(page, "To be released")
+        await openLine(page, "Sample Tower")
+        await mark(ana().getByText(/20% off/), "off-at")
+        await see(page, ana(), 0.25)
+        await shot(page, "adjusted")
+        const hold = inWindow(page).getByRole("button", { name: "Hold back", exact: true })
+        await see(page, hold, 0.6)
+        await shot(page, "bottom")
+        await hold.click()
+        await page.waitForTimeout(800)
+        await inWindow(page).locator("input").last().fill("Waiting for the last papers.")
+        await mark(inWindow(page).locator("input").last(), "hold-at")
+        await shot(page, "hold")
+        await press(page, "Hold back", 2000)
+        await dated("2026-10-06")
+        await again(page, "To be released")
+        await page.getByText("Held back (1)").click()
+        await page.waitForTimeout(800)
+        await shot(page, "held")
       },
     },
   }),

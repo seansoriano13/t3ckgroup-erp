@@ -79,7 +79,7 @@ const gone = (page) => page.waitForTimeout(6500)
 async function withoutAmounts(page, work) {
   await page.evaluate(() => {
     const amount = /(?:[₱€$]|USD|PHP)\s?\d[\d,]*(?:\.\d+)?|\b\d{1,3}(?:,\d{3})+(?:\.\d+)?\b/g
-    const dots = (text) => text.replace(amount, (found) => (/^USD 1$/.test(found) ? found : found.replace(/\d/g, "•")))
+    const dots = (text) => text.replace(amount, (found) => found.replace(/\d/g, "•"))
     const back = []
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
     while (walker.nextNode()) {
@@ -332,7 +332,7 @@ export default {
         const { id } = await compared([NORTH, BAY, HILL], { [NORTH]: { prices: two } })
         const page = await canvass(open, "dan", id)
         const all = page.getByRole("button", { name: `${NORTH} wins every line` })
-        await seek(page, 0, { more: 30 })
+        await seek(page, 0)
         await mark(all, "x-all")
         await shot(page, "grid")
         await all.click()
@@ -587,6 +587,7 @@ export default {
           await mark(page.getByRole("gridcell").first().locator("input"), "x-price")
         }
         await marks()
+        await seek(page, 0, { more: 46 })
         await mark(page.getByText("Quote expired").first(), "x-red")
         await shot(page, "grid")
         const pencil = page.getByRole("button", { name: `Edit ${NORTH}` })

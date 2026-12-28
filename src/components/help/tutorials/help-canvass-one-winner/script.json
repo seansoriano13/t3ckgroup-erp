@@ -1,0 +1,101 @@
+{
+  "module": "canvass",
+  "number": "19.4",
+  "title": "Can one supplier win every line?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Yes. Under the supplier's name, press Wins every line.",
+    "Type one reason and press Pick on every line.",
+    "It wins every product it quoted. A product it didn't quote still needs a winner, and Purchased lines are skipped.",
+    "Different winners, but one reason fits all? Press Same reason for all. It replaces every reason, except on Purchased lines."
+  ],
+  "end": 24.14,
+  "lines": [
+    {
+      "text": "Is one supplier best for everything? You don't have to pick line by line.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.048,
+      "do": [
+        {
+          "show": "grid"
+        }
+      ]
+    },
+    {
+      "text": "Under the supplier's name, tap Wins every line.",
+      "pause": 0.8,
+      "at": 5.198,
+      "dur": 2.764,
+      "do": [
+        {
+          "tap": "css:.x-all",
+          "then": "why",
+          "how": "up",
+          "on": "tap",
+          "look": "css:.x-window"
+        }
+      ]
+    },
+    {
+      "text": "Type one reason, then tap Pick on every line.",
+      "pause": 0.8,
+      "at": 8.762,
+      "dur": 2.707,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:.x-window"
+        },
+        {
+          "tap": "css:.x-save",
+          "then": "won",
+          "how": "down",
+          "on": "tap",
+          "look": "css:.x-grid"
+        }
+      ]
+    },
+    {
+      "text": "It wins only what it quoted. It gave no price for the helmet, so that line still needs a winner.",
+      "pause": 0.8,
+      "at": 12.269,
+      "dur": 5.497,
+      "do": [
+        {
+          "show": "helmet",
+          "on": "only",
+          "look": "css:.x-open"
+        },
+        {
+          "ring": "css:.x-open",
+          "on": "helmet",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "Different winners, but the same reason? Tap Same reason for all, and type it once.",
+      "pause": 1,
+      "at": 18.566,
+      "dur": 4.572,
+      "do": [
+        {
+          "show": "strip",
+          "on": "Different",
+          "look": "css:.x-same"
+        },
+        {
+          "ring": "css:.x-same",
+          "on": "Tap",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

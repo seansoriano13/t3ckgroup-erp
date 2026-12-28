@@ -1,0 +1,99 @@
+{
+  "module": "activity-log",
+  "number": "28.5",
+  "title": "The bug came back. How do I reopen its report?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Bug Reports",
+    "to": "/bug-reports"
+  },
+  "steps": [
+    "In Bug Reports, press Resolved and open the report.",
+    "Press Reopen. The report goes back under Open, with all its notes.",
+    "Reopen sends no notice, so write a note if the sender should know.",
+    "Only Super Admins and people with Bug Reports access can reopen a report.",
+    "Did you send the report yourself? Write a reply in it, and IT gets a notice."
+  ],
+  "end": 19.3,
+  "lines": [
+    {
+      "text": "This bug was fixed, but now Dan writes that it happened again.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.327,
+      "do": [
+        {
+          "show": "bug"
+        },
+        {
+          "ring": "css:.dans-note",
+          "on": "Dan",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "A reply doesn't reopen a report. It's still under Resolved.",
+      "pause": 0.8,
+      "at": 4.477,
+      "dur": 3.572,
+      "do": [
+        {
+          "show": "list",
+          "how": "down",
+          "on": "still"
+        },
+        {
+          "ring": "css:.the-bug",
+          "on": "Resolved",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "So open it, and tap Reopen.",
+      "pause": 0.8,
+      "at": 8.849,
+      "dur": 1.883,
+      "do": [
+        {
+          "tap": "The printed slip cuts off the last line",
+          "then": "bug",
+          "how": "side",
+          "on": "open"
+        },
+        {
+          "tap": "Reopen",
+          "then": "again",
+          "on": "Reopen"
+        }
+      ]
+    },
+    {
+      "text": "Now it's open again, with everything that was written before.",
+      "pause": 0.8,
+      "at": 11.532,
+      "dur": 3.261,
+      "do": [
+        {
+          "ring": "Open",
+          "on": "open",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Dan gets no notice of that, so write a note too.",
+      "pause": 1,
+      "at": 15.593,
+      "dur": 2.707,
+      "do": [
+        {
+          "ring": "css:.the-box",
+          "on": "write",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

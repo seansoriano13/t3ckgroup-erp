@@ -1,0 +1,122 @@
+{
+  "module": "commission",
+  "number": "16.8",
+  "title": "Where do we set the rates and the shares?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Formula",
+    "to": "/sors/commission?tab=formula"
+  },
+  "steps": [
+    "Open Commission, then the Formula tab. Only a Super Admin changes rates, departments and positions.",
+    "New rate: press Add rate. Pick the type, type the percent, pick the date it starts, then press Save rate.",
+    "Each SOR keeps the rates in force on its Contract Date.",
+    "Departments: press Edit allocations. The total must be 100 percent before you can save.",
+    "Positions: open a department. Press Edit for the percentages, or Holders for the people.",
+    "Split rules, for the people on a sale: a Sales Director may change these too.",
+    "The percentages in this video are samples."
+  ],
+  "end": 33.06,
+  "lines": [
+    {
+      "text": "The rates, the shares, and who holds each position. They're all on the Formula tab.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.525,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "For a new rate, tap Add rate. Type the percent, and pick the day it starts.",
+      "pause": 0.8,
+      "at": 5.675,
+      "dur": 4.183,
+      "do": [
+        {
+          "tap": "Add rate",
+          "then": "rate",
+          "on": "Add",
+          "look": "css:.form-at"
+        },
+        {
+          "ring": "css:.percent-at",
+          "on": "percent",
+          "pad": 5
+        },
+        {
+          "ring": "css:.from-at",
+          "on": "day",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Older sales don't change. Each one keeps the rates of its Contract Date.",
+      "pause": 0.8,
+      "at": 10.658,
+      "dur": 4.22,
+      "do": [
+        {
+          "show": "page",
+          "on": "Older"
+        },
+        {
+          "ring": "Live rates*",
+          "on": "keeps",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap Edit allocations to change what each department gets. The total must be one hundred.",
+      "pause": 0.8,
+      "at": 15.678,
+      "dur": 5.638,
+      "do": [
+        {
+          "tap": "Edit allocations",
+          "then": "shares",
+          "on": "Edit",
+          "look": "Departments"
+        },
+        {
+          "ring": "Total*",
+          "on": "total",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Open a department to see its positions. Tap Holders to choose who holds one.",
+      "pause": 0.8,
+      "at": 22.116,
+      "dur": 4.607,
+      "do": [
+        {
+          "show": "positions",
+          "on": "Open",
+          "look": "Operations"
+        },
+        {
+          "ring": "css:.holders-at",
+          "on": "Holders",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Only a Super Admin can change these. The percentages here are only samples.",
+      "pause": 1,
+      "at": 27.523,
+      "dur": 4.538,
+      "do": [
+        {
+          "wide": true
+        }
+      ]
+    }
+  ]
+}

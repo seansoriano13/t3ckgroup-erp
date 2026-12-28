@@ -1,0 +1,118 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.8",
+  "title": "The supplier isn't accredited. Can I still buy from them?",
+  "level": "tricky",
+  "steps": [
+    "Yes. On an IPAS, the Accreditation tag is a warning only. It doesn't stop the order, the payment or the delivery.",
+    "Accredited means the supplier's papers are approved and still good. Expired means they ran out.",
+    "To fix Not accredited, invite the supplier in Accreditations. Pick their name from the Odoo list, so the ERP knows it's the same supplier.",
+    "Already invited, but the tag still says Not accredited? The papers may not be approved yet, or the application isn't linked to Odoo.",
+    "To link it, open the application, press the bar at the bottom, then Link Odoo supplier.",
+    "An IPAS with no supplier from Odoo shows no tag."
+  ],
+  "end": 27.44,
+  "lines": [
+    {
+      "text": "This IPAS says Not accredited. Can you still buy from them? Yes, you can.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.301,
+      "do": [
+        {
+          "show": "ipas"
+        },
+        {
+          "ring": "css:.pill",
+          "on": "accredited",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "It's only a warning. The ERP doesn't stop the order or the payment.",
+      "pause": 0.8,
+      "at": 5.451,
+      "dur": 4.283,
+      "do": []
+    },
+    {
+      "text": "But their papers should be checked. So invite them in Accreditations.",
+      "pause": 0.8,
+      "at": 10.534,
+      "dur": 3.767,
+      "do": [
+        {
+          "show": "list",
+          "how": "side",
+          "on": "invite"
+        },
+        {
+          "ring": "Invite supplier",
+          "on": "Accreditations",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Did you invite them already? Then link the application to Odoo.",
+      "pause": 0.8,
+      "at": 15.101,
+      "dur": 3.587,
+      "do": [
+        {
+          "show": "app",
+          "how": "side",
+          "on": "already"
+        },
+        {
+          "ring": "css:.odoo",
+          "on": "link",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Tap the bar at the bottom, then Link Odoo supplier.",
+      "pause": 0.8,
+      "at": 19.488,
+      "dur": 3.114,
+      "do": [
+        {
+          "tap": "css:.movebar",
+          "then": "moves",
+          "how": "up",
+          "on": "bar",
+          "look": "css:.connect"
+        },
+        {
+          "ring": "css:.connect",
+          "on": "Link",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Once their papers are approved, the IPAS says Accredited.",
+      "pause": 1,
+      "at": 23.402,
+      "dur": 3.033,
+      "do": [
+        {
+          "show": "good",
+          "how": "side",
+          "on": "Once"
+        },
+        {
+          "ring": "css:.pill",
+          "on": "Accredited",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

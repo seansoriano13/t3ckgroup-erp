@@ -95,7 +95,7 @@ const bring = async (page, target, place, name) => {
   await page.waitForTimeout(400)
 }
 /** One order's card in an open list, `last` for the one at the bottom of the page. */
-const card = (page, number, which = "last") => page.locator("tr", { hasText: number })[which]()
+const card = (page, number, which = "last") => page.locator("tr").filter({ has: page.locator("td:first-child", { hasText: number }) })[which]()
 /** Opens the list of one salesperson under Missing / Suspect income. */
 const chase = async (page, name = "Ana Demo") => {
   await page.getByRole("button", { name: new RegExp(name) }).last().click()
@@ -317,7 +317,7 @@ export default {
     },
     "help-retail-same-order-id": {
       number: "17.6",
-      title: "Why does it say two orders have the same Marketplace Order ID?",
+      title: "Why do two orders have the same Marketplace Order ID?",
       level: "tricky",
       action,
       steps: [
@@ -329,7 +329,7 @@ export default {
         "In about 5 minutes, both leave this list.",
       ],
       lines: [
-        { text: "Every sale on Shopee or Lazada has its own number. But here, two orders have the same one.", do: [{ show: "pair" }, { ring: ["css:.id0", "css:.id1"], on: "same", pad: 5 }] },
+        { text: "Every sale on Shopee or Lazada has its own number. But here, two orders have the same one.", do: [{ show: "pair" }, { look: ["css:.id0", "css:.id1"], on: "number" }, { ring: ["css:.id0", "css:.id1"], on: "two", pad: 5 }] },
         { text: "Maybe one sale was typed into Odoo twice. Then its income also counts twice.", do: [] },
         { text: "The line below tells you which other order it is.", do: [{ ring: "css:.note", on: "line", pad: 4 }] },
         { text: "Open both in Odoo. If it's one sale, cancel the extra order there.", do: [{ ring: "css:.odoo", on: "Open", pad: 6 }] },
@@ -340,7 +340,7 @@ export default {
         await orders({ S91010: { marketplace_order_id: "2612SAMPLE12", amount: 1500, marketplace_fee: 180, order_income: 1290, ordered_at: at(-1, 11, 5), buyer_name: "Sample Buyer Lito" } })
         const page = await retail(open)
         await chase(page)
-        for (const [i, number] of ["S91010", "S91012"].entries()) await mark(card(page, number).getByRole("cell").nth(1).getByText("2612SAMPLE12").last(), `id${i}`)
+        for (const [i, number] of ["S91010", "S91012"].entries()) await mark(card(page, number).locator("td").nth(1), `id${i}`)
         await mark(card(page, "S91010").getByText(/^Same Marketplace Order ID as/), "note")
         await mark(card(page, "S91010").getByRole("link"), "odoo")
         await scrollTo(page.getByRole("button", { name: /Ana Demo/ }).last(), 0.3)
@@ -380,9 +380,14 @@ export default {
         await bring(page, monthOf(page, "Shopee"), 0.3)
         await shot(page, "before")
         await add(["S91013", "Shopee", "2612SAMPLE13", "Sample Buyer Wena", "Ana Demo", 0, 1300, 150, 1130])
-        await page.getByText("S91013").first().waitFor({ timeout: 9000 })
-        await mark(card(page, "S91013"), "new")
-        await shot(page, "arrived")
+        // The private copies have no live updates, so the page is opened again and given the green the ERP gives a new order
+        const after = await retail(open)
+        await monthOf(after, "Shopee").click()
+        await bring(after, monthOf(after, "Shopee"), 0.3)
+        for (const target of [monthOf(after, "Shopee"), card(after, "S91013")]) await target.evaluate((el) => el.setAttribute("data-arrived", "true"))
+        await mark(card(after, "S91013"), "new")
+        await after.waitForTimeout(500)
+        await shot(after, "arrived")
       },
     },
   }),
