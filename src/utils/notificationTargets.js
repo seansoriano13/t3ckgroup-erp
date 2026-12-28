@@ -22,6 +22,7 @@ import { getPermissionContext } from "./permissions";
 import { openRecordWindow } from "./recordLink";
 import { TRANSMITTAL_CHAT_QUERY } from "./transmittals";
 import { repairPath } from "@/constants/repairs";
+import { deliveryPath } from "@/constants/deliveries";
 
 export const MODULES = ["tasks", "sors", "purchasing", "hr", "meetings", "chat", "other"];
 
@@ -122,6 +123,9 @@ const accreditationTarget = ({ notif, navigate }) =>
 
 /** #2011: a hand-over opens the repair item. */
 const repairTarget = ({ notif, navigate }) => navigate(repairPath(notif.reference_id));
+
+/** #2012: "something is missing" opens the SOR's delivery check. */
+const deliveryCheckTarget = ({ notif, navigate }) => navigate(deliveryPath(notif.reference_id));
 
 const transmittalTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/transmittals/${encodeURIComponent(notif.reference_id)}`);
@@ -322,6 +326,7 @@ export const NOTIFICATION_TARGETS = {
   PURCHASE_REQUEST_ITEM_ADDED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   IPAS_SENT_BACK: { module: "purchasing", icon: "FileText", target: ipasTarget },
   REPAIR_HANDED_OVER: { module: "purchasing", icon: "FileText", target: repairTarget },
+  DELIVERY_CHECK_MISSING: { module: "purchasing", icon: "FileText", target: deliveryCheckTarget },
   PACKING_LIST_REQUESTED: { module: "purchasing", icon: "FileText", target: packingListTarget },
   // #1520: Transmittal checks in the approval engine.
   TRANSMITTAL_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: transmittalTarget },
