@@ -40,8 +40,13 @@ export default function GreetingStrip() {
         src={user?.dashboardBannerUrl || "/leaf-background.jpg"}
         alt=""
       />
-      {/* An even dark layer: white text stays readable (4.5:1) even on a pure white photo, on both sides. */}
-      <div aria-hidden className="absolute inset-0 -z-10 bg-black/55" />
+      {/* Dark behind the words, lighter above them so the photo still shows: white text stays readable
+          (4.5:1) even on a pure white photo, under the greeting and the quote alike. */}
+      <div
+        aria-hidden
+        className="absolute inset-0 -z-10"
+        style={{ background: "linear-gradient(to top, rgb(0 0 0 / 0.65) 0%, rgb(0 0 0 / 0.56) 65%, rgb(0 0 0 / 0.2) 100%)" }}
+      />
       <div className="min-w-0">
         <p className="truncate text-xl font-black leading-tight tracking-tight md:text-2xl">
           Hi {user?.name?.split(" ")[0] || "Team"}
