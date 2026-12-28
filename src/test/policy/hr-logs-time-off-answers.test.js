@@ -1,7 +1,7 @@
 /**
  * HR Logs shows each answer to time off and each answer taken back, written by the database (ADR 0061), and an
  * absence HR records as already approved asks nobody to approve it.
- * 20270204120000_hr_logs_time_off_answers.sql
+ * 20270204120000_hr_logs_time_off_answers.sql, 20270204140000_hr_reads_undertime_logs.sql
  */
 import { describe, it, expect, afterEach, beforeAll } from "vitest"
 import { clientFor, ensureCastLoaded, ids } from "./support/cast.js"
@@ -110,12 +110,15 @@ describe("HR Logs lines for time off", () => {
         expect((await lines(id)).map((l) => l.metadata.event)).toEqual(["SIL_LEAVE_DECISION", "SIL_LEAVE_DECISION"])
     })
 
-    it("HR reads the line", async () => {
-        const id = await file("lwop_leave")
-        await answer("hr", "lwop_leave", id, "hr", "approved")
-        const { data } = await (await clientFor("hr")).from("system_audit_logs").select("content").eq("entity_id", id)
-        expect(data).toHaveLength(1)
-    })
+    for (const type of ["lwop_leave", "undertime"]) {
+        it(`HR reads the ${type} line, and an employee does not`, async () => {
+            const id = await file(type)
+            await answer("hr", type, id, "hr", "approved")
+            const read = async (who) => (await (await clientFor(who)).from("system_audit_logs").select("content").eq("entity_id", id)).data
+            expect(await read("hr")).toHaveLength(1)
+            expect(await read("dealOwner")).toEqual([])
+        })
+    }
 })
 
 describe("Record as absent (already approved)", () => {

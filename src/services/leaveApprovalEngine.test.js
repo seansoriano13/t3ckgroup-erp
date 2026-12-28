@@ -48,9 +48,17 @@ describe("Time off services hand every answer to the engine", () => {
     ])
   })
 
-  it("a decline from the old HR page, which has no reason box, is sent to the Approval Center and saves nothing", async () => {
+  it("HR's no goes to the engine with its reason", async () => {
     const row = makeOffsetLeave({ employee_id: employee.id, status: "PENDING", hours: 8 })
-    await expect(silService.handleSilLeaveDecision({ groupId: row.leave_group_id, status: "REJECTED", hrId: hr.id })).rejects.toThrow(/Approval Center/)
+    await offsetService.handleOffsetLeaveDecision({ groupId: row.leave_group_id, status: "REJECTED", hrNotes: "No cover that day", hrId: hr.id })
+    expect(calls).toEqual([
+      ["approval_answer", expect.objectContaining({ p_type: "offset_leave", p_step: "hr", p_answer: "declined", p_reason: "No cover that day" })],
+    ])
+  })
+
+  it("a decline without a reason is refused and saves nothing", async () => {
+    const row = makeOffsetLeave({ employee_id: employee.id, status: "PENDING", hours: 8 })
+    await expect(silService.handleSilLeaveDecision({ groupId: row.leave_group_id, status: "REJECTED", hrId: hr.id })).rejects.toThrow(/needs a reason/)
     expect(calls).toEqual([])
   })
 

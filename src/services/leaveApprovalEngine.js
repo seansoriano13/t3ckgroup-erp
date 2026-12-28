@@ -25,14 +25,13 @@ const rowsOfGroup = async (table, groupId) => {
 const ENGINE_ANSWER = { APPROVED: 'approved', REJECTED: 'declined' };
 
 /**
- * HR's decision on a leave group, through the engine. A decline needs a reason, which the old HR page does
- * not ask for, so it is sent to the Approval Center where the reason box is. Returns the rows, as the old
- * decision functions do.
+ * HR's decision on a leave group, through the engine. A decline needs a reason (`hrNotes`). Returns the rows, as the
+ * old decision functions do.
  */
 export async function decideLeaveThroughEngine({ table, groupId, status, hrNotes, approvedHours }) {
   const answer = ENGINE_ANSWER[status];
   if (answer === 'declined' && !String(hrNotes || '').trim()) {
-    throw new Error('A decline needs a reason. Decline it from the Approval Center, where the reason is asked.');
+    throw new Error('A decline needs a reason.');
   }
   await approvalService.answer({
     type: LEAVE_APPROVAL_TYPE[table],

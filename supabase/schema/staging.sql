@@ -7154,7 +7154,7 @@ create policy "hr_read_system_audit_logs" on public."system_audit_logs"
   as permissive
   for select
   to authenticated
-  using ((COALESCE(is_hr(), false) AND (entity_type = ANY (ARRAY['EMPLOYEE'::text, 'CATEGORY'::text, 'OVERTIME'::text, 'OFFSET_LEAVE'::text, 'SIL_LEAVE'::text, 'LWOP_LEAVE'::text, 'MEETING_REQUEST'::text, 'HR_SETTINGS'::text]))));
+  using ((COALESCE(is_hr(), false) AND (entity_type = ANY (ARRAY['EMPLOYEE'::text, 'CATEGORY'::text, 'OVERTIME'::text, 'OFFSET_LEAVE'::text, 'SIL_LEAVE'::text, 'LWOP_LEAVE'::text, 'UNDERTIME'::text, 'MEETING_REQUEST'::text, 'HR_SETTINGS'::text]))));
 create policy "super_admin_all_system_audit_logs" on public."system_audit_logs"
   as permissive
   for all

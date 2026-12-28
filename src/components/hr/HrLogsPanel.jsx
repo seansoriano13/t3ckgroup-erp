@@ -4,6 +4,7 @@ import {
   Activity,
   Tags,
   Timer,
+  TimerOff,
   CalendarClock,
   CalendarHeart,
   ShieldCheck,
@@ -42,6 +43,7 @@ const ENTITY_CONFIG = {
   OFFSET_LEAVE: { label: "Offset", icon: CalendarClock, theme: "blue" },
   SIL_LEAVE: { label: "SIL", icon: CalendarHeart, theme: "green" },
   LWOP_LEAVE: { label: "LWOP", icon: CalendarHeart, theme: "amber" },
+  UNDERTIME: { label: "Undertime", icon: TimerOff, theme: "orange" },
   MEETING_REQUEST: { label: ENTITY_TYPE_LABELS.MEETING_REQUEST, icon: Users, theme: "teal" },
   HR_SETTINGS: { label: "Settings", icon: Settings, theme: "violet" },
 };

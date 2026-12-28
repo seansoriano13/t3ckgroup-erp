@@ -80,10 +80,10 @@ describe("Overtime and undertime services hand every answer to the engine", () =
     expect(calls).toHaveLength(1)
   })
 
-  it("a decline from the old HR page, which has no reason box, is sent to the Approval Center and saves nothing", async () => {
+  it("a decline without a reason is refused and saves nothing", async () => {
     const row = makeOvertimeRequest({ employee_id: employee.id, status: "PENDING", hours: 4 })
-    await expect(offsetService.handleOvertimeDecision({ requestId: row.id, status: "REJECTED", hrId: hr.id })).rejects.toThrow(/Approval Center/)
-    await expect(offsetService.handleUndertimeDecision({ requestId: row.id, status: "REJECTED", hrId: hr.id })).rejects.toThrow(/Approval Center/)
+    await expect(offsetService.handleOvertimeDecision({ requestId: row.id, status: "REJECTED", hrId: hr.id })).rejects.toThrow(/needs a reason/)
+    await expect(offsetService.handleUndertimeDecision({ requestId: row.id, status: "REJECTED", hrId: hr.id })).rejects.toThrow(/needs a reason/)
     expect(calls).toEqual([])
   })
 

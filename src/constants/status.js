@@ -117,10 +117,11 @@ export const IPAS_STATUS_THEME = {
   OUT_FOR_DELIVERY: STATUS_THEME.ORANGE,
   DELIVERED: STATUS_THEME.GREEN,
   // The record page's progress ladder (record/statePalette.js) and the SOR
-  // summary's tracks: done, the one thing that is next, partly done, not yet.
+  // summary's tracks: done, the one thing that is next, partly done, ended with a no, not yet.
   DONE: STATUS_THEME.GREEN,
   CURRENT: STATUS_THEME.AMBER,
   PARTIAL: STATUS_THEME.AMBER,
+  ENDED: STATUS_THEME.RED,
 };
 
 // "My Requests" stage ladder (issue #158, #160): submitted -> waiting on a
