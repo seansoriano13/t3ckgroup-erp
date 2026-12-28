@@ -9,6 +9,7 @@ import { stubCostingMatrixRpcs } from "@/test/stubs/costingMatrixRpc";
 import { makeEmployee, makeOpportunity, makeOpportunityItem } from "@/test/factories";
 import OpportunityDetailsModal from "@/components/sor/OpportunityDetailsModal";
 import ModalShell from "@/components/ui/ModalShell";
+import RecordTrail from "@/components/record/RecordTrail";
 
 /**
  * The PMS tab of the SOR modal (#267): the Costing Matrix card (its headline numbers and the way into
@@ -39,7 +40,7 @@ const ipasSummary = {
 /** Where the app went: the route the "Open Costing Matrix" button navigates to renders this. */
 function DeskRoute() {
   const location = useLocation();
-  return <p data-testid="desk-route">{`${location.pathname} from ${location.state?.returnTo?.path ?? "nowhere"}`}</p>;
+  return <p data-testid="desk-route">{`${location.pathname} from ${location.state?.recordFrom?.name ?? "nowhere"}`}</p>;
 }
 
 function openModal(deal, extraProps = {}) {
@@ -52,11 +53,12 @@ function openModal(deal, extraProps = {}) {
     transmittals: [{ id: "t-1", number: "TG03-901", prepared_on: "2026-10-15", priority: "high", state: "awaiting_check", na_count: 0, can_open: false }],
   });
   renderWithProviders(
-    <MemoryRouter initialEntries={["/sors"]}>
+    <MemoryRouter initialEntries={[`/sors?open=sor:${deal.id}`]}>
       <Routes>
         <Route path="/sors" element={<OpportunityDetailsModal isOpen onClose={() => {}} opportunity={deal} {...extraProps} />} />
         <Route path="/costing-matrix/:id" element={<DeskRoute />} />
       </Routes>
+      <RecordTrail />
     </MemoryRouter>,
   );
   return setupUser();
@@ -103,7 +105,7 @@ describe("the PMS tab", () => {
     await openPms();
     await user.click(await screen.findByRole("button", { name: "Open S0 Evaluation" }));
 
-    expect(await screen.findByTestId("desk-route")).toHaveTextContent(`/costing-matrix/${deal.id} from /sors`);
+    await waitFor(() => expect(screen.getByTestId("desk-route")).toHaveTextContent(new RegExp(`/costing-matrix/${deal.id} from SOR`)));
   });
 
   it("opens straight on the PMS tab when asked to, as the S0 Evaluation page does (#606)", async () => {

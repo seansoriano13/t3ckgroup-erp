@@ -8,7 +8,9 @@ import { noteRecordName } from "@/utils/recordTrail";
 
 function NoteName({ name }) {
   const { key } = useLocation();
-  useLayoutEffect(() => noteRecordName(key, name), [key, name]);
+  useLayoutEffect(() => {
+    noteRecordName(key, name);
+  }, [key, name]);
   return null;
 }
 
