@@ -1,0 +1,114 @@
+{
+  "module": "sors",
+  "number": "13.24",
+  "title": "Why does it say You're not on this SOR?",
+  "level": "tricky",
+  "steps": [
+    "Only the people of an SOR can open it. A link alone doesn't let you in.",
+    "The page names the Deal Owner. Send them a message, and ask to be mentioned.",
+    "They open the SOR, press Notes, type @ and your name, and press Send.",
+    "Now open the same link again. You can see the stage it's on, without prices.",
+    "It closes again when the SOR moves to another stage.",
+    "Are you part of the whole sale? Ask to be put on its Deal Team instead."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 23.51,
+  "lines": [
+    {
+      "text": "Someone sent you a link to a sale, but it says, you're not on this SOR.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.181,
+      "do": [
+        {
+          "person": "Leo, technical team",
+          "show": "none"
+        },
+        {
+          "ring": "You're not on this SOR.",
+          "on": "not",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "It tells you who to ask. That's the Deal Owner.",
+      "pause": 0.8,
+      "at": 5.331,
+      "dur": 2.499,
+      "do": [
+        {
+          "ring": "css:.whom",
+          "on": "who",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Ask them to mention you in the Notes of that sale.",
+      "pause": 0.8,
+      "at": 8.63,
+      "dur": 2.625,
+      "do": [
+        {
+          "person": "Ana, Deal Owner",
+          "show": "typing",
+          "how": "up",
+          "on": "mention",
+          "look": "css:.mention"
+        }
+      ]
+    },
+    {
+      "text": "They type the at sign, your name, and send it.",
+      "pause": 0.8,
+      "at": 12.055,
+      "dur": 2.135,
+      "do": [
+        {
+          "tap": "css:.pick",
+          "then": "written",
+          "on": "name",
+          "look": "css:.mention"
+        },
+        {
+          "show": "sent",
+          "on": "send"
+        }
+      ]
+    },
+    {
+      "text": "Now open the link again. You're in, and you see the stage it's on.",
+      "pause": 0.8,
+      "at": 14.99,
+      "dur": 3.637,
+      "do": [
+        {
+          "person": "Leo, technical team",
+          "show": "in",
+          "how": "side",
+          "on": "open"
+        },
+        {
+          "ring": "css:.stage-chip",
+          "on": "stage",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "It closes again when the sale moves to its next stage.",
+      "pause": 1,
+      "at": 19.427,
+      "dur": 3.087,
+      "do": [
+        {
+          "wide": true
+        }
+      ]
+    }
+  ]
+}

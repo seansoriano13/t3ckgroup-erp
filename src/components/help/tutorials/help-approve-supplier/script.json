@@ -1,0 +1,115 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.6",
+  "title": "How do I approve a supplier, and print the certificate?",
+  "level": "everyday",
+  "steps": [
+    "When every required paper is approved, the application goes to For Approval by itself, and the approver is told.",
+    "Only the people on the Supplier Accreditation list in Settings, under Approvers, can approve it.",
+    "Open the application. On a phone, press the bar at the bottom. Then press Approve.",
+    "Reject needs a reason, and the supplier reads it. A rejected supplier needs a new invite to try again.",
+    "The certificate gets its number and end date: one year, or sooner if a paper expires first.",
+    "To print it, press Print certificate. The supplier can print it from their own link, too."
+  ],
+  "lines": [
+    {
+      "text": "Every required paper is approved. Now the approver decides.",
+      "do": [
+        {
+          "person": "Cara, approver",
+          "on": "approver"
+        },
+        {
+          "show": "waiting"
+        },
+        {
+          "ring": "For Approval",
+          "on": "approver",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Tap the bar at the bottom, then Approve.",
+      "do": [
+        {
+          "tap": "css:.movebar",
+          "then": "moves",
+          "how": "up",
+          "on": "bar",
+          "look": "css:.approve"
+        },
+        {
+          "tap": "css:.approve",
+          "then": "approved",
+          "how": "down",
+          "on": "Approve",
+          "look": "css:.chip"
+        }
+      ]
+    },
+    {
+      "text": "The supplier gets a certificate, with a number and an end date.",
+      "do": [
+        {
+          "ring": "css:.number",
+          "on": "number",
+          "pad": 4
+        },
+        {
+          "ring": "css:.until",
+          "on": "end",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "That's one year, or sooner if a paper expires first.",
+      "do": []
+    },
+    {
+      "text": "To print it, tap the bar again, then Print certificate.",
+      "do": [
+        {
+          "tap": "css:.movebar",
+          "then": "printing",
+          "how": "up",
+          "on": "bar",
+          "look": "css:.print"
+        },
+        {
+          "tap": "css:.print",
+          "then": "paper",
+          "how": "up",
+          "on": "Print",
+          "look": "css:.sheet"
+        }
+      ]
+    },
+    {
+      "text": "The supplier can print it, too, from their own link.",
+      "pause": 1,
+      "do": [
+        {
+          "person": "Mia, the supplier",
+          "on": "supplier"
+        },
+        {
+          "show": "theirs",
+          "how": "side",
+          "on": "supplier",
+          "look": "css:.print"
+        },
+        {
+          "ring": "css:.print",
+          "on": "print",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

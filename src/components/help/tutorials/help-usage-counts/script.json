@@ -1,0 +1,107 @@
+{
+  "module": "activity-log",
+  "number": "28.6",
+  "title": "Does Usage see what people type?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Activity Log",
+    "to": "/super-admin/activity-log"
+  },
+  "steps": [
+    "No. Usage only counts which pages are opened: the page, the person, the day and how many times.",
+    "It doesn't keep what people type or search, or which record they open.",
+    "Actions per module counts how many things were done in each part of the ERP, not what they were.",
+    "The page counts are deleted after 90 days.",
+    "Only Super Admins can see Usage."
+  ],
+  "end": 21.31,
+  "lines": [
+    {
+      "text": "Does Usage read what you type? No. It only counts which pages people open.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.74,
+      "do": [
+        {
+          "show": "usage"
+        },
+        {
+          "show": "pages",
+          "how": "up",
+          "on": "pages"
+        }
+      ]
+    },
+    {
+      "text": "It keeps four things: the page, the person, the day, and how many times.",
+      "pause": 0.8,
+      "at": 5.89,
+      "dur": 4.047,
+      "do": [
+        {
+          "rows": [
+            [
+              "Page",
+              "Like My Tasks or Calendar"
+            ],
+            [
+              "Person",
+              "Who opened it"
+            ],
+            [
+              "Day",
+              "And the last time that day"
+            ],
+            [
+              "Times",
+              "How often it was opened"
+            ]
+          ],
+          "says": [
+            "page",
+            "person",
+            "day",
+            "times"
+          ],
+          "on": "four"
+        }
+      ]
+    },
+    {
+      "text": "So it knows that you opened My Tasks, but not which task, and not what you wrote.",
+      "pause": 0.8,
+      "at": 10.737,
+      "dur": 4.546,
+      "do": [
+        {
+          "show": "table",
+          "on": "opened",
+          "look": "css:.my-tasks"
+        },
+        {
+          "ring": "css:.my-tasks",
+          "on": "Tasks",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "These counts are deleted after ninety days, and only Super Admins see them.",
+      "pause": 1,
+      "at": 16.083,
+      "dur": 4.232,
+      "do": [
+        {
+          "show": "usage",
+          "how": "down",
+          "on": "deleted"
+        },
+        {
+          "ring": "css:.the-days",
+          "on": "ninety",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

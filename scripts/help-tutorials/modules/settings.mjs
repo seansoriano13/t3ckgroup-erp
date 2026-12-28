@@ -102,16 +102,6 @@ const finishRecord = (days = 0) =>
     await client.query("insert into public.yearly_record_events (run_id, year, actor_id, action, detail) values ($1, $2, $3, 'finished', $4)", [run.id, run.year, run.started_by, `The ${run.year} record is ready.`])
     await client.query("update public.yearly_record_events set created_at = $2::timestamptz + (created_at - now()) where run_id = $1", [run.id, when])
   })
-/** One of the IPAS lists, on a phone from its own list. */
-const pickList = async (page, lists, name) => {
-  const box = lists.getByRole("combobox").first()
-  if (await box.count()) {
-    await box.click()
-    await page.waitForTimeout(400)
-    await page.getByRole("option", { name }).click()
-  } else await lists.getByText(name, { exact: true }).click()
-  await page.waitForTimeout(1200)
-}
 
 export default {
   seed,
@@ -633,7 +623,7 @@ export default {
         "Nothing on these lists is ever deleted.",
       ],
       lines: [
-        { text: "Is something missing when you pick a type, a unit or a document kind? In Settings, open Purchasing.", do: reach("Purchasing", "ipas", ["Settings", "Purchasing"]) },
+        { text: "Is something missing when you pick a type, a unit or a document kind? In Settings, open Purchasing.", do: [{ show: "home" }, { tap: "first:Purchasing", then: "ipas", on: "Purchasing" }] },
         { text: "The IPAS lists are at the top. Document kinds is one of them.", do: [{ ring: "IPAS lists", on: "top", up: 1, pad: 0 }, { show: "kinds", on: "Document", look: "css:.lists" }] },
         { text: "Request types and units are below.", do: [{ show: "requesttypes", on: "types", look: "css:.types" }] },
         { text: "Type a new one, and tap Add.", do: [{ show: "typed", on: "Type", look: "css:.new-type" }, { tap: "css:.add-type", then: "added", on: "Add", look: "css:.added" }] },
@@ -642,11 +632,16 @@ export default {
       ],
       async record({ open, shot }) {
         await keeping(["purchase_request_types"], async () => {
-          const page = await section(open, shot, "dan", "Purchasing", "IPAS lists")
+          const page = await open("dan", "/settings", "App preferences")
+          await shot(page, "home")
+          await page.getByText("Purchasing", { exact: true }).first().click()
+          await page.getByText("Bank Deposit").first().waitFor()
+          await page.waitForTimeout(1200)
           const lists = card(page, "ipas-lists")
           await mark(lists, "lists")
           await shot(page, "ipas")
-          await pickList(page, lists, "Document kinds")
+          await lists.getByText("Document kinds", { exact: true }).click()
+          await page.waitForTimeout(1200)
           await mark(lists, "lists")
           await shot(page, "kinds")
           const types = card(page, "request-types-settings")
@@ -658,7 +653,7 @@ export default {
             await mark(row("Repairs"), "old")
           }
           await marks()
-          await scrollTo(types, 0.1)
+          await scrollTo(types, 0.02)
           await shot(page, "requesttypes")
           await types.locator("input").first().fill("Safety gear")
           await shot(page, "typed")

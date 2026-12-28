@@ -1,0 +1,119 @@
+{
+  "module": "flow-canvas",
+  "number": "27.15",
+  "title": "Why can't I publish, or mark a sale as lost?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "Look at the lines under the gray Publish button. They say what is missing.",
+    "This flow has no Won Stage: press the stage where a deal is won, then Make it the win.",
+    "Cannot be reached: draw a move to that stage.",
+    "This flow has no Lost Stage is only a warning. You can publish, but Mark as Lost won't work.",
+    "To fix it, press the stage for lost sales, then Make it terminal. Under Deals here end as, press Won, then Lost, so it's saved.",
+    "Publish, and update the running SORs. Mark as Lost works on the new version."
+  ],
+  "lines": [
+    {
+      "text": "Is the Publish button gray? The lines below it tell you why.",
+      "do": [
+        {
+          "show": "gray"
+        },
+        {
+          "ring": "Publish v*",
+          "on": "gray",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Here, the flow has no Won Stage. That's where a sale counts as won.",
+      "do": [
+        {
+          "ring": "css:.blocker",
+          "on": "no",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Open that stage, and tap Make it the win.",
+      "do": [
+        {
+          "show": "won",
+          "on": "Open",
+          "how": "up",
+          "look": "css:.role"
+        },
+        {
+          "tap": "Make it the win",
+          "then": "win",
+          "on": "win"
+        }
+      ]
+    },
+    {
+      "text": "This label warns you that there's no Lost Stage. Without one, Mark as Lost doesn't work.",
+      "do": [
+        {
+          "show": "warning",
+          "on": "label",
+          "how": "down",
+          "look": "css:.nolost"
+        },
+        {
+          "ring": "css:.nolost",
+          "on": "warns",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Open the stage for lost sales, and tap Make it terminal. Then tap Won, and Lost.",
+      "do": [
+        {
+          "show": "lost",
+          "on": "Open",
+          "how": "up",
+          "look": "css:.role"
+        },
+        {
+          "tap": "Make it terminal",
+          "then": "terminal",
+          "on": "terminal",
+          "look": "Deals here end as"
+        },
+        {
+          "tap": "css:.endwon",
+          "then": "aswon",
+          "on": "Won"
+        },
+        {
+          "tap": "css:.endlost",
+          "then": "aslost",
+          "on": "Lost"
+        }
+      ]
+    },
+    {
+      "text": "The label is gone, and you can publish.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "ready",
+          "on": "gone",
+          "how": "down",
+          "look": "Publish v*"
+        },
+        {
+          "ring": "Publish v*",
+          "on": "publish",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

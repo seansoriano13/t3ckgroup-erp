@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "A red mark says Quote expired. The date this supplier gave has passed.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.09,
       "do": [
         {
           "show": "grid"
@@ -30,25 +27,25 @@
           "on": "Quote",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.09
     },
     {
       "text": "Ask them first: is the price still good?",
-      "pause": 0.8,
-      "at": 5.24,
-      "dur": 2.266,
       "do": [
         {
           "look": "css:.x-head",
           "on": "price"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.24,
+      "dur": 2.266
     },
     {
       "text": "Got a new date? Tap the pencil beside their name.",
-      "pause": 0.8,
-      "at": 8.306,
-      "dur": 2.625,
       "do": [
         {
           "show": "swiped",
@@ -62,13 +59,13 @@
           "on": "pencil",
           "look": "css:.x-window"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.306,
+      "dur": 2.625
     },
     {
       "text": "Change the date here, then tap Save supplier.",
-      "pause": 0.8,
-      "at": 11.731,
-      "dur": 2.554,
       "do": [
         {
           "show": "filled",
@@ -87,13 +84,14 @@
           "on": "Save",
           "look": "css:.x-head"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.731,
+      "dur": 2.554
     },
     {
       "text": "The red mark is gone. If the price changed too, type the new one.",
       "pause": 1,
-      "at": 15.085,
-      "dur": 3.815,
       "do": [
         {
           "look": "css:.x-head",
@@ -104,7 +102,9 @@
           "on": "type",
           "pad": 5
         }
-      ]
+      ],
+      "at": 15.085,
+      "dur": 3.815
     }
   ]
 }

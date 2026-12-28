@@ -1,0 +1,91 @@
+{
+  "module": "flow-canvas",
+  "number": "27.17",
+  "title": "How do I go back to an earlier version of a flow?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "Do this on a computer. On a phone, the list of versions isn't within reach.",
+    "On the Flow Canvas, press Edit draft if the flow is published.",
+    "In Versions, on the left, press the version you want. It opens for reading only.",
+    "Press Revert to this version, then Revert. Your draft becomes a copy of it, and your unpublished changes are gone.",
+    "Press Publish. It gets a new number, and no version is lost.",
+    "The ERP refuses if the older version doesn't have a stage where SORs are now. Move those first."
+  ],
+  "lines": [
+    {
+      "text": "Did a change turn out wrong? You can bring back an earlier version, on a computer.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "ring": "css:.versions",
+          "on": "earlier",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "In Versions, pick the one that worked. It opens, but nothing changes yet.",
+      "do": [
+        {
+          "ring": "css:.older",
+          "on": "worked",
+          "pad": 6
+        },
+        {
+          "show": "reading",
+          "on": "opens",
+          "look": "css:.banner"
+        }
+      ]
+    },
+    {
+      "text": "Tap Revert to this version, and then Revert.",
+      "do": [
+        {
+          "tap": "css:.revert",
+          "then": "sure",
+          "on": "Revert",
+          "look": "css:.window"
+        },
+        {
+          "tap": "css:.yes",
+          "then": "back",
+          "on": "then",
+          "look": "css:.chip"
+        }
+      ]
+    },
+    {
+      "text": "Your draft is now a copy of it. Changes that you didn't publish are gone.",
+      "do": [
+        {
+          "ring": "css:.chip",
+          "on": "draft",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Publish it. It gets a new number, and every older version stays in the list.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "published",
+          "on": "number",
+          "look": "css:.newest"
+        },
+        {
+          "ring": "css:.newest",
+          "on": "list",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

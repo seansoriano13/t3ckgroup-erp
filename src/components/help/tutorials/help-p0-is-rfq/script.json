@@ -29,7 +29,8 @@
           "on": "To",
           "pad": 6
         }
-      ]
+      ],
+      "say": "You attached a P zero, but the item still says To purchase. Why?"
     },
     {
       "text": "Look below it. This one is still an RFQ in Odoo.",

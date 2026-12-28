@@ -14,9 +14,13 @@
     "On a computer, you can also press SOR, Next move or Deadline at the top of the table to sort by it.",
     "Press the download button. The Excel file has the projects you see now, in the same order."
   ],
+  "end": 19.43,
   "lines": [
     {
       "text": "Only want to see what must be bought? Tap To purchase.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.9,
       "do": [
         {
           "show": "top"
@@ -31,6 +35,9 @@
     },
     {
       "text": "Tap it again, and you see everything.",
+      "pause": 0.8,
+      "at": 4.05,
+      "dur": 1.926,
       "do": [
         {
           "show": "top2",
@@ -46,6 +53,9 @@
     },
     {
       "text": "There's more under Filters. Pick one buyer, or one supplier.",
+      "pause": 0.8,
+      "at": 6.776,
+      "dur": 3.549,
       "do": [
         {
           "tap": "css:.filters",
@@ -68,6 +78,9 @@
     },
     {
       "text": "With Sort, you choose what comes first. The most urgent, or the newest.",
+      "pause": 0.8,
+      "at": 11.125,
+      "dur": 3.69,
       "do": [
         {
           "ring": "css:.sort",
@@ -79,6 +92,8 @@
     {
       "text": "To get the list in Excel, tap the download button.",
       "pause": 1,
+      "at": 15.615,
+      "dur": 2.816,
       "do": [
         {
           "show": "top",

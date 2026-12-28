@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Is there an expense here that has nothing to do with the project?",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.304,
       "do": [
         {
           "show": "top"
@@ -30,13 +27,13 @@
           "how": "up",
           "on": "expense"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.304
     },
     {
       "text": "Tap Leave out beside it.",
-      "pause": 0.8,
-      "at": 4.454,
-      "dur": 1.363,
       "do": [
         {
           "tap": "css:.out",
@@ -44,13 +41,13 @@
           "on": "Leave",
           "look": "css:.the-ask"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.454,
+      "dur": 1.363
     },
     {
       "text": "You can write why. Then tap Leave out to confirm.",
-      "pause": 0.8,
-      "at": 6.617,
-      "dur": 2.676,
       "do": [
         {
           "show": "note",
@@ -63,33 +60,36 @@
           "on": "Leave",
           "look": "css:.snacks"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.617,
+      "dur": 2.676
     },
     {
       "text": "It's crossed out now, and it doesn't count anymore. In Odoo, nothing changed.",
-      "pause": 0.8,
-      "at": 10.093,
-      "dur": 4.41,
       "do": [
         {
           "ring": "css:.snacks",
           "on": "crossed",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.093,
+      "dur": 4.41
     },
     {
       "text": "Was it part of the project after all? Tap Put back.",
       "pause": 1,
-      "at": 15.303,
-      "dur": 2.999,
       "do": [
         {
           "ring": "Put back",
           "on": "Put",
           "pad": 6
         }
-      ]
+      ],
+      "at": 15.303,
+      "dur": 2.999
     }
   ]
 }

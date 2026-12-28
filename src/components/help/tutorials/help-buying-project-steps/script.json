@@ -1,0 +1,120 @@
+{
+  "module": "purchasing-dashboard",
+  "number": "20.2",
+  "title": "How far is the buying for a project?",
+  "level": "basic",
+  "action": {
+    "label": "Open Purchasing Dashboard",
+    "to": "/purchasing/dashboard"
+  },
+  "steps": [
+    "Each project has one card. The five small circles are its buying steps, from left to right.",
+    "The steps are Not checked, To purchase, Still canvassing, Purchased (not received) and Filed.",
+    "A number is how many items are still at that step. Under Filed, it's how many orders are finished.",
+    "A check mark means nothing is left at that step. An empty circle means it isn't there yet.",
+    "Press the project to read every step by name, with its requests and orders."
+  ],
+  "end": 21.06,
+  "lines": [
+    {
+      "text": "Every project has one card here. The small circles are its buying steps.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "ring": "css:.circles",
+          "on": "circles",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.339
+    },
+    {
+      "text": "First the items get checked, then we buy them. Filed means an order is finished.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Not checked",
+              "Nobody has looked at it yet"
+            ],
+            [
+              "To purchase",
+              "It must be bought. There's no order yet"
+            ],
+            [
+              "Still canvassing",
+              "We're comparing suppliers"
+            ],
+            [
+              "Purchased",
+              "It's ordered, but not here yet"
+            ],
+            [
+              "Filed",
+              "The order is finished"
+            ]
+          ],
+          "on": "First"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.489,
+      "dur": 4.63
+    },
+    {
+      "text": "A number tells you how many items are at that step.",
+      "do": [
+        {
+          "show": "list",
+          "on": "number",
+          "look": "css:.circles"
+        },
+        {
+          "ring": "css:.circles",
+          "on": "items",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.919,
+      "dur": 2.848
+    },
+    {
+      "text": "A check mark means nothing is left there.",
+      "do": [
+        {
+          "ring": "css:.done",
+          "on": "check",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.567,
+      "dur": 2.159
+    },
+    {
+      "text": "Tap the project to read each step by its name.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "css:.tower-name",
+          "then": "steps",
+          "how": "side",
+          "on": "project",
+          "look": "css:.stands"
+        },
+        {
+          "ring": "css:.stands",
+          "on": "name",
+          "pad": 6
+        }
+      ],
+      "at": 17.526,
+      "dur": 2.536
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "module": "flow-canvas",
+  "number": "27.7",
+  "title": "How do I change what Sales fills in when they register a sale?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "On the Flow Canvas, press Registration form. Each Sale Type has its own.",
+    "Press Add field, type the question in Label, and pick the type.",
+    "Turn on Required to register if nobody may leave it empty. Then press Save field.",
+    "Press a field to see its buttons: the pencil renames it, the eye hides it, and Req makes it required.",
+    "Fields marked Core can be renamed or moved, but not hidden.",
+    "The form changes right away for everyone. It doesn't wait for Publish."
+  ],
+  "lines": [
+    {
+      "text": "Do you need one more answer each time a sale is registered? Change the form.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Tap Registration form. This is what Sales fills in.",
+      "do": [
+        {
+          "tap": "Registration form",
+          "then": "form",
+          "how": "up",
+          "on": "Registration"
+        }
+      ]
+    },
+    {
+      "text": "Tap Add field, and type what you want to ask.",
+      "do": [
+        {
+          "tap": "Add field",
+          "then": "empty",
+          "on": "Add",
+          "look": "New field"
+        },
+        {
+          "show": "typed",
+          "on": "type"
+        }
+      ]
+    },
+    {
+      "text": "Turn on Required to register if nobody may skip it. Then tap Save field.",
+      "do": [
+        {
+          "show": "required",
+          "on": "Turn",
+          "look": "Required to register"
+        },
+        {
+          "ring": "Required to register",
+          "on": "Required",
+          "up": 1,
+          "pad": 5
+        },
+        {
+          "tap": "Save field",
+          "then": "saved",
+          "on": "Save",
+          "look": "css:.added"
+        }
+      ]
+    },
+    {
+      "text": "To hide a field, tap it, and then the eye.",
+      "do": [
+        {
+          "show": "buttons",
+          "on": "hide",
+          "look": "css:.eye"
+        },
+        {
+          "ring": "css:.eye",
+          "on": "eye",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "This form changes right away. It doesn't wait for you to publish.",
+      "pause": 1,
+      "do": [
+        {
+          "wide": true
+        }
+      ]
+    }
+  ]
+}

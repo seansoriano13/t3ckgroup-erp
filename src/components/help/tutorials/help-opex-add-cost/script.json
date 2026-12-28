@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Was something paid in cash, so it isn't in Odoo? Tap More, then Add Typed cost.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.685,
       "do": [
         {
           "show": "top"
@@ -36,13 +33,13 @@
           "how": "up",
           "on": "Add"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.685
     },
     {
       "text": "Type what it was, and how much. Then pick what it counts as.",
-      "pause": 0.8,
-      "at": 5.835,
-      "dur": 3.302,
       "do": [
         {
           "show": "typed",
@@ -54,13 +51,13 @@
           "on": "pick",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.835,
+      "dur": 3.302
     },
     {
       "text": "Save it, and it counts right away. It's marked as typed.",
-      "pause": 0.8,
-      "at": 9.937,
-      "dur": 3.057,
       "do": [
         {
           "tap": "Save Typed cost",
@@ -74,16 +71,16 @@
           "on": "marked",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.937,
+      "dur": 3.057
     },
     {
       "text": "Is it a P0 that's missing? Tap Add P0, and type its number.",
-      "pause": 0.8,
-      "at": 13.794,
-      "dur": 4.325,
       "do": [
         {
-          "show": "menu",
+          "show": "again",
           "how": "side",
           "on": "P0"
         },
@@ -94,13 +91,14 @@
           "on": "Add"
         }
       ],
-      "say": "Is it a P zero that's missing? Tap Add P zero, and type its number."
+      "say": "Is it a P zero that's missing? Tap Add P zero, and type its number.",
+      "pause": 0.8,
+      "at": 13.794,
+      "dur": 4.325
     },
     {
       "text": "The ERP asks Odoo first if that P0 exists. If it does, its items come in.",
       "pause": 1,
-      "at": 18.919,
-      "dur": 5.923,
       "do": [
         {
           "tap": "Add P0",
@@ -115,7 +113,9 @@
           "pad": 4
         }
       ],
-      "say": "The ERP asks Odoo first if that P zero exists. If it does, its items come in."
+      "say": "The ERP asks Odoo first if that P zero exists. If it does, its items come in.",
+      "at": 18.919,
+      "dur": 5.923
     }
   ]
 }

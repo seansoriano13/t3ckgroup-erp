@@ -1,0 +1,98 @@
+{
+  "module": "flow-canvas",
+  "number": "27.16",
+  "title": "Why can't I delete this stage?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "The ERP refuses to delete a stage while SORs are at it. It says that something else still depends on this.",
+    "In SORS, find the ones at that stage, and move them to another stage first.",
+    "Then press the stage on the Flow Canvas, press Delete Stage, and confirm.",
+    "Its arrows go too. Join the stages on both sides again, or you can't publish.",
+    "After a refused delete, check the stage's arrows. If they are gone, add them again under Deals can move to.",
+    "The stage where deals are won can't be deleted. Make another stage the win first.",
+    "Deleting a stage makes the next version a big one, like 2.0."
+  ],
+  "lines": [
+    {
+      "text": "You want to delete a stage, but the ERP says no.",
+      "do": [
+        {
+          "show": "panel"
+        },
+        {
+          "tap": "Delete Stage",
+          "then": "sure",
+          "how": "up",
+          "on": "delete"
+        },
+        {
+          "tap": "css:.sure",
+          "then": "refused",
+          "how": "down",
+          "on": "no"
+        }
+      ]
+    },
+    {
+      "text": "It says that something still depends on it. That's a sale that is at this stage right now.",
+      "do": [
+        {
+          "ring": "Something else still depends*",
+          "on": "something",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Look in SORS for the ones at Bid Submitted, and move them to another stage.",
+      "do": [
+        {
+          "show": "sors",
+          "on": "Look",
+          "how": "side",
+          "look": "first:Sample Clinic"
+        },
+        {
+          "ring": [
+            "first:Sample Clinic",
+            "first:Bid Submitted"
+          ],
+          "on": "ones",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Now delete the stage again. This time it's gone.",
+      "do": [
+        {
+          "show": "again",
+          "on": "delete",
+          "how": "side",
+          "look": "Delete Stage"
+        },
+        {
+          "show": "gone",
+          "on": "gone",
+          "how": "down",
+          "look": "css:.blockers"
+        }
+      ]
+    },
+    {
+      "text": "Its arrows are gone, too. Join the other stages again, or you can't publish.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.blockers",
+          "on": "arrows",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

@@ -712,15 +712,15 @@ export default {
         "Some Sales Flows fill it in at a certain stage. If yours didn't, type it in yourself.",
         "Open the SOR, press the pencil at the top, and go down to Contract Date.",
         "Pick the date on the client's paper, then press Save at the top.",
-        "Check the date before you save. Once it's saved, only a Super Admin can change it.",
+        "Check the date before you save. Once it's saved, only a Super Admin can change it. To see it again, press the pencil.",
       ],
       lines: [
         { text: "You won the sale. But a message says it has no Contract Date yet.", do: [{ show: "won" }, { ring: "Moved to Won, but*", on: "message", pad: 8 }] },
         { text: "That's the date on the client's purchase order, or on the contract.", do: [] },
         { text: "It decides which commission rates are used. So fill it in right away.", do: [{ show: "sor", on: "fill", look: "css:.edit-sor" }] },
         { text: "Tap the pencil, and go down to Contract Date.", do: [{ tap: "css:.edit-sor", then: "form", how: "up", on: "pencil", look: "Contract Date" }, { ring: "Contract Date", on: "Date", up: 1, pad: 6 }] },
-        { text: "Pick the date, then tap Save at the top.", do: [{ show: "calendar", on: "Pick", look: "css:.react-datepicker" }, { show: "picked", on: "then", look: "css:.save" }, { tap: "css:.save", then: "saved", on: "Save", look: "Contract Date" }] },
-        { text: "Check it well first. After you save, only a Super Admin can change it.", pause: 1, do: [{ ring: "Contract Date", on: "Check", up: 1, pad: 6 }] },
+        { text: "Pick the date, then tap Save at the top.", do: [{ show: "calendar", on: "Pick", look: "css:.react-datepicker" }, { show: "picked", on: "then", look: "css:.save" }, { tap: "css:.save", then: "saved", how: "down", on: "Save", look: "css:.edit-sor" }] },
+        { text: "Check it well first. After you save, only a Super Admin can change it.", pause: 1, do: [{ show: "picked", how: "up", on: "Check", look: "Contract Date" }, { ring: "Contract Date", on: "After", up: 1, pad: 6 }] },
       ],
       async record({ open, shot }) {
         const deals = await fresh()
@@ -750,8 +750,7 @@ export default {
         await shot(sor, "picked")
         await inWindow(sor).getByRole("button", { name: "Save", exact: true }).first().click()
         await sor.waitForTimeout(6500)
-        await scrollTo(sor.getByText(/^contract date$/i).last(), 0.4)
-        await sor.waitForTimeout(300)
+        await mark(sor.getByRole("button", { name: "Edit SOR" }), "edit-sor")
         await shot(sor, "saved")
       },
     },

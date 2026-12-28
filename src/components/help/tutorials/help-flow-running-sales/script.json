@@ -1,0 +1,104 @@
+{
+  "module": "flow-canvas",
+  "number": "27.13",
+  "title": "What happens to running sales when I publish a new version?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "Nothing at first. A running SOR stays on the version it started with. Only new SORs start on the new version.",
+    "Right after you publish, a window offers to update the running ones.",
+    "Press Update all SORs, Update only the ones I pick, or Update all except the ones I pick.",
+    "Tick the SORs, then press the red Update button. Keep the page open until it finishes.",
+    "To update one later, someone in its Deal Team opens the SOR and presses Update to the new version.",
+    "An SOR can't be updated while the new version doesn't have its stage."
+  ],
+  "lines": [
+    {
+      "text": "You publish a flow while five sales are running on it. Do they change?",
+      "do": [
+        {
+          "show": "draft"
+        }
+      ]
+    },
+    {
+      "text": "No. New sales start on the new version. Running sales stay on theirs.",
+      "do": [
+        {
+          "rows": [
+            [
+              "New sales",
+              "They start on the new version"
+            ],
+            [
+              "Running sales",
+              "They stay on their version until you update them"
+            ]
+          ],
+          "on": "New",
+          "says": [
+            "New",
+            "Running"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Right after you publish, the ERP offers to update them.",
+      "do": [
+        {
+          "show": "offer",
+          "on": "offers",
+          "how": "up",
+          "look": "Update 5 SORs on*"
+        }
+      ]
+    },
+    {
+      "text": "You can update all of them, or tick only the ones you want.",
+      "do": [
+        {
+          "tap": "Update only the ones I pick",
+          "then": "pick",
+          "on": "only",
+          "look": "css:.deals"
+        },
+        {
+          "show": "picked",
+          "on": "want"
+        }
+      ]
+    },
+    {
+      "text": "Then tap Update, and wait until it says it's done.",
+      "do": [
+        {
+          "tap": "Update 2 SORs",
+          "then": "result",
+          "on": "Update",
+          "look": "SORs updated"
+        }
+      ]
+    },
+    {
+      "text": "Want to update another one later? Open that sale, and tap Update there.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "later",
+          "on": "Open",
+          "how": "side",
+          "look": "css:.newer"
+        },
+        {
+          "ring": "css:.newer",
+          "on": "Update",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

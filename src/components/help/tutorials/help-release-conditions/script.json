@@ -20,20 +20,17 @@
   "lines": [
     {
       "text": "Before a commission can be released, its sale needs four ticks.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.358,
       "do": [
         {
           "show": "list"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.358
     },
     {
       "text": "In Commission, open Releases. You see what each sale is missing. Tap one.",
-      "pause": 0.8,
-      "at": 4.508,
-      "dur": 4.502,
       "do": [
         {
           "look": "css:.school-at",
@@ -48,15 +45,16 @@
           "tap": "Sample School",
           "then": "window",
           "how": "up",
-          "on": "Tap"
+          "on": "Tap",
+          "look": "Sample School"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.508,
+      "dur": 4.502
     },
     {
       "text": "Finance gives two of them. Pick the day the client finished paying, and tap Tick.",
-      "pause": 0.8,
-      "at": 9.81,
-      "dur": 4.354,
       "do": [
         {
           "show": "picked",
@@ -73,26 +71,26 @@
           "then": "one",
           "on": "Tick"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.81,
+      "dur": 4.354
     },
     {
       "text": "Then tick Finance Validation too.",
-      "pause": 0.8,
-      "at": 14.964,
-      "dur": 1.974,
       "do": [
         {
           "tap": "css:.valid-at",
           "then": "ready",
           "on": "tick"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.964,
+      "dur": 1.974
     },
     {
       "text": "Operations ticks Project Completion, and HR ticks HR Clearance.",
-      "pause": 0.8,
-      "at": 17.738,
-      "dur": 4.662,
       "do": [
         {
           "ring": "css:.project-at",
@@ -104,20 +102,23 @@
           "on": "HR",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.738,
+      "dur": 4.662
     },
     {
       "text": "With all four, the sale says Ready. Now it can join a release.",
       "pause": 1,
-      "at": 23.2,
-      "dur": 3.507,
       "do": [
         {
           "ring": "Ready",
           "on": "Ready",
           "pad": 6
         }
-      ]
+      ],
+      "at": 23.2,
+      "dur": 3.507
     }
   ]
 }

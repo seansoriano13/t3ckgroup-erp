@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Only one supplier sells this, but a winner needs three. Are you stuck?",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.878,
       "do": [
         {
           "show": "grid"
@@ -30,13 +27,13 @@
           "on": "three",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.878
     },
     {
       "text": "No. Tap No other supplier.",
-      "pause": 0.8,
-      "at": 5.028,
-      "dur": 1.744,
       "do": [
         {
           "tap": "css:.x-none",
@@ -45,13 +42,13 @@
           "on": "Tap",
           "look": "css:.x-window"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.028,
+      "dur": 1.744
     },
     {
       "text": "Say why nobody else can sell it, then tap Save note.",
-      "pause": 0.8,
-      "at": 7.572,
-      "dur": 3.096,
       "do": [
         {
           "show": "typed",
@@ -65,26 +62,27 @@
           "on": "Save",
           "look": "css:.x-note"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.572,
+      "dur": 3.096
     },
     {
       "text": "Your note stays on top, so everyone knows why.",
-      "pause": 0.8,
-      "at": 11.468,
-      "dur": 2.784,
       "do": [
         {
           "ring": "css:.x-note",
           "on": "note",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.468,
+      "dur": 2.784
     },
     {
       "text": "And now you can pick your winner.",
       "pause": 1,
-      "at": 15.052,
-      "dur": 1.603,
       "do": [
         {
           "show": "pick",
@@ -96,7 +94,9 @@
           "on": "pick",
           "pad": 5
         }
-      ]
+      ],
+      "at": 15.052,
+      "dur": 1.603
     }
   ]
 }

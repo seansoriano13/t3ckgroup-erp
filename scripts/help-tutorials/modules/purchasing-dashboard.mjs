@@ -30,7 +30,7 @@ export const projects = async () => {
     /** Puts an order at a step it reached some days ago. */
     const step = async (id, status, days, more = {}) => {
       await q("delete from ipas_status_steps where ipas_id = $1", [id])
-      for (const [s, ago] of [["ordered", days + 3], [status, days]]) await q("insert into ipas_status_steps (ipas_id, step, reached_on, set_by) values ($1, $2, $3, $4) on conflict do nothing", [id, s, date(-ago), P.dan])
+      for (const [s, ago] of [["ordered", days + 3], [status === "done" ? "delivered" : status, days]]) await q("insert into ipas_status_steps (ipas_id, step, reached_on, set_by) values ($1, $2, $3, $4) on conflict do nothing", [id, s, date(-ago), P.dan])
       await q("update ipas set status = $2, created_at = $3, updated_at = $4, odoo_fetched_at = $5 where id = $1", [id, status, at(-days - 4, 10, 15), at(-days, 14, 10), at(-1, 9, 5)])
       for (const [column, value] of Object.entries(more)) await q(`update ipas set ${column} = $2 where id = $1`, [id, value])
     }
@@ -58,7 +58,7 @@ export const projects = async () => {
     for (const [name, status, days, po] of [["Full body harness", "purchased", 12, "P90501"], ["Anchor point", "to_purchase", 3], ["Safety helmet", "still_canvassing", 4]])
       await q("update purchase_request_items set status = $2, created_at = $3, status_changed_at = $4, status_changed_by = $5, po_number = $6 where id = $1", [items[name], status, at(-14, 9, 40), at(-days, 11, 5), P.dan, po ?? null])
     const add = (request, name, quantity, unit, status, days) =>
-      q("insert into purchase_request_items (request_id, source, name, unit, quantity, requested_by, status, created_at, status_changed_at) values ($1, 'other', $2, $3, $4, $5, $6, $7, $7)", [request, name, unit, quantity, P.ana, status, at(-days, 13, 25)])
+      q("insert into purchase_request_items (request_id, source, name, unit, quantity, requested_by, status, created_at, status_changed_at) values ($1, 'new', $2, $3, $4, $5, $6, $7, $7)", [request, name, unit, quantity, P.ana, status, at(-days, 13, 25)])
     await add(S.pr, "Safety net 5 m", 6, "pc", "not_checked", 1)
     const [{ id: office }] = await q("insert into purchase_requests (buyer_id, created_by, access_until, requesters, title, created_at, updated_at) values ($1, $2, 'terminal', '[]', 'Chairs for the meeting room', $3, $3) returning id", [P.dan, P.gina, at(-1, 13, 25)])
     await add(office, "Office chair", 8, "pc", "not_checked", 1)

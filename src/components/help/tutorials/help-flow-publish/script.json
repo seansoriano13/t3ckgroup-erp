@@ -87,13 +87,13 @@
       "text": "Sales already running stay as they are, unless you update them here.",
       "do": [
         {
-          "ring": "Update all SORs",
-          "on": "running",
+          "ring": "Cancel",
+          "on": "stay",
           "pad": 6
         },
         {
-          "ring": "Cancel",
-          "on": "stay",
+          "ring": "Update 5 SORs",
+          "on": "update",
           "pad": 6
         }
       ],

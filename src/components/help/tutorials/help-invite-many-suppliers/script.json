@@ -1,0 +1,102 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.7",
+  "title": "How do I invite many suppliers at once?",
+  "level": "everyday",
+  "steps": [
+    "In Accreditations, press Batch invite.",
+    "The list shows the suppliers on your IPAS who haven't been invited yet.",
+    "Tick each one you want. Type their email and pick their kind.",
+    "Press the Invite button at the bottom. It says how many you ticked, and stays grey until each one has an email.",
+    "Each supplier gets their own link by email. A supplier who isn't on any IPAS yet is invited one by one, with Invite supplier."
+  ],
+  "lines": [
+    {
+      "text": "You have many suppliers to invite. Tap Batch invite.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "tap": "Batch invite",
+          "then": "empty",
+          "how": "up",
+          "on": "Batch"
+        }
+      ]
+    },
+    {
+      "text": "These are the suppliers on your IPAS that nobody has invited yet.",
+      "do": [
+        {
+          "ring": "css:.all",
+          "on": "suppliers",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Tick the ones you want, and type an email for each.",
+      "do": [
+        {
+          "show": "one",
+          "on": "Tick"
+        },
+        {
+          "ring": "css:.tick",
+          "on": "ones",
+          "pad": 5
+        },
+        {
+          "show": "both",
+          "on": "type"
+        },
+        {
+          "ring": "css:.mail",
+          "on": "email",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Pick their kind, too.",
+      "do": [
+        {
+          "ring": "css:.kind",
+          "on": "kind",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Then tap Invite. The button says how many.",
+      "do": [
+        {
+          "tap": "css:.go",
+          "then": "done",
+          "on": "Invite"
+        }
+      ]
+    },
+    {
+      "text": "Each one gets a link of their own, and they're all in your list.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.said",
+          "on": "link",
+          "pad": 5
+        },
+        {
+          "show": "after",
+          "how": "down",
+          "on": "all"
+        }
+      ]
+    }
+  ]
+}

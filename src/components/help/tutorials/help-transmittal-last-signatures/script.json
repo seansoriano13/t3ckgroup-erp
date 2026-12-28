@@ -15,10 +15,13 @@
     "The second signature closes the slip, and its maker gets a notice.",
     "A slip with only typed lines, with nothing from an order, doesn't need the Odoo step."
   ],
-  "end": 21.41,
+  "end": 25.55,
   "lines": [
     {
       "text": "The checks are signed. First, someone must receive the goods in Odoo.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.038,
       "do": [
         {
           "person": "Dan, Purchasing",
@@ -32,13 +35,13 @@
           "on": "Odoo",
           "pad": 2
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.038
+      ]
     },
     {
       "text": "Then record it here. The receipt number is optional.",
+      "pause": 0.8,
+      "at": 5.188,
+      "dur": 2.839,
       "do": [
         {
           "tap": "css:.movebar",
@@ -52,13 +55,13 @@
           "on": "number",
           "pad": 5
         }
-      ],
-      "pause": 0.8,
-      "at": 5.188,
-      "dur": 2.839
+      ]
     },
     {
       "text": "Tap Sign, and confirm.",
+      "pause": 0.8,
+      "at": 8.827,
+      "dur": 1.404,
       "do": [
         {
           "tap": "css:.sign",
@@ -70,13 +73,13 @@
           "on": "confirm",
           "pad": 4
         }
-      ],
-      "pause": 0.8,
-      "at": 8.827,
-      "dur": 1.404
+      ]
     },
     {
       "text": "Now the Check by list signs. That's two different people.",
+      "pause": 0.8,
+      "at": 11.031,
+      "dur": 2.963,
       "do": [
         {
           "person": "Cara, Check by list",
@@ -93,21 +96,20 @@
           "on": "two",
           "pad": 4
         }
-      ],
-      "pause": 0.8,
-      "at": 11.031,
-      "dur": 2.963
+      ]
     },
     {
       "text": "The person who made the slip can't be one of them.",
-      "do": [],
       "pause": 0.8,
       "at": 14.794,
-      "dur": 2.412
+      "dur": 2.412,
+      "do": []
     },
     {
       "text": "When the second one signs, the slip closes.",
-      "pause": 1,
+      "pause": 0.8,
+      "at": 18.006,
+      "dur": 2.407,
       "do": [
         {
           "person": "Ivy, Check by list",
@@ -124,15 +126,21 @@
           "then": "closed",
           "on": "signs",
           "look": "css:.chip"
-        },
+        }
+      ]
+    },
+    {
+      "text": "Now it says Closed, and the person who made it gets a notice.",
+      "pause": 1,
+      "at": 21.213,
+      "dur": 3.334,
+      "do": [
         {
           "ring": "css:.chip",
-          "on": "closes",
+          "on": "Closed",
           "pad": 5
         }
-      ],
-      "at": 18.006,
-      "dur": 2.407
+      ]
     }
   ]
 }

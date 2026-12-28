@@ -18,6 +18,9 @@
   "lines": [
     {
       "text": "You buy for the company. Requests with a Take button have no Buyer yet.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.862,
       "do": [
         {
           "show": "page"
@@ -27,13 +30,13 @@
           "on": "Take",
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.862
+      ]
     },
     {
       "text": "Tap Take, and it's yours. Then open it.",
+      "pause": 0.8,
+      "at": 5.012,
+      "dur": 2.37,
       "do": [
         {
           "tap": "Take",
@@ -47,13 +50,13 @@
           "how": "up",
           "on": "open"
         }
-      ],
-      "pause": 0.8,
-      "at": 5.012,
-      "dur": 2.37
+      ]
     },
     {
       "text": "Check each item. Tap its status to change it.",
+      "pause": 0.8,
+      "at": 8.182,
+      "dur": 2.707,
       "do": [
         {
           "tap": "css:.x-tape",
@@ -61,13 +64,13 @@
           "on": "Tap",
           "look": "css:.x-menu"
         }
-      ],
-      "pause": 0.8,
-      "at": 8.182,
-      "dur": 2.707
+      ]
     },
     {
       "text": "Is it in the warehouse? Pick Available. Do we have to buy it? Pick To purchase.",
+      "pause": 0.8,
+      "at": 11.689,
+      "dur": 4.155,
       "do": [
         {
           "ring": "Available",
@@ -80,13 +83,13 @@
           "on": "purchase",
           "look": "css:.x-tape"
         }
-      ],
-      "pause": 0.8,
-      "at": 11.689,
-      "dur": 4.155
+      ]
     },
     {
       "text": "Purchased and Received are not here. They follow the P0 you attach later.",
+      "pause": 0.8,
+      "at": 16.644,
+      "dur": 4.416,
       "do": [
         {
           "show": "menu2",
@@ -94,22 +97,20 @@
           "look": "css:.x-menu"
         }
       ],
-      "pause": 0.8,
-      "at": 16.644,
-      "dur": 4.416
+      "say": "Purchased and Received are not here. They follow the P zero you attach later."
     },
     {
       "text": "Can't find it anywhere? Pick Cannot source.",
       "pause": 1,
+      "at": 21.86,
+      "dur": 2.368,
       "do": [
         {
           "ring": "Cannot source",
           "on": "Cannot",
           "pad": 2
         }
-      ],
-      "at": 21.86,
-      "dur": 2.368
+      ]
     }
   ]
 }

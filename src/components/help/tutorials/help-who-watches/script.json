@@ -1,0 +1,103 @@
+{
+  "module": "activity-log",
+  "number": "28.4",
+  "title": "Who watches the reels and the help videos?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Activity Log",
+    "to": "/super-admin/activity-log"
+  },
+  "steps": [
+    "Open Activity Log and pick Reels. Only Super Admins see it.",
+    "Pick Release reels or Help videos, and the days.",
+    "Each reel has a line: how many people opened it, and how many watched to the end.",
+    "Where people stop shows the moment when they leave.",
+    "Under Who watched, pick Has not watched any to see who hasn't started yet."
+  ],
+  "end": 20.25,
+  "lines": [
+    {
+      "text": "Do people watch these videos? In the Activity Log, pick Reels.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.796,
+      "do": [
+        {
+          "show": "log"
+        },
+        {
+          "tap": "css:.the-tabs",
+          "then": "menu",
+          "on": "Log"
+        },
+        {
+          "tap": "css:.pick-reels",
+          "then": "reels",
+          "how": "side",
+          "on": "Reels"
+        }
+      ]
+    },
+    {
+      "text": "On top is how many people watched one, and how many got to the end.",
+      "pause": 0.8,
+      "at": 4.946,
+      "dur": 3.75,
+      "do": [
+        {
+          "ring": "css:.the-figure",
+          "on": "people",
+          "pad": 6
+        },
+        {
+          "ring": "css:.the-end",
+          "on": "end",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap Help videos to count only those.",
+      "pause": 0.8,
+      "at": 9.496,
+      "dur": 2.086,
+      "do": [
+        {
+          "tap": "Help videos",
+          "then": "help",
+          "on": "Help"
+        }
+      ]
+    },
+    {
+      "text": "Every video has its own numbers.",
+      "pause": 0.8,
+      "at": 12.382,
+      "dur": 1.819,
+      "do": [
+        {
+          "show": "each",
+          "how": "up",
+          "on": "own"
+        }
+      ]
+    },
+    {
+      "text": "And at Who watched, pick Has not watched any. Those people may need a little push.",
+      "pause": 1,
+      "at": 15.001,
+      "dur": 4.248,
+      "do": [
+        {
+          "show": "who",
+          "how": "up",
+          "on": "Who"
+        },
+        {
+          "show": "none",
+          "on": "Has"
+        }
+      ]
+    }
+  ]
+}

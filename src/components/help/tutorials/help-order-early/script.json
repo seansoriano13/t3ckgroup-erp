@@ -18,17 +18,20 @@
   "lines": [
     {
       "text": "The supplier needs weeks, but this deal isn't awarded yet. Can you order now?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.422,
       "do": [
         {
           "show": "page"
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.422
+      ]
     },
     {
       "text": "Attach the P0 as usual. The ERP stops you, and says buying isn't open yet.",
+      "pause": 0.8,
+      "at": 5.572,
+      "dur": 5.758,
       "do": [
         {
           "show": "chosen",
@@ -43,13 +46,13 @@
           "look": "css:.x-early"
         }
       ],
-      "say": "Attach the P zero as usual. The ERP stops you, and says buying isn't open yet.",
-      "pause": 0.8,
-      "at": 5.572,
-      "dur": 5.758
+      "say": "Attach the P zero as usual. The ERP stops you, and says buying isn't open yet."
     },
     {
       "text": "Must it be now? Type your reason.",
+      "pause": 0.8,
+      "at": 12.13,
+      "dur": 1.928,
       "do": [
         {
           "show": "typed",
@@ -61,13 +64,13 @@
           "on": "reason",
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 12.13,
-      "dur": 1.928
+      ]
     },
     {
       "text": "Then tap Order early and attach.",
+      "pause": 0.8,
+      "at": 14.858,
+      "dur": 1.791,
       "do": [
         {
           "tap": "Order early and attach P90517",
@@ -76,27 +79,26 @@
           "on": "attach",
           "look": "css:.x-item"
         }
-      ],
-      "pause": 0.8,
-      "at": 14.858,
-      "dur": 1.791
+      ]
     },
     {
       "text": "The item is Purchased, and it keeps your reason.",
+      "pause": 0.8,
+      "at": 17.449,
+      "dur": 2.582,
       "do": [
         {
           "ring": "css:.x-why",
           "on": "keeps",
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 17.449,
-      "dur": 2.582
+      ]
     },
     {
       "text": "The Deal Owner gets a notice too, because money is out before the win.",
       "pause": 1,
+      "at": 20.831,
+      "dur": 3.833,
       "do": [
         {
           "person": "Ana, the Deal Owner",
@@ -108,9 +110,7 @@
           "on": "Owner",
           "look": "css:.x-notice"
         }
-      ],
-      "at": 20.831,
-      "dur": 3.833
+      ]
     }
   ]
 }

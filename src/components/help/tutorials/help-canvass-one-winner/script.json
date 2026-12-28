@@ -17,20 +17,17 @@
   "lines": [
     {
       "text": "Is one supplier best for everything? You don't have to pick line by line.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.048,
       "do": [
         {
           "show": "grid"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.048
     },
     {
       "text": "Under the supplier's name, tap Wins every line.",
-      "pause": 0.8,
-      "at": 5.198,
-      "dur": 2.764,
       "do": [
         {
           "tap": "css:.x-all",
@@ -39,13 +36,13 @@
           "on": "tap",
           "look": "css:.x-window"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.198,
+      "dur": 2.764
     },
     {
       "text": "Type one reason, then tap Pick on every line.",
-      "pause": 0.8,
-      "at": 8.762,
-      "dur": 2.707,
       "do": [
         {
           "show": "typed",
@@ -59,13 +56,13 @@
           "on": "tap",
           "look": "css:.x-grid"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.762,
+      "dur": 2.707
     },
     {
       "text": "It wins only what it quoted. It gave no price for the helmet, so that line still needs a winner.",
-      "pause": 0.8,
-      "at": 12.269,
-      "dur": 5.497,
       "do": [
         {
           "show": "helmet",
@@ -77,13 +74,14 @@
           "on": "helmet",
           "pad": 0
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.269,
+      "dur": 5.497
     },
     {
       "text": "Different winners, but the same reason? Tap Same reason for all, and type it once.",
       "pause": 1,
-      "at": 18.566,
-      "dur": 4.572,
       "do": [
         {
           "show": "strip",
@@ -95,7 +93,9 @@
           "on": "Tap",
           "pad": 6
         }
-      ]
+      ],
+      "at": 18.566,
+      "dur": 4.572
     }
   ]
 }

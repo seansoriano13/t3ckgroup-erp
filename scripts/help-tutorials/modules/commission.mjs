@@ -317,7 +317,7 @@ export default {
       ],
       lines: [
         { text: "Before a commission can be released, its sale needs four ticks.", do: [{ show: "list" }] },
-        { text: "In Commission, open Releases. You see what each sale is missing. Tap one.", do: [{ look: "css:.school-at", on: "open" }, { ring: "css:.missing-at", on: "missing", pad: 5 }, { tap: "Sample School", then: "window", how: "up", on: "Tap" }] },
+        { text: "In Commission, open Releases. You see what each sale is missing. Tap one.", do: [{ look: "css:.school-at", on: "open" }, { ring: "css:.missing-at", on: "missing", pad: 5 }, { tap: "Sample School", then: "window", how: "up", on: "Tap", look: "Sample School" }] },
         { text: "Finance gives two of them. Pick the day the client finished paying, and tap Tick.", do: [{ show: "picked", on: "Pick", look: "Full Collection*" }, { ring: "css:.date-at", on: "day", pad: 5 }, { tap: "css:.full-at", then: "one", on: "Tick" }] },
         { text: "Then tick Finance Validation too.", do: [{ tap: "css:.valid-at", then: "ready", on: "tick" }] },
         { text: "Operations ticks Project Completion, and HR ticks HR Clearance.", do: [{ ring: "css:.project-at", on: "Project", pad: 4 }, { ring: "css:.hr-at", on: "HR", pad: 4 }] },
@@ -376,7 +376,7 @@ export default {
       lines: [
         { text: "Your sales are ready. Now put them on a release, and approve it.", do: [{ show: "list" }] },
         { text: "Tap New release. Pick May or November, then tap Make draft.", do: [{ tap: "New release", then: "new", how: "up", on: "New" }, { ring: "November", on: "November", pad: 4 }, { tap: "Make draft", then: "draft", how: "up", on: "Make" }] },
-        { text: "Each ready sale that was fully paid in time joins by itself.", do: [{ ring: ["Sample School", "Sample Tower"], on: "sale", pad: 12 }] },
+        { text: "Each ready sale that was fully paid in time joins by itself.", do: [{ ring: "css:.both-at", on: "sale", pad: 4 }] },
         { text: "Open each one. Check the figures and the people, then tap Approve line.", do: [{ tap: "Sample School", then: "line", on: "Open", look: "Sample School" }, { show: "people", on: "people", look: "Hugo Demo" }, { tap: "css:.approve-at", then: "people", on: "Approve" }] },
         { text: "When no line is waiting, tap Approve release, and confirm.", do: [{ show: "checked", on: "no", look: "No line is waiting." }, { tap: "Approve release", then: "sure", how: "up", on: "Approve" }, { tap: "css:.sure-at", then: "done", on: "confirm" }] },
         { text: "Nothing on it can change now. Finance takes it from here.", pause: 1, do: [{ ring: "Approved by*", on: "change", pad: 6 }] },
@@ -392,6 +392,7 @@ export default {
         await press(page, "Make draft", 2500)
         await dated("2026-10-05")
         await again(page, "To be released")
+        await mark(inWindow(page).locator('[aria-label="Release lines"]').last(), "both-at")
         await shot(page, "draft")
         await openLine(page, "Sample School")
         await shot(page, "line")
@@ -476,7 +477,7 @@ export default {
         "Pick the Project Type. It decides how the Sales part is split.",
         "Below, see what each department and each position gets. You can type the names too.",
         "Press Save. It gets its own number and stays in Saved computations.",
-        "Press Print, then Formal for signing, or Colour with the dial.",
+        "To print, press Save and print, or Print on a saved one. Choose Formal for signing, or Colour with the dial.",
         "Saving it pays nobody. The percentages in this video are samples.",
       ],
       lines: [
@@ -484,8 +485,8 @@ export default {
         { text: "Type the contract value, and the name of the client.", do: [{ show: "typed", on: "contract", look: "css:.value-at" }, { ring: "css:.value-at", on: "value", pad: 5 }, { ring: "css:.client-at", on: "client", pad: 5 }] },
         { text: "Pick the Project Type. It changes how the Sales part is split.", do: [{ ring: ["Single", "Strategic"], on: "Project", pad: 8 }] },
         { text: "Scroll down to see what each department gets, and each person. You can type the names too.", do: [{ show: "shares", on: "down", look: "css:.sales-at" }, { ring: "css:.sales-at", on: "person", pad: 4 }] },
-        { text: "Tap Save to keep it. It gets its own number.", do: [{ show: "typed", on: "Tap" }, { tap: "Save", then: "saved", on: "Save" }, { ring: "CC-*", on: "number", pad: 6 }] },
-        { text: "Tap Print to get it on paper. The percentages here are only samples.", pause: 1, do: [{ tap: "Print", then: "print", on: "Print" }, { ring: ["Formal", "With the dial*"], on: "paper", pad: 8 }] },
+        { text: "To print it, tap Save and print. Pick Formal for signing, or Colour with the dial.", do: [{ show: "typed", on: "To" }, { tap: "Save and print", then: "print", on: "Save", look: "Save and print" }, { ring: "css:.styles-at", on: "Formal", pad: 4 }] },
+        { text: "Or just tap Save. It gets its own number, and stays in the list. All the percentages here are samples.", pause: 1, do: [{ show: "typed", on: "Or" }, { tap: "css:.save-at", then: "saved", on: "Save" }, { ring: "CC-*", on: "number", pad: 6 }, { wide: true, on: "list" }] },
       ],
       async record({ open, shot }) {
         await fresh()
@@ -508,7 +509,14 @@ export default {
         await page.waitForTimeout(1500)
         await scrollTo(value, 0.35)
         await page.waitForTimeout(400)
+        await mark(page.getByRole("button", { name: "Save", exact: true }), "save-at")
         await shot(page, "typed")
+        await press(page, "Save and print")
+        await mark(page.getByText("Formal", { exact: true }).locator("xpath=ancestor::div[1]"), "styles-at")
+        await shot(page, "print")
+        await page.keyboard.press("Escape")
+        await page.mouse.click(5, 300)
+        await page.waitForTimeout(500)
         await mark(sales, "sales-at")
         await see(page, sales, 0.12)
         await shot(page, "shares")
@@ -518,8 +526,6 @@ export default {
         await scrollTo(page.locator("input[inputmode=decimal]").first(), 0.35)
         await page.waitForTimeout(400)
         await shot(page, "saved")
-        await press(page, "Print")
-        await shot(page, "print")
         await db((c) => c.query("delete from public.commission_computation_events; delete from public.commission_computations"))
       },
     },
@@ -543,7 +549,7 @@ export default {
         { text: "Older sales don't change. Each one keeps the rates of its Contract Date.", do: [{ show: "page", on: "Older" }, { ring: "Live rates*", on: "keeps", pad: 6 }] },
         { text: "Tap Edit allocations to change what each department gets. The total must be one hundred.", do: [{ tap: "Edit allocations", then: "shares", on: "Edit", look: "Departments" }, { ring: "Total*", on: "total", pad: 6 }] },
         { text: "Open a department to see its positions. Tap Holders to choose who holds one.", do: [{ show: "positions", on: "Open", look: "Operations" }, { ring: "css:.holders-at", on: "Holders", pad: 5 }] },
-        { text: "Only a Super Admin can change these. The percentages here are only samples.", pause: 1, do: [{ wide: true }] },
+        { text: "A Super Admin changes all of these. A Sales Director can change the split rules only. The percentages here are samples.", pause: 1, do: [{ show: "positions", on: "changes" }, { ring: "Split rules", on: "split", pad: 6 }, { wide: true, on: "percentages" }] },
       ],
       async record({ open, shot }) {
         await fresh()

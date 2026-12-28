@@ -92,6 +92,16 @@
           "ring": "css:.under",
           "on": "done",
           "pad": 6
+        },
+        {
+          "show": "arrives",
+          "on": "starts",
+          "look": "css:.starts"
+        },
+        {
+          "ring": "css:.starts",
+          "on": "arrives",
+          "pad": 6
         }
       ],
       "pause": 0.8,
@@ -103,10 +113,15 @@
       "pause": 1,
       "do": [
         {
+          "show": "again",
+          "on": "Tap",
+          "look": "css:.reg"
+        },
+        {
           "tap": "css:.reg",
           "then": "panel",
           "how": "up",
-          "on": "Tap"
+          "on": "see"
         }
       ],
       "at": 24.644,

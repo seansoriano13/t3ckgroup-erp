@@ -1,0 +1,116 @@
+{
+  "module": "sors",
+  "number": "13.22",
+  "title": "The client said no. How do I mark the SOR as Lost?",
+  "level": "tricky",
+  "steps": [
+    "Open the SOR, press the three dots at the top, then Mark as Lost. You can do this from any stage that isn't closed yet, even when it says Blocked.",
+    "Pick the reason. Add a note if it helps. For Other, the note is required.",
+    "Press Mark as Lost. The SOR moves to Lost, and it stays in the reports.",
+    "Did the client come back? Open the SOR, press the Stage button, then Reopen.",
+    "It returns to the stage it was on before. The reason is cleared, but Notes still shows it."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 24.08,
+  "lines": [
+    {
+      "text": "The client said no. Don't delete the SOR. Mark it as Lost.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.992,
+      "do": [
+        {
+          "show": "sor"
+        }
+      ]
+    },
+    {
+      "text": "Tap the three dots, then Mark as Lost.",
+      "pause": 0.8,
+      "at": 5.142,
+      "dur": 2.259,
+      "do": [
+        {
+          "tap": "css:.dots",
+          "then": "menu",
+          "on": "dots"
+        },
+        {
+          "tap": "Mark as Lost",
+          "then": "form",
+          "how": "up",
+          "on": "Mark"
+        }
+      ]
+    },
+    {
+      "text": "Pick the reason. Add a note if you like, then tap Mark as Lost.",
+      "pause": 0.8,
+      "at": 8.201,
+      "dur": 3.734,
+      "do": [
+        {
+          "tap": "Price too high",
+          "then": "picked",
+          "on": "reason",
+          "look": "Price too high"
+        },
+        {
+          "tap": "css:.confirm",
+          "then": "lost",
+          "on": "Mark",
+          "look": "css:.stage-chip"
+        }
+      ]
+    },
+    {
+      "text": "It's now closed, and it still counts in the reports.",
+      "pause": 0.8,
+      "at": 12.735,
+      "dur": 2.788,
+      "do": [
+        {
+          "ring": "css:.stage-chip",
+          "on": "closed",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The client came back? Tap the Stage button, then Reopen.",
+      "pause": 0.8,
+      "at": 16.323,
+      "dur": 3.312,
+      "do": [
+        {
+          "tap": "css:.stage-chip",
+          "then": "closed",
+          "on": "Stage",
+          "look": "Reopen"
+        },
+        {
+          "tap": "Reopen",
+          "then": "open",
+          "on": "Reopen",
+          "look": "css:.stage-chip"
+        }
+      ]
+    },
+    {
+      "text": "The sale is back on the stage it was on before.",
+      "pause": 1,
+      "at": 20.435,
+      "dur": 2.646,
+      "do": [
+        {
+          "ring": "css:.stage-chip",
+          "on": "stage",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

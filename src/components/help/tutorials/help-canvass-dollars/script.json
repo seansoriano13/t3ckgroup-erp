@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "One supplier wants dollars, and the others want pesos. Which one is cheaper?",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.422,
       "do": [
         {
           "show": "grid"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.422
     },
     {
       "text": "When you add that supplier, change the currency to USD.",
-      "pause": 0.8,
-      "at": 5.572,
-      "dur": 3.333,
       "do": [
         {
           "show": "form",
@@ -44,26 +41,26 @@
           "on": "currency",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.572,
+      "dur": 3.333
     },
     {
       "text": "A rate fills in by itself. You can type another one.",
-      "pause": 0.8,
-      "at": 9.705,
-      "dur": 3.13,
       "do": [
         {
           "ring": "css:.x-rate",
           "on": "rate",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.705,
+      "dur": 3.13
     },
     {
       "text": "Now type the price in dollars. The ERP compares it in pesos, and marks the cheapest.",
-      "pause": 0.8,
-      "at": 13.635,
-      "dur": 5.834,
       "do": [
         {
           "show": "priced",
@@ -76,20 +73,23 @@
           "on": "marks",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.635,
+      "dur": 5.834
     },
     {
       "text": "This rate is only for comparing. It's not the rate we'll pay.",
       "pause": 1,
-      "at": 20.269,
-      "dur": 3.366,
       "do": [
         {
           "ring": "css:.x-shown",
           "on": "rate",
           "pad": 5
         }
-      ]
+      ],
+      "at": 20.269,
+      "dur": 3.366
     }
   ]
 }

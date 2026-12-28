@@ -13,9 +13,13 @@
     "A step with no number of days is never late either. The days are in Settings, under Purchasing, in Ageing rules.",
     "To stop an order, open its IPAS, press the three dots and pick Put On-Hold. Clear On-Hold starts it again."
   ],
+  "end": 23.29,
   "lines": [
     {
       "text": "This order is red. It has been at the same step for too many days.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.725,
       "do": [
         {
           "show": "late"
@@ -29,6 +33,9 @@
     },
     {
       "text": "This one has waited even longer, but it isn't late.",
+      "pause": 0.8,
+      "at": 4.875,
+      "dur": 2.794,
       "do": [
         {
           "show": "hold",
@@ -44,10 +51,16 @@
     },
     {
       "text": "It's On-Hold. Someone stopped it on purpose, so nobody has to chase it.",
+      "pause": 0.8,
+      "at": 8.469,
+      "dur": 4.152,
       "do": []
     },
     {
       "text": "To stop an order, open its IPAS. Tap the three dots, and then Put On-Hold.",
+      "pause": 0.8,
+      "at": 13.421,
+      "dur": 4.545,
       "do": [
         {
           "show": "ipas",
@@ -70,6 +83,8 @@
     {
       "text": "And if a step has no number of days in Settings, it's never late.",
       "pause": 1,
+      "at": 18.766,
+      "dur": 3.526,
       "do": [
         {
           "show": "settings",

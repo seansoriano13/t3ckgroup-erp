@@ -1,0 +1,105 @@
+{
+  "module": "sors",
+  "number": "13.23",
+  "title": "I was called in to help on one stage. What can I see?",
+  "level": "tricky",
+  "steps": [
+    "You're called in when someone gives you a task in the SOR, assigns you, or mentions you in its Notes.",
+    "The top says Called in at, and the stage. You see what that stage needs, its tasks, its files and its notes. You also see the products, but no prices.",
+    "You can't move the SOR to another stage or edit it.",
+    "Usually your access closes when the SOR leaves that stage. The Sales Flow can also keep it open longer.",
+    "After that, opening the SOR shows only the stage it's on now, and the dates of your own visits.",
+    "Do you need it again? Ask the team to mention you in its Notes."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 25.61,
+  "lines": [
+    {
+      "text": "Leo was called in to help on one stage of this sale.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.889,
+      "do": [
+        {
+          "person": "Leo, technical team",
+          "show": "stage"
+        },
+        {
+          "ring": "Called in at*",
+          "on": "one",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "He sees what this stage needs, its tasks, and its notes.",
+      "pause": 0.8,
+      "at": 4.039,
+      "dur": 3.191,
+      "do": [
+        {
+          "ring": "css:.needs",
+          "on": "needs",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "He sees the products too, but no prices.",
+      "pause": 0.8,
+      "at": 8.03,
+      "dur": 2.501,
+      "do": [
+        {
+          "show": "products",
+          "how": "side",
+          "on": "products",
+          "look": "Quantity"
+        }
+      ]
+    },
+    {
+      "text": "When the sale moves to its next stage, Leo's part is over, and it closes for him.",
+      "pause": 0.8,
+      "at": 11.331,
+      "dur": 4.851,
+      "do": [
+        {
+          "show": "closed",
+          "how": "side",
+          "on": "closes"
+        }
+      ]
+    },
+    {
+      "text": "Now he sees only the stage it's on, and the days he was there.",
+      "pause": 0.8,
+      "at": 16.982,
+      "dur": 3.437,
+      "do": [
+        {
+          "ring": "Current Stage",
+          "on": "stage",
+          "up": 1,
+          "pad": 8
+        },
+        {
+          "ring": "Your visits",
+          "on": "days",
+          "up": 1,
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Does he need it again? He asks the team to mention him in the Notes.",
+      "pause": 1,
+      "at": 21.219,
+      "dur": 3.392,
+      "do": []
+    }
+  ]
+}

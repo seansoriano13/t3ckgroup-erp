@@ -49,7 +49,8 @@
           "on": "stops",
           "look": "css:.x-go"
         }
-      ]
+      ],
+      "say": "You attach the P zero anyway. The ERP stops and asks you first."
     },
     {
       "text": "Can it wait? Tap Cancel, and nothing changes.",

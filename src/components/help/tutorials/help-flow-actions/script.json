@@ -1,0 +1,121 @@
+{
+  "module": "flow-canvas",
+  "number": "27.5",
+  "title": "How do I make a task start by itself at a stage?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "On the Flow Canvas, open the draft with Edit draft, and press the stage.",
+    "Press Actions, then Add Action, and pick what should start. For example, Individual Task.",
+    "Fill in the task as usual. Press + Project Title to put each project's own name in it.",
+    "To let a person decide first, turn on Require confirmation before running.",
+    "Pick who gets it, press Log Task, and publish the flow.",
+    "From then on, each sale that arrives at the stage gets its own task."
+  ],
+  "lines": [
+    {
+      "text": "At Delivery, someone has to call the client. Let the ERP give out that task by itself.",
+      "do": [
+        {
+          "show": "stage",
+          "look": "css:.delivery"
+        }
+      ]
+    },
+    {
+      "text": "Tap the stage, then Actions, then Add Action.",
+      "do": [
+        {
+          "tap": "css:.delivery",
+          "then": "panel",
+          "how": "up",
+          "on": "stage"
+        },
+        {
+          "tap": "Actions",
+          "then": "list",
+          "on": "Actions",
+          "look": "Nothing runs here"
+        },
+        {
+          "tap": "Add Action",
+          "then": "kinds",
+          "on": "Add",
+          "look": "Group Task"
+        }
+      ]
+    },
+    {
+      "text": "Pick what should start. It can be a task, a purchase request, or an evaluation.",
+      "do": [
+        {
+          "ring": [
+            "Group Task",
+            "One assignee."
+          ],
+          "on": "task",
+          "pad": 8
+        },
+        {
+          "ring": "Open Purchase Request",
+          "on": "purchase",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Fill in the task. Tap Project Title, and each sale puts in its own name.",
+      "do": [
+        {
+          "show": "form",
+          "on": "Fill",
+          "how": "up",
+          "look": "css:.title"
+        },
+        {
+          "tap": "css:.title",
+          "then": "named",
+          "on": "Project",
+          "look": "css:.title"
+        }
+      ]
+    },
+    {
+      "text": "Say who gets it. If somebody should decide first, turn on this switch.",
+      "do": [
+        {
+          "show": "who",
+          "on": "who",
+          "look": "Assign to"
+        },
+        {
+          "ring": "Require confirmation before running",
+          "on": "switch",
+          "up": 1,
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Tap Log Task, and publish. Now it starts when a sale arrives here.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Log Task",
+          "then": "saved",
+          "how": "down",
+          "on": "Log",
+          "look": "css:.made"
+        },
+        {
+          "ring": "css:.made",
+          "on": "starts",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

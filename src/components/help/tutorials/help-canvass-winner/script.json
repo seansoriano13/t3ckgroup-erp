@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Three suppliers answered. The lowest price is marked Cheapest.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.548,
       "do": [
         {
           "show": "grid"
@@ -30,13 +27,13 @@
           "on": "Cheapest",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.548
     },
     {
       "text": "You don't have to take the cheapest. Tap Pick under the one you want.",
-      "pause": 0.8,
-      "at": 4.698,
-      "dur": 3.445,
       "do": [
         {
           "show": "pick",
@@ -50,26 +47,26 @@
           "on": "want",
           "look": "css:.x-window"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.698,
+      "dur": 3.445
     },
     {
       "text": "Say why, in one line. A winner always needs a reason.",
-      "pause": 0.8,
-      "at": 8.943,
-      "dur": 3.495,
       "do": [
         {
           "show": "typed",
           "on": "Say",
           "look": "css:.x-window"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.943,
+      "dur": 3.495
     },
     {
       "text": "Tap Pick winner. It turns green, and your reason stays below.",
-      "pause": 0.8,
-      "at": 13.238,
-      "dur": 3.693,
       "do": [
         {
           "tap": "css:.x-save",
@@ -83,13 +80,14 @@
           "on": "reason",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.238,
+      "dur": 3.693
     },
     {
       "text": "Now do the next product. Each one can have its own winner.",
       "pause": 1,
-      "at": 17.731,
-      "dur": 3.172,
       "do": [
         {
           "show": "strip",
@@ -101,7 +99,9 @@
           "on": "own",
           "pad": 5
         }
-      ]
+      ],
+      "at": 17.731,
+      "dur": 3.172
     }
   ]
 }

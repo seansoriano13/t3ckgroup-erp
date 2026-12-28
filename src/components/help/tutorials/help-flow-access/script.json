@@ -1,0 +1,92 @@
+{
+  "module": "flow-canvas",
+  "number": "27.8",
+  "title": "How do I choose who can open all the sales of one type?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "On the Flow Canvas, open the draft with Edit draft, and press the shield button.",
+    "Under Always sees, press Add people. They can open every SOR of this Sale Type.",
+    "Under Always edits, add the ones who may change them too. Put them in Always sees as well.",
+    "Under Restricted Stages, untick a role to keep it out of one stage, or shut out a group.",
+    "It counts as soon as it's saved. It doesn't wait for Publish.",
+    "The Deal Team of an SOR always sees it, so you don't need to add them."
+  ],
+  "lines": [
+    {
+      "text": "Normally, only the Deal Team and the people a stage calls in can open a sale.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Should others see every sale of this type? Tap the shield.",
+      "do": [
+        {
+          "tap": "css:.shield",
+          "then": "access",
+          "on": "shield",
+          "look": "These people see every SOR*"
+        }
+      ]
+    },
+    {
+      "text": "Under Always sees, add a person, a group, or a whole department.",
+      "do": [
+        {
+          "tap": "css:.sees",
+          "then": "list",
+          "on": "add",
+          "look": "Everyone in ADMIN*"
+        },
+        {
+          "show": "added",
+          "on": "whole",
+          "look": "These people see every SOR*"
+        }
+      ]
+    },
+    {
+      "text": "Always edits lets them change the sale too. Put them in both lists.",
+      "do": [
+        {
+          "ring": [
+            "Always edits",
+            "These people can edit*"
+          ],
+          "on": "edits",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Lower down, untick a role to keep it out of one stage.",
+      "do": [
+        {
+          "show": "stages",
+          "on": "Lower",
+          "look": "Restricted Stages"
+        },
+        {
+          "ring": "css:.roles",
+          "on": "untick",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "This counts right away. You don't have to publish it.",
+      "pause": 1,
+      "do": [
+        {
+          "wide": true
+        }
+      ]
+    }
+  ]
+}

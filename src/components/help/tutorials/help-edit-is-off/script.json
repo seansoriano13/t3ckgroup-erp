@@ -18,6 +18,9 @@
   "lines": [
     {
       "text": "You want to change this item, but Edit and Remove are gray.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.355,
       "do": [
         {
           "show": "item"
@@ -27,13 +30,13 @@
           "on": "Edit",
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.355
+      ]
     },
     {
       "text": "That's because it has a P0. It's already ordered in Odoo.",
+      "pause": 0.8,
+      "at": 4.505,
+      "dur": 3.408,
       "do": [
         {
           "ring": "css:.x-p0",
@@ -41,12 +44,13 @@
           "pad": 6
         }
       ],
-      "pause": 0.8,
-      "at": 4.505,
-      "dur": 3.408
+      "say": "That's because it has a P zero. It's already ordered in Odoo."
     },
     {
       "text": "Don't need it anymore? Tap its status, then Cancel item.",
+      "pause": 0.8,
+      "at": 8.713,
+      "dur": 3.469,
       "do": [
         {
           "tap": "css:.x-status",
@@ -60,27 +64,26 @@
           "on": "Cancel",
           "look": "css:.x-yes"
         }
-      ],
-      "pause": 0.8,
-      "at": 8.713,
-      "dur": 3.469
+      ]
     },
     {
       "text": "Be sure first. A cancelled item can't be opened again.",
+      "pause": 0.8,
+      "at": 12.982,
+      "dur": 3.183,
       "do": [
         {
           "ring": "Purchasing stops working on it*",
           "on": "cancelled",
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 12.982,
-      "dur": 3.183
+      ]
     },
     {
       "text": "Then tell the Buyer in the chat, because the order in Odoo is still there.",
       "pause": 1,
+      "at": 16.965,
+      "dur": 3.768,
       "do": [
         {
           "tap": "css:.x-yes",
@@ -94,9 +97,7 @@
           "on": "chat",
           "pad": 6
         }
-      ],
-      "at": 16.965,
-      "dur": 3.768
+      ]
     }
   ]
 }

@@ -19,20 +19,17 @@
   "lines": [
     {
       "text": "Your sales are ready. Now put them on a release, and approve it.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.33,
       "do": [
         {
           "show": "list"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.33
     },
     {
       "text": "Tap New release. Pick May or November, then tap Make draft.",
-      "pause": 0.8,
-      "at": 4.48,
-      "dur": 3.544,
       "do": [
         {
           "tap": "New release",
@@ -51,29 +48,26 @@
           "how": "up",
           "on": "Make"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.48,
+      "dur": 3.544
     },
     {
       "text": "Each ready sale that was fully paid in time joins by itself.",
-      "pause": 0.8,
-      "at": 8.824,
-      "dur": 3.732,
       "do": [
         {
-          "ring": [
-            "Sample School",
-            "Sample Tower"
-          ],
+          "ring": "css:.both-at",
           "on": "sale",
-          "pad": 12
+          "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.824,
+      "dur": 3.732
     },
     {
       "text": "Open each one. Check the figures and the people, then tap Approve line.",
-      "pause": 0.8,
-      "at": 13.356,
-      "dur": 4.226,
       "do": [
         {
           "tap": "Sample School",
@@ -91,13 +85,13 @@
           "then": "people",
           "on": "Approve"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.356,
+      "dur": 4.226
     },
     {
       "text": "When no line is waiting, tap Approve release, and confirm.",
-      "pause": 0.8,
-      "at": 18.382,
-      "dur": 3.42,
       "do": [
         {
           "show": "checked",
@@ -115,20 +109,23 @@
           "then": "done",
           "on": "confirm"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 18.382,
+      "dur": 3.42
     },
     {
       "text": "Nothing on it can change now. Finance takes it from here.",
       "pause": 1,
-      "at": 22.602,
-      "dur": 3.123,
       "do": [
         {
           "ring": "Approved by*",
           "on": "change",
           "pad": 6
         }
-      ]
+      ],
+      "at": 22.602,
+      "dur": 3.123
     }
   ]
 }

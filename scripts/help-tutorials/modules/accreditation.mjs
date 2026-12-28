@@ -1,6 +1,7 @@
 import { buying } from "../business.mjs"
 import { functions } from "../../release-reels/recorder.mjs"
 import { at, db, people, rpc, seed } from "../seed.mjs"
+import { hideAmounts, odoo } from "./ipas.mjs"
 import { button, inWindow, paper, picture, scrollTo, withNotice } from "../screen.mjs"
 
 const LIST = "/purchasing/accreditations"
@@ -51,7 +52,7 @@ const files = async (app, { leave = /^$/, only = /./, dates = 400, uploaded = 0 
       await c.query("insert into accreditation_paper_files (paper_id, path, file_name, mime_type, size_bytes, expiry_date, uploaded_at) values ($1, gen_random_uuid()::text, $2, $3, 184320, $4, $5)", [p.id, name, name.endsWith("jpg") ? "image/jpeg" : "application/pdf", p.expires ? day(dates) : null, at(-uploaded, 10)])
     }
   })
-const save = (app) => rpc("dan", "accreditation_supplier_save", { p_token: app.token, p_details: DETAILS })
+const save = (app, name = HARBOR) => rpc("dan", "accreditation_supplier_save", { p_token: app.token, p_details: name === HARBOR ? DETAILS : { ...DETAILS, registered_name: name, trade_name: name, account_name: name } })
 const submit = async (app) => {
   const answer = await rpc("dan", "accreditation_supplier_submit", { p_token: app.token })
   if (!answer.ok) throw new Error(`Submit: ${JSON.stringify(answer)}`)
@@ -70,7 +71,7 @@ const application = async (upTo, { name, kind, odoo, dates, ...how } = {}) => {
   const reached = (step) => STEPS.indexOf(upTo) >= STEPS.indexOf(step)
   if (reached("sent")) {
     await one("update accreditation_invites set first_opened_at = $2 where id = $1 returning id", [app.invite, at(-1, 14)])
-    await save(app)
+    await save(app, name)
     await files(app, { dates })
     await submit(app)
   }
@@ -88,6 +89,7 @@ export async function start() {
   await seed()
   await buying()
   P = await db(people)
+  await one("update ipas set number = 'TGIPAS_518' where po_number = 'P90501' returning id")
 }
 
 const spoken = (text) => text
@@ -127,6 +129,7 @@ const film = (tutorials) =>
         ...t,
         record: async ({ shot, ...ctx }) => {
           await clean()
+          odoo()
           try {
             await t.record({
               ...ctx,
@@ -138,6 +141,7 @@ const film = (tutorials) =>
               },
             })
           } finally {
+            delete functions["odoo-po-ipas"]
             await clean()
           }
         },
@@ -410,7 +414,7 @@ export default {
         line("Tap the bar at the bottom, then Send back to supplier.", [{ tap: "css:.movebar", then: "moves", how: "up", on: "bar", look: "css:.back" }, { tap: "css:.back", then: "ask", on: "Send" }]),
         line("Tap Send back.", [{ tap: "css:.yes", then: "returned", on: "Send" }]),
         line("On their link, the supplier sees only that paper, and what to fix.", [{ person: "Mia, the supplier", on: "link" }, { show: "theirs", how: "side", on: "link", look: "css:.fix" }, { ring: "css:.why", on: "fix", pad: 4 }]),
-        line("They replace the file, and tap Send again.", [{ show: "fixed", on: "file", look: "css:.fix" }, { tap: "css:.send", then: "again", on: "Send" }]),
+        line("They replace the file, and tap Send again.", [{ show: "fixed", on: "file", look: "css:.fix" }, { tap: "css:.send", then: "again", on: "Send", look: "css:.status" }]),
         line("It comes back to you. Only the new file is left to check.", [{ person: "Dan, Purchasing", on: "back" }, { show: "new", how: "side", on: "back", look: "css:.permit" }, { ring: "css:.permit", on: "new", pad: 0 }], { pause: 1 }),
       ],
       async record({ open, shot }) {
@@ -452,6 +456,7 @@ export default {
         await fixed.getByText(/^We have your application/).waitFor()
         await fixed.waitForTimeout(900)
         await fixed.locator("main").evaluate((el) => (el.scrollTop = 0))
+        await mark(fixed.locator("main header h1").locator("xpath=.."), "status")
         await shot(fixed, "again")
         const mine = await record(open, "dan", app)
         await scrollTo(paperRow(mine, "Mayor"), 0.35)
@@ -588,18 +593,20 @@ export default {
       ],
       async record({ open, shot }) {
         const { id, supplier: from } = await one("select id, odoo_copy->'supplier' as supplier from ipas where po_number = 'P90501'")
+        // Not on the list yet when the film starts
+        const page = await list(open)
+        await shot(page, "list")
         const ipas = async (state) => {
           const page = await open("dan", `/purchasing/ipas/${id}`, "P90501")
           const pill = page.getByText(state, { exact: true }).first()
           await pill.waitFor()
           await page.waitForTimeout(1500)
           await mark(pill.locator("xpath=ancestor-or-self::*[contains(., 'Accreditation')][1]"), "pill")
+          await hideAmounts(page)
           return page
         }
         await shot(await ipas("Not accredited"), "ipas")
         const app = await application("sent", { name: from.name })
-        const page = await list(open)
-        await shot(page, "list")
         const theirs = await record(open, "dan", app)
         await mark(theirs.getByText("New supplier", { exact: true }).locator("xpath=.."), "odoo")
         await shot(theirs, "app")
@@ -628,12 +635,14 @@ export default {
         line("An accreditation lasts one year, or less if a paper expires first.", [{ show: "expired" }, { ring: "Expired", on: "expires", pad: 5 }]),
         line("The ERP emails the supplier thirty days before, and when it ends.", []),
         line("They open the same link as before. It asks only for the paper that ran out.", [{ person: "Mia, the supplier", on: "They" }, { show: "theirs", how: "side", on: "They" }, { look: "css:.permit", on: "only" }, { ring: "css:.permit", on: "paper", pad: 0 }]),
-        line("They add the new one, type its date, and tap Send for renewal.", [{ show: "renewed", on: "new", look: "css:.permit" }, { ring: "css:.date", on: "date", pad: 5 }, { tap: "css:.send", then: "again", on: "Send" }]),
+        line("They add the new one, type its date, and tap Send for renewal.", [{ show: "renewed", on: "new", look: "css:.permit" }, { ring: "css:.date", on: "date", pad: 5 }, { tap: "css:.send", then: "again", on: "Send", look: "css:.status" }]),
         line("Then you check that paper, and the approver approves it again.", [{ person: "Dan, Purchasing", on: "you" }, { show: "back", how: "side", on: "you", look: "css:.permit" }, { ring: "css:.permit", on: "paper", pad: 0 }]),
         line("The certificate keeps its number, with a new end date.", [{ show: "good", on: "certificate", look: "css:.number" }, { ring: "css:.number", on: "number", pad: 4 }, { ring: "css:.until", on: "end", pad: 4 }], { pause: 1 }),
       ],
       async record({ open, shot }) {
         const app = await application("approved")
+        await one("update accreditation_invites set created_at = $2, first_opened_at = $3 where id = $1 returning id", [app.invite, at(-206, 10), at(-205, 10)])
+        await one("update accreditation_paper_files f set verdict_at = $2, uploaded_at = $3 from accreditation_papers p where p.id = f.paper_id and p.accreditation_id = $1 returning f.id", [app.id, at(-201, 10), at(-204, 10)])
         await one("update accreditations set valid_until = $2, approved_on = $3 where id = $1 returning id", [app.id, day(-1), day(-200)])
         await one("update accreditation_paper_files f set expiry_date = $2 from accreditation_papers p where p.id = f.paper_id and p.accreditation_id = $1 and p.label like 'Mayor%' returning f.id", [app.id, day(-1)])
         await one("select accreditation_daily()")
@@ -655,6 +664,7 @@ export default {
         await next.getByText(/^We have your application/).waitFor()
         await next.waitForTimeout(900)
         await next.locator("main").evaluate((el) => (el.scrollTop = 0))
+        await mark(next.locator("main header h1").locator("xpath=.."), "status")
         await shot(next, "again")
         const back = await record(open, "dan", app)
         await scrollTo(paperRow(back, "Mayor"), 0.35)
