@@ -228,6 +228,8 @@ export const SEED_EXCLUDED_TABLES = {
     "Commission Releases (#1615, #1617): what was paid to real people, with Finance's reference number and proof file. Confidential; a local stack makes its own.",
   commission_release_lines:
     "Release lines (#1615): their fixed copies hold contract values and each person's commission amounts, which are confidential.",
+  commission_release_line_payments:
+    "Which release line pays which payment of a Warranty Hold (#2028). It points at commission_release_lines, which the seed leaves out.",
   commission_release_adjustments:
     "Commission Adjustments (#1615): penalties and deductions against named people. Confidential, and they follow commission_release_lines, which the seed leaves out.",
   commission_release_events:

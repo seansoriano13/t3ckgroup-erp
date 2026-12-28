@@ -1,11 +1,13 @@
 /**
  * Warranty Hold (#1912, spec #1898): the part of a contract the client keeps back until the warranty ends.
  * 20270203230000_1912_commission_warranty_hold.sql
+ * The client may return it in several payments (#2028): 20270204090000_2028_commission_warranty_payments.sql
  *
  * The SORs, people and releases of 1910-negligence-cut.test.js: May 2026 (cut-off April 30), November 2026 (October 31)
  * and May 2027, approved in that order, all with cuts. dealOwner owns every SOR (80% of Sales) and head is its Sales
  * Director (20%); in Operations, technical is the Rigger (70%) and outsider the Lead and head (30%). Every number is made up.
  */
+import { readFileSync } from "node:fs"
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
@@ -88,6 +90,7 @@ const person = (key, of) => done(call(key, "commission_person", of ? { p_employe
 const giveBack = (id, returnedOn, amount = null, reason = null, key = "finance") =>
     call(key, "commission_record_warranty_return", { p_opportunity_id: id, p_returned_on: returnedOn, p_amount: amount, p_reason: reason })
 const undo = (id, condition, key = "finance") => call(key, "commission_undo_condition", { p_opportunity_id: id, p_condition: condition, p_reason: "Wrong day" })
+const undoPayment = (id, payment, reason = "Wrong day") => call("finance", "commission_undo_condition", { p_opportunity_id: id, p_condition: "warranty_return", p_reason: reason, p_payment_id: payment })
 const conditions = (key, id) => done(call(key, "commission_sor_conditions", { p_opportunity_id: id }))
 /** A Draft of one of the RELEASES, with nothing approved on it. */
 const draft = (release) => done(call("superAdmin", "commission_create_release", { p_kind: RELEASES[release].kind ?? release, p_year: RELEASES[release].year }))
@@ -217,32 +220,33 @@ describe("recording it", () => {
         await done(tick(id, 999.99))
         await done(tick(id, null, "finance", "finance_validation"))
         // It counts as collected without the part kept back.
-        expect(await conditions("finance", id)).toMatchObject({ ready: true, warrantyHold: { percent: 100, held: 999.99, state: "waiting", canRecord: true, canUndo: false } })
+        expect(await conditions("finance", id)).toMatchObject({ ready: true, warrantyHold: { percent: 100, held: 999.99, state: "waiting", canRecord: true, payments: [], waits: 999.99 } })
     })
 
     it("shows the percentage to everyone and the amount of the contract to the full view only", async () => {
         const id = await readySor({ expected_value: 77777, held: 7777.7 })
         await done(giveBack(id, "2026-06-05", 3888.85, "Two crates were never accepted."))
-        for (const key of ["finance", "superAdmin", FIRST]) expect((await conditions(key, id)).warrantyHold, key).toMatchObject({ percent: 10, returnedPercent: 5, held: 7777.7, returned: 3888.85, reason: "Two crates were never accepted." })
+        for (const key of ["finance", "superAdmin", FIRST]) expect((await conditions(key, id)).warrantyHold, key).toMatchObject({ percent: 10, returnedPercent: 5, held: 7777.7, returned: 3888.85, closed: { amount: 3888.85, reason: "Two crates were never accepted." }, payments: [{ amount: 3888.85 }] })
         for (const key of ["dealOwner", "hr", "technical", "ordinary"]) {
             const data = key === "technical" || key === "ordinary" ? (await view(key, id)).conditions : await conditions(key, id)
-            expect(data.warrantyHold, key).toMatchObject({ percent: 10, returnedPercent: 5, state: "returned", returnedOn: "2026-06-05", canRecord: false, canUndo: false })
-            for (const hidden of ["held", "returned"]) expect(data.warrantyHold, key).not.toHaveProperty(hidden)
+            expect(data.warrantyHold, key).toMatchObject({ percent: 10, returnedPercent: 5, state: "returned", returnedOn: "2026-06-05", canRecord: false, payments: [{ percent: 5, canUndo: false }], closed: { percent: 5, canUndo: false } })
+            for (const hidden of ["held", "returned", "waits"]) expect(data.warrantyHold, key).not.toHaveProperty(hidden)
+            for (const record of [data.warrantyHold.payments[0], data.warrantyHold.closed]) expect(record, key).not.toHaveProperty("amount")
             expect(JSON.stringify(await view(key, id)), key).not.toMatch(/7777\.7|3888\.85|77777/)
         }
         // Someone who cannot open the SOR does not read what Finance typed.
-        expect((await view("ordinary", id)).conditions.warrantyHold).not.toHaveProperty("reason")
+        expect((await view("ordinary", id)).conditions.warrantyHold.closed).not.toHaveProperty("reason")
         const rows = (await done(call("hr", "commission_release_readiness"))).rows
         expect(rows.find((r) => r.opportunityId === id).warrantyHold).toMatchObject({ percent: 10, state: "returned" })
         expect(JSON.stringify(rows)).not.toMatch(/7777\.7|3888\.85/)
     })
 
-    it("takes what came back once, by Finance, with a reason when it is not all of it", async () => {
+    it("takes what came back by Finance, up to what was kept back, with a reason only when the rest will not come", async () => {
         const id = await readySor({ expected_value: 1000, held: 100 })
         for (const key of ["hr", "dealOwner", "checkByTwo", "ordinary"]) expect((await giveBack(id, "2026-06-05", null, null, key)).error?.code, key).toBe("42501")
         for (const [what, ...args] of [
             ["no day", null], ["before Full Collection", "2026-04-09"], ["more than was kept", "2026-06-05", 100.01, "x"], ["less than nothing", "2026-06-05", -1, "x"],
-            ["part of it without a reason", "2026-06-05", 99.99, "  "], ["nothing without a reason", null, 0], ["no number", "2026-06-05", "NaN", "x"],
+            ["less than a centavo", "2026-06-05", 0.004, "x"], ["nothing without a reason", null, 0], ["no number", "2026-06-05", "NaN", "x"], ["a reason with all of it", "2026-06-05", null, "x"],
         ]) expect((await giveBack(id, ...args)).error?.code, what).toBe("22023")
         await done(giveBack(id, "2026-04-10"))
         expect((await giveBack(id, "2026-06-05")).error?.code).toBe("23505")
@@ -259,6 +263,7 @@ describe("recording it", () => {
         const undone = await conditions("finance", id)
         expect(undone).not.toHaveProperty("warrantyHold")
         expect(undone.warrantyHistory).toHaveLength(2)
+        for (const h of undone.warrantyHistory) expect(h).not.toHaveProperty("closed")
         expect((await giveBack(id, "2026-06-05")).error?.code).toBe("P0002")
         expect(await run("select 1 from public.commission_release_conditions where opportunity_id = $1 and condition = 'warranty_return' and undone_at is null", [id])).toEqual([])
     })
@@ -273,22 +278,24 @@ describe("the history of what was undone", () => {
         await run("update public.sales_opportunities set expected_value = 10000 where id = $1", [id])
         const read = async (key) => {
             const data = key === "technical" || key === "ordinary" ? (await view(key, id)).conditions : await conditions(key, id)
-            return [data.conditions.find((c) => c.key === "full_collection").history[0], data.warrantyHistory[0]]
+            return [data.conditions.find((c) => c.key === "full_collection").history[0], ...data.warrantyHistory]
         }
         for (const key of ["finance", "superAdmin", FIRST, "dealOwner", "hr", "technical", "ordinary"]) {
-            const [tick, back] = await read(key)
+            const [tick, back, closed] = await read(key)
             expect(tick, key).toMatchObject({ heldPercent: 10, collectedOn: "2026-04-10" })
             expect(back, key).toMatchObject({ percent: 5, returnedOn: "2026-06-05", undoneBy: { id: ids.finance } })
             if (["finance", "superAdmin", FIRST].includes(key)) {
                 expect(tick, key).toMatchObject({ held: 7777.7 })
-                expect(back, key).toMatchObject({ returned: 3888.85, note: "Two crates were never accepted.", reason: "Wrong day" })
+                expect(back, key).toMatchObject({ returned: 3888.85, reason: "Wrong day" })
+                expect(closed, key).toMatchObject({ closed: true, percent: 5, rest: 3888.85, note: "Two crates were never accepted.", reason: "Wrong day" })
             } else {
                 expect(tick, key).not.toHaveProperty("held")
                 expect(back, key).not.toHaveProperty("returned")
+                expect(closed, key).not.toHaveProperty("rest")
             }
         }
-        expect((await read("dealOwner"))[1].note).toBe("Two crates were never accepted.")
-        for (const hidden of ["note", "reason"]) expect((await read("ordinary"))[1]).not.toHaveProperty(hidden)
+        expect((await read("dealOwner"))[2].note).toBe("Two crates were never accepted.")
+        for (const hidden of ["note", "reason"]) for (const h of (await read("ordinary")).slice(1)) expect(h).not.toHaveProperty(hidden)
         // A tick with nothing kept back says nothing new.
         const plain = await readySor()
         await done(undo(plain, "full_collection"))
@@ -392,23 +399,32 @@ describe("joining a release", () => {
         expect(history.map((h) => h.action)).toEqual(["joined", "approved", "approval_cleared", "left", "joined", "approved"])
         await approveWholeRelease(november, FIRST, SECOND)
         expect((await undo(sorId, "warranty_return")).error?.code).toBe("AP409")
-        expect((await conditions("finance", sorId)).warrantyHold.canUndo).toBe(false)
+        expect((await conditions("finance", sorId)).warrantyHold.payments).toMatchObject([{ canUndo: false }])
         expect((await undo(sorId, "full_collection")).error?.code).toBe("AP409")
         // Neither part joins anything again.
         expect(await linesOf(await draft("third"))).toEqual([])
         expect((await shown(may)).lines[0].history.map((h) => h.action)).toEqual(["joined", "approved"])
     })
 
-    it("never takes the same part twice, whoever writes it", async () => {
+    it("never takes the first part or a payment twice, whoever writes it", async () => {
         const { releaseId: may, sorId } = await paid({ sors: [{ held: 10000 }] })
         await done(giveBack(sorId, "2026-06-05"))
         const november = await draft("november")
         await approveLines(november)
         await approveWholeRelease(november, FIRST, SECOND)
         const third = await draft("third")
-        for (const part of ["main", "warranty"]) {
-            await expect(run("insert into public.commission_release_lines (release_id, opportunity_id, part) values ($1, $2, $3)", [third, sorId, part]), part).rejects.toMatchObject({ code: "23505" })
-        }
+        const add = (part) => run("insert into public.commission_release_lines (release_id, opportunity_id, part) values ($1, $2, $3) returning id", [third, sorId, part])
+        await expect(add("main")).rejects.toMatchObject({ code: "23505" })
+        // The part kept back may be on several releases, each once; the payment that is paid stays where it is.
+        const [{ id: empty }] = await add("warranty")
+        await expect(add("warranty")).rejects.toMatchObject({ code: "23505" })
+        const [{ payment_id }] = await run("select payment_id from public.commission_release_line_payments")
+        await expect(run("insert into public.commission_release_line_payments (payment_id, line_id) values ($1, $2)", [payment_id, empty])).rejects.toMatchObject({ code: "23505" })
+        for (const text of ["update public.commission_release_line_payments set line_id = $1", "delete from public.commission_release_line_payments where line_id <> $1"]) await expect(run(text, [empty]), text).rejects.toMatchObject({ code: "AP409" })
+        await expect(run("update public.commission_release_conditions set undone_at = now(), undone_by = ticked_by, undo_reason = 'x' where id = $1", [payment_id])).rejects.toMatchObject({ code: "AP409" })
+        const shownLine = (await shown(third)).lines.find((l) => l.id === empty)
+        for (const p of shownLine.people) expect(p.amount, p.employee.name).toBe(0)
+        await run("delete from public.commission_release_lines where id = $1", [empty])
         await expect(run("insert into public.commission_release_lines (release_id, opportunity_id, part) values ($1, $2, 'third')", [third, sorId])).rejects.toMatchObject({ code: "23514" })
         expect((await partsOf(sorId)).map((l) => l.release_id)).toEqual([may, november])
     })
@@ -486,8 +502,10 @@ describe("a part marked paid outside the app", () => {
         const id = await markedOutside("warranty", 10000)
         await refused(id, null, "the same amount kept back")
         await refused(id, 9999.99, "the same amount kept back")
-        await done(tickAgain(id, 10000))
-        await done(giveBack(id, "2026-04-20"))
+        // What was paid outside stays recorded, so its day still counts, and it is not recorded again.
+        expect((await tickAgain(id, 10000, "2026-04-21")).error?.code).toBe("22023")
+        await done(tickAgain(id, 10000, "2026-04-20"))
+        expect((await giveBack(id, "2026-04-20")).error?.code).toBe("23505")
         expect(await statuses(id)).toEqual([["main", "in_release"], ["warranty", "paid_outside"]])
         const [{ id: may }] = await run("select id from public.commission_releases")
         const main = partOn(await shown(may), id, "main")
@@ -548,7 +566,7 @@ describe("when it does not all come back", () => {
         const november = await draft("november")
         await done(giveBack(sorId, null, 0, "The client closed."))
         expect(await linesOf(november)).toEqual([])
-        expect((await conditions("dealOwner", sorId)).warrantyHold).toMatchObject({ state: "not_returned", returnedPercent: 0, returnedOn: null, reason: "The client closed." })
+        expect((await conditions("dealOwner", sorId)).warrantyHold).toMatchObject({ state: "not_returned", returnedPercent: 0, returnedOn: null, payments: [], closed: { percent: 10, reason: "The client closed." } })
         expect((await view("technical", sorId)).mine.warranty).toMatchObject({ comesBack: 0, paid: 0 })
         const [row] = (await person("technical")).realized
         expect(row.warranty).toMatchObject({ state: "not_returned", comesBack: 0 })
@@ -608,7 +626,7 @@ describe("a Negligence Case on an SOR paid in two parts", () => {
         const { releaseId: may, sorId } = await paid({ sors: [{ held: 40000 }] })
         const first = personOn((await shown(may)).lines[0], "technical")
         const caseId = await decided(sorId, { level: "moderate" })
-        expect(await outcome("technical", caseId)).toMatchObject({ state: "after_payment", warranty: { state: "not_on_release", percent: RATES.operations.moderate } })
+        expect(await outcome("technical", caseId)).toMatchObject({ state: "after_payment", warranty: [{ state: "not_on_release", percent: RATES.operations.moderate }] })
         await done(giveBack(sorId, "2026-06-05"))
         const november = await draft("november")
         await approveLines(november)
@@ -619,7 +637,7 @@ describe("a Negligence Case on an SOR paid in two parts", () => {
         expect(release.charges).toMatchObject([{ caseId, paidOn: { kind: "may" }, percent: 12.5 }])
         expect(Math.abs(cents(release.charges[0].amount) - cents(first.releaseAmount) * 0.125)).toBeLessThanOrEqual(1)
         expectAddsUp(release)
-        expect(await outcome("technical", caseId)).toMatchObject({ state: "after_payment", warranty: { state: "lowered", people: [{ amount: second.cuts[0].amount }] } })
+        expect(await outcome("technical", caseId)).toMatchObject({ state: "after_payment", warranty: [{ state: "lowered", people: [{ amount: second.cuts[0].amount }] }] })
         await approveWholeRelease(november, FIRST, SECOND)
         expect(await run("select count(*)::int as n from public.commission_negligence_charges where case_id = $1", [caseId])).toEqual([{ n: 1 }])
         expect((await shown(november)).charges).toEqual(release.charges)
@@ -720,5 +738,338 @@ describe("what people read", () => {
             `select distinct p.proname from pg_proc p, unnest(array['anon', 'authenticated']) r
               where p.pronamespace = 'public'::regnamespace and p.proname ~ '^_(commission|approval)' and has_function_privilege(r, p.oid, 'execute')`)
         expect(open).toEqual([])
+    })
+})
+
+// #2028 -----------------------------------------------------------------------------------------------------------
+const holdOf = async (id, key = "finance") => (await conditions(key, id)).warrantyHold
+const approveAll = async (releaseId) => {
+    await approveLines(releaseId)
+    await approveWholeRelease(releaseId, FIRST, SECOND)
+    return shown(releaseId)
+}
+const aside = (lineId, how) => call("checkByTwo", "commission_set_line_aside", { p_line_id: lineId, p_how: how, p_reason: "Paid by check" })
+const lineOn = async (releaseId, id) => partOn(await shown(releaseId), id, "warranty")
+/** The payments on each live line, as amounts, in the order the lines were made. */
+const paidOn = async (id) =>
+    (await run(`select l.status, array_agg(c.amount::float8 order by c.amount) as amounts
+                  from public.commission_release_lines l join public.commission_releases r on r.id = l.release_id
+                  join public.commission_release_line_payments p on p.line_id = l.id join public.commission_release_conditions c on c.id = p.payment_id
+                 where l.opportunity_id = $1 group by l.id, r.created_at order by r.created_at`, [id])).map((l) => [l.status, l.amounts])
+
+describe("several payments (#2028)", () => {
+    // A third of a centavo each time, a sliver first and last, and someone with two shares.
+    it.each([
+        [{ expected_value: 100000.01, held: 33333.33, payments: [11111.11, 11111.11, 11111.11] }],
+        [{ expected_value: 77777.77, held: 7777.77, payments: [0.01, 7777.75, 0.01] }],
+        [{ expected_value: 123456.78, held: 12345.67, payments: [5000, 1.11, 7344.56], project_type: "CP", support_sales_1_id: ids.technical }],
+    ])("add up to what waited for each person, to the centavo: %o", async ({ held, payments, ...values }) => {
+        const { releaseId, opportunities: [id, whole] } = await paid({ sors: [{ ...values, held }, values] })
+        const first = await shown(releaseId)
+        const [main, full] = [partOn(first, id, "main"), partOn(first, whole, "main")]
+        const lines = []
+        // Two before one cut-off are one line; the third goes to the next release.
+        await done(giveBack(id, "2026-06-05", payments[0]))
+        await done(giveBack(id, "2026-10-31", payments[1]))
+        await done(giveBack(id, "2026-11-01", payments[2]))
+        for (const release of ["november", "third"]) {
+            const shownOne = await approveAll(await draft(release))
+            expectAddsUp(shownOne)
+            lines.push(partOn(shownOne, id, "warranty"))
+        }
+        expect(lines[0].hold).toMatchObject({ returned: cents(payments[0] + payments[1]) / 100, returnedOn: "2026-10-31", payments: [{ returnedOn: "2026-06-05", amount: payments[0] }, { returnedOn: "2026-10-31", amount: payments[1] }] })
+        expect(lines[1].hold).toMatchObject({ returned: payments[2], before: cents(payments[0] + payments[1]) / 100 })
+        expect(lines[1].hold).not.toHaveProperty("payments")
+        for (const [i, p] of full.people.entries()) {
+            const each = lines.map((l) => l.people[i])
+            expect(cents(main.people[i].amount) + total(each, (x) => cents(x.amount)), p.employee.name).toBe(cents(p.amount))
+            expect(total(each, (x) => cents(x.amount))).toBe(cents(main.people[i].split.waits))
+            expect(each[0].split.left).toBe(each[1].amount)
+            expect(each[1].split.before).toBe(each[0].amount)
+            expect(each[1].split).not.toHaveProperty("left")
+            for (const x of each) expect(x.parts.reduce((sum, part) => sum + part.amount, 0)).toBeCloseTo(x.amount, 6)
+        }
+        expect(cents(main.commissionPool) + total(lines, (l) => cents(l.commissionPool))).toBe(cents(full.commissionPool))
+        const seen = await view("technical", id)
+        const { split } = personOn(main, "technical")
+        expect(seen.mine.warranty).toMatchObject({ waits: split.waits, comesBack: split.waits, paid: split.waits, settled: true })
+        expect(seen.mine.warranty.lines.map((l) => l.amount)).toEqual(lines.map((l) => personOn(l, "technical").amount))
+        const row = (await person("technical")).realized.find((r) => r.id === id)
+        expect(row.warranty).toMatchObject({ state: "returned", paid: split.waits, lines: seen.mine.warranty.lines })
+    })
+
+    it("are each refused above what still waits, before Full Collection, or once the rest is given up", async () => {
+        const id = await readySor({ expected_value: 1000, held: 100 })
+        await done(giveBack(id, "2026-04-10", 60))
+        for (const [what, code, ...args] of [["a centavo too much", "22023", "2026-06-05", 40.01], ["the day before Full Collection", "22023", "2026-04-09", 10]]) expect((await giveBack(id, ...args)).error?.code, what).toBe(code)
+        expect(await holdOf(id)).toMatchObject({ state: "partly_returned", returned: 60, waits: 40, returnedPercent: 6, waitsPercent: 4, canRecord: true })
+        await done(giveBack(id, null, 0, "The client closed."))
+        expect(await holdOf(id)).toMatchObject({ state: "returned", canRecord: false, closed: { amount: 40, percent: 4, reason: "The client closed.", canUndo: true } })
+        for (const args of [["2026-06-05", 10], [null, 0, "Again"]]) expect((await giveBack(id, ...args)).error?.code).toBe("23505")
+        // Undone with a reason, by Finance, and then a payment is taken again.
+        for (const key of ["hr", "dealOwner", "checkByTwo"]) expect((await undo(id, "warranty_closed", key)).error?.code, key).toBe("42501")
+        expect((await call("finance", "commission_undo_condition", { p_opportunity_id: id, p_condition: "warranty_closed", p_reason: " " })).error?.code).toBe("22023")
+        await done(undo(id, "warranty_closed"))
+        await done(giveBack(id, "2026-06-05"))
+        expect(await holdOf(id)).toMatchObject({ state: "returned", returned: 100, history: [{ closed: true, rest: 40, note: "The client closed.", reason: "Wrong day" }] })
+        expect(await holdOf(id)).not.toHaveProperty("closed")
+    })
+
+    it("recorded by two people at once never come to more than what was kept back", async () => {
+        const { sorId } = await paid({ sors: [{ held: 100 }] })
+        const november = await draft("november")
+        const results = await Promise.all(["finance", "superAdmin", "finance", "superAdmin"].map((key) => giveBack(sorId, "2026-06-05", 60, null, key)))
+        expect(results.filter((r) => !r.error)).toHaveLength(1)
+        expect(await paidOn(sorId)).toEqual([["in_release", [60]]])
+        const both = await Promise.all(["finance", "superAdmin"].map((key) => giveBack(sorId, "2026-06-05", 20, null, key)))
+        expect(both.filter((r) => !r.error)).toHaveLength(2)
+        expect(await paidOn(sorId)).toEqual([["in_release", [20, 20, 60]]])
+        expect((await linesOf(november)).length).toBe(1)
+    })
+
+    it("recorded late, with a day before an approved release's cut-off, join the next one and move nothing that was paid", async () => {
+        const { sorId } = await paid({ sors: [{ held: 9999.99 }] })
+        await done(giveBack(sorId, "2026-09-01", 3333.34))
+        const november = await draft("november")
+        const before = partOn(await approveAll(november), sorId, "warranty")
+        // An older day than the payment that was already paid.
+        await done(giveBack(sorId, "2026-05-02", 3333.32))
+        expect(await paidOn(sorId)).toEqual([["in_release", [3333.34]]])
+        const { payments, schedule } = await holdOf(sorId)
+        expect(payments.map((p) => [p.returnedOn, p.canUndo, p.schedule.onRelease])).toEqual([["2026-05-02", true, false], ["2026-09-01", false, true]])
+        expect(payments[0].schedule.waiting).toContain("release_closed")
+        expect(schedule).toEqual(payments[0].schedule)
+        await done(giveBack(sorId, "2026-11-20"))
+        const third = partOn(await approveAll(await draft("third")), sorId, "warranty")
+        expect(await lineOn(november, sorId)).toEqual(before)
+        for (const [i, p] of third.people.entries()) expect(cents(p.amount) + cents(before.people[i].amount)).toBe(cents(p.split.waits))
+    })
+
+    it("clear the approval of the line they join or leave, and only the undone one goes", async () => {
+        const { sorId } = await paid({ sors: [{ held: 10000 }] })
+        const november = await draft("november")
+        await done(giveBack(sorId, "2026-06-05", 4000))
+        const alone = await lineOn(november, sorId)
+        await approveLine(alone.id)
+        // A centavo is enough, though it may change nobody's amount.
+        await done(giveBack(sorId, "2026-06-06", 0.01))
+        expect(await lineOn(november, sorId)).toMatchObject({ id: alone.id, approved: null, hold: { returned: 4000.01 } })
+        await approveLine(alone.id)
+        const { payments } = await holdOf(sorId)
+        expect((await undo(sorId, "warranty_return")).error?.code).toBe("22023")
+        await done(undoPayment(sorId, payments[1].id))
+        expect((await undoPayment(sorId, payments[1].id)).error?.code).toBe("P0002")
+        const left = await lineOn(november, sorId)
+        expect(left).toMatchObject({ id: alone.id, approved: null, hold: { returned: 4000 } })
+        expect(left.people).toEqual(alone.people)
+        expect(left.history.map((h) => [h.action, h.reason])).toEqual([["joined", null], ["approved", null], ["approval_cleared", "Another payment of the part kept back joined this line."], ["approved", null], ["approval_cleared", "Wrong day"]])
+        // The cut-off can take one of two away as well.
+        await done(giveBack(sorId, "2026-10-31", 1000))
+        await done(giveBack(sorId, "2026-10-30", 500))
+        await approveLine(alone.id)
+        await done(call("superAdmin", "commission_set_release_cutoff", { p_release_id: november, p_cutoff: "2026-11-01" }))
+        expect((await lineOn(november, sorId)).approved).not.toBeNull()
+        await done(call("superAdmin", "commission_set_release_cutoff", { p_release_id: november, p_cutoff: "2026-10-30" }))
+        expect(await lineOn(november, sorId)).toMatchObject({ approved: null, hold: { returned: 4500 } })
+        // A payment on an approved line cannot be undone; a later one still can.
+        await approveAll(november)
+        const now = (await holdOf(sorId)).payments
+        expect(now.map((p) => [p.amount, p.canUndo])).toEqual([[4000, false], [500, false], [1000, true]])
+        expect((await undoPayment(sorId, now[0].id)).error?.code).toBe("AP409")
+        await done(undoPayment(sorId, now[2].id))
+        expect(await holdOf(sorId)).toMatchObject({ returned: 4500, waits: 5500 })
+    })
+
+    it("wait for the next release when their line is held back, with the one that comes after", async () => {
+        const { sorId } = await paid({ sors: [{ held: 10000 }] })
+        const november = await draft("november")
+        await done(giveBack(sorId, "2026-06-05", 4000))
+        const line = await lineOn(november, sorId)
+        await adjust(line.id, "technical", 50)
+        await done(aside(line.id, "held_back"))
+        await done(giveBack(sorId, "2026-06-06", 1000))
+        expect(await paidOn(sorId)).toEqual([])
+        expect((await holdOf(sorId)).payments.map((p) => p.schedule.waiting)).toEqual([["held_back"], ["held_back"]])
+        await approveWholeRelease(november, FIRST, SECOND)
+        const third = await draft("third")
+        expect(await paidOn(sorId)).toEqual([["in_release", [1000, 4000]]])
+        expect(personOn(await lineOn(third, sorId), "technical").cuts).toMatchObject([{ percent: 50 }])
+        await approveAll(third)
+        // The adjustment was for those payments: the next one does not take it along.
+        await done(giveBack(sorId, "2026-06-07"))
+        const catchUp = await done(call("superAdmin", "commission_create_release", { p_kind: "catch_up" }))
+        expect(personOn(await lineOn(catchUp, sorId), "technical").cuts).toEqual([])
+    })
+
+    it("are never paid again once marked paid outside, whatever is undone or recorded after", async () => {
+        const { sorId } = await paid({ sors: [{ expected_value: 100000, held: 10000 }] })
+        const november = await draft("november")
+        await done(giveBack(sorId, "2026-06-05", 4000))
+        const outside = await lineOn(november, sorId)
+        await done(aside(outside.id, "paid_outside"))
+        await done(giveBack(sorId, "2026-06-06", 1000))
+        const { payments } = await holdOf(sorId)
+        expect(payments.map((p) => [p.canUndo, p.schedule.paidOutside, p.schedule.waiting])).toEqual([[false, true, []], [true, false, ["paid_outside"]]])
+        expect((await undoPayment(sorId, payments[0].id)).error?.code).toBe("AP409")
+        await approveWholeRelease(november, FIRST, SECOND)
+        const third = await draft("third")
+        const line = await lineOn(third, sorId)
+        expect(await paidOn(sorId)).toEqual([["paid_outside", [4000]], ["in_release", [1000]]])
+        expect(line.hold).toMatchObject({ before: 4000, returned: 1000 })
+        const { mine } = await view("technical", sorId)
+        const p = personOn(line, "technical")
+        expect(p.split.before).toBe(personOn(outside, "technical").amount)
+        expect(mine.warranty).toMatchObject({ settled: false, paid: p.split.waits, lines: [{ paidOutside: true, amount: p.split.before }, { settled: false, amount: p.amount }] })
+    })
+
+    it("go with Full Collection when it is undone, but for the one paid outside", async () => {
+        const id = await readySor({ expected_value: 100000, held: 10000 })
+        await done(giveBack(id, "2026-04-20", 4000))
+        const may = await draft("may")
+        await done(aside((await lineOn(may, id)).id, "paid_outside"))
+        await done(giveBack(id, "2026-04-15", 1000))
+        await done(giveBack(id, null, 0, "The client closed."))
+        await done(undo(id, "full_collection"))
+        expect((await conditions("finance", id)).warrantyHistory.map((h) => h.closed ?? h.returned).sort()).toEqual([1000, true])
+        const again = (day) => call("finance", "commission_tick_condition", { p_opportunity_id: id, p_condition: "full_collection", p_collected_on: day, p_held_back: 10000 })
+        expect((await again("2026-04-21")).error?.code).toBe("22023")
+        await done(again("2026-04-20"))
+        expect(await holdOf(id)).toMatchObject({ state: "partly_returned", returned: 4000, waits: 6000 })
+        await done(giveBack(id, "2026-04-20"))
+        expect(await paidOn(id)).toEqual([["paid_outside", [4000]]])
+        await approveAll(may)
+        await draft("november")
+        expect(await paidOn(id)).toEqual([["paid_outside", [4000]], ["in_release", [6000]]])
+    })
+
+    it("are all cut from one whole when the contract value changes between their releases", async () => {
+        const { releaseId, sorId } = await paid({ sors: [{ expected_value: 88888.88, held: 8888.88 }] })
+        const main = partOn(await shown(releaseId), sorId, "main")
+        await done(giveBack(sorId, "2026-06-05", 1234.56))
+        const one = partOn(await approveAll(await draft("november")), sorId, "warranty")
+        await run("update public.sales_opportunities set expected_value = 20000 where id = $1", [sorId])
+        await done(giveBack(sorId, "2026-06-06"))
+        const two = await lineOn(await draft("third"), sorId)
+        expect(two.hold.contract).toBe(88888.88)
+        for (const [i, p] of main.people.entries()) expect(cents(one.people[i].amount) + cents(two.people[i].amount)).toBe(cents(p.split.waits))
+    })
+
+    it("can be on one release with the first part, and read who is Regular and the cuts for each release", async () => {
+        const id = await readySor({ held: 10000 })
+        await done(giveBack(id, "2026-04-20", 4000))
+        const may = await draft("may")
+        expect((await shown(may)).lines.map((l) => l.part)).toEqual(["main", "warranty"])
+        await approveLines(may)
+        await notRegular("technical", () => approveWholeRelease(may, FIRST, SECOND))
+        const first = await lineOn(may, id)
+        expect(personOn(first, "technical").releaseAmount).toBe(0)
+        await done(giveBack(id, "2026-06-05"))
+        const second = partOn(await approveAll(await draft("november")), id, "warranty")
+        expect(personOn(second, "technical").releaseAmount).toBe(personOn(second, "technical").amount)
+        const { warranty } = (await view("technical", id)).mine
+        expect(warranty.lines.map((l) => l.paid)).toEqual([0, personOn(second, "technical").amount])
+        expect(warranty.paid).toBe(personOn(second, "technical").amount)
+        expect(warranty.cuts.map((c) => c.key)).toEqual(["not_regular"])
+    })
+
+    it("show what was paid, what comes next and what the client still has, and no pesos of the contract", async () => {
+        const { sorId } = await paid({ sors: [{ expected_value: 100000, held: 10000 }] })
+        await done(giveBack(sorId, "2026-06-05", 4000))
+        await approveAll(await draft("november"))
+        await done(giveBack(sorId, "2026-06-06", 2500))
+        const { mine, conditions: read } = await view("technical", sorId)
+        const { lines: [one], pending, waits, comesBack, settled } = mine.warranty
+        expect(one).toMatchObject({ settled: true, paidOutside: false, release: { kind: "november", year: 2026, status: "approved" } })
+        expect({ settled, comesBack }).toEqual({ settled: false, comesBack: waits })
+        expect(Math.abs(cents(one.amount) - cents(waits) * 0.4)).toBeLessThanOrEqual(1)
+        expect(Math.abs(cents(pending) - cents(waits) * 0.25)).toBeLessThanOrEqual(1)
+        expect(read.warrantyHold).toMatchObject({ state: "partly_returned", returnedPercent: 6.5, waitsPercent: 3.5 })
+        for (const key of ["technical", "ordinary", "dealOwner"]) expect(JSON.stringify(await view(key, sorId)), key).not.toMatch(/:(100000|10000|4000|2500|3500|6500)\b/)
+        const [row] = (await person("technical")).realized
+        expect(row.warranty).toMatchObject({ state: "partly_returned", pending, lines: [one] })
+        expect(JSON.stringify(row)).not.toMatch(/"held"|:(100000|10000|4000|2500|3500|6500)\b/)
+        // Given up: nothing of it is paid, and it is finished once what came back is.
+        await done(giveBack(sorId, null, 0, "The client closed."))
+        const third = await approveAll(await draft("third"))
+        const last = personOn(partOn(third, sorId, "warranty"), "technical")
+        const { warranty } = (await view("technical", sorId)).mine
+        expect([warranty.settled, cents(warranty.comesBack), cents(warranty.paid)]).toEqual([true, cents(one.amount) + cents(last.amount), cents(one.amount) + cents(last.amount)])
+        expect(await holdOf(sorId)).toMatchObject({ state: "returned", schedule: { onRelease: true, release: { kind: "may", year: 2027 } } })
+    })
+
+    it("lose a Negligence Case once each: a charge on the paid ones, a cut on the ones to come", async () => {
+        const { sorId } = await paid({ sors: [{ held: 40000 }] })
+        await done(giveBack(sorId, "2026-06-05", 10000))
+        const november = await draft("november")
+        await approveAll(november)
+        const caseId = await decided(sorId, { level: "moderate" })
+        await done(giveBack(sorId, "2026-06-06", 10000))
+        expect((await outcome("technical", caseId)).warranty.map((w) => w.state)).toEqual(["after_payment", "not_on_release"])
+        const third = await approveAll(await draft("third"))
+        expect(third.charges.map((c) => c.paidOn.kind).sort()).toEqual(["may", "november"])
+        const paidThere = personOn(await lineOn(november, sorId), "technical").releaseAmount
+        expect(Math.abs(cents(third.charges.find((c) => c.paidOn.kind === "november").amount) - cents(paidThere) * 0.125)).toBeLessThanOrEqual(1)
+        expect(personOn(partOn(third, sorId, "warranty"), "technical").cuts.map((c) => [c.key, c.percent])).toEqual([["negligence", 12.5]])
+        expect((await outcome("technical", caseId)).warranty.map((w) => w.state)).toEqual(["after_payment", "lowered", "not_on_release"])
+        expectAddsUp(third)
+        expect(await run("select count(*)::int as n from public.commission_negligence_charges where case_id = $1", [caseId])).toEqual([{ n: 2 }])
+    })
+})
+
+describe("whoever may undo a Release Condition (#2028)", () => {
+    const undoable = async (key, id) => (await conditions(key, id)).conditions.filter((c) => c.canUndo).map((c) => c.key)
+
+    it("is told so only while the database would let them", async () => {
+        const id = await readySor({ held: 10000 })
+        expect(await undoable("finance", id)).toEqual(["full_collection", "finance_validation"])
+        expect(await undoable("hr", id)).toEqual(["hr_clearance"])
+        expect(await undoable("superAdmin", id)).toEqual(TICKS)
+        expect(await undoable("dealOwner", id)).toEqual([])
+        const may = await draft("may")
+        await approveLines(may)
+        expect(await undoable("finance", id)).toEqual(["full_collection", "finance_validation"])
+        await approveWholeRelease(may, FIRST, SECOND)
+        for (const key of ["finance", "hr", "superAdmin"]) expect(await undoable(key, id), key).toEqual([])
+        for (const condition of TICKS) expect((await undo(id, condition, "superAdmin")).error?.code, condition).toBe("AP409")
+    })
+})
+
+describe("the migration of #2028", () => {
+    const MIGRATION = readFileSync("supabase/migrations/20270204090000_2028_commission_warranty_payments.sql", "utf8")
+
+    it("carries a return of the old form over, and runs again without changing anything", async () => {
+        const { releaseId, opportunities: [part, none] } = await paid({ sors: [{ expected_value: 100000, held: 10000 }, { expected_value: 100000, held: 10000 }] })
+        await done(giveBack(part, "2026-06-05", 2500, "Two broken crates."))
+        const november = await draft("november")
+        await approveAll(november)
+        await done(giveBack(none, null, 0, "The client closed."))
+        const state = async (db) => ({
+            records: (await db.query("select opportunity_id, condition, amount::float8, percent::float8, note, collected_on::text, undone_at from public.commission_release_conditions where condition like 'warranty%' order by opportunity_id, condition")).rows,
+            links: (await db.query("select payment_id, line_id from public.commission_release_line_payments")).rows,
+        })
+        const db = await sql().connect()
+        try {
+            await db.query("begin")
+            await db.query("set constraints all immediate")
+            const before = await state(db)
+            expect(before.records).toHaveLength(3)
+            // As #1912 kept them: one record for each, with its reason, and no link.
+            await db.query("alter table public.commission_release_conditions disable trigger commission_release_conditions_locked")
+            for (const name of ["amount", "closed", "note"]) await db.query(`alter table public.commission_release_conditions drop constraint commission_release_conditions_${name}_check`)
+            await db.query("alter table public.commission_release_conditions drop constraint commission_release_conditions_check")
+            await db.query("update public.commission_release_conditions set note = 'Two broken crates.' where opportunity_id = $1 and condition = 'warranty_return'", [part])
+            await db.query("delete from public.commission_release_conditions where opportunity_id = $1 and condition = 'warranty_closed'", [part])
+            await db.query("update public.commission_release_conditions set condition = 'warranty_return', amount = 0, percent = 0 where opportunity_id = $1 and condition = 'warranty_closed'", [none])
+            await db.query("drop trigger commission_release_line_payments_locked on public.commission_release_line_payments")
+            await db.query("delete from public.commission_release_line_payments")
+            for (const time of ["once", "twice"]) {
+                await db.query(MIGRATION)
+                expect(await state(db), time).toEqual(before)
+            }
+        } finally {
+            await db.query("rollback")
+            db.release()
+        }
+        expect(releaseId).not.toBe(november)
     })
 })
