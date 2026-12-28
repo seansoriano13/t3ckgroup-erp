@@ -282,9 +282,11 @@ describe("the cuts", () => {
         for (const key of ["logistics", "checkByTwo"]) expect(shareOf(await view(key), "technical"), key).toMatchObject({ amount: expect.closeTo(PAID.technical, 2), paid: 0, cuts: chain })
         expect((await view("support")).mine).toMatchObject({ paid: 0, cuts: [{ key: "not_regular", amount: PAID.support }] })
 
-        // A co-worker's data is what it was, but for the release's own status; the department total too.
+        // A co-worker's data is what it was, but for the release's own status, which also ends every Undo; the department total too.
         const now = await view("subHead")
-        expect({ ...now, settled: null, schedule: null }).toEqual({ ...coWorker, settled: null, schedule: null })
+        const lasting = (data) => ({ ...data, settled: null, schedule: null, conditions: { ...data.conditions, conditions: data.conditions.conditions.map((c) => ({ ...c, canUndo: null })) } })
+        expect(lasting(now)).toEqual(lasting(coWorker))
+        expect(now.conditions.conditions.some((c) => c.canUndo)).toBe(false)
         expect(JSON.stringify(now)).not.toMatch(/not_regular|adjustment|deliveries/)
     })
 

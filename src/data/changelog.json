@@ -1,6 +1,55 @@
 [
     {
         "date": "2026-12-28",
+        "time": "20:43",
+        "title": "Commission: the warranty money can come back in several payments",
+        "version": "1.118.0",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "When a client returns the money kept back for the warranty in parts, Finance records each payment with its date and amount. The Warranty Hold shows how much came back and how much still waits.",
+            "Each payment joins the first release it is in time for. Payments that reach the same release are one line there.",
+            "If the rest will not come back, Finance says so with a reason. It can be undone, and undoing a payment undoes it too.",
+            "My commission and the SOR's Commission view show what was paid of that part, what comes next, and what still waits.",
+            "Undo no longer shows on a Release Condition, or on a payment, that can no longer be undone."
+        ],
+        "link": "/sors/commission"
+    },
+    {
+        "date": "2026-12-28",
+        "time": "20:06",
+        "title": "Lost buttons are back, and screens read better on a phone",
+        "version": "1.117.1",
+        "changes": [
+            "Group Tasks: you can give the rating to someone else again, send a task to its evaluator early, and reopen one that is on hold.",
+            "Log Task: if a save takes too long, you now see that the task may already be saved, so you don't log it twice.",
+            "Approvals: a request that is withdrawn or answered leaves an open list by itself.",
+            "Canvasses: pressing a row opens the Canvass, not only its Purchase Request.",
+            "HR Logs show who approved, declined or undid each leave and overtime, and the leave HR files for someone. Recording an absence no longer asks HR to approve it.",
+            "Flow Canvas: a stage that still has an SOR on it can't be deleted, and its moves now stay as they were. After Make it terminal, press Won or Lost to pick how SORs there end.",
+            "SORs: a deleted or archived SOR leaves My work right away. An On-Hold order no longer says it waits on the supplier.",
+            "Commission: the second Final Approver no longer sees Done on a release that still needs their approval.",
+            "On a phone: the Flow Canvas, the SORs Board and History, HR Logs, Request History, Usage, the commission picture and the Your move card no longer cut off or cover their text and buttons."
+        ]
+    },
+    {
+        "date": "2026-12-28",
+        "time": "20:00",
+        "title": "Help videos for every part of the ERP",
+        "version": "1.117.0",
+        "changes": [
+            "Help now has 394 short videos, up from 143, and covers every part of the ERP.",
+            "New for sales: Approvals, SORs, S0 Evaluation, Technical, Commission and Retail.",
+            "New for purchasing: Purchase Requests, Canvass, the Purchasing Dashboard, IPAS, Transmittals and Accreditation.",
+            "New for finance, HR and admins: OPEX, HR, Settings, Flow Canvas and the Activity Log.",
+            "Help lists only the parts whose page you can open. The ? beside those pages' titles goes straight to their videos."
+        ],
+        "env": "staging",
+        "link": "/help"
+    },
+    {
+        "date": "2026-12-28",
         "time": "14:00",
         "title": "Commission: the whole policy, and everyone sees their own part",
         "version": "1.116.0",

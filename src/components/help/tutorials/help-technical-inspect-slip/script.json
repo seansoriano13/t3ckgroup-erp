@@ -1,0 +1,131 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.5",
+  "title": "How does Technical inspect and sign a slip?",
+  "level": "everyday",
+  "steps": [
+    "You can start when the slip shows Waiting on Technical, after the Warehouse releases it. You must be on the Technical list.",
+    "Rate each line GC or NA under TCA Technical. Yours stands beside the Warehouse's.",
+    "Press the Your move bar. Add pictures or videos, or type why there are none.",
+    "Pick who inspected with you, then press Sign Technical inspection.",
+    "To print your report, press More, then Print TSR. Print with photographs adds your pictures."
+  ],
+  "end": 22.02,
+  "lines": [
+    {
+      "text": "The Warehouse released the goods. Now it's Technical's turn.",
+      "do": [
+        {
+          "show": "slip"
+        },
+        {
+          "ring": "Waiting on Technical",
+          "on": "Technical's",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.347
+    },
+    {
+      "text": "Rate each line, GC or NA. Yours stands beside the Warehouse's.",
+      "say": "Rate each line, G.C. or N.A. Yours stands beside the Warehouse's.",
+      "do": [
+        {
+          "tap": "Full body harness",
+          "then": "open",
+          "on": "Rate",
+          "look": "css:.both"
+        },
+        {
+          "ring": "css:.mine",
+          "on": "Yours",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.497,
+      "dur": 4.604
+    },
+    {
+      "text": "Then tap the bar at the bottom.",
+      "do": [
+        {
+          "show": "rated",
+          "on": "Then",
+          "look": "css:.lines"
+        },
+        {
+          "tap": "css:.movebar",
+          "then": "moves",
+          "how": "up",
+          "on": "bar",
+          "look": "css:.pics"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.901,
+      "dur": 1.643
+    },
+    {
+      "text": "Add your pictures, and pick who inspected with you.",
+      "do": [
+        {
+          "ring": "css:.pics",
+          "on": "pictures",
+          "pad": 5
+        },
+        {
+          "show": "ready",
+          "on": "pick",
+          "look": "css:.who"
+        },
+        {
+          "ring": "css:.who",
+          "on": "who",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.344,
+      "dur": 2.58
+    },
+    {
+      "text": "Tap Sign Technical inspection.",
+      "do": [
+        {
+          "tap": "css:.sign",
+          "then": "signed",
+          "how": "down",
+          "on": "Technical"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.724,
+      "dur": 1.774
+    },
+    {
+      "text": "Need the report? Tap More, then Print TSR.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "More",
+          "then": "menu",
+          "on": "More"
+        },
+        {
+          "ring": "Print TSR",
+          "on": "TSR",
+          "pad": 4
+        }
+      ],
+      "at": 18.298,
+      "dur": 2.718
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "module": "ipas",
+  "number": "21.9",
+  "title": "How do I send an IPAS for signing, and approve one?",
+  "level": "everyday",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Everything under Get it ready in Your move must be done first.",
+    "Purchasing: open 6 · Sign-offs and press Sign beside Send for signing. Read the form and press Send for signing.",
+    "Approver: open the IPAS, then 6 · Sign-offs, and press Sign beside Approve. Read the form and press Approve.",
+    "You sign the whole IPAS at once, not one section at a time.",
+    "Whoever sent it can't approve it. Someone else on the list does.",
+    "Something wrong? Press Return and say why. It goes back to Purchasing."
+  ],
+  "end": 23.88,
+  "lines": [
+    {
+      "text": "Everything on the order is ready, so Purchasing sends it for signing.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.762,
+      "do": [
+        {
+          "show": "send"
+        },
+        {
+          "person": "Dan, Purchasing"
+        },
+        {
+          "ring": "css:.row",
+          "on": "sends",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "In Sign-offs, tap Sign, and read the form.",
+      "pause": 0.8,
+      "at": 4.912,
+      "dur": 2.549,
+      "do": [
+        {
+          "tap": "css:.sign",
+          "then": "form",
+          "how": "up",
+          "on": "Sign"
+        }
+      ]
+    },
+    {
+      "text": "Then tap Send for signing. The approvers are told.",
+      "pause": 0.8,
+      "at": 8.261,
+      "dur": 2.854,
+      "do": [
+        {
+          "tap": "css:.send",
+          "then": "sent",
+          "how": "down",
+          "on": "Send",
+          "look": "css:.six"
+        }
+      ]
+    },
+    {
+      "text": "Now an approver opens the same order, and taps Sign.",
+      "pause": 0.8,
+      "at": 11.915,
+      "dur": 3.012,
+      "do": [
+        {
+          "show": "approver",
+          "on": "Now",
+          "look": "css:.row"
+        },
+        {
+          "person": "Cara, approver",
+          "on": "approver"
+        },
+        {
+          "tap": "css:.sign",
+          "then": "approve",
+          "how": "up",
+          "on": "Sign"
+        }
+      ]
+    },
+    {
+      "text": "Read it, and tap Approve. One tap is enough for the whole order.",
+      "pause": 0.8,
+      "at": 15.727,
+      "dur": 3.505,
+      "do": [
+        {
+          "tap": "css:.approve",
+          "then": "approved",
+          "how": "down",
+          "on": "Approve",
+          "look": "css:.six"
+        }
+      ]
+    },
+    {
+      "text": "Is something wrong? Return it instead, and say why.",
+      "pause": 1,
+      "at": 20.032,
+      "dur": 2.849,
+      "do": [
+        {
+          "show": "return",
+          "on": "wrong",
+          "look": "css:.return"
+        },
+        {
+          "ring": "css:.return",
+          "on": "Return",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

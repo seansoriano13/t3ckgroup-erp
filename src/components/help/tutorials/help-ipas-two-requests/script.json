@@ -1,0 +1,98 @@
+{
+  "module": "ipas",
+  "number": "21.15",
+  "title": "Can I ask for two payments on the same order?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Yes. Open the IPAS, then 2 · Payments. Every request waits in the same list.",
+    "Press Add payment for the supplier, and Add charge for another cost, such as Duties & Taxes. Each one is its own request.",
+    "The most urgent request is on top. Its Priority decides.",
+    "When one is recorded as paid, only that one leaves the list.",
+    "A Full payment must be the only request to the supplier. For the rest of an order, pick Balance."
+  ],
+  "end": 21.73,
+  "lines": [
+    {
+      "text": "Yes. An order can wait for more than one payment at the same time.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.413,
+      "do": [
+        {
+          "show": "queue"
+        }
+      ]
+    },
+    {
+      "text": "Here, the supplier's down payment and the taxes are both in the list.",
+      "pause": 0.8,
+      "at": 4.563,
+      "dur": 3.948,
+      "do": [
+        {
+          "ring": "css:.down",
+          "on": "down",
+          "pad": 2
+        },
+        {
+          "ring": "css:.duties",
+          "on": "taxes",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "For the supplier, tap Add payment. For other costs, tap Add charge.",
+      "pause": 0.8,
+      "at": 9.311,
+      "dur": 4.068,
+      "do": [
+        {
+          "ring": "css:.payment",
+          "on": "Add",
+          "pad": 4
+        },
+        {
+          "ring": "css:.charge",
+          "on": "charge",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "The most urgent one is on top.",
+      "pause": 0.8,
+      "at": 14.179,
+      "dur": 1.645,
+      "do": [
+        {
+          "ring": "css:.urgent",
+          "on": "urgent",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "When Finance pays one, only that one leaves. The other keeps waiting.",
+      "pause": 1,
+      "at": 16.624,
+      "dur": 4.105,
+      "do": [
+        {
+          "show": "after",
+          "on": "leaves",
+          "look": "css:.duties"
+        },
+        {
+          "ring": "css:.duties",
+          "on": "waiting",
+          "pad": 2
+        }
+      ]
+    }
+  ]
+}

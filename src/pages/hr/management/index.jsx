@@ -706,7 +706,7 @@ function EmployeeFormModal({ isOpen, employee, onClose }) {
 
             confirmActionToast(
               "Employee Has Upcoming Approved Leave",
-              `${employee.name} still has ${parts.join(" and ")} for a future date. This change won't cancel them — review the HR Offsets page if they should be rejected. Save anyway?`,
+              `${employee.name} still has ${parts.join(" and ")} for a future date. This change won't cancel them. Open Time Off & Overtime if they should be taken back. Save anyway?`,
               "Save Anyway",
               "destructive",
               () => mutation.mutate(data),

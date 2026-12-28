@@ -1,0 +1,124 @@
+{
+  "module": "hr",
+  "number": "25.15",
+  "title": "Can I hide a menu item from someone?",
+  "level": "tricky",
+  "cover": 2,
+  "action": {
+    "label": "Open HR Management",
+    "to": "/hr/management"
+  },
+  "steps": [
+    "In HR Management, open the person and go down to Hidden From Navigation.",
+    "Switch on each item you want to hide. Its name gets a line through it. Then press Update Employee.",
+    "The item leaves their menu. It only hides the link: they can still open the page another way.",
+    "To take the access itself away, switch it off under System Access Rights."
+  ],
+  "end": 25.32,
+  "lines": [
+    {
+      "text": "Does someone have menu items they never use? You can hide them.",
+      "do": [
+        {
+          "show": "before"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.562
+    },
+    {
+      "text": "In HR Management, open the person, and go down to Hidden From Navigation.",
+      "do": [
+        {
+          "show": "form",
+          "how": "side",
+          "on": "open"
+        },
+        {
+          "show": "hidden",
+          "on": "Hidden",
+          "look": [
+            "Hidden From Navigation",
+            "Files"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.712,
+      "dur": 4.813
+    },
+    {
+      "text": "Switch on what you want to hide, and save.",
+      "do": [
+        {
+          "show": "switched",
+          "on": "Switch",
+          "look": [
+            "My Tasks",
+            "Files"
+          ]
+        },
+        {
+          "ring": "css:.files",
+          "on": "hide",
+          "pad": 2
+        },
+        {
+          "tap": "Update Employee",
+          "on": "save"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.325,
+      "dur": 2.072
+    },
+    {
+      "text": "Now it's gone from their menu.",
+      "do": [
+        {
+          "show": "after",
+          "how": "side",
+          "on": "gone",
+          "look": [
+            "Dashboard",
+            "Release Notes"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.197,
+      "dur": 1.471
+    },
+    {
+      "text": "But this hides only the link. They can still open the page if they have access.",
+      "do": [
+        {
+          "show": "opened",
+          "how": "side",
+          "on": "still"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.468,
+      "dur": 4.342
+    },
+    {
+      "text": "To take the access away, change System Access Rights instead.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "rights",
+          "how": "side",
+          "on": "change",
+          "look": [
+            "System Access Rights",
+            "Super Admin"
+          ]
+        }
+      ],
+      "at": 20.61,
+      "dur": 3.709
+    }
+  ]
+}

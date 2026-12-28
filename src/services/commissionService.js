@@ -423,23 +423,34 @@ async function tickReleaseCondition(opportunityId, condition, collectedOn = null
   if (error) throw error;
 }
 
-/** What came back of the part kept back for the warranty: `amount` null for all of it, 0 for nothing. Less than all needs a `reason`. */
-async function recordWarrantyReturn(opportunityId, { returnedOn, amount = null, reason = null }) {
+/** One payment of the part kept back for the warranty (#2028). The client may return it in several. */
+async function recordWarrantyReturn(opportunityId, { returnedOn, amount }) {
   const { error } = await supabase.rpc("commission_record_warranty_return", {
     p_opportunity_id: opportunityId,
     p_returned_on: returnedOn,
     p_amount: amount,
+  });
+  if (error) throw error;
+}
+
+/** Records that the client will not return what still waits, with the reason. */
+async function closeWarrantyHold(opportunityId, reason) {
+  const { error } = await supabase.rpc("commission_record_warranty_return", {
+    p_opportunity_id: opportunityId,
+    p_returned_on: null,
+    p_amount: 0,
     p_reason: reason,
   });
   if (error) throw error;
 }
 
-/** Undoes a tick. The reason and the undone tick stay on record. */
-async function undoReleaseCondition(opportunityId, condition, reason) {
+/** Undoes a tick; one payment by its `paymentId`. The reason and what was undone stay on record. */
+async function undoReleaseCondition(opportunityId, condition, reason, paymentId = null) {
   const { error } = await supabase.rpc("commission_undo_condition", {
     p_opportunity_id: opportunityId,
     p_condition: condition,
     p_reason: reason,
+    ...(paymentId && { p_payment_id: paymentId }),
   });
   if (error) throw error;
 }
@@ -627,6 +638,7 @@ export const commissionService = {
   getSorReleaseConditions,
   tickReleaseCondition,
   recordWarrantyReturn,
+  closeWarrantyHold,
   undoReleaseCondition,
   getReleaseReadiness,
   getReleases,

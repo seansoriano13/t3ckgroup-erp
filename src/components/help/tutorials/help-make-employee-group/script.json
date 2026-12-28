@@ -1,0 +1,114 @@
+{
+  "module": "settings",
+  "number": "26.10",
+  "title": "How do I make an Employee Group, and what is it for?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Employee Groups",
+    "to": "/settings?tab=groups"
+  },
+  "steps": [
+    "An Employee Group is a list of people with one name. The Sales Flow uses it, so you pick the group instead of each person.",
+    "Only a Super Admin can make one. In Settings, open Employee Groups and press New Group.",
+    "Type its name and press Create.",
+    "Under Hand-picked people, press Add person. Under Whole Teams, press Add Team to put a whole team in.",
+    "Resolves to shows everyone in it today. When someone joins or leaves that team, the group follows.",
+    "It gives no access. Access Groups do that."
+  ],
+  "end": 23.06,
+  "lines": [
+    {
+      "text": "Do you keep picking the same people in the Sales Flow? Put them in an Employee Group.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.255
+    },
+    {
+      "text": "Tap New Group, type a name, and tap Create.",
+      "do": [
+        {
+          "tap": "New Group",
+          "then": "form",
+          "on": "New",
+          "look": "Name*"
+        },
+        {
+          "show": "named",
+          "on": "name",
+          "look": "Name*"
+        },
+        {
+          "tap": "Create",
+          "then": "made",
+          "on": "Create",
+          "look": "css:.tender"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.405,
+      "dur": 2.392
+    },
+    {
+      "text": "Add people one by one, or add a whole team.",
+      "do": [
+        {
+          "show": "person",
+          "on": "people",
+          "look": "Hand-picked people"
+        },
+        {
+          "show": "team",
+          "on": "whole",
+          "look": "Whole Teams"
+        },
+        {
+          "ring": "Whole Teams",
+          "on": "team",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.597,
+      "dur": 2.456
+    },
+    {
+      "text": "This shows everyone in it today.",
+      "do": [
+        {
+          "ring": "Resolves to*",
+          "on": "everyone",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.853,
+      "dur": 1.616
+    },
+    {
+      "text": "When someone joins that team, they're in the group too.",
+      "do": [],
+      "pause": 0.8,
+      "at": 14.269,
+      "dur": 2.779
+    },
+    {
+      "text": "It's only a list. It doesn't give anyone access. Access Groups do that.",
+      "pause": 1,
+      "do": [
+        {
+          "look": "css:.tender",
+          "on": "list"
+        }
+      ],
+      "at": 17.848,
+      "dur": 4.209
+    }
+  ]
+}

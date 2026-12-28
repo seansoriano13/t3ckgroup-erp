@@ -4,6 +4,7 @@ import toast from "react-hot-toast"
 import { taskService } from "../services/taskService"
 import { getCurrentLocalTime } from "../utils/formatDate"
 import { hasChecklistContent } from "../utils/checklist"
+import { mayHaveSaved } from "../utils/refusal"
 import { resolveDepartmentHeads, resolveOrgWideHeads } from "../utils/resolveDepartmentHeads"
 
 const DRAFT_KEY = "logTask_draft"
@@ -273,7 +274,15 @@ export function useLogTaskHandlers({
     },
     onError: (error, _newTask, context) => {
       console.error("Failed to add task:", error)
-      toast.error("Database error: Could not save task.")
+      if (mayHaveSaved(error)) {
+        // Longer than the usual 3 seconds: pressing Log again without checking files the task twice.
+        toast.error(
+          "The server did not answer, so your task may already be saved. Check your task list before you log it again.",
+          { duration: 12000 },
+        )
+      } else {
+        toast.error("Database error: Could not save task.")
+      }
       if (context?.previousTasks) {
         queryClient.setQueryData(["dashboardTasks"], context.previousTasks)
       }

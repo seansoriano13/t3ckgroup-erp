@@ -1,0 +1,92 @@
+{
+  "module": "hr",
+  "number": "25.9",
+  "title": "How do I set work hours and meal breaks?",
+  "level": "everyday",
+  "cover": 2,
+  "action": {
+    "label": "Open HR & Schedule",
+    "to": "/settings?tab=hr"
+  },
+  "steps": [
+    "Go to Settings, then HR & Schedule.",
+    "Under Meal Break, switch a meal on or off, and set its hour. HR and Super Admins can change this.",
+    "Working week is just below it. Only a Super Admin sees it.",
+    "Type a day's start and end time, or switch off a day nobody works. It saves by itself.",
+    "Leave forms fill in these hours. Requests that are already filed don't change."
+  ],
+  "end": 27.1,
+  "lines": [
+    {
+      "text": "Leave forms fill in your normal work hours. They come from Settings, under HR and Schedule.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.601,
+      "do": [
+        {
+          "show": "week"
+        }
+      ]
+    },
+    {
+      "text": "Working week has the start and end of each day. Only a Super Admin can see it.",
+      "pause": 0.8,
+      "at": 6.751,
+      "dur": 4.473,
+      "do": [
+        {
+          "ring": "css:.monday",
+          "on": "start",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Type a new time, and it saves by itself.",
+      "pause": 0.8,
+      "at": 12.024,
+      "dur": 2.489,
+      "do": [
+        {
+          "show": "changed",
+          "on": "saves"
+        },
+        {
+          "ring": "css:.monday",
+          "on": "saves",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Above it is Meal Break. When it's on, one hour comes off a leave that covers the whole meal hour.",
+      "pause": 0.8,
+      "at": 15.313,
+      "dur": 5.694,
+      "do": [
+        {
+          "show": "meal",
+          "on": "Above",
+          "look": "Meal Break"
+        },
+        {
+          "ring": "css:.lunch",
+          "on": "one",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Your change counts from now on. Requests that are already filed stay the same.",
+      "pause": 1,
+      "at": 21.807,
+      "dur": 4.289,
+      "do": [
+        {
+          "wide": true,
+          "on": "Requests"
+        }
+      ]
+    }
+  ]
+}

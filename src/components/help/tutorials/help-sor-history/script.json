@@ -1,0 +1,89 @@
+{
+  "module": "sors",
+  "number": "13.13",
+  "title": "How do I see what happened on an SOR?",
+  "level": "everyday",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "Open the SOR and press History. The current stage is on top, and the earlier ones are below.",
+    "Each one shows when it started, when it ended, and how many tasks it had.",
+    "Press a stage to see its conditions, files, fields and tasks, and who did them.",
+    "Other changes, like a new S0 or a changed date, are written in Notes with the name of the person."
+  ],
+  "end": 23.41,
+  "lines": [
+    {
+      "text": "A client asks what happened months ago. The SOR remembers.",
+      "do": [
+        {
+          "show": "summary"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.303
+    },
+    {
+      "text": "Go to the History tab. The stage it's in now is on top.",
+      "do": [
+        {
+          "show": "history",
+          "how": "side",
+          "on": "History",
+          "look": "Now"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.453,
+      "dur": 3.345
+    },
+    {
+      "text": "Below are the earlier stages, with the day each one started and ended.",
+      "do": [
+        {
+          "ring": "css:.past",
+          "on": "earlier",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.598,
+      "dur": 3.933
+    },
+    {
+      "text": "Tap one to open it. You see its answers, its files, and who added them.",
+      "do": [
+        {
+          "tap": "css:.past",
+          "then": "open",
+          "on": "Tap",
+          "look": "css:.past"
+        },
+        {
+          "ring": "css:.inside",
+          "on": "answers",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.331,
+      "dur": 4.138
+    },
+    {
+      "text": "Other changes are in Notes, with the name of who made them.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "notes",
+          "how": "up",
+          "on": "Notes"
+        }
+      ],
+      "at": 19.269,
+      "dur": 3.146
+    }
+  ]
+}

@@ -1,0 +1,129 @@
+{
+  "module": "sors",
+  "number": "13.7",
+  "title": "What does a stage want before I can move?",
+  "level": "everyday",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "Blocked and a number beside the stage means that many things are missing. Open This stage to see them.",
+    "A file: press Attach File, or pick one that is already in the SOR.",
+    "A tick: press the box, then Certify. It records your name, so tick it only when it's really done.",
+    "A person: pick a name and press Assign.",
+    "A field: type the answer and press Save.",
+    "When nothing is missing, it says Clear to move. Anything marked Optional can stay open."
+  ],
+  "end": 21.74,
+  "lines": [
+    {
+      "text": "This sale says Blocked. So what's still missing?",
+      "do": [
+        {
+          "show": "blocked"
+        },
+        {
+          "ring": "Blocked: 4",
+          "on": "Blocked",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.387
+    },
+    {
+      "text": "Open This stage. For a file, tap Attach File.",
+      "do": [
+        {
+          "tap": "This stage*",
+          "then": "stage",
+          "on": "Open"
+        },
+        {
+          "tap": "Attach File",
+          "then": "filed",
+          "on": "Attach",
+          "look": "Signed quotation"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.537,
+      "dur": 3.026
+    },
+    {
+      "text": "For a box, tap it only when it's done. It asks you to certify, and saves your name.",
+      "do": [
+        {
+          "tap": "css:.tick",
+          "then": "certify",
+          "on": "tap",
+          "look": "Certify*"
+        },
+        {
+          "ring": "Certify",
+          "on": "certify",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.363,
+      "dur": 4.818
+    },
+    {
+      "text": "For a person, pick a name, and tap Assign.",
+      "do": [
+        {
+          "show": "person",
+          "on": "person",
+          "look": "css:.assign"
+        },
+        {
+          "ring": "css:.assign",
+          "on": "Assign",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.981,
+      "dur": 2.397
+    },
+    {
+      "text": "For a field, type the answer, and tap Save.",
+      "do": [
+        {
+          "show": "field",
+          "on": "field",
+          "look": "css:.save-field"
+        },
+        {
+          "ring": "css:.save-field",
+          "on": "Save",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.178,
+      "dur": 2.492
+    },
+    {
+      "text": "Now it's clear to move.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "clear",
+          "how": "up",
+          "on": "Now"
+        },
+        {
+          "ring": "first:Clear to move",
+          "on": "clear",
+          "pad": 6
+        }
+      ],
+      "at": 19.47,
+      "dur": 1.275
+    }
+  ]
+}

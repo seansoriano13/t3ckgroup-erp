@@ -1,0 +1,85 @@
+{
+  "module": "hr",
+  "number": "25.13",
+  "title": "If I remove a holiday, does filed leave change?",
+  "level": "tricky",
+  "cover": 2,
+  "action": {
+    "label": "Open HR & Schedule",
+    "to": "/settings?tab=hr"
+  },
+  "steps": [
+    "In Settings, HR & Schedule, press the bin beside the holiday. The ERP asks you first.",
+    "Leave that is already filed stays as it is. No hours are added or taken.",
+    "New leave over that day counts it as a working day.",
+    "If a filed leave skipped that day, and the person still wants it off, they file that one day."
+  ],
+  "end": 23.6,
+  "lines": [
+    {
+      "text": "A holiday isn't happening, so you take it off the list. What about leave that's already filed?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.114,
+      "do": [
+        {
+          "show": "list",
+          "look": "css:.new"
+        }
+      ]
+    },
+    {
+      "text": "Tap the bin beside the holiday. The ERP asks you first.",
+      "pause": 0.8,
+      "at": 6.264,
+      "dur": 3.925,
+      "do": [
+        {
+          "tap": "css:.bin",
+          "then": "ask",
+          "how": "up",
+          "on": "Tap",
+          "look": "Remove Sample*"
+        }
+      ]
+    },
+    {
+      "text": "Leave that's already filed stays as it is.",
+      "pause": 0.8,
+      "at": 10.989,
+      "dur": 2.233,
+      "do": [
+        {
+          "ring": "Leave already filed*",
+          "on": "stays",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Only new leave counts that day as a normal working day.",
+      "pause": 0.8,
+      "at": 14.022,
+      "dur": 3.105,
+      "do": []
+    },
+    {
+      "text": "Tap Remove. If someone still wants that day off, they file one more day of leave.",
+      "pause": 1,
+      "at": 17.927,
+      "dur": 4.672,
+      "do": [
+        {
+          "tap": "Remove",
+          "then": "gone",
+          "how": "down",
+          "on": "Remove",
+          "look": [
+            "css:.first",
+            "css:.fourth"
+          ]
+        }
+      ]
+    }
+  ]
+}

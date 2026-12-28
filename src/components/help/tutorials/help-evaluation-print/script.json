@@ -1,0 +1,106 @@
+{
+  "module": "evaluation",
+  "number": "14.10",
+  "title": "How do I print the S0 Evaluation?",
+  "level": "everyday",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "Open the evaluation and press Print at the top. On a phone it is a small printer.",
+    "It opens in a new window. Pick your printer, or choose Save as PDF.",
+    "Page 1 has the items, the numbers, the decision and who approved the specs. The next page has the full specifications.",
+    "Someone who can't see all the figures gets only the specifications.",
+    "Nothing opens? Allow pop-ups for the ERP in your browser, then press Print again."
+  ],
+  "end": 23.89,
+  "lines": [
+    {
+      "text": "Need the S0 Evaluation on paper? Open it, and tap the printer at the top.",
+      "do": [
+        {
+          "show": "sheet"
+        },
+        {
+          "tap": "css:.printer",
+          "then": "paper",
+          "how": "up",
+          "on": "printer",
+          "look": "css:.items"
+        }
+      ],
+      "say": "Need the S zero Evaluation on paper? Open it, and tap the printer at the top.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.95
+    },
+    {
+      "text": "It opens in a new window, with the client's items.",
+      "do": [
+        {
+          "ring": "css:.items",
+          "on": "items",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.1,
+      "dur": 2.896
+    },
+    {
+      "text": "Below are the decision, the reason, and who approved the specs.",
+      "do": [
+        {
+          "show": "decision",
+          "how": "up",
+          "on": "decision",
+          "look": "css:.verdict"
+        },
+        {
+          "ring": "css:.verdict",
+          "on": "reason",
+          "pad": 2
+        },
+        {
+          "ring": "css:.approved",
+          "on": "approved",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.796,
+      "dur": 3.315
+    },
+    {
+      "text": "Pick your printer, or save it as a PDF.",
+      "do": [
+        {
+          "look": "css:.verdict",
+          "on": "printer"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.911,
+      "dur": 2.56
+    },
+    {
+      "text": "Nothing opened? Let the browser open pop-ups for the ERP, and tap the printer again.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "sheet",
+          "how": "down",
+          "on": "popups"
+        },
+        {
+          "ring": "css:.printer",
+          "on": "printer",
+          "pad": 6
+        }
+      ],
+      "at": 17.271,
+      "dur": 5.614
+    }
+  ]
+}

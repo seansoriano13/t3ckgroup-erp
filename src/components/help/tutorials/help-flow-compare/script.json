@@ -1,0 +1,88 @@
+{
+  "module": "flow-canvas",
+  "number": "27.11",
+  "title": "What did I change in this flow since the live version?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "On the Flow Canvas, press the orange label with the version and the number of changes.",
+    "Added is new in your draft. Removed is gone from it. Changed is still there, but different.",
+    "Press Publish to see the same list once more before it counts.",
+    "The Versions list can also compare your draft with an older version. On a phone, press the small arrow under the buttons to open it."
+  ],
+  "end": 19.43,
+  "lines": [
+    {
+      "text": "You worked on a flow last week. What did you change since the live version?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.769,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Tap the orange label. It already counts the changes for you.",
+      "pause": 0.8,
+      "at": 4.919,
+      "dur": 3.261,
+      "do": [
+        {
+          "tap": "css:.label",
+          "then": "list",
+          "on": "orange",
+          "look": "css:.list"
+        }
+      ]
+    },
+    {
+      "text": "Added means it's new in your draft.",
+      "pause": 0.8,
+      "at": 8.98,
+      "dur": 1.677,
+      "do": [
+        {
+          "ring": "css:.added",
+          "on": "new",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Removed means it won't be there once you publish.",
+      "pause": 0.8,
+      "at": 11.457,
+      "dur": 2.559,
+      "do": [
+        {
+          "ring": "css:.removed",
+          "on": "Removed",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Under Versions, you can compare your draft with an older version, too.",
+      "pause": 1,
+      "at": 14.816,
+      "dur": 3.618,
+      "do": [
+        {
+          "show": "versions",
+          "on": "Versions",
+          "look": "css:.compare"
+        },
+        {
+          "ring": "css:.compare",
+          "on": "compare",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

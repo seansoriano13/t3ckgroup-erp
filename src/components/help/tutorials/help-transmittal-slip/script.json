@@ -1,0 +1,121 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.1",
+  "title": "What is a Transmittal slip, and what checks does it go through?",
+  "level": "basic",
+  "steps": [
+    "A Transmittal is a TG03 slip: the list of the goods that came in, line by line.",
+    "Open one from the Transmittals page to see its lines, how many, and which order they're from.",
+    "On a phone, press the Your move bar at the bottom to see its checks and who signed. On a computer, they're on the page.",
+    "The usual checks: Warehouse checking, Warehouse releasing, Technical inspection, Received in Odoo, then two Check by signatures.",
+    "A slip can also go to the Warehouse only, or to Technical only. The person who makes it picks this under Checking.",
+    "After the second Check by, the slip is Closed."
+  ],
+  "end": 24.31,
+  "lines": [
+    {
+      "text": "When goods come in, they get a slip. It's called a Transmittal.",
+      "do": [
+        {
+          "show": "list",
+          "look": "css:.slip"
+        },
+        {
+          "ring": "css:.slip",
+          "on": "slip",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.169
+    },
+    {
+      "text": "Open it to see what came in, how many, and from which order.",
+      "do": [
+        {
+          "tap": "css:.slip",
+          "then": "slip",
+          "how": "side",
+          "on": "Open"
+        },
+        {
+          "ring": "css:.lines",
+          "on": "what",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.319,
+      "dur": 3.156
+    },
+    {
+      "text": "The bar at the bottom shows who must sign.",
+      "do": [
+        {
+          "tap": "css:.movebar",
+          "then": "moves",
+          "how": "up",
+          "on": "bar",
+          "look": "Warehouse checking"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.275,
+      "dur": 2.045
+    },
+    {
+      "text": "The Warehouse checks the goods, then releases them. Technical inspects them.",
+      "do": [
+        {
+          "ring": "css:.s0",
+          "on": "Warehouse",
+          "pad": 0
+        },
+        {
+          "ring": "css:.s1",
+          "on": "releases",
+          "pad": 0
+        },
+        {
+          "ring": "css:.s2",
+          "on": "Technical",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.12,
+      "dur": 4.202
+    },
+    {
+      "text": "Then someone records that they were received in Odoo.",
+      "do": [
+        {
+          "ring": "css:.s3",
+          "on": "received",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.122,
+      "dur": 2.787
+    },
+    {
+      "text": "Last, two different people sign Check by, and the slip closes.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.s4",
+          "on": "two",
+          "pad": 0
+        }
+      ],
+      "at": 19.709,
+      "dur": 3.602
+    }
+  ]
+}

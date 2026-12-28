@@ -1,0 +1,120 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.10",
+  "title": "The supplier hasn't replied. What can I do?",
+  "level": "tricky",
+  "steps": [
+    "Look at First opened in the list. Never opened means they haven't opened the link yet.",
+    "Open the application, press the bar at the bottom, then Resend email. If it says an email is already waiting, give it a few minutes.",
+    "Still nothing? Check the email address on the application, or press Copy link and send it to them yourself.",
+    "Is the email address wrong? Press Cancel invite, and invite them again with the right one.",
+    "An application you sent back shows No reply for 60 days when the supplier hasn't sent it again by then.",
+    "Nothing closes by itself. It stays open until you act."
+  ],
+  "end": 26.19,
+  "lines": [
+    {
+      "text": "Has the supplier been quiet? First, see if they opened the link.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.506,
+      "do": [
+        {
+          "show": "list",
+          "look": "css:.row"
+        },
+        {
+          "ring": "css:.opened",
+          "on": "opened",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Never opened? Open the application, and tap the bar at the bottom.",
+      "pause": 0.8,
+      "at": 4.656,
+      "dur": 4.033,
+      "do": [
+        {
+          "tap": "css:.name",
+          "then": "record",
+          "how": "side",
+          "on": "Open"
+        },
+        {
+          "tap": "css:.movebar",
+          "then": "moves",
+          "how": "up",
+          "on": "bar",
+          "look": "css:.again"
+        }
+      ]
+    },
+    {
+      "text": "Tap Resend email.",
+      "pause": 0.8,
+      "at": 9.489,
+      "dur": 1.219,
+      "do": [
+        {
+          "tap": "css:.again",
+          "then": "sent",
+          "on": "Resend"
+        }
+      ]
+    },
+    {
+      "text": "Or copy the link, and send it to them yourself.",
+      "pause": 0.8,
+      "at": 11.508,
+      "dur": 2.549,
+      "do": [
+        {
+          "show": "link",
+          "how": "down",
+          "on": "copy",
+          "look": "css:.copy"
+        },
+        {
+          "ring": "css:.copy",
+          "on": "link",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Did you send their papers back? After sixty days, the ERP says there's no reply.",
+      "pause": 0.8,
+      "at": 14.857,
+      "dur": 5.377,
+      "do": [
+        {
+          "show": "list",
+          "how": "side",
+          "on": "back"
+        },
+        {
+          "look": "css:.quiet",
+          "on": "sixty"
+        },
+        {
+          "ring": "css:.flag",
+          "on": "no",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "It never closes by itself. So call them, or cancel the invite.",
+      "pause": 1,
+      "at": 21.034,
+      "dur": 4.155,
+      "do": []
+    }
+  ]
+}

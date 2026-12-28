@@ -57,9 +57,14 @@ export function outcomeLines(data, viewerId) {
   const main = partOutcome(data, viewerId);
   const { warranty } = data.outcome;
   if (!warranty) return main;
-  // The part kept back for the warranty is paid on a release of its own (#1912).
-  const later = partOutcome({ ...data, outcome: warranty }, viewerId);
-  return { ...main, warranty: { ...later, text: warranty.state === "not_on_release" && warranty.percent > 0 ? `It takes ${formatPercent(warranty.percent)} off that part too, once it is on a release.` : later.text } };
+  // The part kept back for the warranty is paid on releases of its own (#1912), one for each line and one for what is on none yet (#2028).
+  const later = (outcome) => {
+    const { text, lines } = partOutcome({ ...data, outcome }, viewerId);
+    if (outcome.state === "paid_outside") return { text: "No amount: it was paid outside the app.", lines };
+    if (outcome.state !== "not_on_release" || !(outcome.percent > 0)) return { text, lines };
+    return { text: `It takes ${formatPercent(outcome.percent)} off ${warranty.length > 1 ? "the rest of that part" : "that part"} too, once it is on a release.`, lines };
+  };
+  return { ...main, warranty: warranty.map(later) };
 }
 
 function partOutcome(data, viewerId) {

@@ -1,0 +1,113 @@
+{
+  "module": "commission",
+  "number": "16.6",
+  "title": "How do I mark a release as paid out?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Commission",
+    "to": "/sors/commission?tab=releases"
+  },
+  "steps": [
+    "This is for Finance or a Super Admin. Both Commission Final Approvers must have approved the release first.",
+    "Open Commission, then Releases, and press the approved release. Press Mark released.",
+    "Type the reference number: the voucher, the payroll batch or the check number.",
+    "Pick the date it was released. You may attach a proof file.",
+    "Press Mark released. This cannot be undone.",
+    "Each person with an amount gets a notice. Under Received Confirmations you see who has confirmed."
+  ],
+  "end": 27.57,
+  "lines": [
+    {
+      "text": "Both Final Approvers said yes, and you've paid it out. Now mark the release as Released.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.939,
+      "do": [
+        {
+          "show": "list"
+        }
+      ]
+    },
+    {
+      "text": "In Releases, open the approved one. Then tap Mark released.",
+      "pause": 0.8,
+      "at": 6.089,
+      "dur": 3.727,
+      "do": [
+        {
+          "tap": "November 2026",
+          "then": "release",
+          "how": "up",
+          "on": "open"
+        },
+        {
+          "tap": "Mark released",
+          "then": "blank",
+          "how": "up",
+          "on": "Mark"
+        }
+      ]
+    },
+    {
+      "text": "Type the reference number, like the voucher or the check number. Then pick the date.",
+      "pause": 0.8,
+      "at": 10.616,
+      "dur": 4.392,
+      "do": [
+        {
+          "show": "filled",
+          "on": "reference"
+        },
+        {
+          "ring": "css:.number-at",
+          "on": "voucher",
+          "pad": 5
+        },
+        {
+          "ring": "css:.day-at",
+          "on": "date",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Add a proof file, if you have one.",
+      "pause": 0.8,
+      "at": 15.808,
+      "dur": 1.78,
+      "do": [
+        {
+          "ring": "Attach proof (optional)",
+          "on": "proof",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Check it well, because you can't undo this. Then tap Mark released.",
+      "pause": 0.8,
+      "at": 18.388,
+      "dur": 3.602,
+      "do": [
+        {
+          "tap": "css:.sure-at",
+          "then": "done",
+          "on": "Mark"
+        }
+      ]
+    },
+    {
+      "text": "Everyone on it gets a notice. Below, you see who has confirmed.",
+      "pause": 1,
+      "at": 22.79,
+      "dur": 3.785,
+      "do": [
+        {
+          "show": "people",
+          "on": "Below",
+          "look": "Received Confirmations"
+        }
+      ]
+    }
+  ]
+}

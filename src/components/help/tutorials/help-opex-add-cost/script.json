@@ -1,0 +1,121 @@
+{
+  "module": "opex",
+  "number": "24.4",
+  "title": "How do I add a cost that Odoo doesn't have?",
+  "level": "everyday",
+  "action": {
+    "label": "Open OPEX Report",
+    "to": "/finance/opex"
+  },
+  "steps": [
+    "Open the report. Press More, then Add Typed cost.",
+    "Type what it was and the amount, and pick what it counts as: Product cost, Operation & Admin or Marketing.",
+    "Press Save Typed cost. It counts right away, and only in this report.",
+    "To change it or delete it, open Typed costs and press Edit.",
+    "For a P0 that the report didn't find, press More, then Add P0, and type its number."
+  ],
+  "end": 25.84,
+  "lines": [
+    {
+      "text": "Was something paid in cash, so it isn't in Odoo? Tap More, then Add Typed cost.",
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "tap": "More",
+          "then": "menu",
+          "on": "More"
+        },
+        {
+          "tap": "css:.pick-cost",
+          "then": "form",
+          "how": "up",
+          "on": "Add"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.685
+    },
+    {
+      "text": "Type what it was, and how much. Then pick what it counts as.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:.cost-what"
+        },
+        {
+          "ring": "css:.cost-group",
+          "on": "pick",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.835,
+      "dur": 3.302
+    },
+    {
+      "text": "Save it, and it counts right away. It's marked as typed.",
+      "do": [
+        {
+          "tap": "Save Typed cost",
+          "then": "saved",
+          "how": "down",
+          "on": "Save",
+          "look": "css:.new-cost"
+        },
+        {
+          "ring": "css:.new-cost",
+          "on": "marked",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.937,
+      "dur": 3.057
+    },
+    {
+      "text": "Is it a P0 that's missing? Tap Add P0, and type its number.",
+      "do": [
+        {
+          "show": "again",
+          "how": "side",
+          "on": "P0"
+        },
+        {
+          "tap": "css:.pick-p0",
+          "then": "number",
+          "how": "up",
+          "on": "Add"
+        }
+      ],
+      "say": "Is it a P zero that's missing? Tap Add P zero, and type its number.",
+      "pause": 0.8,
+      "at": 13.794,
+      "dur": 4.325
+    },
+    {
+      "text": "The ERP asks Odoo first if that P0 exists. If it does, its items come in.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Add P0",
+          "then": "added",
+          "how": "down",
+          "on": "asks",
+          "look": "css:.new-p0"
+        },
+        {
+          "ring": "css:.new-p0",
+          "on": "items",
+          "pad": 4
+        }
+      ],
+      "say": "The ERP asks Odoo first if that P zero exists. If it does, its items come in.",
+      "at": 18.919,
+      "dur": 5.923
+    }
+  ]
+}

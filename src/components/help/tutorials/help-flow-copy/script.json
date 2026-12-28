@@ -1,0 +1,116 @@
+{
+  "module": "flow-canvas",
+  "number": "27.12",
+  "title": "Can I copy a flow instead of building it again?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "On the Flow Canvas, press the copy button, Duplicate flow.",
+    "Press the flow's name at the top, and pick the new one. Its name ends in (copy).",
+    "Press the pencil to rename it, change what you need, and publish it.",
+    "The copy has the stages, moves, conditions and actions. Set the fields, the registration form, the follow-up reminders and the access again.",
+    "The arrow down saves a flow as a file. The arrow up makes a new flow from that file.",
+    "SORs are never copied."
+  ],
+  "end": 27.49,
+  "lines": [
+    {
+      "text": "You need a flow that's almost the same as this one. Don't build it again.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.671
+    },
+    {
+      "text": "Tap the copy button. You get a new Sale Type.",
+      "do": [
+        {
+          "tap": "css:.copy",
+          "on": "copy"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.821,
+      "dur": 2.586
+    },
+    {
+      "text": "Tap the name on top, and pick the copy.",
+      "do": [
+        {
+          "tap": "css:.name",
+          "then": "names",
+          "on": "name",
+          "look": "Client Project (copy)"
+        },
+        {
+          "tap": "Client Project (copy)",
+          "then": "copy",
+          "on": "pick"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.207,
+      "dur": 2.308
+    },
+    {
+      "text": "The stages, conditions, and actions are there. The fields, the forms, and the access are not.",
+      "do": [
+        {
+          "look": "css:.reg",
+          "on": "stages"
+        },
+        {
+          "ring": "Registration form",
+          "on": "forms",
+          "pad": 5
+        },
+        {
+          "ring": "css:.shield",
+          "on": "access",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.315,
+      "dur": 5.652
+    },
+    {
+      "text": "Set those again, and publish. Only then can Sales use it.",
+      "do": [
+        {
+          "ring": "Publish v1.0",
+          "on": "publish",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.767,
+      "dur": 3.52
+    },
+    {
+      "text": "The arrow down saves a flow as a file. The arrow up makes a new flow from it.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.down",
+          "on": "down",
+          "pad": 5
+        },
+        {
+          "ring": "css:.up",
+          "on": "up",
+          "pad": 5
+        }
+      ],
+      "at": 22.087,
+      "dur": 4.406
+    }
+  ]
+}

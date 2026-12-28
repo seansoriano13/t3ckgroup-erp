@@ -1,0 +1,126 @@
+{
+  "module": "sors",
+  "number": "13.15",
+  "title": "Why won't my SOR move to the next stage?",
+  "level": "tricky",
+  "steps": [
+    "Press the Stage button. If something is missing, the next stage is faded and pressing it does nothing.",
+    "Read the line under the stages. It names everything that's still missing.",
+    "Go down to Needs attention and press Go beside each one. It brings you to This stage.",
+    "Finish what's listed there: a file, a tick, a person or a field. If it's someone else's part, ask them.",
+    "When it says Clear to move, press the Stage button again, then the next stage.",
+    "Dragging the card on the Board follows the same rule. It lists what's Still outstanding, and refuses the move until that's done."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 25.43,
+  "lines": [
+    {
+      "text": "You tap the next stage, and nothing happens. Why?",
+      "do": [
+        {
+          "show": "sor"
+        },
+        {
+          "tap": "css:.stage-chip",
+          "then": "ribbon",
+          "on": "tap",
+          "look": "css:.missing"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.778
+    },
+    {
+      "text": "Read the line under the stages. It names what's still missing.",
+      "do": [
+        {
+          "ring": "css:.missing",
+          "on": "line",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.928,
+      "dur": 3.251
+    },
+    {
+      "text": "The same things are in Needs attention. Tap Go beside one.",
+      "do": [
+        {
+          "show": "sor",
+          "on": "same",
+          "look": "Needs attention"
+        },
+        {
+          "tap": "css:.go",
+          "then": "stage",
+          "on": "Go",
+          "look": "Signed quotation"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.979,
+      "dur": 3.365
+    },
+    {
+      "text": "It brings you to This stage. Finish each thing that's listed. Here, that's a file, and a box to tick.",
+      "do": [
+        {
+          "ring": "css:.file",
+          "on": "file",
+          "pad": 6
+        },
+        {
+          "ring": "css:.box",
+          "on": "box",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.144,
+      "dur": 5.733
+    },
+    {
+      "text": "Now it says Clear to move.",
+      "do": [
+        {
+          "show": "clear",
+          "how": "up",
+          "on": "Now"
+        },
+        {
+          "ring": "first:Clear to move",
+          "on": "Clear",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.677,
+      "dur": 1.459
+    },
+    {
+      "text": "Tap the Stage button again. This time, the next stage works.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "css:.stage-chip",
+          "then": "open",
+          "on": "Tap",
+          "look": "Awarded"
+        },
+        {
+          "tap": "Awarded",
+          "then": "moved",
+          "on": "works",
+          "look": "css:.stage-chip"
+        }
+      ],
+      "at": 20.936,
+      "dur": 3.496
+    }
+  ]
+}

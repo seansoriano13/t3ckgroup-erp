@@ -1,0 +1,136 @@
+{
+  "module": "commission",
+  "number": "16.15",
+  "title": "Can we hold back a sale, or lower one share?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Commission",
+    "to": "/sors/commission?tab=releases"
+  },
+  "steps": [
+    "This is for a Super Admin or the Commission Management list, while the release is a Draft.",
+    "One person: open the line and press Adjust beside the name. Type the percent taken off and why, then press Save adjustment.",
+    "The company keeps that part. The person sees the percent and your reason on their release card.",
+    "The whole SOR: press Hold back at the bottom of the line, and say why. It joins the next draft.",
+    "Was it paid some other way? Press Paid outside the app. It then never joins any release.",
+    "Is the line approved already? Press Take approval back first. Once both Final Approvers have approved the release, nothing on it can change.",
+    "The percentages in this video are samples."
+  ],
+  "end": 27.22,
+  "lines": [
+    {
+      "text": "On a draft release, you can lower one person's share, or hold back a whole sale.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.514,
+      "do": [
+        {
+          "show": "draft"
+        }
+      ]
+    },
+    {
+      "text": "Open the sale. Beside the person, tap Adjust.",
+      "pause": 0.8,
+      "at": 5.664,
+      "dur": 2.856,
+      "do": [
+        {
+          "tap": "Sample Tower",
+          "then": "line",
+          "on": "Open",
+          "look": "Sample Tower"
+        },
+        {
+          "show": "people",
+          "on": "person",
+          "look": "Ana Demo"
+        },
+        {
+          "tap": "css:.adjust-at",
+          "then": "ask",
+          "how": "up",
+          "on": "Adjust"
+        }
+      ]
+    },
+    {
+      "text": "Type the percent to take off, and why. The company keeps that part.",
+      "pause": 0.8,
+      "at": 9.32,
+      "dur": 3.773,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type"
+        },
+        {
+          "ring": "css:.percent-at",
+          "on": "percent",
+          "pad": 5
+        },
+        {
+          "ring": "css:.why-at",
+          "on": "why",
+          "pad": 5
+        },
+        {
+          "tap": "Save adjustment",
+          "then": "adjusted",
+          "on": "company",
+          "look": "Ana Demo"
+        }
+      ]
+    },
+    {
+      "text": "It stays on record, and the person sees the percent, and your reason, on their card.",
+      "pause": 0.8,
+      "at": 13.893,
+      "dur": 4.689,
+      "do": [
+        {
+          "ring": "css:.off-at",
+          "on": "record",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "To hold back the whole sale, tap Hold back, and say why.",
+      "pause": 0.8,
+      "at": 19.382,
+      "dur": 3.265,
+      "do": [
+        {
+          "show": "bottom",
+          "on": "hold",
+          "look": "Hold back"
+        },
+        {
+          "tap": "Hold back",
+          "then": "hold",
+          "how": "up",
+          "on": "Hold",
+          "look": "css:.hold-at"
+        }
+      ]
+    },
+    {
+      "text": "It leaves this release, and joins the next draft.",
+      "pause": 1,
+      "at": 23.447,
+      "dur": 2.771,
+      "do": [
+        {
+          "show": "held",
+          "on": "leaves"
+        },
+        {
+          "ring": "Held back (1)",
+          "on": "leaves",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

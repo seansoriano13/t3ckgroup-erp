@@ -1,0 +1,132 @@
+{
+  "module": "technical",
+  "number": "15.2",
+  "title": "How do I say if a product complies or deviates?",
+  "level": "basic",
+  "action": {
+    "label": "Open Technical",
+    "to": "/technical"
+  },
+  "steps": [
+    "In Technical, press the deal, then press the product.",
+    "Compare Asks for, which is what the client wants, with We offer.",
+    "Press Not judged and choose Complies if it's what the client asked for. It saves right away.",
+    "Choose Deviates if it's different. Type why in the remark, then press anywhere outside the box. The verdict and the remark are saved together.",
+    "With Complies, the remark is optional.",
+    "Only the Technical in-charge of the deal can give a verdict."
+  ],
+  "end": 22.44,
+  "lines": [
+    {
+      "text": "Is this product what the client asked for? Compare the two lines, what they ask for, and what we offer.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.753,
+      "do": [
+        {
+          "show": "closed",
+          "look": "css:.first"
+        },
+        {
+          "person": "Leo, technical",
+          "on": "product"
+        },
+        {
+          "ring": "css:.first",
+          "on": "Compare",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "Tap the product, and pick your verdict.",
+      "pause": 0.8,
+      "at": 6.903,
+      "dur": 2.066,
+      "do": [
+        {
+          "tap": "css:.first",
+          "then": "opened",
+          "on": "Tap"
+        },
+        {
+          "tap": "css:.verdict",
+          "then": "choices",
+          "on": "pick"
+        }
+      ]
+    },
+    {
+      "text": "If it's the same, choose Complies. It's saved right away.",
+      "pause": 0.8,
+      "at": 9.769,
+      "dur": 3.399,
+      "do": [
+        {
+          "tap": "Complies",
+          "then": "complies",
+          "on": "Complies"
+        },
+        {
+          "ring": "css:.verdict",
+          "on": "saved",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "This one is different, so choose Deviates.",
+      "pause": 0.8,
+      "at": 13.968,
+      "dur": 2.24,
+      "do": [
+        {
+          "show": "bag",
+          "how": "side",
+          "on": "This",
+          "look": "css:.verdict"
+        },
+        {
+          "ring": "css:.fourth",
+          "on": "different",
+          "pad": 0
+        },
+        {
+          "show": "why",
+          "on": "Deviates",
+          "look": "css:.verdict"
+        },
+        {
+          "ring": "css:.verdict",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "It needs a remark. Type why, and tap outside the box. Now it's saved.",
+      "pause": 1,
+      "at": 17.008,
+      "dur": 4.431,
+      "do": [
+        {
+          "ring": "css:.remark",
+          "on": "remark",
+          "pad": 5
+        },
+        {
+          "show": "deviates",
+          "on": "Type",
+          "look": "css:.remark"
+        },
+        {
+          "ring": [
+            "css:.verdict",
+            "css:.remark"
+          ],
+          "on": "saved",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

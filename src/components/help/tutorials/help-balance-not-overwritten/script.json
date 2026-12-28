@@ -1,0 +1,95 @@
+{
+  "module": "hr",
+  "number": "25.14",
+  "title": "A balance changed while I was editing. Is it safe?",
+  "level": "tricky",
+  "cover": 3,
+  "action": {
+    "label": "Open HR Management",
+    "to": "/hr/management"
+  },
+  "steps": [
+    "The Edit window shows the balance from when you opened it.",
+    "If you didn't change the balance yourself, saving leaves it alone. A leave approved in the meantime still counts.",
+    "If you type a new balance, your number is saved.",
+    "To change a balance, close the window and open it again first, so you start from the newest number."
+  ],
+  "end": 26.37,
+  "lines": [
+    {
+      "text": "You're editing an employee. At the same time, HR approves their leave.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.24,
+      "do": [
+        {
+          "show": "form"
+        }
+      ]
+    },
+    {
+      "text": "Your window still shows the old balance, fifty-seven hours.",
+      "pause": 0.8,
+      "at": 5.39,
+      "dur": 3.229,
+      "do": [
+        {
+          "show": "old",
+          "on": "old"
+        },
+        {
+          "ring": "css:.sil",
+          "on": "balance",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "But eight hours were just used. Will saving bring the old number back?",
+      "pause": 0.8,
+      "at": 9.419,
+      "dur": 3.831,
+      "do": []
+    },
+    {
+      "text": "No. If you didn't touch the balance, the ERP leaves it alone.",
+      "pause": 0.8,
+      "at": 14.05,
+      "dur": 3.717,
+      "do": [
+        {
+          "tap": "Update Employee",
+          "then": "list",
+          "how": "down",
+          "on": "touch"
+        }
+      ]
+    },
+    {
+      "text": "Open the employee again, and you'll see the right number, forty-nine.",
+      "pause": 0.8,
+      "at": 18.567,
+      "dur": 3.64,
+      "do": [
+        {
+          "show": "again",
+          "how": "up",
+          "on": "Open",
+          "look": "css:.sil"
+        },
+        {
+          "ring": "css:.sil",
+          "on": "right",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Only a number you type yourself replaces it.",
+      "pause": 1,
+      "at": 23.007,
+      "dur": 2.363,
+      "do": []
+    }
+  ]
+}

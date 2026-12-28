@@ -1,0 +1,111 @@
+{
+  "module": "purchase-requests",
+  "number": "18.5",
+  "title": "How do I say which project it's for?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Press New Purchase Request and find the box For a project (optional).",
+    "Type the SOR number, the SO number or the project's name, then press Pick.",
+    "For now, only Purchasing and the people on the Warehouse list can search here. Anyone else: write the project's number in What is it for?",
+    "The deal's own team sees it on that SOR, in the PMS tab, under Direct requests for this project. The project's list of products stays the same."
+  ],
+  "end": 27.19,
+  "lines": [
+    {
+      "text": "Are you buying something for a project? You can say which one.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.241,
+      "do": [
+        {
+          "show": "form"
+        }
+      ]
+    },
+    {
+      "text": "Under For a project, type its number or its name.",
+      "pause": 0.8,
+      "at": 4.391,
+      "dur": 2.854,
+      "do": [
+        {
+          "show": "found",
+          "on": "Under",
+          "look": "css:.x-project"
+        },
+        {
+          "ring": "css:.x-project",
+          "on": "type",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "When it shows up, tap Pick.",
+      "pause": 0.8,
+      "at": 8.045,
+      "dur": 1.519,
+      "do": [
+        {
+          "tap": "Pick",
+          "then": "picked",
+          "on": "tap",
+          "look": "css:.x-project"
+        }
+      ]
+    },
+    {
+      "text": "Only Purchasing and the Warehouse list can search here. If you can't, write the project's number up here instead.",
+      "pause": 0.8,
+      "at": 10.364,
+      "dur": 6.354,
+      "do": [
+        {
+          "ring": "css:.x-what",
+          "on": "up",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Fill in the rest, and tap Send to Purchasing.",
+      "pause": 0.8,
+      "at": 17.518,
+      "dur": 2.382,
+      "do": [
+        {
+          "show": "filled",
+          "on": "Fill"
+        },
+        {
+          "tap": "Send to Purchasing",
+          "then": "sor",
+          "how": "side",
+          "on": "Send",
+          "look": "css:.x-direct"
+        }
+      ]
+    },
+    {
+      "text": "The deal's team now sees it on the project. The project's own list of products stays the same.",
+      "pause": 1,
+      "at": 20.7,
+      "dur": 5.486,
+      "do": [
+        {
+          "person": "Ana, on the deal's team",
+          "on": "team"
+        },
+        {
+          "ring": "css:.x-direct",
+          "on": "sees",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "module": "purchasing-dashboard",
+  "number": "20.3",
+  "title": "How do I find an order, even a finished one?",
+  "level": "basic",
+  "action": {
+    "label": "Open Purchasing Dashboard",
+    "to": "/purchasing/dashboard"
+  },
+  "steps": [
+    "Type the PO number, the IPAS number, the supplier, the S number or the project in the search box.",
+    "You see the project the order is for. Press it, and the order is inside.",
+    "Projects where every order is finished are hidden at first.",
+    "To see them, press Filters, then SORs with something open, and pick Include fully filed SORs."
+  ],
+  "end": 20.69,
+  "lines": [
+    {
+      "text": "Type the order number in the search box. The supplier's name works too.",
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "show": "typed",
+          "on": "box",
+          "look": "css:.search"
+        },
+        {
+          "ring": "css:.search",
+          "on": "supplier's",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.07
+    },
+    {
+      "text": "You see the project it's for. Tap it to find the order inside.",
+      "do": [
+        {
+          "show": "found",
+          "on": "project",
+          "look": "css:.school"
+        },
+        {
+          "tap": "css:.school-name",
+          "then": "project",
+          "how": "side",
+          "on": "Tap",
+          "look": "css:.order"
+        },
+        {
+          "ring": "css:.order",
+          "on": "inside",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.22,
+      "dur": 3.487
+    },
+    {
+      "text": "Nothing there? If every order of a project is finished, it's hidden.",
+      "do": [
+        {
+          "show": "none",
+          "on": "Nothing",
+          "look": "No SOR matches"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.507,
+      "dur": 3.667
+    },
+    {
+      "text": "Tap Filters, and pick Include fully filed SORs.",
+      "do": [
+        {
+          "tap": "css:.filters",
+          "then": "filters",
+          "how": "up",
+          "on": "Filters",
+          "look": "css:.filed"
+        },
+        {
+          "show": "picked",
+          "on": "Include",
+          "look": "css:.filed"
+        },
+        {
+          "ring": "css:.filed",
+          "on": "fully",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.974,
+      "dur": 3.217
+    },
+    {
+      "text": "Now you find the finished ones too.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "finished",
+          "on": "finished",
+          "look": "css:.resort"
+        }
+      ],
+      "at": 17.991,
+      "dur": 1.703
+    }
+  ]
+}

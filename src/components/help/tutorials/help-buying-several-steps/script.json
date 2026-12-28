@@ -1,0 +1,110 @@
+{
+  "module": "purchasing-dashboard",
+  "number": "20.8",
+  "title": "Why does one project count at several steps?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchasing Dashboard",
+    "to": "/purchasing/dashboard"
+  },
+  "steps": [
+    "A project has many items, and each item moves at its own speed.",
+    "So one project can count under Not checked, To purchase, Still canvassing and Purchased at the same time.",
+    "In each box at the top, the first number counts items. The number before SOR counts projects.",
+    "Don't add up the SOR numbers of the boxes, because the same project can be in more than one.",
+    "In the list below, the project has only one card. An order for two projects shows under both."
+  ],
+  "end": 24.19,
+  "lines": [
+    {
+      "text": "A project has many items, and they don't all move together.",
+      "do": [
+        {
+          "show": "project",
+          "look": "css:.stands"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.227
+    },
+    {
+      "text": "Here, one must be bought, and one is still being compared. Another is already ordered.",
+      "do": [
+        {
+          "ring": "css:.s1",
+          "on": "bought",
+          "pad": 5
+        },
+        {
+          "ring": "css:.s2",
+          "on": "compared",
+          "pad": 5
+        },
+        {
+          "ring": "css:.s3",
+          "on": "ordered",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.377,
+      "dur": 4.8
+    },
+    {
+      "text": "So the same project counts in each of these boxes.",
+      "do": [
+        {
+          "show": "top",
+          "on": "same",
+          "look": [
+            "css:.chip-check",
+            "css:.chip-bought"
+          ]
+        },
+        {
+          "ring": [
+            "css:.chip-check",
+            "css:.chip-bought"
+          ],
+          "on": "boxes",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.977,
+      "dur": 2.968
+    },
+    {
+      "text": "In a box, the first number counts items. The number next to SOR counts projects.",
+      "do": [
+        {
+          "ring": "css:.chip-bought",
+          "on": "first",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.745,
+      "dur": 5.584
+    },
+    {
+      "text": "In the list below, the project still has only one card.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "list",
+          "on": "list",
+          "look": "css:.tower"
+        },
+        {
+          "ring": "css:.tower",
+          "on": "one",
+          "pad": 0
+        }
+      ],
+      "at": 20.129,
+      "dur": 3.064
+    }
+  ]
+}

@@ -1,0 +1,116 @@
+{
+  "module": "settings",
+  "number": "26.17",
+  "title": "HR can see it, but not change it. Why?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Access",
+    "to": "/settings?tab=access"
+  },
+  "steps": [
+    "Some settings are only for a Super Admin. A small lock beside a name shows that. Hover over it on a PC to read why.",
+    "In Access, HR can give and take most groups. Super Admin, Leave management and Flow editor are only for a Super Admin.",
+    "HR also can't change their own Purchasing, Finance or Logistics access.",
+    "HR can see each Access Group, but only a Super Admin can make, change or remove one.",
+    "Approvers, Employee Groups, Beta tags, Yearly record and System Announcements don't show on HR's list at all.",
+    "Need one of these changed? Ask a Super Admin."
+  ],
+  "end": 27.82,
+  "lines": [
+    {
+      "text": "You're in HR, and this switch won't move.",
+      "do": [
+        {
+          "show": "locked"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "HR"
+        },
+        {
+          "ring": "css:.locked-one",
+          "on": "switch",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.366
+    },
+    {
+      "text": "The small lock means only a Super Admin can change it.",
+      "do": [
+        {
+          "ring": "css:.lock",
+          "on": "lock",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.516,
+      "dur": 3.22
+    },
+    {
+      "text": "HR can give most groups, such as Sales. The ones with a lock are for a Super Admin.",
+      "do": [
+        {
+          "show": "open",
+          "on": "give",
+          "look": "css:.free-one"
+        },
+        {
+          "ring": "css:.free-one",
+          "on": "Sales",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.536,
+      "dur": 5.093
+    },
+    {
+      "text": "It's the same in By group. HR sees what a group gives, but there's no Edit button.",
+      "do": [
+        {
+          "show": "group",
+          "on": "group",
+          "look": "What Sales gives"
+        },
+        {
+          "ring": "css:.gives",
+          "on": "sees",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.429,
+      "dur": 5.135
+    },
+    {
+      "text": "Your list in Settings is shorter too. Approvers, for one, isn't on it.",
+      "do": [
+        {
+          "show": "menu",
+          "on": "list",
+          "look": "Activities"
+        }
+      ],
+      "pause": 0.8,
+      "at": 19.364,
+      "dur": 3.87
+    },
+    {
+      "text": "If one of these must change, ask a Super Admin.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "locked",
+          "on": "change",
+          "look": "css:.locked-one"
+        }
+      ],
+      "at": 24.034,
+      "dur": 2.785
+    }
+  ]
+}

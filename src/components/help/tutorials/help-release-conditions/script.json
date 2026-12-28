@@ -1,0 +1,125 @@
+{
+  "module": "commission",
+  "number": "16.4",
+  "title": "What must be ticked before a commission is released?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Commission",
+    "to": "/sors/commission?tab=releases"
+  },
+  "steps": [
+    "Open Commission, then the Releases tab. Not ready yet lists each SOR and what it is missing. Press one.",
+    "Finance: under Full Collection, pick the date the client finished paying. Then press Tick. That date decides which release the SOR joins.",
+    "Does the client keep back a part until the warranty ends? Type that amount beside the date. The same part of every share waits until the client returns it.",
+    "Finance: press Tick on Finance Validation too.",
+    "Operations: the holder of an Operations position ticks Project Completion.",
+    "HR: tick HR Clearance.",
+    "The SOR also needs a Contract Date, which is the PO date, and a contract value. When all is there, it says Ready.",
+    "Management Approval is not a tick. It is given when the SOR's line on a release is approved."
+  ],
+  "end": 27.71,
+  "lines": [
+    {
+      "text": "Before a commission can be released, its sale needs four ticks.",
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.358
+    },
+    {
+      "text": "In Commission, open Releases. You see what each sale is missing. Tap one.",
+      "do": [
+        {
+          "look": "css:.school-at",
+          "on": "open"
+        },
+        {
+          "ring": "css:.missing-at",
+          "on": "missing",
+          "pad": 5
+        },
+        {
+          "tap": "Sample School",
+          "then": "window",
+          "how": "up",
+          "on": "Tap",
+          "look": "Sample School"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.508,
+      "dur": 4.502
+    },
+    {
+      "text": "Finance gives two of them. Pick the day the client finished paying, and tap Tick.",
+      "do": [
+        {
+          "show": "picked",
+          "on": "Pick",
+          "look": "Full Collection*"
+        },
+        {
+          "ring": "css:.date-at",
+          "on": "day",
+          "pad": 5
+        },
+        {
+          "tap": "css:.full-at",
+          "then": "one",
+          "on": "Tick"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.81,
+      "dur": 4.354
+    },
+    {
+      "text": "Then tick Finance Validation too.",
+      "do": [
+        {
+          "tap": "css:.valid-at",
+          "then": "ready",
+          "on": "tick"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.964,
+      "dur": 1.974
+    },
+    {
+      "text": "Operations ticks Project Completion, and HR ticks HR Clearance.",
+      "do": [
+        {
+          "ring": "css:.project-at",
+          "on": "Project",
+          "pad": 4
+        },
+        {
+          "ring": "css:.hr-at",
+          "on": "HR",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.738,
+      "dur": 4.662
+    },
+    {
+      "text": "With all four, the sale says Ready. Now it can join a release.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Ready",
+          "on": "Ready",
+          "pad": 6
+        }
+      ],
+      "at": 23.2,
+      "dur": 3.507
+    }
+  ]
+}

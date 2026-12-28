@@ -1,0 +1,142 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.2",
+  "title": "How do I raise a slip from an IPAS?",
+  "level": "basic",
+  "steps": [
+    "Purchasing, and the people on the Warehouse and Logistics lists, can raise a slip.",
+    "On the Transmittals page, press Raise Transmittal and type the IPAS number.",
+    "Or start in the IPAS: press Raise a Transmittal under Your move. The number is filled in for you.",
+    "Press Fill lines. Every item of the order that's still to be delivered goes on the slip.",
+    "Under On the slip, change a number if fewer came in, and press the bin to take off what didn't come.",
+    "Pick the Priority, and check that Checking is right: Warehouse, TCA Technical, or both.",
+    "Press Save draft to finish it later, or Submit to send it."
+  ],
+  "end": 23.22,
+  "lines": [
+    {
+      "text": "Did the goods of an order come in? Tap Raise Transmittal.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.989,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "tap": "Raise Transmittal",
+          "then": "form",
+          "how": "up",
+          "on": "Raise"
+        }
+      ]
+    },
+    {
+      "text": "Type the IPAS number of the order, and tap Fill lines.",
+      "pause": 0.8,
+      "at": 4.139,
+      "dur": 2.981,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type"
+        },
+        {
+          "ring": "css:.ipasno",
+          "on": "number",
+          "pad": 4
+        },
+        {
+          "tap": "Fill lines",
+          "then": "filled",
+          "on": "Fill"
+        }
+      ]
+    },
+    {
+      "text": "Its items are now on the slip.",
+      "pause": 0.8,
+      "at": 7.92,
+      "dur": 1.674,
+      "do": [
+        {
+          "show": "lines",
+          "on": "items",
+          "look": "css:.onslip"
+        },
+        {
+          "ring": "css:.onslip",
+          "on": "slip",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Check how many came in. You can change the number.",
+      "pause": 0.8,
+      "at": 10.394,
+      "dur": 2.672,
+      "do": [
+        {
+          "ring": "css:.qty",
+          "on": "many",
+          "pad": 5
+        },
+        {
+          "show": "changed",
+          "on": "change"
+        }
+      ]
+    },
+    {
+      "text": "Next, pick a priority, like High.",
+      "pause": 1,
+      "at": 13.866,
+      "dur": 1.947,
+      "do": [
+        {
+          "show": "pills",
+          "on": "Next",
+          "look": "css:.prio"
+        },
+        {
+          "ring": "css:.prio",
+          "on": "High",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Checking says who must check the goods.",
+      "pause": 0.8,
+      "at": 16.813,
+      "dur": 1.922,
+      "do": [
+        {
+          "ring": "css:.checking",
+          "on": "Checking",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Then tap Save draft, or Submit when it's ready.",
+      "pause": 1,
+      "at": 19.535,
+      "dur": 2.681,
+      "do": [
+        {
+          "tap": "Save draft",
+          "then": "draft",
+          "how": "up",
+          "on": "Save",
+          "look": "Draft"
+        }
+      ]
+    }
+  ]
+}

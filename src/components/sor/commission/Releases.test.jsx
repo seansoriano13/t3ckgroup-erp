@@ -354,6 +354,21 @@ describe("Commission Releases", () => {
     expect(screen.getByText(/Yours is the second approval.*cannot be undone/)).toBeInTheDocument();
   });
 
+  it("does not say Done to the second Final Approver while their approval is still needed", async () => {
+    show({ detail: ready({ people: [{ ...first, approved: true, at: "2027-04-06T03:00:00Z" }, second] }), path: openRelease });
+    stubRpc("approval_for_record", ({ p_type }) => ({
+      ...approval(false),
+      type: p_type,
+      steps: [{ key: "approve", word: "Approve", answers: ["approved"], people_needed: 2 }],
+      answers: [{ step: "approve", answer: "approved", by_name: "Fe", at: "2027-04-06T03:00:00Z", cleared_at: null }],
+    }));
+    const card = within(await screen.findByRole("region", { name: "Your move" }));
+    expect(card.getByText("1 of 2 signed")).toBeInTheDocument();
+    expect(card.getByText(/Approved by Fe/)).toBeInTheDocument();
+    expect(card.queryByText("Done")).not.toBeInTheDocument();
+    expect(card.getByRole("button", { name: "Approve release" })).toBeInTheDocument();
+  });
+
   it("says what to set when a Final Approver is missing", async () => {
     show({ detail: ready({ canAnswer: false, people: [first, { ...second, employee: null }] }), path: openRelease });
     expect(await screen.findByText(/Two Commission Final Approvers are needed.*Settings > Approvers/)).toBeInTheDocument();

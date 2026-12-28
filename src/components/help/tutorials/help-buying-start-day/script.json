@@ -1,0 +1,100 @@
+{
+  "module": "purchasing-dashboard",
+  "number": "20.1",
+  "title": "What should I buy or chase first today?",
+  "level": "basic",
+  "action": {
+    "label": "Open Purchasing Dashboard",
+    "to": "/purchasing/dashboard"
+  },
+  "steps": [
+    "Open the Purchasing Dashboard. The most urgent project is at the top.",
+    "Next move is the one thing to do now for that project. Red means it's late.",
+    "Late orders shows how many orders waited too long. Press it to see only those projects.",
+    "Press a project to see what is next, and who has to do it.",
+    "Press the order or the request in it, and do the work there."
+  ],
+  "end": 20.32,
+  "lines": [
+    {
+      "text": "Start your day in the Purchasing Dashboard.",
+      "do": [
+        {
+          "show": "top"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.233
+    },
+    {
+      "text": "Late orders shows how many have waited too long.",
+      "do": [
+        {
+          "ring": "css:.chip-late",
+          "on": "Late",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.383,
+      "dur": 2.524
+    },
+    {
+      "text": "Below, the most urgent project comes first. Next move is what to do now. Red means late.",
+      "do": [
+        {
+          "show": "list",
+          "on": "Below",
+          "look": "css:.tower"
+        },
+        {
+          "ring": "css:.tower-move",
+          "on": "Next",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.707,
+      "dur": 5.6
+    },
+    {
+      "text": "Tap the project. You see what's next, and who has to do it.",
+      "do": [
+        {
+          "tap": "css:.tower-name",
+          "then": "project",
+          "how": "side",
+          "on": "Tap"
+        },
+        {
+          "ring": "css:.next",
+          "on": "next",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.107,
+      "dur": 3.299
+    },
+    {
+      "text": "Then tap the order, and do the work there.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "steps",
+          "on": "Then",
+          "look": "css:.order"
+        },
+        {
+          "tap": "css:.order",
+          "then": "order",
+          "how": "up",
+          "on": "order"
+        }
+      ],
+      "at": 17.206,
+      "dur": 2.114
+    }
+  ]
+}

@@ -1,0 +1,125 @@
+{
+  "module": "approvals",
+  "number": "12.2",
+  "title": "How do I grade a task?",
+  "level": "basic",
+  "action": {
+    "label": "Open Task Approvals",
+    "to": "/approvals/tasks"
+  },
+  "steps": [
+    "In Task Approvals, press the task to open it.",
+    "Read what was done, and check the checklist and the pictures.",
+    "Press a grade from 1 to 5. 5 is the best.",
+    "You can add remarks. The person who did the task can read them.",
+    "Press Approve. The task goes to HR, who verifies it.",
+    "To send it back instead, type what to fix and press Return."
+  ],
+  "end": 23.59,
+  "lines": [
+    {
+      "text": "Someone on your team finished a task, and it needs your grade.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "team"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.034
+    },
+    {
+      "text": "Open Task Approvals, and tap the task.",
+      "do": [
+        {
+          "ring": "css:.this",
+          "on": "Approvals",
+          "pad": 0
+        },
+        {
+          "tap": "Measure the roof at Sample Tower",
+          "then": "work",
+          "how": "up",
+          "on": "tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.184,
+      "dur": 2.301
+    },
+    {
+      "text": "First, read what was done, and check each step.",
+      "do": [
+        {
+          "ring": [
+            "Checked the anchors*",
+            "Take pictures"
+          ],
+          "on": "read",
+          "pad": 10
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.285,
+      "dur": 2.432
+    },
+    {
+      "text": "Then pick a grade from one to five. Five is the best.",
+      "do": [
+        {
+          "ring": [
+            "1",
+            "5"
+          ],
+          "on": "one",
+          "pad": 10
+        },
+        {
+          "tap": "4",
+          "then": "graded",
+          "on": "best"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.517,
+      "dur": 3.094
+    },
+    {
+      "text": "Add your remarks. They tell the person what was good, or what to do better.",
+      "do": [
+        {
+          "show": "remarks",
+          "on": "Add",
+          "look": "css:textarea"
+        },
+        {
+          "ring": "css:textarea",
+          "on": "tell",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.411,
+      "dur": 4.006
+    },
+    {
+      "text": "Tap Approve. Now it goes to HR, who verifies it.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Approve",
+          "then": "done",
+          "how": "down",
+          "on": "Approve",
+          "look": "Success"
+        }
+      ],
+      "at": 19.217,
+      "dur": 3.37
+    }
+  ]
+}

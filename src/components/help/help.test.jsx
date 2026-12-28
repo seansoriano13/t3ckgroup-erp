@@ -12,12 +12,14 @@ import {
 } from "@/components/release-notes/reels/reelPath";
 import HelpPage from "@/pages/help";
 import { checkReel, drawInJsdom } from "@/test/reelChecks";
-import { HELP_MODULES, moduleForPath } from "./modules";
+import { HELP_MODULES, moduleForPath, modulesFor } from "./modules";
 import PageHelp from "./PageHelp";
 import { searchTutorials } from "./search";
 import { TUTORIALS } from "./tutorials";
 
 const service = vi.hoisted(() => ({ mine: vi.fn(), recordOffer: vi.fn() }));
+const signedIn = vi.hoisted(() => ({ user: null }));
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => signedIn }));
 vi.mock("@/services/releaseReelService", () => ({
   releaseReelService: service,
 }));
@@ -35,15 +37,17 @@ vi.mock("@/components/ProtectedRoute.jsx", () => ({
   default: ({ children }) => children,
 }));
 
+const superAdmin = { id: "ivy", isSuperAdmin: true, accessRights: { super_admin: "full" } };
 drawInJsdom();
-beforeEach(() =>
+beforeEach(() => {
+  signedIn.user = superAdmin;
   service.mine.mockReset().mockResolvedValue({
     comments: {},
     saved: ["help-sign-memo"],
     watched: ["help-sign-in"],
     put_off: [],
-  }),
-);
+  });
+});
 
 describe("each tutorial", () => {
   it("has an id and a number of its own, and only ids that say it is help", () => {
@@ -75,7 +79,9 @@ describe("the parts of help", () => {
   it("know their pages, and nothing answers for a page help does not cover", () => {
     expect(moduleForPath("/group-tasks/templates")?.id).toBe("group-tasks");
     expect(moduleForPath("/")?.id).toBe("getting-started");
-    expect(moduleForPath("/purchasing")).toBeUndefined();
+    expect(moduleForPath("/purchasing/ipas")?.id).toBe("ipas");
+    expect(moduleForPath("/purchasing")?.id).toBe("purchase-requests");
+    expect(moduleForPath("/verify")).toBeUndefined();
   });
 });
 
@@ -136,6 +142,18 @@ describe("the help page", () => {
     );
     expect(await screen.findByLabelText("Watched")).toBeInTheDocument();
     expect(screen.getByText(/^1 of \d+ watched$/)).toBeInTheDocument();
+  });
+
+  it("leaves out the parts about pages that the person cannot open", () => {
+    const names = (user) => modulesFor(user).map((module) => module.id);
+    const staff = names({ id: "ben" });
+    expect(staff).toEqual(
+      expect.arrayContaining(["tasks", "purchase-requests", "commission"]),
+    );
+    expect(staff).not.toContain("flow-canvas");
+    expect(staff).not.toContain("settings");
+    expect(staff).not.toContain("ipas");
+    expect(names(superAdmin)).toEqual(HELP_MODULES.map((module) => module.id));
   });
 
   it("shows one part from its link, and the saved ones", async () => {
@@ -200,7 +218,7 @@ describe("the ? beside a page's title", () => {
     ).toHaveAttribute("href", "/help?module=calendar");
     unmount();
     render(
-      <Page at="/purchasing">
+      <Page at="/verify">
         <PageHelp />
       </Page>,
     );

@@ -31,5 +31,12 @@ terms allow weeks to inspect and up to 60 days to pay, and national offices may 
 - Position Holders need the days they started and ended.
 - The cut-off is kept on each release, so a change of month does not need new code.
 - A client may keep back part of the contract until the warranty ends (#1912). The SOR is collected without it,
-  and that part joins a release by the day the client returned it, under the same rule. So an SOR has at most two
-  release lines, one per part. Both are cut from the same whole, which the fixed copy of the first one approved keeps.
+  and that part joins a release by the day the client returned it, under the same rule. Both parts are cut from the same whole, which the fixed copy of the first line approved keeps.
+- The client may return it in several payments (#2028). The first part of an SOR is on one release ever; the part kept
+  back has at most one line on each release, for every payment that joined it. `commission_release_line_payments` links a
+  payment to its line with the payment as its key, so none can be on two. A line pays the rounded share up to and
+  including its payments, less the same for the lines before it. The order is the order the releases were made in, not
+  the day of the payment: only the newest release can be a Draft, and payments join and leave only its line, so a line
+  that is Approved or paid outside the app never moves, and a payment recorded late comes after it.
+- A part marked paid outside the app fixes the whole as an Approved release does (#2028): its line keeps the figures in
+  `outside_whole`, and every other part is cut from the first whole that was fixed. Lines marked before that have no copy.

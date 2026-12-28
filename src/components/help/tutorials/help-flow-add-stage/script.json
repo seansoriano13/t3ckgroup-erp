@@ -1,0 +1,143 @@
+{
+  "module": "flow-canvas",
+  "number": "27.2",
+  "title": "How do I add a stage to a flow?",
+  "level": "basic",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "On the Flow Canvas, press Edit draft if the flow is published, then Edit draft again.",
+    "Press Add Stage, type the name, and press Add.",
+    "Open the stage that comes before it. Under Deals can move to, press Add a move to… and pick the new stage.",
+    "Open the new stage and pick where a deal goes next.",
+    "On a computer, you can also drag from the dot on one stage to the dot on the next.",
+    "Nothing changes for anyone until you publish."
+  ],
+  "end": 24.81,
+  "lines": [
+    {
+      "text": "A sale needs one more step, like a site visit. Add it as a stage.",
+      "do": [
+        {
+          "show": "locked"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.941
+    },
+    {
+      "text": "Tap Edit draft, and once more to confirm.",
+      "do": [
+        {
+          "tap": "Edit draft",
+          "then": "confirm",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "tap": "Edit draft",
+          "then": "draft",
+          "how": "down",
+          "on": "confirm"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.091,
+      "dur": 2.4
+    },
+    {
+      "text": "Tap Add Stage, type its name, and tap Add.",
+      "do": [
+        {
+          "tap": "Add Stage",
+          "then": "name",
+          "on": "Tap",
+          "look": "css:input[placeholder^=Name]"
+        },
+        {
+          "show": "typed",
+          "on": "type"
+        },
+        {
+          "tap": "Add",
+          "then": "added",
+          "on": "tap",
+          "look": "css:.visit"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.291,
+      "dur": 2.677
+    },
+    {
+      "text": "Now open the stage before it. Under Deals can move to, pick the new one.",
+      "do": [
+        {
+          "show": "before",
+          "on": "open",
+          "how": "up"
+        },
+        {
+          "ring": "Deals can move to",
+          "on": "Deals",
+          "up": 1,
+          "pad": 6
+        },
+        {
+          "show": "moved",
+          "on": "pick"
+        },
+        {
+          "ring": "Site Visit",
+          "on": "new",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.768,
+      "dur": 4.405
+    },
+    {
+      "text": "Then open the new stage, and pick what comes next.",
+      "do": [
+        {
+          "show": "after",
+          "on": "new",
+          "how": "up",
+          "look": "Deals can move to"
+        },
+        {
+          "ring": "Deals can move to",
+          "on": "next",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.973,
+      "dur": 2.752
+    },
+    {
+      "text": "This is still a draft. It counts only after you publish it.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "done",
+          "on": "draft",
+          "how": "down",
+          "look": "Client Project · v1.1*"
+        },
+        {
+          "ring": "Client Project · v1.1*",
+          "on": "counts",
+          "pad": 6
+        }
+      ],
+      "at": 20.525,
+      "dur": 3.284
+    }
+  ]
+}

@@ -13,7 +13,7 @@ import { formatContractDate, formatPercent, missingLabel, releaseName, waitingRe
 import { Segmented } from "./parts";
 import ReleaseConditions from "./ReleaseConditions";
 import ReleaseList from "./ReleaseList";
-import { WARRANTY_HELP, warrantyBadge } from "./warrantyView";
+import { WARRANTY_HELP, stillWithClient, warrantyBadge } from "./warrantyView";
 
 const sorTitle = (row) => [row.sorNo, row.projectTitle].filter(Boolean).join(" · ");
 
@@ -22,8 +22,8 @@ const isReady = (row) => row.ready && !row.waiting?.length;
 
 /** The part kept back for the warranty has a release of its own (#1912). */
 function WarrantyPart({ hold }) {
-  const { schedule, state, percent } = hold;
-  const where = state === "returned" && schedule?.release ? releaseName(schedule.release) : warrantyBadge(hold).label.toLowerCase();
+  const { schedule, percent } = hold;
+  const where = schedule?.release ? [releaseName(schedule.release), stillWithClient(hold)].filter(Boolean).join(", ") : warrantyBadge(hold).label.toLowerCase();
   return <p title={WARRANTY_HELP} className="text-xs text-muted-foreground">Warranty Hold {formatPercent(percent)}: {where}</p>;
 }
 

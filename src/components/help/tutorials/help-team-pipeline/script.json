@@ -1,0 +1,111 @@
+{
+  "module": "approvals",
+  "number": "12.19",
+  "title": "How are my team's tasks doing?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Dashboard",
+    "to": "/"
+  },
+  "steps": [
+    "On your Dashboard, go down to Team pipeline radar. Heads see their department, and HR sees everyone.",
+    "It counts the tasks logged in the month at the top. Change the month there.",
+    "Each person has one bar. Every color is a status: Incomplete, Returned, Awaiting Approval, Completed and HR Verified.",
+    "The star is the average grade. Completion Rate is how many tasks are already graded, out of all their tasks.",
+    "Press a status under the bar to see those tasks, or press the person to see all of them."
+  ],
+  "end": 24.19,
+  "lines": [
+    {
+      "text": "Do you want to see how each person's tasks are going?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.567,
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "person": "Cara, department head",
+          "on": "see"
+        }
+      ]
+    },
+    {
+      "text": "On your Dashboard, go down to Team pipeline radar.",
+      "pause": 0.8,
+      "at": 3.717,
+      "dur": 2.96,
+      "do": [
+        {
+          "show": "radar",
+          "how": "up",
+          "on": "down"
+        },
+        {
+          "ring": "Team pipeline radar",
+          "on": "Team",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Every person has a bar. Each color is a status, with how many tasks are there.",
+      "pause": 0.8,
+      "at": 7.477,
+      "dur": 4.616,
+      "do": [
+        {
+          "ring": "css:.first-person",
+          "on": "person",
+          "pad": 0
+        },
+        {
+          "ring": "css:.bar",
+          "on": "color",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The star is the average grade.",
+      "pause": 0.8,
+      "at": 12.893,
+      "dur": 1.725,
+      "do": [
+        {
+          "ring": "css:.star",
+          "on": "star",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Completion rate is how many of the tasks already have a grade.",
+      "pause": 0.8,
+      "at": 15.418,
+      "dur": 3.548,
+      "do": [
+        {
+          "ring": "css:.rate",
+          "on": "rate",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Want to see those tasks? Tap the status, and the list opens.",
+      "pause": 1,
+      "at": 19.766,
+      "dur": 3.425,
+      "do": [
+        {
+          "tap": "css:.waiting",
+          "then": "tasks",
+          "how": "side",
+          "on": "Tap"
+        }
+      ]
+    }
+  ]
+}

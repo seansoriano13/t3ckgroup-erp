@@ -117,7 +117,7 @@ function Outcome({ data, viewerId }) {
   return (
     <Block title="What it does to the commission">
       <OutcomeWords text={text} lines={lines} />
-      {warranty && <OutcomeWords text={`The part kept back for the warranty: ${warranty.text}`} lines={warranty.lines} />}
+      {warranty?.map((part, i) => <OutcomeWords key={i} text={`The part kept back for the warranty: ${part.text}`} lines={part.lines} />)}
     </Block>
   );
 }

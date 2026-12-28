@@ -1,0 +1,119 @@
+{
+  "module": "flow-canvas",
+  "number": "27.8",
+  "title": "How do I choose who can open all the sales of one type?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "On the Flow Canvas, press Edit draft if the flow is published, then the shield button. On a computer, if the Versions list is in the way, press its arrow to fold it.",
+    "Under Always sees, press Add people. They can open every SOR of this Sale Type.",
+    "Under Always edits, add the ones who may change them too. Put them in Always sees as well.",
+    "Under Restricted Stages, untick a role to keep it out of one stage, or shut out a group.",
+    "It counts as soon as it's saved. It doesn't wait for Publish.",
+    "The Deal Team of an SOR always sees it, so you don't need to add them."
+  ],
+  "end": 26.67,
+  "lines": [
+    {
+      "text": "Normally, only the Deal Team and the people a stage calls in can open a sale.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.794
+    },
+    {
+      "text": "Should others see every sale of this type? Tap the shield.",
+      "do": [
+        {
+          "tap": "css:.shield",
+          "then": "access",
+          "on": "shield",
+          "look": "css:.sees"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.944,
+      "dur": 3.003
+    },
+    {
+      "text": "Under Always sees, add a person, a group, or a whole department.",
+      "do": [
+        {
+          "tap": "css:.sees",
+          "then": "list",
+          "on": "add",
+          "look": "css:.admin"
+        },
+        {
+          "show": "added",
+          "on": "whole",
+          "look": "css:.chip"
+        },
+        {
+          "ring": "css:.chip",
+          "on": "department",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.747,
+      "dur": 3.753
+    },
+    {
+      "text": "Always edits lets them change the sale too. Put them in both lists.",
+      "do": [
+        {
+          "ring": "css:.edits",
+          "on": "edits",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.3,
+      "dur": 3.783
+    },
+    {
+      "text": "Further down, untick a role to keep it out of one stage.",
+      "do": [
+        {
+          "show": "stages",
+          "on": "down",
+          "look": "css:.roles"
+        },
+        {
+          "ring": "css:.roles",
+          "on": "untick",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.883,
+      "dur": 3.287
+    },
+    {
+      "text": "This counts right away. You don't have to publish it.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "added",
+          "on": "counts",
+          "look": "css:.chip"
+        },
+        {
+          "ring": "css:.chip",
+          "on": "away",
+          "pad": 6
+        }
+      ],
+      "at": 22.97,
+      "dur": 2.701
+    }
+  ]
+}

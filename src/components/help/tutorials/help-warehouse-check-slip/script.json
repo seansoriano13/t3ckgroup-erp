@@ -1,0 +1,138 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.4",
+  "title": "How does the Warehouse check and rate a slip?",
+  "level": "everyday",
+  "steps": [
+    "Open the slip that waits on the Warehouse. You must be on the Warehouse list to check it.",
+    "Press a line to open it, then press GC (good condition) or NA (needs attention). NA asks you why.",
+    "If the rest is good, press Mark unrated as GC. It rates every line that has no rating yet.",
+    "Press the Your move bar. Add pictures or videos, or type why there are none.",
+    "Pick who inspected with you, then press Sign Warehouse checking.",
+    "That person gets a notice to confirm their name.",
+    "Next is Warehouse releasing. If the slip has no Technical check, it goes to Check by."
+  ],
+  "end": 24.53,
+  "lines": [
+    {
+      "text": "The goods are here. Open the first line and rate it.",
+      "do": [
+        {
+          "show": "slip",
+          "look": "css:.lines"
+        },
+        {
+          "tap": "Full body harness",
+          "then": "open",
+          "on": "Open",
+          "look": "css:.rate"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.776
+    },
+    {
+      "text": "GC means good condition. NA means it needs attention, and asks you why.",
+      "say": "G.C. means good condition. N.A. means it needs attention, and asks you why.",
+      "do": [
+        {
+          "ring": "css:.gc",
+          "on": "GC",
+          "pad": 4
+        },
+        {
+          "ring": "css:.na",
+          "on": "NA",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.926,
+      "dur": 5.074
+    },
+    {
+      "text": "Is the rest good, too? This button marks it all as GC.",
+      "say": "Is the rest good, too? This button marks it all as G.C.",
+      "do": [
+        {
+          "show": "one",
+          "on": "Is",
+          "look": "css:.all"
+        },
+        {
+          "tap": "css:.all",
+          "then": "rated",
+          "on": "button",
+          "look": "css:.lines"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.8,
+      "dur": 3.359
+    },
+    {
+      "text": "Now tap the bar at the bottom, and add your pictures.",
+      "do": [
+        {
+          "tap": "css:.movebar",
+          "then": "moves",
+          "how": "up",
+          "on": "bar"
+        },
+        {
+          "ring": "css:.pics",
+          "on": "pictures",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.959,
+      "dur": 2.926
+    },
+    {
+      "text": "Pick who inspected with you, and tap Sign.",
+      "do": [
+        {
+          "show": "ready",
+          "on": "Pick",
+          "look": "css:.who"
+        },
+        {
+          "ring": "css:.who",
+          "on": "who",
+          "pad": 5
+        },
+        {
+          "tap": "css:.sign",
+          "then": "signed",
+          "on": "Sign"
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.685,
+      "dur": 2.254
+    },
+    {
+      "text": "They confirm it, and the slip moves on to releasing.",
+      "pause": 1,
+      "do": [
+        {
+          "look": "css:.next",
+          "on": "confirm"
+        },
+        {
+          "ring": "css:.next",
+          "on": "slip",
+          "pad": 0
+        }
+      ],
+      "at": 20.739,
+      "dur": 2.792
+    }
+  ]
+}

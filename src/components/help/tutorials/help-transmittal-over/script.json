@@ -1,0 +1,109 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.10",
+  "title": "The slip has more than what's left on the P0. How do I submit it?",
+  "level": "tricky",
+  "steps": [
+    "The ERP counts what earlier slips already brought in for that line of the P0 (the order).",
+    "If your number is more than what's left, a box asks you why.",
+    "First check that you typed the right number.",
+    "If it's right, type a short remark, like Supplier sent extras. Then you can press Submit.",
+    "Without the remark, Submit stays grey. Save draft still works."
+  ],
+  "end": 18.41,
+  "lines": [
+    {
+      "text": "The order has thirty, but you typed thirty five.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.593,
+      "do": [
+        {
+          "show": "form",
+          "look": "css:.item"
+        },
+        {
+          "ring": "css:.qty",
+          "on": "typed",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "The ERP tells you it's five more than what's left, and Submit stays grey.",
+      "pause": 0.8,
+      "at": 3.743,
+      "dur": 4.512,
+      "do": [
+        {
+          "ring": "css:.extra",
+          "on": "five",
+          "pad": 4
+        },
+        {
+          "ring": "css:.submit",
+          "on": "Submit",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "First, check your number. Is it a typing mistake? Just correct it.",
+      "pause": 0.8,
+      "at": 9.055,
+      "dur": 3.481,
+      "do": [
+        {
+          "look": "css:.item",
+          "on": "First"
+        },
+        {
+          "ring": "css:.qty",
+          "on": "number",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Did you really get more? Type why.",
+      "pause": 0.8,
+      "at": 13.336,
+      "dur": 1.921,
+      "do": [
+        {
+          "show": "said",
+          "on": "Type"
+        },
+        {
+          "ring": "css:.remark",
+          "on": "why",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Now you can tap Submit.",
+      "pause": 1,
+      "at": 16.057,
+      "dur": 1.355,
+      "do": [
+        {
+          "show": "ready",
+          "on": "Now",
+          "look": "css:.submit"
+        },
+        {
+          "tap": "css:.submit",
+          "then": "sent",
+          "how": "up",
+          "on": "Submit",
+          "look": "Waiting on Warehouse"
+        }
+      ]
+    }
+  ]
+}

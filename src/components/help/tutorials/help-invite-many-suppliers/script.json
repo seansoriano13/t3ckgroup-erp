@@ -1,0 +1,125 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.7",
+  "title": "How do I invite many suppliers at once?",
+  "level": "everyday",
+  "steps": [
+    "In Accreditations, press Batch invite.",
+    "The list shows the suppliers on your IPAS who haven't been invited yet.",
+    "Tick each one you want. Type their email and pick their kind.",
+    "Press the Invite button at the bottom. It says how many you ticked, and stays grey until each one has an email.",
+    "Each supplier gets their own link by email. A supplier who isn't on any IPAS yet is invited one by one, with Invite supplier."
+  ],
+  "end": 21.96,
+  "lines": [
+    {
+      "text": "You have many suppliers to invite. Tap Batch invite.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "tap": "Batch invite",
+          "then": "empty",
+          "how": "up",
+          "on": "Batch"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.221
+    },
+    {
+      "text": "These are the suppliers on your IPAS that nobody has invited yet.",
+      "do": [
+        {
+          "ring": "css:.all",
+          "on": "suppliers",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.371,
+      "dur": 3.814
+    },
+    {
+      "text": "Tick the ones you want, and type an email for each.",
+      "do": [
+        {
+          "show": "one",
+          "on": "Tick"
+        },
+        {
+          "ring": "css:.tick",
+          "on": "ones",
+          "pad": 5
+        },
+        {
+          "show": "both",
+          "on": "type"
+        },
+        {
+          "ring": "css:.mail",
+          "on": "email",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.985,
+      "dur": 2.809
+    },
+    {
+      "text": "Pick their kind, too.",
+      "do": [
+        {
+          "ring": "css:.kind",
+          "on": "kind",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.594,
+      "dur": 1.17
+    },
+    {
+      "text": "Then tap Invite. The button says how many.",
+      "do": [
+        {
+          "ring": "css:.go",
+          "on": "Then",
+          "pad": 5
+        },
+        {
+          "tap": "css:.go",
+          "then": "done",
+          "on": "many"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.564,
+      "dur": 2.475
+    },
+    {
+      "text": "Each one gets a link of their own, and they're all in your list.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.said",
+          "on": "link",
+          "pad": 5
+        },
+        {
+          "show": "after",
+          "how": "down",
+          "on": "all"
+        }
+      ],
+      "at": 17.839,
+      "dur": 3.122
+    }
+  ]
+}

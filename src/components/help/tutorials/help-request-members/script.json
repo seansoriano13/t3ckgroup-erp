@@ -1,0 +1,116 @@
+{
+  "module": "purchase-requests",
+  "number": "18.11",
+  "title": "How do I add someone to a Purchase Request?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Only Purchasing people on the request, and the Super Admin, can add or remove members. Anyone else: ask the Buyer.",
+    "Open the request and press the button with the two people. Members opens.",
+    "Press Add member and pick the person. They can now see the request, use its Chat and ask for products.",
+    "They get no notice when you add them, so tell them, or mention them in the Chat with @.",
+    "To take someone off, press the x beside their name, then Remove. The Buyer can't be removed."
+  ],
+  "end": 23,
+  "lines": [
+    {
+      "text": "Should a coworker follow this request too? Add them to it.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.092
+    },
+    {
+      "text": "Tap the button with the two people, then tap Add member.",
+      "do": [
+        {
+          "tap": "css:.x-members",
+          "then": "members",
+          "how": "up",
+          "on": "Tap",
+          "look": "css:.x-people"
+        },
+        {
+          "tap": "Add member",
+          "then": "adding",
+          "on": "Add",
+          "look": "css:.x-people"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.242,
+      "dur": 2.837
+    },
+    {
+      "text": "Pick their name. Now they can see the request and use its chat.",
+      "do": [
+        {
+          "show": "names",
+          "on": "Pick",
+          "look": "Gina Demo"
+        },
+        {
+          "tap": "Gina Demo",
+          "then": "added",
+          "on": "name",
+          "look": "css:.x-people"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.879,
+      "dur": 3.476
+    },
+    {
+      "text": "They don't get a notice, so tell them.",
+      "do": [
+        {
+          "ring": "css:.x-gina",
+          "on": "They",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.155,
+      "dur": 1.802
+    },
+    {
+      "text": "To take someone off, tap the X beside the name.",
+      "do": [
+        {
+          "tap": "css:.x-off",
+          "then": "sure",
+          "on": "X",
+          "look": "css:.x-yes"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.757,
+      "dur": 2.614
+    },
+    {
+      "text": "Only Purchasing on this request, or the Super Admin, can do this.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "added",
+          "on": "Purchasing",
+          "look": "css:.x-people"
+        },
+        {
+          "ring": "css:.x-people",
+          "on": "Super",
+          "pad": 6
+        }
+      ],
+      "at": 18.171,
+      "dur": 3.834
+    }
+  ]
+}

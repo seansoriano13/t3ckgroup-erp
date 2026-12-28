@@ -1,0 +1,110 @@
+{
+  "module": "purchasing-dashboard",
+  "number": "20.7",
+  "title": "Is an order waiting on us, or on someone else?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchasing Dashboard",
+    "to": "/purchasing/dashboard"
+  },
+  "steps": [
+    "Read the small line under the next move.",
+    "A name like Purchasing, Finance, Warehouse or General Manager means someone in our company must do something.",
+    "Waiting on supplier, forwarder or port means we can only wait.",
+    "To see only what we must do, press Filters, then Any next move, and pick Ours to move.",
+    "A late order is in that list too, whoever we wait for, because someone must chase it."
+  ],
+  "end": 23.18,
+  "lines": [
+    {
+      "text": "Under the next move, a small line says who must do something.",
+      "do": [
+        {
+          "show": "ours"
+        },
+        {
+          "ring": "css:.clinic-move",
+          "on": "small",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.278
+    },
+    {
+      "text": "Here, it's the General Manager. That's someone in our company, so it's ours.",
+      "do": [],
+      "pause": 0.8,
+      "at": 4.428,
+      "dur": 4.261
+    },
+    {
+      "text": "If it says waiting on supplier, forwarder or port, we can only wait.",
+      "do": [
+        {
+          "show": "theirs",
+          "on": "says",
+          "look": "css:.school"
+        },
+        {
+          "ring": "css:.school-move",
+          "on": "supplier",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.489,
+      "dur": 3.963
+    },
+    {
+      "text": "To see only what we must do, tap Filters, and pick Ours to move.",
+      "do": [
+        {
+          "show": "top",
+          "on": "see",
+          "look": "css:.filters"
+        },
+        {
+          "tap": "css:.filters",
+          "then": "filters",
+          "how": "up",
+          "on": "Filters",
+          "look": "css:.move"
+        },
+        {
+          "show": "picked",
+          "on": "Ours",
+          "look": "css:.move"
+        },
+        {
+          "ring": "css:.move",
+          "on": "move",
+          "pad": 3
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.252,
+      "dur": 3.837
+    },
+    {
+      "text": "Late orders stay in that list, because someone must chase them.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "list",
+          "on": "Late",
+          "how": "down",
+          "look": "css:.tower"
+        },
+        {
+          "ring": "css:.tower-move",
+          "on": "someone",
+          "pad": 6
+        }
+      ],
+      "at": 18.889,
+      "dur": 3.289
+    }
+  ]
+}

@@ -70,7 +70,15 @@ export default function RequestApprovalRail({ request, children }) {
     origin: CHROME.CARD,
   });
 
-  if (!approval?.state) return children;
+  // The body keeps its place whether or not there is a rail: wrapped in one only after this answer came, it would
+  // start over and lose what was just opened in it (the Canvass a link asks for).
+  if (!approval?.state) {
+    return (
+      <>
+        <RecordWithRail>{children}</RecordWithRail>
+      </>
+    );
+  }
 
   const { state, can_answer: canAnswer } = approval;
   const approve = (from) =>
