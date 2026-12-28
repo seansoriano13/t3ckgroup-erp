@@ -38,21 +38,40 @@ export const dated = async (day) => {
   for (const [table, column] of [["commission_release_lines", "approved_at"], ["commission_releases", "approved_at"], ["commission_releases", "released_at"], ["commission_release_adjustments", "set_at"], ["commission_release_confirmations", "created_at"], ["commission_release_conditions", "undone_at"], ["commission_release_conditions", "ticked_at"], ["commission_change_log", "created_at"], ["approval_answers", "answered_at"]])
     await put(`${table} set ${column} = $1::timestamptz + (${column} - now()) where ${column} > now() - interval '30 minutes'`, [`${day}T10:40:00+08:00`])
 }
-/** Makes the November 2026 release with the deals that are ready. `to`: "draft", "lines" (all approved), "approved" or "released". */
+/** The two Commission Final Approvers of `commission()`: both approve every release. */
+const FINAL = ["hugo", "cara"]
+/** Approves the whole release as `who`, once all its lines are approved. */
+export const finalYes = async (id, who, day) => {
+  const { finalApproval } = await rpc(who, "commission_release", { p_release_id: id })
+  await rpc(who, "approval_answer", { p_type: "commission_release", p_record: id, p_step: "approve", p_answer: "approved", p_reason: null, p_detail: { fingerprint: finalApproval.fingerprint }, p_seen_state: "waiting" })
+  await dated(day)
+}
+/** Approves every line that waits, as the Commission Management list does. */
+export const approveLines = async (id, day = "2026-11-05") => {
+  const { lines } = await rpc("ivy", "commission_release", { p_release_id: id })
+  for (const line of lines.filter((l) => l.status === "in_release" && !l.approved))
+    await rpc("ivy", "approval_answer", { p_type: "commission_line", p_record: line.id, p_step: "approve", p_answer: "approved", p_reason: null, p_detail: { fingerprint: line.fingerprint }, p_seen_state: "waiting" })
+  await dated(day)
+}
+/** Makes the November 2026 release with the deals that are ready. `to`: "draft", "lines" (all approved), "approved" (by both Final Approvers) or "released". */
 export const makeRelease = async (to = "draft", kind = "november", year = 2026) => {
   const id = await rpc("ivy", "commission_create_release", { p_kind: kind, p_year: year })
-  await dated("2026-10-05")
+  await dated(kind === "may" ? `${year}-05-04` : `${year}-11-03`)
   if (to === "draft") return id
-  const { lines } = await rpc("ivy", "commission_release", { p_release_id: id })
-  for (const line of lines.filter((l) => l.status === "in_release"))
-    await rpc("ivy", "approval_answer", { p_type: "commission_line", p_record: line.id, p_step: "approve", p_answer: "approved", p_reason: null, p_detail: { fingerprint: line.fingerprint }, p_seen_state: "waiting" })
-  if (to !== "lines") await rpc("ivy", "commission_approve_release", { p_release_id: id })
-  await dated("2026-10-12")
+  await approveLines(id)
+  if (to === "lines") return id
+  await finalYes(id, FINAL[0], "2026-11-09")
+  await finalYes(id, FINAL[1], "2026-11-10")
   if (to === "released") {
     await rpc("ella", "commission_mark_released", { p_release_id: id, p_reference: "SAMPLE-0112", p_released_on: "2026-11-27", p_proof_url: null })
     await dated("2026-11-27")
   }
   return id
+}
+/** The client of SOR-202 paid after the cut-off of November, so it goes to the release after. */
+const paidLate = async (deals) => {
+  await tick(deals.clinic, { paid: "2026-12-10", on: "2027-01-12" })
+  await put("commission_release_conditions set collected_on = '2027-01-08' where opportunity_id = $1 and condition = 'full_collection' and undone_at is null", [deals.clinic])
 }
 
 export const mark = (target, name) => target.evaluate((el, as) => el.classList.add(as), name)
@@ -158,25 +177,29 @@ export default {
       number: "16.1",
       title: "Where do I see my commission?",
       level: "basic",
-      action: mine,
+      action: { label: "Open Commission", to: "/sors/commission?tab=projects" },
       steps: [
-        "Open the side menu and press Commission. If you see everyone's page, press My commission at the top.",
-        "Look under Commission Shares. Realized lists each SOR with a Contract Date that gives you a share.",
-        "Each one shows your role and your percentage. Your amount is on the right.",
-        "Press Projected to see the SORs that are not signed yet.",
+        "Open the side menu and press Commission. The Projects tab lists every project the company has won.",
+        "Each one shows its PO date, the day the client finished paying, the release it belongs to, and your own amount.",
+        "No share means that you have no part in that project. Contract values and what others get stay hidden.",
+        "Press My commission at the top for everything that is yours: your releases first, then your Commission Shares.",
+        "Under Commission Shares, Realized lists each SOR with a Contract Date that gives you a share. Projected lists the ones not signed yet.",
         "These are estimates. The amount can still move until a release sets it.",
         "The percentages in this video are samples.",
       ],
       lines: [
-        { text: "Want to know your commission on each sale? You have your own page for that.", do: [{ show: "home" }] },
-        { text: "Open the menu, and tap Commission.", do: [{ tap: "css:.menu-at", then: "menu", on: "menu", how: "side", look: "Commission" }, { tap: "Commission", then: "page", on: "Commission", how: "side" }] },
-        { text: "Under Commission Shares, you see each sale that gives you a share.", do: [{ show: "shares", on: "Commission", look: "Commission Shares" }, { ring: "css:.rows-at", on: "sale", pad: 4 }] },
-        { text: "Here's your role, and your percentage. It's only a sample. Your amount is on the right.", do: [{ ring: "css:.role-at", on: "role", pad: 1 }, { ring: "css:.amount-at", on: "amount", pad: 6 }] },
-        { text: "Tap Projected for the sales that aren't signed yet.", do: [{ tap: "Projected", then: "projected", on: "Projected", look: "Commission Shares" }] },
+        { text: "Want to know what you earn on each sale? Open the menu, and tap Commission.", do: [{ show: "home" }, { tap: "css:.menu-at", then: "menu", on: "menu", how: "side", look: "Commission" }, { tap: "Commission", then: "page", on: "Commission", how: "side" }] },
+        { text: "You see every project the company has won, with its release, and your own amount.", do: [{ ring: "css:.release-at", on: "release", pad: 5 }, { ring: "css:.amount-at", on: "amount", pad: 6 }] },
+        { text: "Contract values, and what others get, stay hidden.", do: [{ ring: "css:.projects-at", on: "hidden", pad: 2 }] },
+        { text: "Now tap My commission. Your releases are at the top.", do: [{ show: "page", on: "Now", look: "My commission" }, { tap: "My commission", then: "mine", on: "My", how: "side", look: "css:.card-at" }, { ring: "css:.card-at", on: "releases", pad: 4 }] },
+        { text: "Below, you see each sale that gives you a share, with your role and your percentage.", do: [{ show: "shares", on: "Below", look: "Commission Shares" }, { ring: "css:.rows-at", on: "sale", pad: 4 }, { ring: "css:.role-at", on: "role", pad: 1 }] },
         { text: "All of these are estimates. A release sets the amount you really get.", pause: 1, do: [{ ring: "An estimate*", on: "estimates", pad: 6 }] },
       ],
       async record({ open, shot }) {
-        await fresh()
+        const deals = await fresh()
+        for (const deal of ["tower", "school"]) await tick(deals[deal])
+        await makeRelease("released")
+        await paidLate(deals)
         const page = await open("ana", "/", "Needs me today")
         await page.waitForTimeout(1200)
         await mark(menu(page), "menu-at")
@@ -186,18 +209,24 @@ export default {
         await see(page, page.getByText("Commission", { exact: true }).last(), 0.5)
         await shot(page, "menu")
         await page.getByText("Commission", { exact: true }).last().click()
+        await page.getByText("Won projects").first().waitFor()
+        await page.waitForTimeout(1500)
+        const projects = page.locator('section[aria-label="Won projects"] tbody')
+        const school = projects.locator("tr").filter({ hasText: "Sample School" })
+        await mark(projects, "projects-at")
+        await mark(school.getByText("November 2026").first(), "release-at")
+        await mark(school.getByText(/^₱/).first(), "amount-at")
+        await shot(page, "page")
+        await page.getByText("My commission", { exact: true }).click()
         await page.getByText("Commission Shares").first().waitFor()
         await page.waitForTimeout(1500)
-        await shot(page, "page")
+        await mark(part(page, "November 2026 release"), "card-at")
+        await shot(page, "mine")
         const shares = part(page, "Commission Shares")
         await mark(shares.locator("tbody"), "rows-at")
         await mark(shares.getByText(/^Deal Owner/).first(), "role-at")
-        await mark(shares.getByText(/^₱/).first(), "amount-at")
         await see(page, shares.getByText("Commission Shares"), 0.12)
         await shot(page, "shares")
-        await shares.getByRole("button", { name: "Projected" }).click()
-        await page.waitForTimeout(700)
-        await shot(page, "projected")
       },
     },
     "help-commission-how": {
@@ -206,42 +235,77 @@ export default {
       level: "basic",
       action: mine,
       steps: [
-        "On My commission, press All commissions if you have that button. Then press one of your SORs under SORs.",
-        "Start with the contract value. The VAT and the withholding tax come off first.",
-        "What is left is the Commissionable Revenue. The pool rate takes a part of it: the Commission Pool.",
-        "The departments share the pool. The Sales part is split among the people on that SOR, by their role.",
+        "Open My commission. Under Commission Shares, press the name of a sale. A picture opens, and it starts with you.",
+        "Press Contract above the picture. The VAT and the withholding tax come off the contract first.",
+        "The thin bright line is the Commission Pool: the part of what is left that the company sets aside.",
+        "Press Zoom in. The departments share the pool.",
+        "Press Zoom in again. The Sales part is split among the people on that SOR, by their role.",
         "A person who holds a position in another department gets that position's share.",
-        "To try your own numbers, open the Formula tab and use Try it. Nothing is saved.",
+        "You see the same picture on the SOR itself, on a computer from left to right.",
         "The percentages in this video are samples. Your ERP shows the real ones.",
       ],
       lines: [
-        { text: "How does a client's contract turn into your share? The ERP shows you every step.", do: [{ show: "page" }] },
-        { text: "Tap All commissions. Then tap one of your sales.", do: [{ tap: "All commissions", then: "list", on: "All", look: "Sample Tower" }, { tap: "Sample Tower", then: "receipt", how: "up", on: "sales" }] },
-        { text: "It starts with the contract value. The VAT and the withholding tax come off first.", do: [{ show: "steps", on: "contract", look: "Contract value" }, { ring: ["VAT*", "Withholding*"], on: "VAT", pad: 8 }] },
-        { text: "The pool rate takes a part of what's left. That's the Commission Pool.", do: [{ ring: "Pool rate", on: "pool", pad: 8 }, { ring: "css:.pool-at", on: "Commission", pad: 4 }] },
-        { text: "The departments share the pool. The Sales part goes to the people on the sale, by their role.", do: [{ show: "people", on: "Sales", look: "Who gets the Sales fund" }, { ring: "css:.people-at", on: "people", pad: 6 }] },
-        { text: "The percentages here are only samples. Open yours to see the real ones.", pause: 1, do: [{ wide: true }] },
+        { text: "How does a client's contract turn into your share? The ERP draws it for you.", do: [{ show: "page" }] },
+        { text: "In My commission, tap the name of a sale. Then tap Contract, to start at the beginning.", do: [{ show: "shares", on: "commission", look: "Commission Shares" }, { tap: "css:.sale-at", then: "you", on: "name", look: "css:.stage-at" }, { tap: "css:.contract-at", then: "contract", on: "Contract", look: "css:.stage-at" }] },
+        { text: "The VAT and the withholding tax come off first.", do: [{ ring: "css:.tax-at", on: "VAT", pad: 3 }] },
+        { text: "This bright line is the pool. It's the part the company sets aside for commission.", do: [{ ring: "css:.pool-at", on: "line", pad: 3 }] },
+        { text: "Tap Zoom in, and the departments share the pool.", do: [{ tap: "css:.in-at", then: "pool", on: "Zoom", look: "css:.stage-at" }] },
+        { text: "Tap it again, and you see who shares the Sales part. Once more, and that's you.", do: [{ tap: "css:.in-at", then: "sales", on: "Tap", look: "css:.stage-at" }, { tap: "css:.in-at", then: "you", on: "more", look: "css:.stage-at" }] },
+        { text: "The percentages here are only samples. Open yours to see the real ones.", pause: 1, do: [{ show: "sales", on: "percentages", look: "css:.stage-at" }, { wide: true }] },
       ],
       async record({ open, shot }) {
-        await fresh()
+        const deals = await fresh()
+        for (const deal of ["tower", "school"]) await tick(deals[deal])
+        await makeRelease("released")
+        await paidLate(deals)
         const page = await open("ana", "/sors/commission/mine", "Commission Shares")
-        await page.waitForTimeout(1200)
-        await shot(page, "page")
-        await page.getByText("All commissions").click()
-        await page.getByText("Sample Tower").first().waitFor()
-        await page.waitForTimeout(2500)
-        await see(page, page.getByText("Sample Tower").first(), 0.45)
-        await shot(page, "list")
-        await page.getByText("Sample Tower").first().click()
         await page.waitForTimeout(1500)
-        await shot(page, "receipt")
-        const receipt = inWindow(page)
-        await mark(receipt.getByText("Commission Pool", { exact: true }).last().locator(".."), "pool-at")
-        await see(page, receipt.getByText("How the pool is worked out"), 0.03)
-        await shot(page, "steps")
-        await mark(receipt.getByText("Who gets the Sales fund").locator("xpath=ancestor::section[1]").locator("ul"), "people-at")
-        await see(page, receipt.getByText("Who gets the Sales fund"), 0.03)
-        await shot(page, "people")
+        await shot(page, "page")
+        const shares = part(page, "Commission Shares")
+        const sale = shares.getByText("Sample Tower", { exact: true }).first()
+        await mark(sale, "sale-at")
+        await see(page, shares.getByText("Commission Shares"), 0.1)
+        await shot(page, "shares")
+        await sale.click()
+        const picture = part(page, "How the commission is worked out")
+        await picture.waitFor()
+        await page.waitForTimeout(1500)
+        const levels = picture.getByRole("group", { name: "Levels" }).getByRole("button")
+        const stage = page.getByTestId("zoom-stage")
+        const zoomIn = async () => {
+          await picture.getByRole("button", { name: "Zoom in", exact: true }).click()
+          await page.waitForTimeout(1200)
+          await mark(picture.locator("button").last(), "in-at")
+        }
+        await mark(stage, "stage-at")
+        await mark(levels.first(), "contract-at")
+        await mark(picture.locator("button").last(), "in-at")
+        await see(page, sale, 0.06)
+        await shot(page, "you")
+        await levels.first().click()
+        await page.waitForTimeout(1200)
+        await page.evaluate(() => {
+          // One box around the two taxes, and one around the pool with its label
+          const stage = document.querySelector(".stage-at")
+          const pieces = [...stage.children].map((el) => [el, el.getBoundingClientRect()])
+          const from = stage.getBoundingClientRect()
+          const box = (name, chosen, more = 0) => {
+            const top = Math.min(...chosen.map(([, r]) => r.top)) - from.top
+            const bottom = Math.max(...chosen.map(([, r]) => r.bottom)) - from.top + more
+            const el = document.createElement("div")
+            el.className = `${name} picture-box`
+            el.style.cssText = `position:absolute;left:0;right:0;top:${top}px;height:${bottom - top}px;pointer-events:none`
+            stage.append(el)
+          }
+          box("tax-at", pieces.filter(([el]) => /^(VAT|Withh)/.test(el.innerText)))
+          box("pool-at", pieces.filter(([el]) => /^The pool/.test(el.innerText)), 38)
+        })
+        await shot(page, "contract")
+        await page.evaluate(() => document.querySelectorAll(".picture-box").forEach((el) => el.remove()))
+        await zoomIn()
+        await shot(page, "pool")
+        await zoomIn()
+        await shot(page, "sales")
       },
     },
     "help-commission-received": {
@@ -645,25 +709,27 @@ export default {
       level: "tricky",
       action: { label: "Open Commission", to: "/sors/commission?tab=pool" },
       steps: [
-        "The dots are on purpose. The page says: You see your own amounts only.",
-        "You see your own amounts, and the percentages. Contract values, totals and other people's amounts are hidden.",
-        "Everything shows only to a Super Admin, Finance access and the Commission Management list.",
-        "HR sees which SORs are ready and who has confirmed, but no amounts of others.",
+        "The dots are on purpose. The Pool tab says: You see your own amounts and your department's total.",
+        "You see everyone's percentages too. Contract values, the pool and what other people get are hidden.",
+        "In the picture of a sale, a hidden amount says Amount hidden.",
+        "The head of a department also sees what each person in it gets.",
+        "Every amount shows only to a Super Admin, Finance access, the Commission Management list and the Commission Final Approvers.",
         "To try the rules on any amount, open the Formula tab and use Try it.",
         "In this video your own amounts are covered too. In the ERP you do see them.",
       ],
       lines: [
-        { text: "You open Commission, and some amounts are only dots. Nothing is broken.", do: [{ show: "pool" }, { ring: "css:.dots-at", on: "dots", pad: 8 }] },
-        { text: "The page tells you why. You see your own amounts only.", do: [{ ring: "You see your own amounts only.", on: "why", pad: 6 }] },
+        { text: "You open the Pool tab in Commission, and some amounts are only dots. Nothing is broken.", do: [{ show: "pool" }, { ring: "Pool", on: "Pool", pad: 6 }, { ring: "css:.dots-at", on: "dots", pad: 8 }] },
+        { text: "The page tells you why. You see your own amounts, and your department's total.", do: [{ ring: "css:.why-at", on: "why", pad: 6 }] },
         { text: "Open a sale, and it's the same. The contract value and the pool are hidden.", do: [{ show: "receipt", how: "up", on: "Open", look: "Sample Tower" }, { ring: "css:.top-at", on: "contract", pad: 4 }] },
         { text: "You see everyone's percentage, but only your own amount. We covered yours here, just for this video.", do: [{ show: "people", on: "percentage", look: "Who gets the Sales fund" }, { ring: "css:.me-at", on: "own", pad: 2 }] },
-        { text: "Who sees everything? Super Admins, Finance, and the Commission Management list.", pause: 1, do: [{ rows: [["Super Admin", "Every amount"], ["Finance", "Every amount"], ["Commission Management list", "Every amount"], ["Everyone else", "Their own amounts"]], on: "everything", says: ["Super", "Finance", "Commission", "list"] }] },
+        { text: "Who sees more? The head of a department sees their people. Finance, Super Admins, and those who manage or approve the releases, see it all.", pause: 1, do: [{ rows: [["Head of a department", "Their own people too"], ["Finance", "Every amount"], ["Super Admin", "Every amount"], ["Commission Management list", "Every amount"], ["Commission Final Approvers", "Every amount"]], on: "head", says: ["head", "Finance", "Super", "manage", "approve"] }] },
       ],
       async record({ open, shot }) {
         await fresh()
         const page = await open("ana", "/sors/commission?tab=pool", "Where the pool goes")
         await page.waitForTimeout(2500)
         await mark(page.getByText("••••••").first(), "dots-at")
+        await mark(page.getByText(/^You see your own amounts/).first(), "why-at")
         await shot(page, "pool")
         await see(page, page.getByText("Sample Tower").first(), 0.4)
         await page.getByText("Sample Tower").first().click()

@@ -8,46 +8,55 @@
     "to": "/sors/commission?tab=pool"
   },
   "steps": [
-    "The dots are on purpose. The page says: You see your own amounts only.",
-    "You see your own amounts, and the percentages. Contract values, totals and other people's amounts are hidden.",
-    "Everything shows only to a Super Admin, Finance access and the Commission Management list.",
-    "HR sees which SORs are ready and who has confirmed, but no amounts of others.",
+    "The dots are on purpose. The Pool tab says: You see your own amounts and your department's total.",
+    "You see everyone's percentages too. Contract values, the pool and what other people get are hidden.",
+    "In the picture of a sale, a hidden amount says Amount hidden.",
+    "The head of a department also sees what each person in it gets.",
+    "Every amount shows only to a Super Admin, Finance access, the Commission Management list and the Commission Final Approvers.",
     "To try the rules on any amount, open the Formula tab and use Try it.",
     "In this video your own amounts are covered too. In the ERP you do see them."
   ],
-  "end": 26.83,
+  "end": 32.37,
   "lines": [
     {
-      "text": "You open Commission, and some amounts are only dots. Nothing is broken.",
+      "text": "You open the Pool tab in Commission, and some amounts are only dots. Nothing is broken.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.16,
       "do": [
         {
           "show": "pool"
+        },
+        {
+          "ring": "Pool",
+          "on": "Pool",
+          "pad": 6
         },
         {
           "ring": "css:.dots-at",
           "on": "dots",
           "pad": 8
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.309
+      ]
     },
     {
-      "text": "The page tells you why. You see your own amounts only.",
+      "text": "The page tells you why. You see your own amounts, and your department's total.",
+      "pause": 0.8,
+      "at": 6.31,
+      "dur": 3.972,
       "do": [
         {
-          "ring": "You see your own amounts only.",
+          "ring": "css:.why-at",
           "on": "why",
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 5.459,
-      "dur": 2.965
+      ]
     },
     {
       "text": "Open a sale, and it's the same. The contract value and the pool are hidden.",
+      "pause": 0.8,
+      "at": 11.082,
+      "dur": 4.324,
       "do": [
         {
           "show": "receipt",
@@ -60,13 +69,13 @@
           "on": "contract",
           "pad": 4
         }
-      ],
-      "pause": 0.8,
-      "at": 9.224,
-      "dur": 4.324
+      ]
     },
     {
       "text": "You see everyone's percentage, but only your own amount. We covered yours here, just for this video.",
+      "pause": 0.8,
+      "at": 16.206,
+      "dur": 5.934,
       "do": [
         {
           "show": "people",
@@ -78,23 +87,26 @@
           "on": "own",
           "pad": 2
         }
-      ],
-      "pause": 0.8,
-      "at": 14.348,
-      "dur": 5.934
+      ]
     },
     {
-      "text": "Who sees everything? Super Admins, Finance, and the Commission Management list.",
+      "text": "Who sees more? The head of a department sees their people. Finance, Super Admins, and those who manage or approve the releases, see it all.",
       "pause": 1,
+      "at": 22.94,
+      "dur": 8.428,
       "do": [
         {
           "rows": [
             [
-              "Super Admin",
-              "Every amount"
+              "Head of a department",
+              "Their own people too"
             ],
             [
               "Finance",
+              "Every amount"
+            ],
+            [
+              "Super Admin",
               "Every amount"
             ],
             [
@@ -102,21 +114,20 @@
               "Every amount"
             ],
             [
-              "Everyone else",
-              "Their own amounts"
+              "Commission Final Approvers",
+              "Every amount"
             ]
           ],
-          "on": "everything",
+          "on": "head",
           "says": [
-            "Super",
+            "head",
             "Finance",
-            "Commission",
-            "list"
+            "Super",
+            "manage",
+            "approve"
           ]
         }
-      ],
-      "at": 21.082,
-      "dur": 4.75
+      ]
     }
   ]
 }

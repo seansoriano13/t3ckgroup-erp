@@ -8,114 +8,128 @@
     "to": "/sors/commission/mine"
   },
   "steps": [
-    "On My commission, press All commissions if you have that button. Then press one of your SORs under SORs.",
-    "Start with the contract value. The VAT and the withholding tax come off first.",
-    "What is left is the Commissionable Revenue. The pool rate takes a part of it: the Commission Pool.",
-    "The departments share the pool. The Sales part is split among the people on that SOR, by their role.",
+    "Open My commission. Under Commission Shares, press the name of a sale. A picture opens, and it starts with you.",
+    "Press Contract above the picture. The VAT and the withholding tax come off the contract first.",
+    "The thin bright line is the Commission Pool: the part of what is left that the company sets aside.",
+    "Press Zoom in. The departments share the pool.",
+    "Press Zoom in again. The Sales part is split among the people on that SOR, by their role.",
     "A person who holds a position in another department gets that position's share.",
-    "To try your own numbers, open the Formula tab and use Try it. Nothing is saved.",
+    "You see the same picture on the SOR itself, on a computer from left to right.",
     "The percentages in this video are samples. Your ERP shows the real ones."
   ],
-  "end": 30.83,
+  "end": 34.23,
   "lines": [
     {
-      "text": "How does a client's contract turn into your share? The ERP shows you every step.",
+      "text": "How does a client's contract turn into your share? The ERP draws it for you.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.396,
       "do": [
         {
           "show": "page"
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.859
+      ]
     },
     {
-      "text": "Tap All commissions. Then tap one of your sales.",
+      "text": "In My commission, tap the name of a sale. Then tap Contract, to start at the beginning.",
+      "pause": 0.8,
+      "at": 5.546,
+      "dur": 4.88,
       "do": [
         {
-          "tap": "All commissions",
-          "then": "list",
-          "on": "All",
-          "look": "Sample Tower"
+          "show": "shares",
+          "on": "commission",
+          "look": "Commission Shares"
         },
         {
-          "tap": "Sample Tower",
-          "then": "receipt",
-          "how": "up",
-          "on": "sales"
+          "tap": "css:.sale-at",
+          "then": "you",
+          "on": "name",
+          "look": "css:.stage-at"
+        },
+        {
+          "tap": "css:.contract-at",
+          "then": "contract",
+          "on": "Contract",
+          "look": "css:.stage-at"
         }
-      ],
-      "pause": 0.8,
-      "at": 6.009,
-      "dur": 2.75
+      ]
     },
     {
-      "text": "It starts with the contract value. The VAT and the withholding tax come off first.",
+      "text": "The VAT and the withholding tax come off first.",
+      "pause": 0.8,
+      "at": 11.226,
+      "dur": 2.879,
       "do": [
         {
-          "show": "steps",
-          "on": "contract",
-          "look": "Contract value"
-        },
-        {
-          "ring": [
-            "VAT*",
-            "Withholding*"
-          ],
+          "ring": "css:.tax-at",
           "on": "VAT",
-          "pad": 8
+          "pad": 3
         }
-      ],
-      "pause": 0.8,
-      "at": 9.559,
-      "dur": 4.794
+      ]
     },
     {
-      "text": "The pool rate takes a part of what's left. That's the Commission Pool.",
+      "text": "This bright line is the pool. It's the part the company sets aside for commission.",
+      "pause": 0.8,
+      "at": 14.905,
+      "dur": 4.727,
       "do": [
-        {
-          "ring": "Pool rate",
-          "on": "pool",
-          "pad": 8
-        },
         {
           "ring": "css:.pool-at",
-          "on": "Commission",
-          "pad": 4
+          "on": "line",
+          "pad": 3
         }
-      ],
-      "pause": 0.8,
-      "at": 15.153,
-      "dur": 3.541
+      ]
     },
     {
-      "text": "The departments share the pool. The Sales part goes to the people on the sale, by their role.",
+      "text": "Tap Zoom in, and the departments share the pool.",
+      "pause": 0.8,
+      "at": 20.432,
+      "dur": 2.534,
       "do": [
         {
-          "show": "people",
-          "on": "Sales",
-          "look": "Who gets the Sales fund"
+          "tap": "css:.in-at",
+          "then": "pool",
+          "on": "Zoom",
+          "look": "css:.stage-at"
+        }
+      ]
+    },
+    {
+      "text": "Tap it again, and you see who shares the Sales part. Once more, and that's you.",
+      "pause": 0.8,
+      "at": 23.766,
+      "dur": 4.244,
+      "do": [
+        {
+          "tap": "css:.in-at",
+          "then": "sales",
+          "on": "Tap",
+          "look": "css:.stage-at"
         },
         {
-          "ring": "css:.people-at",
-          "on": "people",
-          "pad": 6
+          "tap": "css:.in-at",
+          "then": "you",
+          "on": "more",
+          "look": "css:.stage-at"
         }
-      ],
-      "pause": 0.8,
-      "at": 19.494,
-      "dur": 5.123
+      ]
     },
     {
       "text": "The percentages here are only samples. Open yours to see the real ones.",
       "pause": 1,
+      "at": 28.81,
+      "dur": 4.415,
       "do": [
+        {
+          "show": "sales",
+          "on": "percentages",
+          "look": "css:.stage-at"
+        },
         {
           "wide": true
         }
-      ],
-      "at": 25.417,
-      "dur": 4.415
+      ]
     }
   ]
 }
