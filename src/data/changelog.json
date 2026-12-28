@@ -1,53 +1,63 @@
 [
-  {
-    "date": "2026-12-28",
-    "time": "12:39",
-    "title": "Commission: a clearer Computation form",
-    "version": "1.115.0",
-    "modules": [
-      "sales.commissionDashboard"
-    ],
-    "changes": [
-      "The New computation form is now one column, from top to bottom, with bigger labels. Fill from an SOR comes first, because it fills the rest.",
-      "The Commission Pool stays beside the form and changes as you type. On a phone it comes under the fields, and Save stays at the bottom of the screen.",
-      "A picture that reads from left to right replaces the circle here: the contract, the pool, the department, then the person. Press a department or a person to follow them and type their name.",
-      "The three rates are in one line. Press Change to edit them. Press All names and amounts to see everyone at once.",
-      "If the contract value or the client is missing, the form shows it on the field when you press Save."
-    ],
-    "link": "/sors/commission?tab=computation"
-  },
-  {
-    "date": "2026-12-28",
-    "time": "01:01",
-    "title": "Watch what's new, and how to do things",
-    "version": "1.114.0",
-    "changes": [
-      "Release Notes: watch short reels of what changed, each under a minute, with captions and a voice you can turn on.",
-      "Help: 143 short videos show you how, from signing in to tricky cases like a returned task or a room that is taken. Open Help from the bottom of the side menu, or press the ? beside a page's title for the videos about that page.",
-      "Help: search by what you want to do, like \"file leave\". Every video has its steps in writing, and the older written answers are still there.",
-      "Save a video, share it with coworkers, or comment and mention someone with @. Everyone in the company can read comments.",
-      "On a phone: Log Task's checklist now has room to type each step, and My Requests shows the button to withdraw a request.",
-      "Super Admins: Activity Log has a new Reels tab that shows who watched each video and how far they got."
-    ],
-    "link": "/release-notes?reel=holidays-in-leave"
-  },
     {
-    "date": "2026-12-27",
-    "time": "11:30",
-    "title": "Help is now short videos",
-    "version": "1.113.0",
-    "changes": [
-      "Help has 36 short videos that show how to do the basics: signing in, tasks, Group Tasks, time off, the Calendar, memos, files, chat, Facilities and more. Each is under a minute, with captions, a voice you can turn on, and the steps in writing.",
-      "Open Help from the bottom of the side menu. The ? beside a page's title goes straight to the videos about that page.",
-      "Search by what you want to do, like \"file leave\". A tick shows the ones you have watched.",
-      "You can save a help video, comment on it, or share it with a coworker, the same as a reel.",
-      "The older written questions are still there: press Written answers in Help.",
-      "Super Admins: the Reels tab in the Activity Log can now show Help videos too."
-    ],
-    "env": "staging",
-    "link": "/help"
-  },
-  {
+        "date": "2026-12-28",
+        "time": "13:38",
+        "title": "Windows open again without clearing the cache",
+        "version": "1.115.1",
+        "changes": [
+            "A window that stopped opening until you cleared the browser's cache now opens by itself. Browsers that were already stuck are repaired too.",
+            "Commission > Computation: Fill from an SOR now shows the SOR you picked."
+        ]
+    },
+    {
+        "date": "2026-12-28",
+        "time": "12:39",
+        "title": "Commission: a clearer Computation form",
+        "version": "1.115.0",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "The New computation form is now one column, from top to bottom, with bigger labels. Fill from an SOR comes first, because it fills the rest.",
+            "The Commission Pool stays beside the form and changes as you type. On a phone it comes under the fields, and Save stays at the bottom of the screen.",
+            "A picture that reads from left to right replaces the circle here: the contract, the pool, the department, then the person. Press a department or a person to follow them and type their name.",
+            "The three rates are in one line. Press Change to edit them. Press All names and amounts to see everyone at once.",
+            "If the contract value or the client is missing, the form shows it on the field when you press Save."
+        ],
+        "link": "/sors/commission?tab=computation"
+    },
+    {
+        "date": "2026-12-28",
+        "time": "01:01",
+        "title": "Watch what's new, and how to do things",
+        "version": "1.114.0",
+        "changes": [
+            "Release Notes: watch short reels of what changed, each under a minute, with captions and a voice you can turn on.",
+            "Help: 143 short videos show you how, from signing in to tricky cases like a returned task or a room that is taken. Open Help from the bottom of the side menu, or press the ? beside a page's title for the videos about that page.",
+            "Help: search by what you want to do, like \"file leave\". Every video has its steps in writing, and the older written answers are still there.",
+            "Save a video, share it with coworkers, or comment and mention someone with @. Everyone in the company can read comments.",
+            "On a phone: Log Task's checklist now has room to type each step, and My Requests shows the button to withdraw a request.",
+            "Super Admins: Activity Log has a new Reels tab that shows who watched each video and how far they got."
+        ],
+        "link": "/release-notes?reel=holidays-in-leave"
+    },
+    {
+        "date": "2026-12-27",
+        "time": "11:30",
+        "title": "Help is now short videos",
+        "version": "1.113.0",
+        "changes": [
+            "Help has 36 short videos that show how to do the basics: signing in, tasks, Group Tasks, time off, the Calendar, memos, files, chat, Facilities and more. Each is under a minute, with captions, a voice you can turn on, and the steps in writing.",
+            "Open Help from the bottom of the side menu. The ? beside a page's title goes straight to the videos about that page.",
+            "Search by what you want to do, like \"file leave\". A tick shows the ones you have watched.",
+            "You can save a help video, comment on it, or share it with a coworker, the same as a reel.",
+            "The older written questions are still there: press Written answers in Help.",
+            "Super Admins: the Reels tab in the Activity Log can now show Help videos too."
+        ],
+        "env": "staging",
+        "link": "/help"
+    },
+    {
         "date": "2026-12-27",
         "time": "06:40",
         "title": "Reels: save, comment, share, and see who watches",
