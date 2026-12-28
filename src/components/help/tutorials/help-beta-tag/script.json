@@ -18,21 +18,28 @@
   "lines": [
     {
       "text": "Is a page still being tried out? Put a Beta tag on it, so people know.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.936,
       "do": [
         {
-          "show": "home"
+          "show": "side",
+          "look": "css:.in-menu"
+        },
+        {
+          "ring": "css:.in-menu",
+          "on": "Beta",
+          "pad": 0
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.936
     },
     {
       "text": "Only a Super Admin can. In Settings, open Beta tags.",
-      "pause": 0.8,
-      "at": 5.086,
-      "dur": 3.896,
       "do": [
+        {
+          "show": "home",
+          "how": "side"
+        },
         {
           "tap": "css:.sections",
           "then": "menu",
@@ -44,13 +51,13 @@
           "then": "tags",
           "on": "Beta"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.086,
+      "dur": 3.896
     },
     {
       "text": "Find the page, and turn its switch on.",
-      "pause": 0.8,
-      "at": 9.782,
-      "dur": 2.077,
       "do": [
         {
           "show": "before",
@@ -63,13 +70,13 @@
           "on": "switch",
           "look": "css:.page-row"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.782,
+      "dur": 2.077
     },
     {
       "text": "Now everyone sees Beta beside it in the menu. The page works as before.",
-      "pause": 0.8,
-      "at": 12.659,
-      "dur": 4.502,
       "do": [
         {
           "show": "side",
@@ -82,13 +89,14 @@
           "on": "menu",
           "pad": 0
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.659,
+      "dur": 4.502
     },
     {
       "text": "When the page is ready, turn the switch off again.",
       "pause": 1,
-      "at": 17.961,
-      "dur": 2.484,
       "do": [
         {
           "show": "after",
@@ -102,7 +110,9 @@
           "on": "switch",
           "look": "css:.page-row"
         }
-      ]
+      ],
+      "at": 17.961,
+      "dur": 2.484
     }
   ]
 }

@@ -15,9 +15,13 @@
     "If you change something that was approved, such as the costs, that part is sent and approved again too.",
     "The reason stays in History."
   ],
+  "end": 18.98,
   "lines": [
     {
       "text": "A filed IPAS is locked. Nobody can change it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.92,
       "do": [
         {
           "show": "filed",
@@ -32,6 +36,9 @@
     },
     {
       "text": "Is something wrong? Tell a Super Admin. Only they can open it again.",
+      "pause": 0.8,
+      "at": 4.07,
+      "dur": 3.896,
       "do": [
         {
           "show": "admin",
@@ -51,6 +58,9 @@
     },
     {
       "text": "They tap Reopen, write the reason, and tap Reopen again.",
+      "pause": 0.8,
+      "at": 8.766,
+      "dur": 3.213,
       "do": [
         {
           "tap": "css:.reopen",
@@ -73,6 +83,9 @@
     },
     {
       "text": "Now Purchasing can correct it.",
+      "pause": 0.8,
+      "at": 12.779,
+      "dur": 1.593,
       "do": [
         {
           "show": "dan",
@@ -87,6 +100,8 @@
     {
       "text": "Then Finance checks it again, and it's filed again.",
       "pause": 1,
+      "at": 15.172,
+      "dur": 2.808,
       "do": [
         {
           "show": "signs",

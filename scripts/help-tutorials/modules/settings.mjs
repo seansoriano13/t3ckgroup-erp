@@ -69,7 +69,7 @@ const choose = async (page, name) => {
 }
 /** The page of one person in Access. */
 const person = async (page, name) => {
-  await page.getByText(/^Choose a(nother)? person$/).click()
+  await page.getByText(/Choose a(nother)? person/).last().click()
   await page.waitForTimeout(600)
   await choose(page, name)
 }
@@ -266,7 +266,7 @@ export default {
       ],
       lines: [
         { text: "Does a team need its own mix of access? Make a group for it. Only a Super Admin can.", do: [{ show: "page" }] },
-        { text: "In Access, tap By group, then New group.", do: [{ tap: "By group", then: "bygroup", on: "By" }, { tap: "New group", then: "form", how: "up", on: "New" }] },
+        { text: "In Access, tap By group, then New group.", do: [{ tap: "By group", then: "bygroup", on: "By" }, { tap: "New group", then: "form", how: "up", on: "New", look: "Name*" }] },
         { text: "Type a name, and say in a few words what it's for.", do: [{ show: "named", on: "name", look: "Name*" }] },
         { text: "Turn on what the group should open, and tap Save.", do: [{ show: "rights", on: "Turn", look: "css:.right-tasks" }, { ring: "css:.right-tasks", on: "open", pad: 0 }, { tap: "Save", then: "made", how: "down", on: "Save", look: "What Booth Team gives" }] },
         { text: "Then tap Add person, for everyone who should be in it. They get the access at once.", pause: 1, do: [{ show: "empty", on: "Then", look: "People in it" }, { tap: "Add person", then: "names", on: "Add", look: "Leo Demo" }, { show: "people", on: "everyone", look: "css:.members" }] },
@@ -327,7 +327,7 @@ export default {
         { text: "To change it, tap Edit.", do: [{ show: "group", on: "change", look: "What Sales Visitors gives" }, { tap: "Edit", then: "form", how: "up", on: "Edit" }] },
         { text: "Pick View only beside the right, then save.", do: [{ show: "right", on: "Pick", look: "css:.level" }, { tap: "css:.level", then: "levels", on: "View", look: "View only" }, { show: "picked", on: "right", look: "css:.level" }, { tap: "Save", then: "after", how: "down", on: "save", look: "What Sales Visitors gives" }] },
         { text: "Finance, Purchasing and Sales have this choice. The others are always Full access.", do: [{ ring: "View only", on: "choice", pad: 8 }] },
-        { text: "And if someone is in two groups, the higher level counts.", pause: 1, do: [{ show: "both", on: "two", look: "css:.rights" }, { ring: "css:.sales-right", on: "higher", pad: 0 }] },
+        { text: "And if someone is in two groups, the higher level counts.", pause: 1, do: [{ show: "both", on: "two", look: "css:.sales-right" }, { ring: "css:.sales-right", on: "higher", pad: 0 }] },
       ],
       async record({ open, shot }) {
         await keeping(ACCESS_TABLES, async () => {
@@ -358,7 +358,7 @@ export default {
           const rights = card(ana, "access-rights")
           await mark(rights, "rights")
           await mark(rights.locator("li", { hasText: "Sales" }).first(), "sales-right")
-          await scrollTo(rights, 0.3)
+          await scrollTo(rights, 0.62)
           await shot(ana, "both")
         })
       },
@@ -464,8 +464,8 @@ export default {
       ],
       lines: [
         { text: "Who may put an Event on the Calendar? HR sets that in Settings, under Activities.", do: reach("Activities", "types", ["Settings", "Activities"]) },
-        { text: "Tap a type to open its rules.", do: [{ tap: "Event", then: "event", on: "type", look: "css:.event" }] },
-        { text: "Here you choose who can file it. Let's make it everyone.", do: [{ tap: "css:.who", then: "choices", on: "choose", look: "Everyone" }, { tap: "Everyone", then: "everyone", on: "everyone", look: "css:.event" }] },
+        { text: "Tap a type to open its rules.", do: [{ show: "list", on: "Tap", look: "Event" }, { tap: "Event", then: "event", on: "type", look: "css:.who" }] },
+        { text: "Here you choose who can file it. Let's make it everyone.", do: [{ tap: "css:.who", then: "choices", on: "choose", look: "Everyone" }, { tap: "Everyone", then: "everyone", on: "everyone", look: "css:.who" }] },
         { text: "Turn on Waits for HR, if HR must say yes first.", do: [{ tap: "css:.waits [role=switch]", then: "waits", on: "on", look: "css:.waits" }] },
         { text: "Below are the rules for every type, such as the hours and the reminder.", do: [{ show: "general", on: "Below", look: "Rules for every type" }, { ring: "Reminder", on: "reminder", up: 2, pad: 0 }] },
         { text: "A change is for new Activities. The ones already filed stay the same.", pause: 1, do: [{ show: "top", on: "change", look: "css:.promise" }, { ring: "css:.promise", on: "filed", pad: 6 }] },
@@ -475,6 +475,8 @@ export default {
           const page = await section(open, shot, "finn", "Activities", "Rules for every type")
           await shot(page, "types")
           const event = card(page, "activity-type-EVENT")
+          await scrollTo(event, 0.12)
+          await shot(page, "list")
           await event.getByText("Event", { exact: true }).first().click()
           await page.waitForTimeout(800)
           const marks = async () => {
@@ -764,8 +766,8 @@ export default {
         "Everyone sees the tag in the side menu. When the page is ready, turn the switch off.",
       ],
       lines: [
-        { text: "Is a page still being tried out? Put a Beta tag on it, so people know.", do: [{ show: "home" }] },
-        { text: "Only a Super Admin can. In Settings, open Beta tags.", do: [{ tap: "css:.sections", then: "menu", on: "Settings", look: "Beta tags" }, { tap: "Beta tags", then: "tags", on: "Beta" }] },
+        { text: "Is a page still being tried out? Put a Beta tag on it, so people know.", do: [{ show: "side", look: "css:.in-menu" }, { ring: "css:.in-menu", on: "Beta", pad: 0 }] },
+        { text: "Only a Super Admin can. In Settings, open Beta tags.", do: [{ show: "home", how: "side" }, { tap: "css:.sections", then: "menu", on: "Settings", look: "Beta tags" }, { tap: "Beta tags", then: "tags", on: "Beta" }] },
         { text: "Find the page, and turn its switch on.", do: [{ show: "before", on: "Find", look: "css:.page-row" }, { tap: "css:.page-row [role=switch]", then: "after", on: "switch", look: "css:.page-row" }] },
         { text: "Now everyone sees Beta beside it in the menu. The page works as before.", do: [{ show: "side", how: "side", on: "everyone", look: "css:.in-menu" }, { ring: "css:.in-menu", on: "menu", pad: 0 }] },
         { text: "When the page is ready, turn the switch off again.", pause: 1, do: [{ show: "after", how: "side", on: "ready", look: "css:.page-row" }, { tap: "css:.page-row [role=switch]", then: "before", on: "switch", look: "css:.page-row" }] },
@@ -809,7 +811,7 @@ export default {
         "You can make it again anytime. The new one takes the place of the old one.",
       ],
       lines: [
-        { text: "Do you need a copy of the whole year? Make the yearly record. It's for Super Admins.", do: [...reach("Yearly record*", "page", ["need", "yearly"]), { look: "Make yearly record", on: "Super" }] },
+        { text: "Do you need a copy of the whole year? Make the yearly record. It's for Super Admins.", do: [...reach("Yearly record*", "page", ["need", "yearly"]), { look: "Make yearly record", on: "record" }] },
         { text: "Pick the year, and tap Make yearly record.", do: [{ ring: "css:.year", on: "year", pad: 6 }, { tap: "Make yearly record", then: "making", on: "Make", look: "css:.progress" }] },
         { text: "You can leave the page. The ERP keeps working on it.", do: [{ ring: "css:.progress", on: "working", pad: 4 }] },
         { text: "The Excel files come first. The PDFs of signed forms start within the hour.", do: [{ show: "pdfs", on: "PDFs", look: "css:.progress" }, { ring: "css:.progress", on: "hour", pad: 4 }] },
@@ -818,6 +820,7 @@ export default {
       async record({ open, shot }) {
         await keeping(RECORD_TABLES, async () => {
           await noRecords()
+          const startedAtNine = () => db((client) => client.query("update public.yearly_record_events set created_at = $1 where action = 'started'", [at(0, 9)]))
           functions["yearly-record"] = () => ({ ok: true })
           try {
             const page = await section(open, shot, "ivy", /^Yearly record/, "Make yearly record")
@@ -825,6 +828,7 @@ export default {
             await shot(page, "page")
             await page.getByRole("button", { name: "Make yearly record" }).click()
             await page.getByText(/^Making file/).waitFor()
+            await startedAtNine()
             await excelDone(3)
             await page.getByText("Making file 4 of 10…").waitFor()
             await mark(page.getByText(/^Making file/), "progress")
@@ -836,6 +840,7 @@ export default {
             await mark(waiting, "progress")
             await shot(page, "pdfs")
             await finishRecord()
+            await startedAtNine()
             await page.reload()
             await page.getByText("Download all").waitFor()
             await page.waitForTimeout(900)
@@ -872,6 +877,11 @@ export default {
       async record({ open, shot }) {
         await keeping(ACCESS_TABLES, async () => {
           const id = await db(people)
+          // Only this group's own lines in the history
+          await db(async (client) => {
+            await client.query("set session_replication_role = replica")
+            await client.query("delete from public.access_log")
+          })
           const group = await rpc("ivy", "access_save_group", { p_group: null, p_name: "Booth Team", p_description: "For the people who run our event booths", p_rights: { sales: "full", retail: "full" } })
           for (const who of ["leo", "gina"]) await rpc("ivy", "access_add_member", { p_employee: id[who], p_group: group })
           await inOfficeHours("access_log", "created_at", 9)
@@ -920,7 +930,7 @@ export default {
         { text: "It's in use. There are Activities in that room, so the ERP has to keep it.", do: [{ ring: "css:.why", on: "use", pad: 4 }] },
         { text: "Turn its switch off instead.", do: [{ show: "venues", on: "Turn", look: "css:.old-row" }, { tap: "css:.old-row [role=switch]", then: "off", on: "switch", look: "css:.old-row" }] },
         { text: "Nobody can pick it anymore, and the old records still show its name.", do: [{ ring: "css:.old-row", on: "pick", pad: 0 }] },
-        { text: "It's the same all over Settings. What's in use can't be deleted. Switch it off, or archive it.", pause: 1, do: [{ show: "group", how: "side", on: "Settings", look: "Archive" }, { ring: "Archive", on: "archive", pad: 8 }] },
+        { text: "It's the same for an Employee Group that a Sales Flow uses. You can't delete it, so archive it.", pause: 1, do: [{ show: "group", how: "side", on: "Employee", look: "Archive" }, { ring: "Archive", on: "archive", pad: 8 }] },
       ],
       async record({ open, shot }) {
         await activities()

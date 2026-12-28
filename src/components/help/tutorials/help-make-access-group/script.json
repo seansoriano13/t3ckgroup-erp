@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "Does a team need its own mix of access? Make a group for it. Only a Super Admin can.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 5.08,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.08
     },
     {
       "text": "In Access, tap By group, then New group.",
-      "pause": 0.8,
-      "at": 6.23,
-      "dur": 2.294,
       "do": [
         {
           "tap": "By group",
@@ -42,28 +39,29 @@
           "tap": "New group",
           "then": "form",
           "how": "up",
-          "on": "New"
+          "on": "New",
+          "look": "Name*"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.23,
+      "dur": 2.294
     },
     {
       "text": "Type a name, and say in a few words what it's for.",
-      "pause": 0.8,
-      "at": 9.324,
-      "dur": 2.611,
       "do": [
         {
           "show": "named",
           "on": "name",
           "look": "Name*"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.324,
+      "dur": 2.611
     },
     {
       "text": "Turn on what the group should open, and tap Save.",
-      "pause": 0.8,
-      "at": 12.735,
-      "dur": 2.49,
       "do": [
         {
           "show": "rights",
@@ -82,13 +80,14 @@
           "on": "Save",
           "look": "What Booth Team gives"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.735,
+      "dur": 2.49
     },
     {
       "text": "Then tap Add person, for everyone who should be in it. They get the access at once.",
       "pause": 1,
-      "at": 16.025,
-      "dur": 4.671,
       "do": [
         {
           "show": "empty",
@@ -106,7 +105,9 @@
           "on": "everyone",
           "look": "css:.members"
         }
-      ]
+      ],
+      "at": 16.025,
+      "dur": 4.671
     }
   ]
 }

@@ -608,7 +608,6 @@ export default {
           const row = part(page, "Commission Shares").locator("tr").filter({ hasText: "Sample Tower" })
           await mark(row.getByText(/^Deal Owner/), "role-at")
           await mark(row.getByText(/^₱/), "amount-at")
-          await see(page, page.getByRole("heading", { name: "Commission Shares" }), 0.09)
           await shot(page, name)
         }
         await see1("before")

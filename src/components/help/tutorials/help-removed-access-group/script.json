@@ -15,6 +15,7 @@
     "Then press New group, turn on the same rights, and add the same people.",
     "The Super Admin and HR groups can't be removed."
   ],
+  "end": 24.65,
   "lines": [
     {
       "text": "Careful with Remove. It takes the access away from everyone in the group, at once.",
@@ -27,7 +28,10 @@
           "on": "Remove",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.651
     },
     {
       "text": "The ERP first tells you how many people are in it.",
@@ -42,7 +46,10 @@
           "on": "people",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.801,
+      "dur": 3.427
     },
     {
       "text": "Did you remove it by mistake? You can't bring it back, but you can make it again.",
@@ -52,7 +59,10 @@
           "how": "down",
           "on": "remove"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.028,
+      "dur": 4.147
     },
     {
       "text": "Tap History. It shows what the group gave, and who was in it.",
@@ -73,7 +83,10 @@
           "on": "who",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.975,
+      "dur": 3.456
     },
     {
       "text": "Then go to By group, tap New group, turn on the same rights, and add those people.",
@@ -89,7 +102,9 @@
           "on": "New",
           "pad": 8
         }
-      ]
+      ],
+      "at": 19.231,
+      "dur": 4.415
     }
   ]
 }

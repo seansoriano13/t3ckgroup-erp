@@ -15,9 +15,13 @@
     "Purchasing's lists have no delete at all, only a switch.",
     "Do you need it again? Turn the switch back on."
   ],
+  "end": 22.77,
   "lines": [
     {
       "text": "You tried to delete a room, and the ERP said no.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.97,
       "do": [
         {
           "show": "venues"
@@ -36,6 +40,9 @@
     },
     {
       "text": "It's in use. There are Activities in that room, so the ERP has to keep it.",
+      "pause": 0.8,
+      "at": 4.12,
+      "dur": 4.644,
       "do": [
         {
           "ring": "css:.why",
@@ -46,6 +53,9 @@
     },
     {
       "text": "Turn its switch off instead.",
+      "pause": 0.8,
+      "at": 9.564,
+      "dur": 1.405,
       "do": [
         {
           "show": "venues",
@@ -62,6 +72,9 @@
     },
     {
       "text": "Nobody can pick it anymore, and the old records still show its name.",
+      "pause": 0.8,
+      "at": 11.769,
+      "dur": 3.736,
       "do": [
         {
           "ring": "css:.old-row",
@@ -71,13 +84,15 @@
       ]
     },
     {
-      "text": "It's the same all over Settings. What's in use can't be deleted. Switch it off, or archive it.",
+      "text": "It's the same for an Employee Group that a Sales Flow uses. You can't delete it, so archive it.",
       "pause": 1,
+      "at": 16.305,
+      "dur": 5.46,
       "do": [
         {
           "show": "group",
           "how": "side",
-          "on": "Settings",
+          "on": "Employee",
           "look": "Archive"
         },
         {

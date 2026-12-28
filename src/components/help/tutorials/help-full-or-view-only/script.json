@@ -17,9 +17,6 @@
   "lines": [
     {
       "text": "Should they work in it, or only look? Each right in a group has a level.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.627,
       "do": [
         {
           "show": "group"
@@ -29,13 +26,13 @@
           "on": "level",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.627
     },
     {
       "text": "Full access means they can open it, and work in it. View only means they can look, but not change anything.",
-      "pause": 0.8,
-      "at": 4.777,
-      "dur": 6.065,
       "do": [
         {
           "rows": [
@@ -54,13 +51,13 @@
           ],
           "on": "Full"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.777,
+      "dur": 6.065
     },
     {
       "text": "To change it, tap Edit.",
-      "pause": 0.8,
-      "at": 11.642,
-      "dur": 1.559,
       "do": [
         {
           "show": "group",
@@ -73,13 +70,13 @@
           "how": "up",
           "on": "Edit"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.642,
+      "dur": 1.559
     },
     {
       "text": "Pick View only beside the right, then save.",
-      "pause": 0.8,
-      "at": 14.001,
-      "dur": 2.198,
       "do": [
         {
           "show": "right",
@@ -104,38 +101,41 @@
           "on": "save",
           "look": "What Sales Visitors gives"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.001,
+      "dur": 2.198
     },
     {
       "text": "Finance, Purchasing and Sales have this choice. The others are always Full access.",
-      "pause": 0.8,
-      "at": 16.999,
-      "dur": 4.747,
       "do": [
         {
           "ring": "View only",
           "on": "choice",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.999,
+      "dur": 4.747
     },
     {
       "text": "And if someone is in two groups, the higher level counts.",
       "pause": 1,
-      "at": 22.546,
-      "dur": 2.882,
       "do": [
         {
           "show": "both",
           "on": "two",
-          "look": "css:.rights"
+          "look": "css:.sales-right"
         },
         {
           "ring": "css:.sales-right",
           "on": "higher",
           "pad": 0
         }
-      ]
+      ],
+      "at": 22.546,
+      "dur": 2.882
     }
   ]
 }

@@ -12,16 +12,13 @@
     "Still open: a request for payment. Finance records it as paid in 2 · Payments, or withdraws it if nobody needs it anymore.",
     "Still blank: the pesos of a payment in another currency. Type them in 3 · Costs, under Pesos taken from the bank.",
     "Then open the window again, and the button works.",
-    "If the cost changed because of it, the costs are sent and approved again first.",
+    "If that changes the Landed Cost, as taking a request back does, the costs are sent and approved again first.",
     "No Sign button at all? Then it isn't your turn yet, or you gave the Check yourself."
   ],
   "end": 24.82,
   "lines": [
     {
       "text": "Everyone has signed, but Approve and file stays grey.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.984,
       "do": [
         {
           "show": "blocked",
@@ -32,13 +29,13 @@
           "on": "file",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.984
     },
     {
       "text": "Read the red box at the top. It says what is missing.",
-      "pause": 0.8,
-      "at": 4.134,
-      "dur": 2.99,
       "do": [
         {
           "look": "css:.red",
@@ -49,13 +46,13 @@
           "on": "red",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.134,
+      "dur": 2.99
     },
     {
       "text": "Here, a request for payment is still open.",
-      "pause": 0.8,
-      "at": 7.924,
-      "dur": 2.447,
       "do": [
         {
           "show": "queue",
@@ -72,13 +69,13 @@
           "on": "open",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.924,
+      "dur": 2.447
     },
     {
       "text": "Finance records it as paid. Or takes it back, if nobody needs it anymore.",
-      "pause": 0.8,
-      "at": 11.171,
-      "dur": 4.486,
       "do": [
         {
           "ring": "css:.pay",
@@ -90,13 +87,13 @@
           "on": "back",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.171,
+      "dur": 4.486
     },
     {
       "text": "The red box can also ask for the pesos of a payment. Type them under Costs.",
-      "pause": 0.8,
-      "at": 16.457,
-      "dur": 4.607,
       "do": [
         {
           "rows": [
@@ -111,13 +108,14 @@
           ],
           "on": "also"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.457,
+      "dur": 4.607
     },
     {
       "text": "When nothing is left, the button works.",
       "pause": 1,
-      "at": 21.864,
-      "dur": 1.954,
       "do": [
         {
           "show": "free",
@@ -134,7 +132,9 @@
           "on": "button",
           "pad": 4
         }
-      ]
+      ],
+      "at": 21.864,
+      "dur": 1.954
     }
   ]
 }

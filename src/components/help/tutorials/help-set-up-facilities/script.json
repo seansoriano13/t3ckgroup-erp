@@ -15,9 +15,13 @@
     "Turn an area off when it's no longer cleaned. It leaves the list from that day, and its history stays.",
     "A Super Admin loads the map from a file, under Office map. An area with the same name as a room is joined to it."
   ],
+  "end": 24.26,
   "lines": [
     {
       "text": "Is there one more area to clean? In Settings, open Facilities.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.858,
       "do": [
         {
           "show": "home"
@@ -37,6 +41,9 @@
     },
     {
       "text": "Type its name, and tap Add.",
+      "pause": 0.8,
+      "at": 5.008,
+      "dur": 1.706,
       "do": [
         {
           "show": "typed",
@@ -53,6 +60,9 @@
     },
     {
       "text": "Now give it a floor.",
+      "pause": 0.8,
+      "at": 7.514,
+      "dur": 1.125,
       "do": [
         {
           "show": "bare",
@@ -68,6 +78,9 @@
     },
     {
       "text": "Choose the days it's cleaned, and pick its room on the map.",
+      "pause": 0.8,
+      "at": 9.439,
+      "dur": 3.016,
       "do": [
         {
           "show": "days",
@@ -88,6 +101,9 @@
     },
     {
       "text": "Turn the switch off for an area nobody cleans anymore. Its history stays.",
+      "pause": 0.8,
+      "at": 13.255,
+      "dur": 4.257,
       "do": [
         {
           "ring": "css:.hallway [role=switch]",
@@ -99,6 +115,8 @@
     {
       "text": "The map itself comes from a file. Only a Super Admin can load it, here at the bottom.",
       "pause": 1,
+      "at": 18.312,
+      "dur": 4.952,
       "do": [
         {
           "show": "map",

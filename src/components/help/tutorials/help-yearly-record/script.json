@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "Do you need a copy of the whole year? Make the yearly record. It's for Super Admins.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.536,
       "do": [
         {
           "show": "home"
@@ -39,15 +36,15 @@
         },
         {
           "look": "Make yearly record",
-          "on": "Super"
+          "on": "record"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.536
     },
     {
       "text": "Pick the year, and tap Make yearly record.",
-      "pause": 0.8,
-      "at": 5.686,
-      "dur": 2.282,
       "do": [
         {
           "ring": "css:.year",
@@ -60,26 +57,26 @@
           "on": "Make",
           "look": "css:.progress"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.686,
+      "dur": 2.282
     },
     {
       "text": "You can leave the page. The ERP keeps working on it.",
-      "pause": 0.8,
-      "at": 8.768,
-      "dur": 3.466,
       "do": [
         {
           "ring": "css:.progress",
           "on": "working",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.768,
+      "dur": 3.466
     },
     {
       "text": "The Excel files come first. The PDFs of signed forms start within the hour.",
-      "pause": 0.8,
-      "at": 13.034,
-      "dur": 4.681,
       "do": [
         {
           "show": "pdfs",
@@ -91,13 +88,14 @@
           "on": "hour",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.034,
+      "dur": 4.681
     },
     {
       "text": "When it's ready, tap Download all. Nothing is removed from the ERP.",
       "pause": 1,
-      "at": 18.515,
-      "dur": 4.378,
       "do": [
         {
           "show": "ready",
@@ -109,7 +107,9 @@
           "on": "Download",
           "pad": 8
         }
-      ]
+      ],
+      "at": 18.515,
+      "dur": 4.378
     }
   ]
 }

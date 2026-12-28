@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "For HR and Super Admins. What can Dan open in the ERP? Go to Settings, and pick Access from the list.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 7.186,
       "do": [
         {
           "show": "home"
@@ -36,13 +33,13 @@
           "then": "access",
           "on": "list"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 7.186
     },
     {
       "text": "Choose a person, and pick the name.",
-      "pause": 0.8,
-      "at": 8.336,
-      "dur": 1.857,
       "do": [
         {
           "tap": "Choose a person",
@@ -56,13 +53,13 @@
           "on": "pick",
           "look": "Dan Demo's*"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.336,
+      "dur": 1.857
     },
     {
       "text": "The switches that are on are the groups Dan is in.",
-      "pause": 0.8,
-      "at": 10.993,
-      "dur": 2.554,
       "do": [
         {
           "show": "groups",
@@ -74,13 +71,13 @@
           "on": "groups",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.993,
+      "dur": 2.554
     },
     {
       "text": "This list says what Dan can open, and which group gives it.",
-      "pause": 0.8,
-      "at": 14.347,
-      "dur": 3.05,
       "do": [
         {
           "show": "rights",
@@ -92,13 +89,14 @@
           "on": "group",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.347,
+      "dur": 3.05
     },
     {
       "text": "Below that is what Dan can approve, and who changed Dan's access.",
       "pause": 1,
-      "at": 18.197,
-      "dur": 3.744,
       "do": [
         {
           "show": "signoff",
@@ -110,7 +108,9 @@
           "on": "changed",
           "look": "Their access history"
         }
-      ]
+      ],
+      "at": 18.197,
+      "dur": 3.744
     }
   ]
 }

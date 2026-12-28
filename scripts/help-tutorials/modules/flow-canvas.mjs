@@ -963,6 +963,7 @@ export default {
         const list = await open("ivy", "/sors?employee=ALL", "Sample Clinic")
         await list.waitForTimeout(1200)
         await scrollTo(list.getByText("Sample Clinic").first(), 0.45)
+        await hideAmounts(list)
         await shot(list, "sors")
         await db(async (c) => {
           await c.query("set session_replication_role = replica")
@@ -993,7 +994,7 @@ export default {
       ],
       lines: [
         { text: "Did a change turn out wrong? You can bring back an earlier version, on a computer.", do: [{ show: "list" }, { ring: "css:.versions", on: "earlier", pad: 4 }] },
-        { text: "In Versions, pick the one that worked. It opens, but nothing changes yet.", do: [{ ring: "css:.older", on: "worked", pad: 6 }, { show: "reading", on: "opens", look: "css:.banner" }] },
+        { text: "In Versions, pick the one that worked. It opens, but nothing changes yet.", do: [{ tap: "css:.older", then: "reading", on: "worked", look: "css:.banner" }] },
         { text: "Tap Revert to this version, and then Revert.", do: [{ tap: "css:.revert", then: "sure", on: "Revert", look: "css:.window" }, { tap: "css:.yes", then: "back", on: "then", look: "css:.chip" }] },
         { text: "Your draft is now a copy of it. Changes that you didn't publish are gone.", do: [{ ring: "css:.chip", on: "draft", pad: 6 }] },
         { text: "Publish it. It gets a new number, and every older version stays in the list.", pause: 1, do: [{ show: "published", on: "number", look: "css:.newest" }, { ring: "css:.newest", on: "list", pad: 4 }] },
@@ -1014,17 +1015,16 @@ export default {
         await revert.waitFor()
         await pc.waitForTimeout(900)
         const banner = revert.locator("xpath=ancestor::div[contains(@class,'rounded-2xl')][1]")
-        const at620 = async () => {
-          const box = await banner.boundingBox()
-          return { x: box.x + box.width / 2 - 310, y: 105, width: 620, height: 890 }
+        const around = async (target, width) => {
+          const box = await target.boundingBox()
+          return { x: box.x + box.width / 2 - width / 2, y: 105, width, height: 890 }
         }
-        const middle = await at620()
-        await shot(await cut(pc, middle, { banner, revert }), "reading")
+        await shot(await cut(pc, await around(banner, 620), { banner, revert }), "reading")
         await revert.click()
         const window = inWindow(pc)
         await window.getByText(/replaces your working draft/).waitFor()
         await pc.waitForTimeout(500)
-        await shot(await cut(pc, middle, { window, yes: window.getByRole("button", { name: "Revert", exact: true }) }), "sure")
+        await shot(await cut(pc, await around(window, 560), { window, yes: window.getByRole("button", { name: "Revert", exact: true }) }), "sure")
         await window.getByRole("button", { name: "Revert", exact: true }).click()
         await revert.waitFor({ state: "detached" })
         await pc.waitForTimeout(7000)
@@ -1033,7 +1033,7 @@ export default {
         await pc.getByText("Update all SORs", { exact: true }).waitFor()
         await inWindow(pc).getByRole("button", { name: "Cancel" }).click()
         await pc.waitForTimeout(7000)
-        await shot(await cut(pc, RAIL, { newest: row(/^v1\.3$/) }), "published")
+        await shot(await cut(pc, RAIL, { newest: row(/^v2\.0$/) }), "published")
       },
     },
   }),

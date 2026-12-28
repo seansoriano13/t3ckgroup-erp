@@ -111,7 +111,7 @@
           "tap": "css:.go",
           "then": "record",
           "how": "down",
-          "on": "Hold",
+          "on": "On-Hold",
           "look": "css:.status"
         }
       ],

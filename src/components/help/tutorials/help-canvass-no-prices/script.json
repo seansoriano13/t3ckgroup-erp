@@ -14,10 +14,13 @@
     "The supplier's files are hidden too, because they show prices.",
     "Only Purchasing can change a Canvass. Ask the Buyer in the request's Chat."
   ],
-  "end": 21.79,
+  "end": 25.86,
   "lines": [
     {
       "text": "In your request, tap a product. Its Canvass is right there, so tap that too.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.474,
       "do": [
         {
           "show": "request",
@@ -40,6 +43,9 @@
     },
     {
       "text": "It shows no prices, but nothing is broken.",
+      "pause": 0.8,
+      "at": 5.624,
+      "dur": 2.531,
       "do": [
         {
           "ring": "css:.x-hint",
@@ -50,6 +56,9 @@
     },
     {
       "text": "Prices are for Purchasing, Finance, and the people who may see the deal's costs.",
+      "pause": 0.8,
+      "at": 8.955,
+      "dur": 4.629,
       "do": [
         {
           "rows": [
@@ -77,6 +86,9 @@
     },
     {
       "text": "You can still see which suppliers answered, for each product.",
+      "pause": 0.8,
+      "at": 14.384,
+      "dur": 3.187,
       "do": [
         {
           "show": "grid",
@@ -92,6 +104,9 @@
     },
     {
       "text": "You can also see who won, and why.",
+      "pause": 0.8,
+      "at": 18.371,
+      "dur": 1.857,
       "do": [
         {
           "show": "won",
@@ -108,6 +123,8 @@
     {
       "text": "Is something wrong in it? Tell the Buyer. Only Purchasing can change it.",
       "pause": 1,
+      "at": 21.028,
+      "dur": 3.83,
       "do": [
         {
           "wide": true,

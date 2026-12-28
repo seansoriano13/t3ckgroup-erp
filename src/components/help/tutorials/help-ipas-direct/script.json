@@ -18,21 +18,18 @@
   "lines": [
     {
       "text": "Sometimes the goods go from the supplier straight to the client.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.149,
       "do": [
         {
           "show": "delivery",
           "look": "css:.four"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.149
     },
     {
       "text": "Then open Delivery, and tap Edit section.",
-      "pause": 0.8,
-      "at": 4.299,
-      "dur": 2.465,
       "do": [
         {
           "tap": "css:.edit",
@@ -40,13 +37,13 @@
           "on": "Edit",
           "look": "css:.tick"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.299,
+      "dur": 2.465
     },
     {
       "text": "Tick Direct delivery to client, and tap Save all.",
-      "pause": 0.8,
-      "at": 7.564,
-      "dur": 2.862,
       "do": [
         {
           "tap": "css:.tick",
@@ -60,26 +57,26 @@
           "on": "Save",
           "look": "css:.four"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.564,
+      "dur": 2.862
     },
     {
       "text": "Now nobody asks you for an Item Location, or a Transmittal.",
-      "pause": 0.8,
-      "at": 11.226,
-      "dur": 3.563,
       "do": [
         {
           "ring": "css:.direct",
           "on": "nobody",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.226,
+      "dur": 3.563
     },
     {
       "text": "When the client has the goods, set the Status to Delivered.",
-      "pause": 0.8,
-      "at": 15.589,
-      "dur": 2.95,
       "do": [
         {
           "show": "top",
@@ -98,13 +95,14 @@
           "on": "Delivered",
           "look": "css:.status"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.589,
+      "dur": 2.95
     },
     {
       "text": "Then Logistics signs it, as always.",
       "pause": 1,
-      "at": 19.339,
-      "dur": 2.047,
       "do": [
         {
           "show": "sign",
@@ -117,7 +115,9 @@
           "on": "signs",
           "pad": 2
         }
-      ]
+      ],
+      "at": 19.339,
+      "dur": 2.047
     }
   ]
 }

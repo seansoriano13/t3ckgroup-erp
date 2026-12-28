@@ -15,6 +15,7 @@
     "Rules for every type, below, has the hours, the reminder, the longest range and guests.",
     "A change is for new Activities and edits only. The ones already filed stay as they are."
   ],
+  "end": 26.64,
   "lines": [
     {
       "text": "Who may put an Event on the Calendar? HR sets that in Settings, under Activities.",
@@ -33,18 +34,29 @@
           "then": "types",
           "on": "Activities"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.971
     },
     {
       "text": "Tap a type to open its rules.",
       "do": [
         {
+          "show": "list",
+          "on": "Tap",
+          "look": "Event"
+        },
+        {
           "tap": "Event",
           "then": "event",
           "on": "type",
-          "look": "css:.event"
+          "look": "css:.who"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.121,
+      "dur": 1.64
     },
     {
       "text": "Here you choose who can file it. Let's make it everyone.",
@@ -59,9 +71,12 @@
           "tap": "Everyone",
           "then": "everyone",
           "on": "everyone",
-          "look": "css:.event"
+          "look": "css:.who"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.561,
+      "dur": 2.896
     },
     {
       "text": "Turn on Waits for HR, if HR must say yes first.",
@@ -72,7 +87,10 @@
           "on": "on",
           "look": "css:.waits"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.257,
+      "dur": 3.684
     },
     {
       "text": "Below are the rules for every type, such as the hours and the reminder.",
@@ -88,7 +106,10 @@
           "up": 2,
           "pad": 0
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.741,
+      "dur": 4.036
     },
     {
       "text": "A change is for new Activities. The ones already filed stay the same.",
@@ -104,7 +125,9 @@
           "on": "filed",
           "pad": 6
         }
-      ]
+      ],
+      "at": 21.577,
+      "dur": 4.068
     }
   ]
 }

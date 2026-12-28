@@ -525,7 +525,7 @@ export default {
         { text: "At the top, tap More, then Put On-Hold.", do: [{ tap: "css:.more", then: "menu", on: "More", look: "css:.item" }, { tap: "css:.item", then: "form", how: "up", on: "Put" }] },
         { text: "Say why it stopped, and tap Put On-Hold.", do: [{ show: "typed", on: "why", look: "css:.note" }, { ring: "css:.note", on: "stopped", pad: 6 }, { tap: "css:.go", then: "held", how: "down", on: "Put", look: "css:.status" }] },
         { text: "Now everyone sees it, and it doesn't count as late.", do: [{ ring: "css:.status", on: "sees", pad: 4 }, { ring: "css:.why", on: "late", pad: 6 }] },
-        { text: "Is it moving again? Tap More, then Clear On-Hold.", pause: 1, do: [{ tap: "css:.more", then: "menu2", on: "More", look: "css:.item" }, { tap: "css:.item", then: "clear", how: "up", on: "Clear" }, { tap: "css:.go", then: "record", how: "down", on: "Hold", look: "css:.status" }] },
+        { text: "Is it moving again? Tap More, then Clear On-Hold.", pause: 1, do: [{ tap: "css:.more", then: "menu2", on: "More", look: "css:.item" }, { tap: "css:.item", then: "clear", how: "up", on: "Clear" }, { tap: "css:.go", then: "record", how: "down", on: "On-Hold", look: "css:.status" }] },
       ],
       async record({ open, shot }) {
         const { a } = await orders()
@@ -594,8 +594,8 @@ export default {
         await openSection(page, 4)
         await mark(head(page, 4), "four")
         const edit = inWindow(page).getByRole("button", { name: "Edit section" }).last()
-        await mark(edit, "edit")
         await scrollTo(head(page, 4), 0.2)
+        await mark(edit, "edit")
         await shot(page, "delivery")
         await edit.click()
         await page.waitForTimeout(1500)
@@ -705,7 +705,7 @@ export default {
         "Still open: a request for payment. Finance records it as paid in 2 · Payments, or withdraws it if nobody needs it anymore.",
         "Still blank: the pesos of a payment in another currency. Type them in 3 · Costs, under Pesos taken from the bank.",
         "Then open the window again, and the button works.",
-        "If the cost changed because of it, the costs are sent and approved again first.",
+        "If that changes the Landed Cost, as taking a request back does, the costs are sent and approved again first.",
         "No Sign button at all? Then it isn't your turn yet, or you gave the Check yourself.",
       ],
       lines: [
