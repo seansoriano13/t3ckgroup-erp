@@ -62,3 +62,6 @@ export function labelPlace(slices, height, room) {
 
 /** The first text that fits `width` pixels at `size` pixels bold, or null. */
 export const fitting = (texts, width, size) => texts.find((t) => t.length * size * 0.56 <= width) ?? null;
+
+/** The same, but never without a word: the shortest one is cut off where the box ends. */
+export const fittingOrCut = (texts, width, size) => fitting(texts, width, size) ?? `${texts.at(-1).slice(0, Math.max(1, Math.floor(width / (size * 0.56)) - 1)).trimEnd()}…`;

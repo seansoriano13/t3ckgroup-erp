@@ -13,8 +13,9 @@ import HighlightText from "../../HighlightText";
 import { formatPHP } from "../../../constants/sor";
 import { FULL_VIEW_WHO, HEAD_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, downloadLedgerCsv, headNote, monthlyPool, ownAmount, paidIfRegular, projectTypeInfo, seenDepartments } from "./commissionView";
 import { DealStageBadge, Pager } from "./parts";
-import DialBoard from "./dial/DialBoard";
-import { poolDial } from "./dial/dialModel";
+import SplitBoard from "./SplitBoard";
+import { poolSplit } from "./poolSplit";
+import { poolZoom } from "./zoom/splitZoom";
 import { commissionComputationService } from "../../../services/commissionComputationService";
 import ReportFigure from "../../ui/ReportFigure";
 import TabGroup from "../../ui/TabGroup";
@@ -39,8 +40,8 @@ function ChartTooltip({ active, payload, canSee }) {
 }
 
 /**
- * The pool at a glance — the figure, its trend, the dial of where it goes by Commission
- * Department and Position — then every SOR and every salesperson behind it. A SOR row opens
+ * The pool at a glance — the figure, its trend, the left-to-right figure of where it goes by
+ * Commission Department and Position — then every SOR and every salesperson behind it. A SOR row opens
  * its receipt. The open deal is `?record=<sor id>` (the SOR modal's
  * "view in Commission Dashboard" link).
  */
@@ -73,10 +74,11 @@ export default function PoolTab({ access, departments }) {
 
   const unrated = dashboard.unratedDeals || [];
   const { data: setUp, error: setUpError } = useQuery({ queryKey: ["commissionComputationDepartments"], queryFn: () => commissionComputationService.getDepartments() });
-  const dial = useMemo(
-    () => poolDial({ totals: departments, total: dashboard.totalCommissionPool, ledger, setUp: setUp ?? [], fullView: canViewAllFinancials }),
+  const split = useMemo(
+    () => poolSplit({ totals: departments, total: dashboard.totalCommissionPool, ledger, setUp: setUp ?? [], fullView: canViewAllFinancials }),
     [departments, dashboard, ledger, setUp, canViewAllFinancials],
   );
+  const zoom = useMemo(() => poolZoom(split, { ledger, rates }), [split, ledger, rates]);
 
   return (
     <div className="space-y-8">
@@ -139,7 +141,7 @@ export default function PoolTab({ access, departments }) {
         ) : !setUp ? (
           <PageLoading />
         ) : (
-          <DialBoard dial={dial} label="Commission Pool" note={canViewAllFinancials ? `${rates.pool}% of Commissionable Revenue` : "Percentages only"} />
+          <SplitBoard split={split} model={zoom} />
         )}
       </section>
 

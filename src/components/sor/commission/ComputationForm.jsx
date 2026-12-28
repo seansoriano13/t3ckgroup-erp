@@ -4,7 +4,6 @@ import toast from "react-hot-toast";
 import { ChevronDown, Copy, Plus, Printer, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../../../context/AuthContext";
-import { formatPHP } from "../../../constants/sor";
 import { useEmployees } from "../../../hooks/useEmployees";
 import { openComputationPrintWindow, printComputation } from "../../../lib/pdf/commissionComputationPrinter";
 import { commissionComputationService } from "../../../services/commissionComputationService";
@@ -21,8 +20,9 @@ import WarningLine from "../../ui/WarningLine";
 import ComputationHistory from "./ComputationHistory";
 import { duplicateOf, fillFromSor, formatAmount, isSameDraft, parseAmount, valuesOf, whyNotSaved, withProjectType } from "./computationDraft";
 import { computationState, formatPercent, projectTypeInfo } from "./commissionView";
-import DialBoard from "./dial/DialBoard";
-import { computationDial } from "./dial/dialModel";
+import SplitBoard from "./SplitBoard";
+import { computationSplit } from "./poolSplit";
+import { computationZoom } from "./zoom/splitZoom";
 import PartNames from "./PartNames";
 import { ProjectTypeSwitch } from "./parts";
 import StepsRail from "./StepsRail";
@@ -83,7 +83,7 @@ function PrintMenu({ label, disabled, onPrint }) {
       {({ close }) => (
         <>
           {style("formal", "Formal", "Text and figures, for signing", close)}
-          {style("colour", "Colour", "With the dial, to show the split", close)}
+          {style("colour", "Colour", "With the picture of how it splits", close)}
         </>
       )}
     </Dropdown>
@@ -91,7 +91,7 @@ function PrintMenu({ label, disabled, onPrint }) {
 }
 
 /**
- * One Commission Computation, new or saved: what is typed along the top, then the dial with every
+ * One Commission Computation, new or saved: what is typed along the top, then the left-to-right figure with every
  * department's and person's share, and the steps to the pool under it. A saved one keeps the rates and shares it was
  * saved with, so changing the Formula tab later does not move it.
  */
@@ -109,7 +109,8 @@ export default function ComputationForm({ record, start, unsavedCopy, saved, spl
 
   const values = useMemo(() => valuesOf(draft), [draft]);
   const result = useMemo(() => computeCommission(values), [values]);
-  const dial = useMemo(() => computationDial(result), [result]);
+  const split = useMemo(() => computationSplit(result), [result]);
+  const zoom = useMemo(() => computationZoom(split, result, { ...values, released: !!values.releasedOn }), [split, result, values]);
   const dirty = unsavedCopy || !isSameDraft(draft, initial);
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
@@ -224,7 +225,7 @@ export default function ComputationForm({ record, start, unsavedCopy, saved, spl
         <FieldBox label="Project" bare className="col-span-6 sm:col-span-3">
           <Input value={draft.projectTitle} onChange={(e) => patch({ projectTitle: e.target.value })} />
         </FieldBox>
-        {/* On a phone the rest waits behind one button, so the dial is near the amount. */}
+        {/* On a phone the rest waits behind one button, so the figure is near the amount. */}
         <Button type="button" variant="ghost" aria-expanded={more} onClick={() => setMore((m) => !m)} className="col-span-6 h-auto justify-between px-1 py-1 text-left sm:hidden">
           <span>
             <span className="block text-sm font-semibold text-foreground">Dates, rates and note</span>
@@ -262,19 +263,17 @@ export default function ComputationForm({ record, start, unsavedCopy, saved, spl
         )}
       </div>
 
-      <DialBoard
-        dial={dial}
-        label="Commission Pool"
-        note={`${formatPercent(values.poolPercent)} of ${formatPHP(result.commissionable)}`}
-        empty="Type a contract value to see who gets what."
-        partBody={(part) => {
-          const at = draft.departments.findIndex((d) => d.key === part.department.key);
+      <SplitBoard
+        split={split}
+        model={zoom}
+        partBody={(part, department) => {
+          const at = draft.departments.findIndex((d) => d.key === department.key);
           const typed = draft.departments[at]?.parts[part.index];
           return typed && <PartNames part={typed} people={part.people} onChange={(names) => setNames(at, part.index, names)} />;
         }}
       >
         <StepsRail values={values} result={result} />
-      </DialBoard>
+      </SplitBoard>
       <datalist id="commission-people">
         {employees.map((e) => (
           <option key={e.id} value={e.name} />

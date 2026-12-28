@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { sorCommissionView, pesosIn } from "@/test/stubs/sorCommissionView";
-import { levelSentence, levelsInWords, personSentence, pieceIn, zoomLevels, zoomModel, zoomStart } from "./zoomModel";
+import { levelSentence, levelsInWords, personSentence, pieceIn, shortNames, zoomLevels, zoomModel, zoomStart } from "./zoomModel";
 
 const open = (viewer, options) => {
   const model = zoomModel(sorCommissionView(viewer, options), viewer);
@@ -174,4 +174,9 @@ describe("the words", () => {
     expect(levelSentence(own.model, own.start.id, 1)[1]).toBe("The others share the rest.");
     expect(levelSentence(own.model, own.start.id, 2)).toEqual(["You get 15% of Operations.", "Packer, before any cuts."]);
   });
+});
+
+it("shortens a department's name, longest first", () => {
+  expect(shortNames("Finance & Accounting")).toEqual(["Finance & Accounting", "Finance", "F&A"]);
+  expect(shortNames("Sales")).toEqual(["Sales"]);
 });

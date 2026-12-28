@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { fitting, labelPlace, roomy, zoomFrame } from "./zoomGeometry";
+import { fitting, fittingOrCut, labelPlace, roomy, zoomFrame } from "./zoomGeometry";
 
 const laid = (...sizes) => {
   let at = 0;
@@ -66,4 +66,9 @@ describe("words on the wide layout", () => {
     expect(fitting(["Finance & Accounting", "Finance"], 80, 13)).toBe("Finance");
     expect(fitting(["Finance"], 20, 13)).toBeNull();
   });
+});
+
+it("cuts a name off where nothing shorter fits", () => {
+  expect(fittingOrCut(["Supporting Sales", "Support"], 100, 13)).toBe("Support");
+  expect(fittingOrCut(["Supporting Sales"], 102, 13)).toBe("Supporting Sa…");
 });

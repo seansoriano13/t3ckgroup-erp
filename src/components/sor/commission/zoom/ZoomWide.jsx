@@ -2,6 +2,7 @@ import { useId, useRef } from "react";
 import { brightSpans, fitting, labelPlace } from "./zoomGeometry";
 import { pale, pieceColours } from "./zoomColours";
 import { useGlide } from "./useGlide";
+import { Words } from "./ZoomWords";
 
 /** A column's share of the width. The rest is the three gaps. */
 const COLUMN = 0.19;
@@ -47,34 +48,6 @@ function Box({ piece, tabbable, fill, x, y, width, height, radius = 0 }) {
       className="group/piece cursor-pointer outline-none">
       <title>{piece.about}</title>
       {box}
-    </g>
-  );
-}
-
-/** The name and figure of a piece, as much as fits in it: a box as tall as a line is never left without a word. */
-function Words({ piece, x, y, width, height, ink, halo, big }) {
-  if (height < 16) return null;
-  const style = { fill: ink, pointerEvents: "none", ...(halo && { paintOrder: "stroke", stroke: halo, strokeWidth: 4, strokeLinejoin: "round" }) };
-  const room = width - 20;
-  if (height >= 50) {
-    const figureSize = big ? Math.min(23, width / 9) : 14;
-    const nameSize = fitting(piece.names, room, 15) ? 15 : 13;
-    const name = fitting(piece.names, room, nameSize);
-    const figure = fitting(piece.figures, room, figureSize);
-    return (
-      <g style={style} aria-hidden>
-        {name && <text x={x + 10} y={y + 24} fontSize={nameSize} fontWeight={700}>{name}</text>}
-        {figure && <text x={x + 10} y={y + (big ? 50 : 43)} fontSize={figureSize} fontWeight={piece.on ? 800 : 600}>{figure}</text>}
-      </g>
-    );
-  }
-  // One line: the longest pair that fits, else the name alone.
-  const pair = piece.names.flatMap((n) => piece.figures.map((f) => [n, f])).find(([n, f]) => fitting([`${n}  ${f}`], room, 13));
-  const [name, figure] = pair ?? [fitting([...piece.names, ...piece.figures], room, 13)];
-  return (
-    <g style={style} aria-hidden fontSize={13}>
-      {name && <text x={x + 10} y={y + height / 2 + 4.5} fontWeight={700}>{name}</text>}
-      {figure && <text x={x + width - 10} y={y + height / 2 + 4.5} textAnchor="end" fontWeight={600}>{figure}</text>}
     </g>
   );
 }
@@ -145,7 +118,7 @@ export default function ZoomWide({ levels, width, onFollow }) {
           const pressable = isPool ? level.pieces.flatMap((p) => p.slices) : level.pieces;
           const first = pressable.find((p) => p.follow && p.on) ?? pressable.find((p) => p.follow);
           return (
-            <Column key={level.key} label={isPool ? "People in the pool" : `People in ${level.title}`} pieces={pressable} onFollow={onFollow}>
+            <Column key={level.key} label={level.inside} pieces={pressable} onFollow={onFollow}>
               {level.pieces.map((piece, index) => {
                 const [y, h] = [piece.from * height, (piece.to - piece.from) * height];
                 const { fill, ink } = pieceColours(piece, level, index);

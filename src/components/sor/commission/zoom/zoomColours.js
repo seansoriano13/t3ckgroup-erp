@@ -1,3 +1,8 @@
+/** White reads on these colours; the others take dark words. */
+const WHITE_WORDS = new Set(["var(--indigo-9)", "var(--plum-9)"]);
+/** The colour of words written on a department's own colour. */
+export const inkOn = (color) => (WHITE_WORDS.has(color) ? "#fff" : "#17151c");
+
 /** A department's colour, paler. `strength` is how much of it is left, in per cent. */
 export const pale = (color, strength) => `color-mix(in oklab, ${color} ${strength}%, var(--background))`;
 

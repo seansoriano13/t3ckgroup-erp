@@ -699,12 +699,12 @@ describe("where the Commission page lands each viewer (#1618)", () => {
     asUser(aliceUser);
     renderView({ path: "/sors/commission" });
     expect(await screen.findByRole("region", { name: "Won projects" })).toBeInTheDocument();
-    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["Projects", "Pool", "Formula"]);
-    expect(screen.getByRole("tab", { name: "Projects" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getAllByRole("tab").map((t) => t.textContent)).toEqual(["ProjectsBeta", "Pool", "Formula"]);
+    expect(screen.getByRole("tab", { name: /^Projects/ })).toHaveAttribute("aria-selected", "true");
     expect(screen.getByText("My commission")).toHaveAttribute("href", "/sors/commission/mine");
     fireEvent.click(screen.getByRole("tab", { name: "Pool" }));
     expect(await screen.findByText("SOR-001")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Projects/ }));
     expect(await screen.findByRole("region", { name: "Won projects" })).toBeInTheDocument();
   });
 
@@ -712,8 +712,8 @@ describe("where the Commission page lands each viewer (#1618)", () => {
     asUser(superAdmin);
     renderView({ path: "/sors/commission" });
     expect(await screen.findByText("SOR-001")).toBeInTheDocument();
-    expect(screen.getAllByRole("tab", { name: /^(Pool|Projects|Formula)$/ }).map((t) => t.textContent)).toEqual(["Pool", "Projects", "Formula"]);
-    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+    expect(screen.getAllByRole("tab", { name: /^(Pool|Projects.*|Formula)$/ }).map((t) => t.textContent)).toEqual(["Pool", "ProjectsBeta", "Formula"]);
+    fireEvent.click(screen.getByRole("tab", { name: /^Projects/ }));
     expect(await screen.findByRole("region", { name: "Won projects" })).toBeInTheDocument();
   });
 
@@ -732,9 +732,9 @@ describe("where the Commission page lands each viewer (#1618)", () => {
     stubCommissionRpc({ salesTarget: { fullView: true, targets: [], years: [{ yearStart: "2027-04-01", year: "Apr 2027 to Mar 2028", releaseYear: 2028, isOver: false, result: 62, take: 20, target: 200000, sold: 125000 }] } });
     renderView({ path: "/sors/commission" });
     expect(await screen.findByRole("region", { name: "Sales target" })).toHaveTextContent("62%");
-    fireEvent.click(screen.getByRole("tab", { name: "Projects" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Projects/ }));
     expect(await screen.findByRole("region", { name: "Sales target" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("tab", { name: "Computation" }));
+    fireEvent.click(screen.getByRole("tab", { name: /^Computation/ }));
     await waitFor(() => expect(screen.queryByRole("region", { name: "Sales target" })).not.toBeInTheDocument());
   });
 

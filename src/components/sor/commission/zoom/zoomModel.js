@@ -1,10 +1,10 @@
 // What the commission zoom shows: one path from the contract to the pool, a department and one person
-// (#1904). `view` is what commission_sor_view sent. A share this viewer may see has an `amount` in it, and
-// then also what is `paid` and its `cuts`; the others have a percentage only, and nothing here fills in
-// what is missing. Pure: no React, no sizes in pixels.
+// (#1904). `zoomModel` reads one SOR; splitZoom.js makes the same model of the Pool and Computation tabs.
+// A share this viewer may see has an `amount` in it, and then also what is `paid` and its `cuts`; the
+// others have a percentage only, and nothing here fills in what is missing. Pure: no React, no sizes in pixels.
 import { formatPHP } from "../../../../constants/sor";
 import { colourDepartments, cutName, cutNames, formatPercent, paidIfRegular, shareRoleLabel } from "../commissionView";
-import { inkOn, shortNames } from "../dial/dialModel";
+import { inkOn } from "./zoomColours";
 
 export const PERSON_LEVEL = 3;
 export const POOL_LEVEL = 1;
@@ -13,11 +13,22 @@ const HIDDEN = "Amount hidden";
 const NO_VALUE = "No value yet";
 
 const firstName = (name) => name.trim().split(/\s+/)[0];
+export const FUND_NOTE = "A department's reserve fund is never paid to a person.";
+
+/** Shorter ways to write a department's name, longest first. */
+export function shortNames(name) {
+  const words = name.split(/\s+/);
+  const initials = words.length > 1 ? words.map((w) => w[0]).join("") : null;
+  return [...new Set([name, words.filter((w) => !/^(sales|department)$/i.test(w)).join(" ") || name, words[0], initials].filter(Boolean))];
+}
+
 const total = (list, of) => list.reduce((sum, x) => sum + of(x), 0);
 
 /**
- * The departments and, in each, its pieces: a person per share, a position nobody holds, the reserve fund,
- * and what no position was given. Together they are the whole department.
+ * One SOR as commission_sor_view sent it (`view`): the departments and, in each, its pieces: a person per
+ * share, a position nobody holds, the reserve fund, and what no position was given. Together they are the
+ * whole department. The words that differ from one screen to another come with the model: `top` (the first
+ * level), `inside` (what the pieces are called), `kept` (the last level's bright piece) and `says`.
  */
 export function zoomModel(view, viewerId) {
   const { split } = view;
@@ -62,13 +73,15 @@ export function zoomModel(view, viewerId) {
   return {
     departments,
     priced,
-    settled: view.settled,
     rates: split.rates,
     // Only the full view has these.
     contract: money(split.contractValue),
     revenue: money(split.commissionableRevenue),
     pool: money(split.commissionPool),
-    mine: view.mine,
+    top: { title: "The contract", short: "Contract", rule: "What the client pays" },
+    inside: { plural: "People", tap: "Tap a person to follow them.", alone: (p) => `${p.label}, before any cuts.` },
+    kept: (p) => (p.kind === "person" ? (view.settled ? "Paid" : "To be paid") : "Kept"),
+    says: (department, p) => sorSentence(view, departments, department, p),
   };
 }
 
@@ -107,6 +120,40 @@ function endToEnd(pieces) {
   });
 }
 
+/** `percent` in words after a name, and the name alone. A total over several rates has no one percentage. */
+const rated = (name, percent) => (percent == null ? [name] : [`${name} ${formatPercent(percent)}`]);
+
+/**
+ * The first level: tax, the pool and what the company keeps. The shares come from the rates alone, so they
+ * are there for everyone and give nothing away; where the model has its own `beforeVat`, from the amounts.
+ */
+function contractPieces({ rates, contract, revenue, pool, ...model }) {
+  const { vatPercent, withholdingPercent, poolPercent } = rates;
+  const full = contract != null;
+  const beforeVat = model.beforeVat ?? (full ? contract / (1 + vatPercent / 100) : null);
+  const byAmount = full && model.beforeVat != null;
+  const vat = byAmount ? 1 - beforeVat / contract : vatPercent / (100 + vatPercent);
+  const withholding = byAmount ? (beforeVat - revenue) / contract : (1 - vat) * (withholdingPercent / 100);
+  const poolShare = byAmount ? pool / contract : (1 - vat - withholding) * (poolPercent / 100);
+  const peso = (value) => (full ? [formatPHP(value)] : []);
+  return endToEnd([
+    { id: "vat", names: [...rated("VAT", vatPercent), "VAT"], figures: peso(contract - beforeVat), size: vat, tone: "tax" },
+    { id: "withholding", names: [...rated("Withholding", withholdingPercent), ...rated("Withheld", withholdingPercent), ...(withholdingPercent == null ? [] : [formatPercent(withholdingPercent)])], figures: peso(beforeVat - revenue), size: withholding, tone: "plain" },
+    { id: "pool", names: ["The pool"], figures: full ? peso(pool) : [formatPercent(poolPercent)], size: poolShare, tone: "bright", on: true },
+    { id: "rest", names: ["The company keeps the rest", "The company's part", "The rest"], figures: peso(revenue - pool), size: 1 - vat - withholding - poolShare, tone: "plain" },
+  ]).filter((p) => p.size > 0);
+}
+
+/** The last level: who shares a position (`within`), or what one share comes to after its cuts. */
+function lastPieces(model, piece) {
+  if (piece.within?.length) return endToEnd(piece.within.map((w, i) => ({ id: `${piece.id}/${i}`, names: w.names, figures: [formatPHP(w.amount)], size: w.amount, on: piece.within.length === 1 })));
+  if (!(piece.amount > 0)) return endToEnd([{ id: "share", names: [piece.amount != null ? model.kept(piece) : model.priced ? HIDDEN : NO_VALUE, "Hidden"], figures: [], size: 1, tone: "bright", on: true }]);
+  return endToEnd([
+    { id: "paid", names: [model.kept(piece)], figures: [formatPHP(piece.paid)], size: piece.paid, tone: "bright", on: true },
+    ...piece.cuts.map((cut, i) => ({ id: `${cut.key}-${i}`, names: cutNames(cut), figures: [`−${formatPHP(cut.amount)}`, ...(cut.percent == null ? [] : [formatPercent(cut.percent)])], size: cut.amount, tone: "cut" })),
+  ]).filter((p) => p.size > 0);
+}
+
 /**
  * The four levels of one path. Each has its title, its amount and rule in words, and `pieces` from 0 to 1.
  * The piece that is `on` opens into the next level. `names` and `figures` go from long to short, for
@@ -115,23 +162,9 @@ function endToEnd(pieces) {
 export function zoomLevels(model, id) {
   const department = departmentOf(model, id);
   const person = department.pieces.find((p) => p.id === id);
-  const { vatPercent, withholdingPercent, poolPercent } = model.rates;
+  const { poolPercent } = model.rates;
   const amount = (value) => (value != null ? formatPHP(value) : model.priced ? HIDDEN : NO_VALUE);
   const figures = (value, percent) => (value == null ? [formatPercent(percent)] : [formatPHP(value), formatPercent(percent)]);
-
-  // The shares of the contract come from the rates alone, so they are there for everyone and give nothing away.
-  const vat = vatPercent / (100 + vatPercent);
-  const withholding = (1 - vat) * (withholdingPercent / 100);
-  const pool = (1 - vat - withholding) * (poolPercent / 100);
-  const peso = (value) => (value == null ? [] : [formatPHP(value)]);
-  const full = model.contract != null;
-  const beforeVat = full ? model.contract * (1 - vat) : null;
-  const contract = endToEnd([
-    { id: "vat", names: [`VAT ${formatPercent(vatPercent)}`, "VAT"], figures: peso(full ? model.contract - beforeVat : null), size: vat, tone: "tax" },
-    { id: "withholding", names: [`Withholding ${formatPercent(withholdingPercent)}`, formatPercent(withholdingPercent)], figures: peso(full ? beforeVat - model.revenue : null), size: withholding, tone: "plain" },
-    { id: "pool", names: ["The pool"], figures: full ? [formatPHP(model.pool)] : [formatPercent(poolPercent)], size: pool, tone: "bright", on: true },
-    { id: "rest", names: ["The company keeps the rest", "The company's part", "The rest"], figures: peso(full ? model.revenue - model.pool : null), size: 1 - vat - withholding - pool, tone: "plain" },
-  ]).filter((p) => p.size > 0);
 
   const departments = endToEnd(
     model.departments.map((d) => ({
@@ -144,7 +177,7 @@ export function zoomLevels(model, id) {
       on: d === department,
       follow: pieceIn(model, d.key, d.pieces.some((p) => p.seen) ? id : null),
       slices: endToEnd(
-        d.pieces.map((p) => ({ ...p, about: [p.name, p.label, p.amount != null ? formatPHP(p.amount) : `${formatPercent(p.percent)} of ${d.name}`].join(", "), size: p.percent, on: p.id === id, follow: p.seen ? p.id : undefined })),
+        d.pieces.map((p) => ({ ...p, about: [p.name, p.label, p.amount != null ? formatPHP(p.amount) : `${formatPercent(p.percent)} of ${d.name}`].filter(Boolean).join(", "), size: p.percent, on: p.id === id, follow: p.seen ? p.id : undefined })),
       ),
     })),
   ).filter((p) => p.size > 0);
@@ -152,7 +185,7 @@ export function zoomLevels(model, id) {
   const people = endToEnd(
     department.pieces.map((p) => ({
       ...p,
-      names: p.kind === "person" && !p.mine ? [p.name, firstName(p.name)] : p.kind === "unfilled" ? [`${p.name}: ${p.label}`, p.name] : [p.name],
+      names: p.names ?? (p.kind === "person" && !p.mine ? [p.name, firstName(p.name)] : p.kind === "unfilled" ? [`${p.name}: ${p.label}`, p.name] : [p.name]),
       figures: figures(p.amount, p.percent),
       size: p.percent,
       on: p.id === id,
@@ -160,20 +193,11 @@ export function zoomLevels(model, id) {
     })),
   );
 
-  const whole = person.amount > 0 ? person.amount : null;
-  const kept = person.kind === "person" ? (model.settled ? "Paid" : "To be paid") : "Kept";
-  const last = whole
-    ? endToEnd([
-        { id: "paid", names: [kept], figures: [formatPHP(person.paid)], size: person.paid, tone: "bright", on: true },
-        ...person.cuts.map((cut, i) => ({ id: `${cut.key}-${i}`, names: cutNames(cut), figures: [`−${formatPHP(cut.amount)}`, ...(cut.percent == null ? [] : [formatPercent(cut.percent)])], size: cut.amount, tone: "cut" })),
-      ]).filter((p) => p.size > 0)
-    : endToEnd([{ id: "share", names: [person.amount != null ? kept : person.seen ? NO_VALUE : HIDDEN, "Hidden"], figures: [], size: 1, tone: "bright", on: true }]);
-
   const of = `of ${department.name}`;
   return [
-    { key: "contract", title: "The contract", short: "Contract", rule: "What the client pays", amount: amount(model.contract), pieces: contract },
-    { key: "pool", title: "The pool", short: "Pool", rule: `${formatPercent(poolPercent)} after VAT and withholding`, step: formatPercent(poolPercent), amount: amount(model.pool), pieces: departments },
-    { key: "department", title: department.name, short: department.name, rule: `${formatPercent(department.percent)} of the pool`, step: formatPercent(department.percent), amount: amount(department.amount), pieces: people },
+    { key: "contract", ...model.top, amount: amount(model.contract), pieces: contractPieces(model) },
+    { key: "pool", title: "The pool", short: "Pool", rule: `${formatPercent(poolPercent)} after VAT and withholding`, step: formatPercent(poolPercent), amount: amount(model.pool), inside: `${model.inside.plural} in the pool`, pieces: departments },
+    { key: "department", title: department.name, short: department.name, rule: `${formatPercent(department.percent)} of the pool`, step: formatPercent(department.percent), amount: amount(department.amount), inside: `${model.inside.plural} in ${department.name}`, pieces: people },
     {
       key: "person",
       title: person.name,
@@ -181,7 +205,7 @@ export function zoomLevels(model, id) {
       rule: `${formatPercent(person.percent)} ${of}${person.kind === "person" ? `, ${person.label}` : ""}`,
       step: formatPercent(person.percent),
       amount: amount(person.amount),
-      pieces: last,
+      pieces: lastPieces(model, person),
     },
   ].map((level) => ({
     ...level,
@@ -191,26 +215,30 @@ export function zoomLevels(model, id) {
   }));
 }
 
-/** What the person followed gets and why anything was cut, as `[sentence, note]`. */
+/** What the piece followed gets, and why, as `[sentence, note]`. */
 export function personSentence(model, id) {
   const department = departmentOf(model, id);
-  const p = department.pieces.find((x) => x.id === id);
+  return model.says(department, department.pieces.find((p) => p.id === id));
+}
+
+/** The same for one SOR: with why anything was cut. */
+function sorSentence({ settled, mine }, departments, department, p) {
   const share = `${formatPercent(p.percent)} of ${department.name}`;
   if (p.kind === "unfilled" || p.kind === "rest") {
     const stays = p.amount == null ? "Its share stays with the company." : `Its ${formatPHP(p.amount)} stays with the company.`;
     return [p.kind === "rest" ? `${share} has no position yet.` : `No one holds ${p.label} yet.`, stays];
   }
-  if (p.kind === "fund") return [`The fund keeps ${p.amount == null ? share : formatPHP(p.amount)}.`, "A department's reserve fund is never paid to a person."];
+  if (p.kind === "fund") return [`The fund keeps ${p.amount == null ? share : formatPHP(p.amount)}.`, FUND_NOTE];
   const gets = p.mine ? "get" : "gets";
   if (p.amount == null) {
     return [`${p.name} ${gets} ${share}.`, `${p.label}. ${p.seen ? "There is no amount until the SOR has a contract value." : "The amount shows only to them, their head and Management."}`];
   }
   const cuts = p.cuts.map((c) => `${cutName(c)}: less ${formatPHP(c.amount)}. ${/[.!?]$/.test(c.reason) ? c.reason : `${c.reason}.`}`);
   // An estimate says nothing about cuts it may not show, only when it is paid.
-  const why = cuts.length ? `${model.settled ? "" : "An estimate. "}${cuts.join(" ")}` : model.settled ? "Nothing was cut." : `An estimate. ${paidIfRegular(p.mine)}`;
-  const shares = p.mine ? allPieces(model).filter((x) => x.mine).length : 1;
-  const inAll = shares > 1 ? ` With your other share${shares > 2 ? "s" : ""} you ${model.settled ? "are paid" : "would get"} ${formatPHP(model.mine.paid)} on this SOR.` : "";
-  return [`${p.name} ${model.settled ? (p.mine ? "are paid" : "is paid") : `would ${p.mine ? "get" : "get"}`} ${formatPHP(p.paid)}.`, `${p.label}. ${why}${inAll}`];
+  const why = cuts.length ? `${settled ? "" : "An estimate. "}${cuts.join(" ")}` : settled ? "Nothing was cut." : `An estimate. ${paidIfRegular(p.mine)}`;
+  const shares = p.mine ? departments.flatMap((d) => d.pieces).filter((x) => x.mine).length : 1;
+  const inAll = shares > 1 ? ` With your other share${shares > 2 ? "s" : ""} you ${settled ? "are paid" : "would get"} ${formatPHP(mine.paid)} on this SOR.` : "";
+  return [`${p.name} ${settled ? (p.mine ? "are paid" : "is paid") : "would get"} ${formatPHP(p.paid)}.`, `${p.label}. ${why}${inAll}`];
 }
 
 /** One sentence per level, for the narrow layout. */
@@ -224,7 +252,7 @@ export function levelSentence(model, id, step) {
     [`${department.name} gets ${formatPercent(department.percent)} of the pool.`, canGoIn ? "Tap a department to look inside it." : "The others share the rest."],
     [
       person.kind === "person" ? `${person.name} ${person.mine ? "get" : "gets"} ${formatPercent(person.percent)} of ${department.name}.` : `${person.name}: ${formatPercent(person.percent)} of ${department.name}.`,
-      department.pieces.filter((p) => p.seen).length > 1 ? "Tap a person to follow them." : `${person.label}, before any cuts.`,
+      department.pieces.filter((p) => p.seen).length > 1 ? model.inside.tap : model.inside.alone(person),
     ],
   ][step];
 }

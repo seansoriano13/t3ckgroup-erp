@@ -17,7 +17,7 @@ const Sign = ({ children }) => <span aria-hidden className="hidden self-center t
 
 /** From the contract value to the Commission Pool in one line, and proof that the parts add up to it. */
 export default function StepsRail({ values, result }) {
-  // What a department has no position for yet is a part too: it is on the dial as one.
+  // What a department has no position for yet is a part too: the figure shows it as one.
   const parts = result.departments.flatMap((d) => [...d.parts.map((p) => p.amount), ...(d.unassigned > 0 ? [d.unassigned] : [])]);
   const shared = parts.reduce((sum, amount) => sum + cents(amount), 0);
   const left = cents(result.pool) - shared;

@@ -10,7 +10,7 @@ import { pesosIn, sorCommissionView } from "@/test/stubs/sorCommissionView";
 import SorCommission from "./SorCommission";
 
 let width;
-vi.mock("./dial/useElementWidth", () => ({ useElementWidth: () => [() => {}, width] }));
+vi.mock("./zoom/useElementWidth", () => ({ useElementWidth: () => [() => {}, width] }));
 
 const WIDE = 1000;
 const NARROW = 360;
