@@ -15,6 +15,7 @@ import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import SorCommission from "../../commission/SorCommission";
+import DeliveryCheckSection from "../../DeliveryCheckSection";
 import SorModalHeader from "../SorModalHeader";
 import NowTab from "../NowTab";
 import ItemsTab from "../ItemsTab";
@@ -159,7 +160,13 @@ export default function NestedShell({ p, nav = "crumb", renderSummary }) {
           <EditBody p={p} />
         ) : (
           <>
-            {view === "summary" && <div className="h-full overflow-y-auto">{renderSummary({ go, open, views, openNotes: () => setNotesOpen(true) })}</div>}
+            {view === "summary" && (
+              <div className="h-full overflow-y-auto">
+                {/* #2012: renders nothing until the SOR is ready to deliver. */}
+                <DeliveryCheckSection opportunityId={p.id} />
+                {renderSummary({ go, open, views, openNotes: () => setNotesOpen(true) })}
+              </div>
+            )}
             {/* This stage and Products stay mounted once opened, so a half-typed Stage Field or a product search survives a trip back to the Summary. */}
             {wasOpened("now") && (
               <div className={view === "now" ? "h-full overflow-y-auto" : "hidden"}>
