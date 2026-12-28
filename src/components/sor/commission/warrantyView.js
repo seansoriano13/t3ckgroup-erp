@@ -4,6 +4,9 @@ import { cutName, formatPercent, releaseName } from "./commissionView";
 
 export const WARRANTY_HELP = "The client keeps this part of the contract until the warranty ends. The same part of every share waits, and joins the first release after the client returns it.";
 
+/** When the contract value came down to the part kept back, or below it. */
+export const COVERS_CONTRACT = "The part kept back is now the whole contract value or more, so the first part pays nothing. Check the contract value and the amount kept back.";
+
 export const WARRANTY_STATE = {
   waiting: { label: "Waiting", theme: "amber" },
   returned: { label: "Returned", theme: "green" },
@@ -21,7 +24,7 @@ export function warrantyNote({ state, waits, comesBack, paid = comesBack }) {
   return `${formatPHP(paid)} from the part kept back`;
 }
 
-/** What a person gets on an SOR in all: the part paid first and the part kept back, each after its own cuts. */
+/** What a person gets on an SOR in all, from `mine` of the SOR or a row of their page: the part paid first and the part kept back, each after its own cuts. */
 export const paidInAll = ({ paid, warranty }) => paid + (warranty?.paid ?? 0);
 
 /** What the client never returned of someone's share: no cut, and never paid. */

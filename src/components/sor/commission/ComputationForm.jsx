@@ -97,7 +97,7 @@ function PrintMenu({ label, disabled, onPrint }) {
       {({ close }) => (
         <>
           {style("formal", "Formal", "Text and figures, for signing", close)}
-          {style("colour", "Colour", "With the dial, to show the split", close)}
+          {style("colour", "Colour", "With the picture of how it splits", close)}
         </>
       )}
     </Dropdown>

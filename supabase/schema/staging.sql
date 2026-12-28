@@ -656,7 +656,8 @@ create table if not exists public."commission_release_conditions" (
   "undone_at" timestamp with time zone,
   "undo_reason" text,
   "amount" numeric(18,2),
-  "note" text
+  "note" text,
+  "percent" numeric
 );
 
 create table if not exists public."commission_release_confirmations" (
@@ -16182,6 +16183,16 @@ AS $function$
               else round(p_full, 2) - round(p_full * p_held / p_contract, 2) end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._commission_part_condition(p_part text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  -- The condition whose day decides which release takes this part of an SOR.
+  select case p_part when 'warranty' then 'warranty_return' else 'full_collection' end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._commission_part_department(p_part jsonb)
  RETURNS TABLE(department_id uuid, is_sales boolean)
  LANGUAGE sql
@@ -17120,7 +17131,7 @@ AS $function$
     select 1
       from commission_release_conditions c
       join sales_opportunities o on o.id = c.opportunity_id
-     where c.opportunity_id = p_opportunity_id and c.condition = case p_part when 'warranty' then 'warranty_return' else 'full_collection' end and c.undone_at is null
+     where c.opportunity_id = p_opportunity_id and c.condition = public._commission_part_condition(p_part) and c.undone_at is null
        and public._commission_release_takes(p_release, o.contract_date, c.collected_on));
 $function$
 ;
@@ -17330,13 +17341,14 @@ declare
   v_missing text[];
   v_conditions jsonb;
   v_warranty jsonb;
+  v_undone jsonb;
 begin
   v_full := public._commission_full_view(p_viewer);
   v_eligible := public._commission_sor_eligible(p_sor);
   v_missing := public._commission_sor_missing(p_sor);
 
   with ticks as (
-    select t.id, t.opportunity_id, t.condition, t.collected_on, t.ticked_by, t.ticked_at, t.undone_by, t.undone_at, t.undo_reason,
+    select t.id, t.opportunity_id, t.condition, t.collected_on, t.ticked_by, t.ticked_at, t.undone_by, t.undone_at, t.undo_reason, t.percent, t.amount,
            jsonb_build_object('id', b.id, 'name', b.name) as by_json,
            case when u.id is not null then jsonb_build_object('id', u.id, 'name', u.name) end as undone_by_json
       from commission_release_conditions t
@@ -17346,14 +17358,14 @@ begin
     union all
     -- Management Approval is not a tick: it is the approval of the SOR's release line, and its clearings.
     select null, p_sor.id, 'management_approval', null, l.approved_by, l.approved_at,
-           null, null, null,
+           null, null, null, null, null,
            jsonb_build_object('id', b.id, 'name', b.name), null
       from commission_release_lines l
       join employees b on b.id = l.approved_by
      where l.opportunity_id = p_sor.id and l.part = 'main' and l.status = 'in_release'
     union all
     select null, v.opportunity_id, 'management_approval', null, b.id, (v.detail->>'approvedAt')::timestamptz,
-           v.actor_id, v.created_at, v.reason,
+           v.actor_id, v.created_at, v.reason, null, null,
            jsonb_build_object('id', b.id, 'name', b.name),
            case when u.id is not null then jsonb_build_object('id', u.id, 'name', u.name) end
       from commission_release_events v
@@ -17374,6 +17386,9 @@ begin
                (select jsonb_agg(jsonb_build_object(
                          'by', h.by_json, 'at', h.ticked_at, 'collectedOn', h.collected_on,
                          'undoneBy', h.undone_by_json, 'undoneAt', h.undone_at)
+                         -- What the client kept back of the contract (#1912).
+                         || case when h.amount is not null then jsonb_build_object('heldPercent', h.percent) else '{}'::jsonb end
+                         || case when h.amount is not null and v_full then jsonb_build_object('held', h.amount) else '{}'::jsonb end
                          -- What Management typed, or what cleared its approval: the full view only.
                          || case when p_opens then jsonb_build_object(
                               'reason', case when h.condition <> 'management_approval' or v_full then h.undo_reason end)
@@ -17388,13 +17403,18 @@ begin
     left join ticks t on t.condition = c.key and t.undone_at is null and t.ticked_at is not null;
 
   v_warranty := public._commission_warranty(p_sor, p_viewer, p_opens);
+  -- Undoing Full Collection undoes the return too: with nothing kept back now, its history still shows.
+  if v_warranty is null then
+    v_undone := public._commission_warranty_history(p_sor.id, v_full, p_opens);
+  end if;
   return jsonb_build_object(
     'opportunityId', p_sor.id,
     'eligible', v_eligible,
     'ready', v_eligible and cardinality(v_missing) = 0,
     'missing', to_jsonb(v_missing),
     'conditions', v_conditions)
-    || case when v_warranty is null then '{}'::jsonb else jsonb_build_object('warrantyHold', v_warranty) end;
+    || case when v_warranty is null then '{}'::jsonb else jsonb_build_object('warrantyHold', v_warranty) end
+    || case when v_undone is null then '{}'::jsonb else jsonb_build_object('warrantyHistory', v_undone) end;
 end;
 $function$
 ;
@@ -17687,7 +17707,7 @@ declare
   v_next record;
   v_line record;
   v_draft commission_releases;
-  v_held boolean;
+  v_held_back boolean;
   v_last date;
   v_release jsonb;
   v_late jsonb;
@@ -17723,14 +17743,14 @@ begin
   end if;
   if p_sor.contract_date is not null then
     select c.collected_on into v_collected from commission_release_conditions c
-     where c.opportunity_id = p_sor.id and c.condition = case p_part when 'warranty' then 'warranty_return' else 'full_collection' end and c.undone_at is null;
+     where c.opportunity_id = p_sor.id and c.condition = public._commission_part_condition(p_part) and c.undone_at is null;
     v_joins_from := coalesce(v_collected, v_today);
     select * into v_draft from commission_releases where status = 'draft';
     select max(coverage_end) into v_last from commission_releases;
-    v_held := exists (select 1 from commission_release_lines
+    v_held_back := exists (select 1 from commission_release_lines
                        where release_id = v_draft.id and opportunity_id = p_sor.id and part = p_part and status = 'held_back');
 
-    if not v_held and public._commission_release_takes(v_draft, p_sor.contract_date, v_joins_from) then
+    if not v_held_back and public._commission_release_takes(v_draft, p_sor.contract_date, v_joins_from) then
       v_release := jsonb_build_object('id', v_draft.id, 'kind', v_draft.kind, 'year', v_draft.year, 'status', v_draft.status);
     elsif v_joins_from <= public._commission_catch_up_end()
           and coalesce(v_last < public._commission_catch_up_end(), true) then
@@ -17743,7 +17763,7 @@ begin
       v_release := jsonb_build_object('id', null, 'kind', v_next.release_kind, 'year', v_next.release_year, 'status', null);
     end if;
 
-    if v_held then
+    if v_held_back then
       v_waiting := v_waiting || 'held_back'::text;
     end if;
     -- The Draft is for an earlier cycle; or its own cycle is still running and has no release yet.
@@ -17914,20 +17934,35 @@ begin
       'schedule', public._commission_sor_release(p_sor, 'warranty'),
       'canRecord', v_may and v_tick.id is null and public._commission_sor_eligible(p_sor),
       'canUndo', v_may and v_tick.id is not null and not public._commission_sor_released(p_sor.id, 'warranty'),
-      'history', coalesce((
-        select jsonb_agg(jsonb_build_object(
-                   'by', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = t.ticked_by), 'at', t.ticked_at,
-                   'undoneBy', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = t.undone_by), 'undoneAt', t.undone_at)
-                   || case when p_opens then jsonb_build_object('reason', t.undo_reason) else '{}'::jsonb end order by t.undone_at)
-          from commission_release_conditions t
-         where t.opportunity_id = p_sor.id and t.condition = 'warranty_return' and t.undone_at is not null), '[]'::jsonb))
-    || case when v_full then jsonb_build_object('held', v_hold.held) else '{}'::jsonb end
+      'history', coalesce(public._commission_warranty_history(p_sor.id, v_full, p_opens), '[]'::jsonb))
+    || case when v_full then jsonb_build_object('held', v_hold.held)
+         -- The contract value came down to the part kept back or below it: nothing is left for the first part.
+         || case when v_hold.held >= v_hold.contract then jsonb_build_object('coversContract', true) else '{}'::jsonb end
+       else '{}'::jsonb end
     || case when v_tick.id is null then '{}'::jsonb else jsonb_build_object(
          'returnedPercent', round(v_hold.returned * 100 / v_hold.contract, 2), 'returnedOn', v_hold.returned_on,
          'by', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = v_tick.ticked_by), 'at', v_tick.ticked_at)
          || case when v_full then jsonb_build_object('returned', v_hold.returned) else '{}'::jsonb end
          || case when p_opens and v_tick.note is not null then jsonb_build_object('reason', v_tick.note) else '{}'::jsonb end end;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._commission_warranty_history(p_opportunity_id uuid, p_full boolean, p_opens boolean)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  -- Every undone return, with what it said; null for none. Pesos for the full view, what was typed for whoever opens the SOR.
+  select jsonb_agg(jsonb_build_object(
+             'by', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = t.ticked_by), 'at', t.ticked_at,
+             'percent', t.percent, 'returnedOn', t.collected_on,
+             'undoneBy', (select jsonb_build_object('id', e.id, 'name', e.name) from employees e where e.id = t.undone_by), 'undoneAt', t.undone_at)
+             || case when p_full then jsonb_build_object('returned', t.amount) else '{}'::jsonb end
+             || case when p_opens then jsonb_build_object('reason', t.undo_reason) else '{}'::jsonb end
+             || case when p_opens and t.note is not null then jsonb_build_object('note', t.note) else '{}'::jsonb end order by t.undone_at)
+    from commission_release_conditions t
+   where t.opportunity_id = p_opportunity_id and t.condition = 'warranty_return' and t.undone_at is not null;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._costing_action_open_args(p_opp sales_opportunities, p_config jsonb, p_visit uuid)
@@ -30683,7 +30718,7 @@ begin
            public._commission_sor_entry(o, coalesce(o.contract_date, v_today), v_person, false) as entry
       from public._commission_person_sors(v_person) o
   ), share as (
-    select p.*, mine.parts, mine.amount, mine.exact, mine.departments
+    select p.*, mine.parts, coalesce(round(fixed.exact, 2), mine.amount) as amount, coalesce(fixed.exact, mine.exact) as exact, mine.departments
       from picked p
       left join lateral (
         select jsonb_agg(x.part - 'employee' - 'amount' order by x.n, x.part->>'role', x.part->>'position') as parts,
@@ -30697,6 +30732,14 @@ begin
                  where s->'employee'->>'id' = v_person::text
                 union all
                 select 2, s from jsonb_array_elements(p.entry->'positionShares') as s) x) mine on true
+      -- Paid in two parts: once one is approved both come from its fixed copy, whatever the SOR's figures are now (#1912).
+      left join lateral (
+        select coalesce((select sum((x->>'amount')::numeric)
+                           from jsonb_array_elements(l.approved_figures->'full'->'people') f cross join lateral jsonb_array_elements(f->'parts') x
+                          where f->'employee'->>'id' = v_person::text), 0) as exact
+          from commission_release_lines l
+         where l.opportunity_id = p.id and l.status = 'in_release' and l.approved_figures ? 'full'
+         order by l.part limit 1) fixed on true
      where p.scope is not null and (p.entry is null or mine.parts is not null)
   ), cut as materialized (
     select l.opportunity_id, l.part, jsonb_build_object('paid', p->'releaseAmount', 'cuts', public._commission_cuts_shown(p->'cuts'), 'settled', r.status <> 'draft') as body
@@ -30714,15 +30757,17 @@ begin
                               'clientName', client_name, 'contractDate', contract_date)
            || case when entry is null then '{}'::jsonb
                    else jsonb_build_object('parts', parts, 'amount', amount, 'departments', coalesce(departments, '[]'::jsonb))
-                   || coalesce((select jsonb_build_object('cut', cut.body) from cut where cut.opportunity_id = share.id and cut.part = 'main'), '{}'::jsonb)
-                   -- What of it is paid now and what waits for the warranty (#1912).
+                   || coalesce((select jsonb_build_object('paid', cut.body->'paid', 'cut', cut.body) from cut where cut.opportunity_id = share.id and cut.part = 'main'),
+                               jsonb_build_object('paid', coalesce((select public._commission_part_amount(exact, 'main', h.held, h.returned, h.contract)
+                                                                      from public._commission_hold_of(share.id) h), amount)))
+                   -- 'paid' is what is paid now, and this is what waits for the warranty (#1912), with a 'paid' of its own.
                    || coalesce((select jsonb_build_object('warranty', jsonb_build_object(
                              'percent', round(h.held * 100 / h.contract, 2), 'state', h.state,
-                             'now', public._commission_part_amount(exact, 'main', h.held, h.returned, h.contract),
                              'waits', public._commission_part_amount(exact, 'warranty', h.held, h.held, h.contract),
-                             'comesBack', public._commission_part_amount(exact, 'warranty', h.held, case when h.state = 'waiting' then h.held else h.returned end, h.contract))
-                           || coalesce((select jsonb_build_object('cut', cut.body) from cut where cut.opportunity_id = share.id and cut.part = 'warranty'), '{}'::jsonb))
-                         from public._commission_hold_of(share.id) h), '{}'::jsonb) end as body
+                             'comesBack', w.comes, 'paid', w.comes)
+                           || coalesce((select jsonb_build_object('paid', cut.body->'paid', 'cut', cut.body) from cut where cut.opportunity_id = share.id and cut.part = 'warranty'), '{}'::jsonb))
+                         from public._commission_hold_of(share.id) h
+                        cross join lateral (select public._commission_part_amount(exact, 'warranty', h.held, case when h.state = 'waiting' then h.held else h.returned end, h.contract) as comes) w), '{}'::jsonb) end as body
       from share
   )
   select coalesce(jsonb_agg(body order by contract_date desc nulls last, created_at desc, id)
@@ -30905,8 +30950,9 @@ begin
   end if;
 
   begin
-    insert into commission_release_conditions (opportunity_id, condition, collected_on, amount, note, ticked_by)
-    values (p_opportunity_id, 'warranty_return', case when v_amount > 0 then p_returned_on end, v_amount, v_reason, v_actor);
+    insert into commission_release_conditions (opportunity_id, condition, collected_on, amount, percent, note, ticked_by)
+    values (p_opportunity_id, 'warranty_return', case when v_amount > 0 then p_returned_on end, v_amount,
+            (select round(v_amount * 100 / h.contract, 2) from public._commission_hold_of(p_opportunity_id) h), v_reason, v_actor);
   exception when unique_violation then
     raise exception 'What the client returned is already recorded.' using errcode = '23505';
   end;
@@ -32345,6 +32391,7 @@ declare
   v_actor uuid := public.get_employee_id();
   v_sor sales_opportunities;
   v_held numeric := round(p_held_back, 2);
+  v_before numeric;
 begin
   if p_condition is null or p_condition not in ('full_collection', 'finance_validation', 'project_completion', 'hr_clearance') then
     raise exception 'This Release Condition cannot be ticked.' using errcode = '22023';
@@ -32363,8 +32410,18 @@ begin
   if p_condition = 'full_collection' and p_collected_on is null then
     raise exception 'Give the date the client finished paying.' using errcode = '22023';
   end if;
+  -- What was paid outside the app was worked out with the part kept back then. Another one now would pay some of it
+  -- again, or never (#1912).
+  if p_condition = 'full_collection' and exists (
+       select 1 from commission_release_lines where opportunity_id = p_opportunity_id and status = 'paid_outside') then
+    select amount into v_before from commission_release_conditions
+     where opportunity_id = p_opportunity_id and condition = 'full_collection' order by ticked_at desc limit 1;
+    if v_held is distinct from v_before then
+      raise exception 'This SOR, or a part of it, is already marked paid outside the app, so the part kept back for the warranty cannot change. Tick Full Collection again %.',
+        case when v_before is null then 'with nothing kept back' else 'with the same amount kept back as before' end using errcode = 'AP409';
+    end if;
   -- The part the client keeps back until the warranty ends. Written this way round, so that NaN is refused too.
-  if v_held is not null then
+  elsif v_held is not null then
     if p_condition <> 'full_collection' then
       raise exception 'Only Full Collection takes a part kept back for the warranty.' using errcode = '22023';
     elsif not (v_held > 0 and v_held < 'Infinity') then
@@ -32377,8 +32434,9 @@ begin
   end if;
 
   begin
-    insert into commission_release_conditions (opportunity_id, condition, collected_on, amount, ticked_by)
-    values (p_opportunity_id, p_condition, case when p_condition = 'full_collection' then p_collected_on end, v_held, v_actor);
+    insert into commission_release_conditions (opportunity_id, condition, collected_on, amount, percent, ticked_by)
+    values (p_opportunity_id, p_condition, case when p_condition = 'full_collection' then p_collected_on end, v_held,
+            round(v_held * 100 / greatest(v_sor.expected_value, v_held), 2), v_actor);
   exception when unique_violation then
     raise exception 'This Release Condition is already ticked.' using errcode = '23505';
   end;

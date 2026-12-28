@@ -15,7 +15,7 @@ import { Tooltip } from "../../ui/Tooltip";
 import WarningLine from "../../ui/WarningLine";
 import { actorName, cutName, employmentLabel, formatContractDate, formatDay as day, formatPercent, partLabel, roundingNote } from "./commissionView";
 import { useNotRegular } from "./useNotRegular";
-import { WARRANTY_HELP } from "./warrantyView";
+import { COVERS_CONTRACT, WARRANTY_HELP } from "./warrantyView";
 
 const ASIDE = {
   held_back: { label: "Hold back", done: "Held back", says: "The line leaves this release and joins the next draft. It cannot be brought back to this one." },
@@ -248,6 +248,7 @@ export default function ReleaseLine({ line, canManage, isDraft }) {
             <Fact label="Kept by company" value={formatPHP(line.keptByCompany)} />
             <Fact label="Not assigned" value={formatPHP(line.unassignedAmount)} />
           </dl>
+          {isDraft && line.hold && line.hold.held >= line.hold.contract && <WarningLine>{COVERS_CONTRACT}</WarningLine>}
           {(line.usesOwnDepartments || line.usesOwnHolders) && (
             <p className="text-xs text-muted-foreground">This SOR has its own Department Allocation or Position Holders.</p>
           )}
