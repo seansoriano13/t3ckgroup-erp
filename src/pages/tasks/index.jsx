@@ -108,14 +108,16 @@ function taskFilterDefaults(user, { isHr, isManagement }) {
 
 /** `?report=<from>_<to>`: a list opened from the Accomplishment Report, for the range it showed. */
 function reportRange(param) {
-  if (!param) return null;
-  const [from, to] = param.split("_");
-  return { from, to };
+  const [from, to] = (param ?? "").split("_");
+  // A cut-off or edited address opens the usual list.
+  const isDay = (day) => /^\d{4}-\d{2}-\d{2}$/.test(day ?? "") && !Number.isNaN(new Date(`${day}T00:00:00`).getTime());
+  return isDay(from) && isDay(to) ? { from, to } : null;
 }
 
 /** The Period filter that shows a report's range; a quarter or custom range has none. */
 function reportPeriod({ from, to }) {
-  const [year, month] = from.split("-").map(Number);
+  const [year, month, day] = from.split("-").map(Number);
+  if (day !== 1) return { selectedDateFilter: "" };
   if (to === getMonthBoundaries(`${year}-${month}`).endDate) {
     return { timeframe: "MONTHLY", selectedDateFilter: from.slice(0, 7) };
   }

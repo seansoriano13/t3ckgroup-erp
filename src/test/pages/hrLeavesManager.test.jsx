@@ -68,6 +68,20 @@ describe('HrLeavesManagerPage', () => {
     expect(screen.getByRole('button', { name: /Approve/i })).toBeInTheDocument();
   });
 
+  it('keeps a shared Calendar day open while requests wait', async () => {
+    const applicant = makeEmployee({ name: 'Waiting Requester' });
+    makeOffsetLeave({ employee_id: applicant.id, date: midCurrentMonth(), status: 'PENDING', reason: 'Trip' });
+
+    renderWithProviders(
+      <MemoryRouter initialEntries={[`/hr/offsets?layout=day&date=${midCurrentMonth()}`]}>
+        <HrLeavesManagerPage />
+      </MemoryRouter>
+    );
+
+    expect(await screen.findByRole('tab', { name: /^Pending.*1/i })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: /^Calendar/i })).toHaveAttribute('aria-selected', 'true');
+  });
+
   // Issue #106 (HR-03): HR used to see only the raw balance, so two
   // legitimate-looking pending requests together could exceed what the
   // employee actually has left — this is what tells HR before they approve.

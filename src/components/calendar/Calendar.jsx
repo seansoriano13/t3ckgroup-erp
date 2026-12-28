@@ -331,6 +331,7 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
         key={anchor}
         ymd={anchor}
         entries={entries}
+        unfiltered={all}
         layers={layers}
         venues={venues}
         onOpenEntry={open}

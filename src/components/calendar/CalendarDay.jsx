@@ -86,7 +86,7 @@ function Block({ block, startHour, onOpen }) {
 }
 
 /** The hours, a column for each room and one for "No room". */
-function Hours({ day, ymd, venues, onOpenEntry, onPickSlot, fill }) {
+function Hours({ day, hiddenIn, ymd, venues, onOpenEntry, onPickSlot, fill }) {
   const { startHour, endHour, columns } = day;
   const hours = Array.from({ length: endHour - startHour }, (_, i) => startHour + i);
   // Only times the Activity form lists can be filled in.
@@ -97,7 +97,9 @@ function Hours({ day, ymd, venues, onOpenEntry, onPickSlot, fill }) {
       role="group"
       aria-label="Hours"
     >
-      <div className="grid min-w-full" // A column with entries side by side is wider, so each can still be read.
+      {/* A column with entries side by side is wider, so each can still be read. */}
+      <div
+        className="grid min-w-full"
         style={{ gridTemplateColumns: `3.75rem ${columns.map((c) => `minmax(max(10rem, ${Math.max(0, ...c.blocks.map((b) => b.lanes)) * 7}rem), 1fr)`).join(' ')}` }}>
         <div className="sticky left-0 top-0 z-30 border-b border-mauve-5 bg-mauve-2" />
         {columns.map(({ room, blocks }) => (
@@ -105,7 +107,7 @@ function Hours({ day, ymd, venues, onOpenEntry, onPickSlot, fill }) {
             <p className="truncate text-sm font-semibold" title={room ?? 'No room'}>
               {room ?? 'No room'}
             </p>
-            <p className="truncate text-xs text-muted-foreground">{blocks.length ? `${blocks.length} booked` : room ? 'Free all day' : 'Nothing'}</p>
+            <p className="truncate text-xs text-muted-foreground">{blocks.length ? `${blocks.length} booked` : hiddenIn.has(room) ? 'Booked, hidden by your filters' : room ? 'Free all day' : 'Nothing'}</p>
           </div>
         ))}
 
@@ -155,11 +157,12 @@ function Hours({ day, ymd, venues, onOpenEntry, onPickSlot, fill }) {
  * entries it is given, so hidden kinds stay hidden. The hours are left out when
  * the Activities layer is off.
  *
+ *   unfiltered  every entry the viewer may see, so a room is not called free when a filter hides its booking
  *   venues      the rooms, one column each
  *   onPickSlot  when given, an empty hour in a room opens the request form
  *   fill        stretch to the height the parent gives (full screen)
  */
-export default function CalendarDay({ ymd, entries, layers, venues, onOpenEntry, onPickSlot = null, fill = false }) {
+export default function CalendarDay({ ymd, entries, unfiltered = entries, layers, venues, onOpenEntry, onPickSlot = null, fill = false }) {
   const here = entries.filter((e) => e.manila_date === ymd);
   const of = (kind) => here.filter((e) => e.kind === kind).sort(byStart);
   const holidays = of('HOLIDAY');
@@ -171,6 +174,8 @@ export default function CalendarDay({ ymd, entries, layers, venues, onOpenEntry,
   const above = holidays.length + sorDates.length + overtime.length + dueDates.length + arrivals.length + out.length;
 
   const day = placeDay(entries.filter((e) => e.kind === 'MEETING'), ymd, venues.map((v) => v.name));
+  const shown = new Set(entries.map((e) => e.id));
+  const hiddenIn = new Set(unfiltered.filter((e) => e.kind === 'MEETING' && e.manila_date === ymd && !shown.has(e.id)).map((e) => e.venue || null));
   const booked = day.columns.reduce((n, c) => n + c.blocks.length, 0);
   const rooms = Boolean(layers.meetings);
   const empty = above === 0 && booked === 0;
@@ -256,7 +261,7 @@ export default function CalendarDay({ ymd, entries, layers, venues, onOpenEntry,
           )}
         </div>
       )}
-      {rooms && <Hours day={day} ymd={ymd} venues={venues} onOpenEntry={onOpenEntry} onPickSlot={onPickSlot} fill={fill} />}
+      {rooms && <Hours day={day} hiddenIn={hiddenIn} ymd={ymd} venues={venues} onOpenEntry={onOpenEntry} onPickSlot={onPickSlot} fill={fill} />}
     </div>
   );
 }

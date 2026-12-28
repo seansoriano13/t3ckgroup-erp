@@ -80,6 +80,19 @@ describe("the SOR of a computation", () => {
         expect(await read("superAdmin", id)).toMatchObject({ sor_link_id: a.id })
     })
 
+    it("gives no link to someone the SOR is locked for", async () => {
+        const a = await sor()
+        const id = await saved("superAdmin", { opportunityId: a.id })
+        const request = await serviceClient().from("purchase_requests").insert({ opportunity_id: a.id }).select("id").single()
+        expect(request.error).toBeNull()
+        const { error } = await serviceClient().from("purchase_request_members").insert({ request_id: request.data.id, employee_id: ids.checkByTwo, side: "sales" })
+        expect(error).toBeNull()
+
+        const { data: level } = await (await clientFor("checkByTwo")).rpc("sor_access_level", { p_opportunity_id: a.id })
+        expect(level).toBe("locked")
+        expect(await read("checkByTwo", id)).toMatchObject({ sor_reference: a.reference, sor_link_id: null })
+    })
+
     it("stays when a save does not send it, as from an app copy opened before the release", async () => {
         const a = await sor()
         const id = await saved("superAdmin", { opportunityId: a.id })
