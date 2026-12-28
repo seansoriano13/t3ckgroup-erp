@@ -130,14 +130,15 @@ describe("Purchasing Dashboard page", () => {
     localStorage.clear();
   });
 
-  it("is one tracker, with no tabs: stage totals, then a row per SOR with its next move", async () => {
+  it("opens on one tracker: stage totals, then a row per SOR with its next move", async () => {
     const ipas = seedOrder();
     stubRpc("ipas_sor_headers", () => [header(ipas, "sor-1")]);
     stubRpc("purchasing_dashboard_rows", () => [PR_ROW, ipasRow(ipas)]);
     renderPage();
 
     expect(await screen.findByRole("heading", { level: 1, name: /purchasing\s*dashboard/i })).toBeInTheDocument();
-    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+    // The only tabs are the views (#2005): the old Projects, What needs doing and Register are gone.
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["By project", "Paid but not here"]);
 
     const totals = await screen.findByRole("list", { name: "Stage totals" });
     for (const label of ["Not checked", "To purchase", "Still canvassing", "Purchased (not received)", "Filed", "Late orders"]) {
