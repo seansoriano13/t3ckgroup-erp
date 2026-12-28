@@ -194,6 +194,11 @@ export const SEED_TABLES = [
   "repairs",
   "repair_events",
   "repair_photos",
+  // Delivery checks (#2012): photo rows hold storage paths, never the files.
+  "delivery_checks",
+  "delivery_check_lines",
+  "delivery_check_photos",
+  "delivery_check_events",
   // Packing List files on a slip (#1535): rows hold storage paths, never the files (same as pms_evidence).
   "transmittal_packing_files",
   // Packing Lists (retired in #1539): the saved rows stay, so the restore still carries them.
