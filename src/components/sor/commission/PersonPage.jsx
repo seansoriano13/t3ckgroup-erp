@@ -23,7 +23,7 @@ import KpiScore from "./KpiScore";
 import TaskSummary from "./TaskSummary";
 import { Pager, Segmented } from "./parts";
 import { paidIfRegular } from "./commissionView";
-import { neverCame, paidInAll } from "./warrantyView";
+import { neverCame, paidInAll, warrantyPieces } from "./warrantyView";
 
 const PAGE_SIZE = 10;
 
@@ -48,7 +48,7 @@ function Shares({ data }) {
   const rows = data[scope];
   const total = rows.reduce((sum, row) => sum + row.amount - neverCame(row.warranty), 0);
   const paid = rows.reduce((sum, row) => sum + paidInAll(row), 0);
-  const waits = rows.reduce((sum, row) => sum + (row.warranty?.state === "waiting" ? row.warranty.waits : 0), 0);
+  const waits = rows.reduce((sum, row) => sum + (row.warranty ? warrantyPieces(row.warranty).still : 0), 0);
   const safePage = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
 
   return (

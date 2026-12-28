@@ -216,17 +216,17 @@ export default {
         "Beside it, under Kept back for the warranty, type the amount the client keeps. Then press Tick.",
         "The SOR joins its release as usual, without that part. The same part of every share waits.",
         "Everyone with a share sees how much of theirs waits, on My commission.",
-        "When the client returns the money, Finance presses Record return, picks the day, and presses Save.",
-        "That part then joins the first release it is in time for, by itself, and is paid with it.",
-        "Did only a part come back, or nothing? Choose that under What came back, and say why. What never comes back is not paid.",
+        "When the client returns the money, Finance presses Record payment, picks the day, checks the amount, and presses Save payment.",
+        "It may come back in several payments. Record each one. Each joins the first release it is in time for, by itself.",
+        "Will the client never return the rest? Press The rest will not come back, and say why. That part is not paid.",
       ],
       lines: [
         { text: "Some clients keep a part of the payment until the warranty ends. Your commission doesn't wait for all of it.", do: [{ person: "Ella, Finance" }, { show: "window", look: "Full Collection*" }] },
         { text: "Finance picks the day the client paid the rest, and types the amount kept back. Then tap Tick.", do: [{ show: "typed", on: "picks", look: "Full Collection*" }, { ring: "css:.date-at", on: "day", pad: 5 }, { ring: "css:.held-at", on: "amount", pad: 5 }, { tap: "css:.tick-at", then: "held", on: "Tick", look: "css:.hold-at" }] },
         { text: "The sale can still join its release. Only that part of every share waits.", do: [{ ring: "css:.hold-at", on: "waits", pad: 4 }] },
         { text: "On My commission, you see how much of yours is waiting.", do: [{ person: "Ana, sales" }, { show: "share", how: "side", on: "commission", look: "css:.waits-at" }, { ring: "css:.waits-at", on: "much", pad: 5 }] },
-        { text: "When the client gives it back, Finance taps Record return, picks the day, and saves it.", do: [{ person: "Ella, Finance" }, { show: "back", how: "side", on: "When", look: "css:.hold-at" }, { tap: "Record return", then: "when", on: "Record", look: "css:.hold-at" }, { ring: "css:.day-at", on: "day", pad: 5 }, { tap: "Save", then: "returned", on: "saves", look: "css:.hold-at" }] },
-        { text: "Then it joins the next release by itself, and you get the rest.", pause: 1, do: [{ ring: "css:.next-at", on: "next", pad: 5 }] },
+        { text: "When the client gives it back, Finance taps Record payment, picks the day, and saves it.", do: [{ person: "Ella, Finance" }, { show: "back", how: "side", on: "When", look: "css:.hold-at" }, { tap: "Record payment", then: "when", on: "Record", look: "css:.hold-at" }, { ring: "css:.day-at", on: "day", pad: 5 }, { tap: "Save payment", then: "returned", on: "saves", look: "css:.hold-at" }] },
+        { text: "It may come in parts, too. Each payment joins the next release by itself.", pause: 1, do: [{ ring: "css:.next-at", on: "next", pad: 5 }] },
       ],
       async record({ open, shot }) {
         const deals = await fresh()
@@ -273,14 +273,14 @@ export default {
         }
         await ready()
         await shot(page, "back")
-        await kept.getByRole("button", { name: "Record return" }).click()
+        await kept.getByRole("button", { name: "Record payment" }).click()
         await page.waitForTimeout(500)
         await kept.locator("input[type=date]").fill("2027-03-10")
         await mark(kept.locator("input[type=date]"), "day-at")
         await ready()
         await shot(page, "when")
         await kept.locator("input[type=date]").fill("2026-12-22")
-        await kept.getByRole("button", { name: "Save", exact: true }).click()
+        await kept.getByRole("button", { name: "Save payment", exact: true }).click()
         await page.waitForTimeout(2000)
         await put("commission_release_conditions set collected_on = '2027-03-10', ticked_at = '2027-03-11T10:20:00+08:00' where condition = 'warranty_return'", [])
         await page.reload()

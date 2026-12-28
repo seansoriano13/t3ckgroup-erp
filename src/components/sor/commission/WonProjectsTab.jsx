@@ -15,7 +15,7 @@ import { Tooltip } from "../../ui/Tooltip";
 import { formatContractDate, lateReason, paidIfRegular } from "./commissionView";
 import { openSorWindow } from "./openSorWindow";
 import { ReleaseName } from "./ReleaseFacts";
-import { neverCame, paidInAll } from "./warrantyView";
+import { alreadyPaid, paidInAll } from "./warrantyView";
 
 const LIST_HELP = "Every project with a PO date. Open one to see its commission. Your own amount is the only one shown to you.";
 const FULL_HELP = "Every project with a PO date. Open one to see its commission.";
@@ -28,7 +28,8 @@ function OwnAmount({ mine, unrated }) {
   const { warranty } = mine;
   const paid = paidInAll(mine);
   const cut = Math.abs(paid - mine.amount) >= 0.005;
-  const later = warranty?.waits > 0 && neverCame(warranty) === 0 && !warranty.settled ? `${formatPHP(warranty.paid)} of it comes later, from the part kept back for the warranty.` : "";
+  const toCome = warranty && !warranty.settled ? warranty.paid - alreadyPaid(warranty) : 0;
+  const later = toCome >= 0.005 ? `${formatPHP(toCome)} of it comes later, from the part kept back for the warranty.` : "";
   return (
     <span className="font-medium text-foreground tabular-nums" title={[cut ? `${formatPHP(mine.amount)} before it was lowered. Open the project to see why.` : paidIfRegular(), later].filter(Boolean).join(" ")}>
       {formatPHP(paid)}

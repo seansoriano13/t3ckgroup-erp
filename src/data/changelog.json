@@ -1,9 +1,9 @@
 [
     {
         "date": "2026-12-28",
-        "time": "21:15",
+        "time": "22:10",
         "title": "Four more commission videos in Help",
-        "version": "1.117.2",
+        "version": "1.118.1",
         "changes": [
             "KPI Score: where to see yours, what is behind it, and how to question it.",
             "Negligence Case: who can file one, how to give your side, and what happens after.",
@@ -11,6 +11,23 @@
             "Sales target: where to see how far the company is, and what a miss changes."
         ],
         "link": "/help"
+    },
+    {
+        "date": "2026-12-28",
+        "time": "20:43",
+        "title": "Commission: the warranty money can come back in several payments",
+        "version": "1.118.0",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "When a client returns the money kept back for the warranty in parts, Finance records each payment with its date and amount. The Warranty Hold shows how much came back and how much still waits.",
+            "Each payment joins the first release it is in time for. Payments that reach the same release are one line there.",
+            "If the rest will not come back, Finance says so with a reason. It can be undone, and undoing a payment undoes it too.",
+            "My commission and the SOR's Commission view show what was paid of that part, what comes next, and what still waits.",
+            "Undo no longer shows on a Release Condition, or on a payment, that can no longer be undone."
+        ],
+        "link": "/sors/commission"
     },
     {
         "date": "2026-12-28",
@@ -441,7 +458,7 @@
     },
     {
         "date": "2026-12-22",
-        "time": "21:15",
+        "time": "22:10",
         "title": "SOR numbers on the Commission screens",
         "version": "1.91.0",
         "changes": [

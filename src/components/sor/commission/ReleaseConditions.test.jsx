@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import ReleaseConditions from "./ReleaseConditions";
 import { stubCommissionRpc } from "@/test/stubs/commissionRpc";
 
-const condition = (key, over = {}) => ({ key, done: false, by: null, at: null, collectedOn: null, canTick: false, history: [], ...over });
+const condition = (key, over = {}) => ({ key, done: false, by: null, at: null, collectedOn: null, canTick: false, canUndo: false, history: [], ...over });
 
 const conditions = {
   opportunityId: "sor-1",
@@ -16,6 +16,7 @@ const conditions = {
     condition("finance_validation", {
       done: true,
       canTick: true,
+      canUndo: true,
       by: { id: "f", name: "Fina Cruz" },
       at: "2026-04-02T03:00:00Z",
     }),
@@ -72,10 +73,16 @@ describe("ReleaseConditions", () => {
     );
   });
 
+  it("offers no Undo once the database would refuse it, though the person may tick", async () => {
+    show({ ...conditions, conditions: conditions.conditions.map((c) => ({ ...c, canUndo: false })) });
+    await screen.findByRole("region", { name: "Release Conditions" });
+    expect(screen.queryByRole("button", { name: /^Undo/ })).not.toBeInTheDocument();
+  });
+
   it("says who can read an undo reason", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Undo Finance Validation" }));
-    expect(screen.getByText("Everyone who can open this SOR can read it.")).toBeInTheDocument();
+    expect(screen.getByText("Everyone who can open this SOR can read the reason.")).toBeInTheDocument();
   });
 
   it("shows a cleared approval without a reason the viewer is not given", async () => {
@@ -93,7 +100,7 @@ describe("ReleaseConditions", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Undo Finance Validation" }));
     const confirm = screen.getByRole("button", { name: "Undo tick" });
     expect(confirm).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Reason for undoing Finance Validation"), { target: { value: "Figures changed" } });
+    fireEvent.change(within(screen.getByRole("group", { name: "Undo Finance Validation" })).getByLabelText(/^Reason/), { target: { value: "Figures changed" } });
     fireEvent.click(confirm);
     await waitFor(() =>
       expect(calls.find((c) => c.name === "commission_undo_condition")?.args).toMatchObject({ p_condition: "finance_validation", p_reason: "Figures changed" }),

@@ -13,14 +13,17 @@
     "Beside it, under Kept back for the warranty, type the amount the client keeps. Then press Tick.",
     "The SOR joins its release as usual, without that part. The same part of every share waits.",
     "Everyone with a share sees how much of theirs waits, on My commission.",
-    "When the client returns the money, Finance presses Record return, picks the day, and presses Save.",
-    "That part then joins the first release it is in time for, by itself, and is paid with it.",
-    "Did only a part come back, or nothing? Choose that under What came back, and say why. What never comes back is not paid."
+    "When the client returns the money, Finance presses Record payment, picks the day, checks the amount, and presses Save payment.",
+    "It may come back in several payments. Record each one. Each joins the first release it is in time for, by itself.",
+    "Will the client never return the rest? Press The rest will not come back, and say why. That part is not paid."
   ],
-  "end": 31.9,
+  "end": 32.62,
   "lines": [
     {
       "text": "Some clients keep a part of the payment until the warranty ends. Your commission doesn't wait for all of it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.538,
       "do": [
         {
           "person": "Ella, Finance"
@@ -29,13 +32,13 @@
           "show": "window",
           "look": "Full Collection*"
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 5.538
+      ]
     },
     {
       "text": "Finance picks the day the client paid the rest, and types the amount kept back. Then tap Tick.",
+      "pause": 0.8,
+      "at": 6.688,
+      "dur": 5.544,
       "do": [
         {
           "show": "typed",
@@ -58,26 +61,26 @@
           "on": "Tick",
           "look": "css:.hold-at"
         }
-      ],
-      "pause": 0.8,
-      "at": 6.688,
-      "dur": 5.544
+      ]
     },
     {
       "text": "The sale can still join its release. Only that part of every share waits.",
+      "pause": 0.8,
+      "at": 13.032,
+      "dur": 4.078,
       "do": [
         {
           "ring": "css:.hold-at",
           "on": "waits",
           "pad": 4
         }
-      ],
-      "pause": 0.8,
-      "at": 13.032,
-      "dur": 4.078
+      ]
     },
     {
       "text": "On My commission, you see how much of yours is waiting.",
+      "pause": 0.8,
+      "at": 17.91,
+      "dur": 3.015,
       "do": [
         {
           "person": "Ana, sales"
@@ -93,13 +96,13 @@
           "on": "much",
           "pad": 5
         }
-      ],
-      "pause": 0.8,
-      "at": 17.91,
-      "dur": 3.015
+      ]
     },
     {
-      "text": "When the client gives it back, Finance taps Record return, picks the day, and saves it.",
+      "text": "When the client gives it back, Finance taps Record payment, picks the day, and saves it.",
+      "pause": 0.8,
+      "at": 21.725,
+      "dur": 4.831,
       "do": [
         {
           "person": "Ella, Finance"
@@ -111,7 +114,7 @@
           "look": "css:.hold-at"
         },
         {
-          "tap": "Record return",
+          "tap": "Record payment",
           "then": "when",
           "on": "Record",
           "look": "css:.hold-at"
@@ -122,28 +125,25 @@
           "pad": 5
         },
         {
-          "tap": "Save",
+          "tap": "Save payment",
           "then": "returned",
           "on": "saves",
           "look": "css:.hold-at"
         }
-      ],
-      "pause": 0.8,
-      "at": 21.725,
-      "dur": 4.914
+      ]
     },
     {
-      "text": "Then it joins the next release by itself, and you get the rest.",
+      "text": "It may come in parts, too. Each payment joins the next release by itself.",
       "pause": 1,
+      "at": 27.356,
+      "dur": 4.259,
       "do": [
         {
           "ring": "css:.next-at",
           "on": "next",
           "pad": 5
         }
-      ],
-      "at": 27.439,
-      "dur": 3.457
+      ]
     }
   ]
 }
