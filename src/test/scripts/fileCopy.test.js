@@ -234,7 +234,7 @@ describe("the mark a finished run leaves", { timeout: 60000 }, () => {
 
 describe("keeping the index", { timeout: 60000 }, () => {
   const now = new Date("2027-01-31T18:17:00Z")
-  const DATED = "daily/20270203T181700Z.files-index.json.enc"
+  const DATED = "daily/20270131T181700Z.files-index.json.enc"
 
   it("keeps a dated locked copy where the 30 day rule expires it, even when nothing changed", async () => {
     const store = memoryStore()
