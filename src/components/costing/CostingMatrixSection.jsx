@@ -1,4 +1,4 @@
-import { useLocation, useNavigate } from "react-router";
+import { useNavigate } from "react-router";
 import { Calculator, Maximize2 } from "lucide-react";
 
 import { Button } from "../ui/button";
@@ -19,7 +19,6 @@ const VERDICT_THEME = { go: "green", revise: "amber", no_go: "red" };
  */
 export default function CostingMatrixSection({ opportunityId, opportunity }) {
   const navigate = useNavigate();
-  const location = useLocation();
   const { data: matrix, isSuccess } = useCostingMatrix(opportunityId);
   if (!matrix) {
     if (!isSuccess) return null;
@@ -31,7 +30,7 @@ export default function CostingMatrixSection({ opportunityId, opportunity }) {
   }
 
   const { totals, tenderLines, bidDecision } = matrix;
-  const open = () => navigate(`/costing-matrix/${opportunityId}`, { state: { returnTo: { path: location.pathname, sorId: opportunityId } } });
+  const open = () => navigate(`/costing-matrix/${opportunityId}`);
   const stats = [{ key: "lines", label: "Lines", value: String(tenderLines.length) }];
   if (tierReads(matrix.tier, "abc_unit")) stats.push({ key: "abc", label: "ABC", value: pesos(totals.abcTotal), sub: totals.missingAbc ? `${totals.missingAbc} without one` : undefined });
   if (tierReads(matrix.tier, "final_offer_unit"))

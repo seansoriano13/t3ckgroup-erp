@@ -36,6 +36,8 @@ import { cn } from "@/lib/utils"
 import { Button } from "./ui/button"
 import ConvertToGroupTaskDialog from "./ConvertToGroupTaskDialog"
 import { canManageGroupTasks, getPermissionContext } from "../utils/permissions"
+import { RecordOnScreen } from "@/components/record/recordBack";
+import { useUnsavedRecordWork } from "@/hooks/useRecordTrail";
 
 export default function TaskDetails({
   isOpen,
@@ -215,6 +217,8 @@ export default function TaskDetails({
       return () => clearTimeout(timer)
     }
   }, [isOpen])
+
+  useUnsavedRecordWork(isOpen && isEditing, "Task changes")
 
   if (!task) return recordWindowSkeleton({ label: "Task", isOpen, onClose })
 
@@ -540,7 +544,7 @@ export default function TaskDetails({
       onConverted={(groupTaskId) => {
         onClose()
         window.dispatchEvent(
-          new CustomEvent("OPEN_ENTITY_DETAILS", { detail: { id: groupTaskId, type: "GROUP_TASK" } }),
+          new CustomEvent("OPEN_ENTITY_DETAILS", { detail: { id: groupTaskId, type: "GROUP_TASK", replace: true } }),
         )
       }}
     />
@@ -551,6 +555,7 @@ export default function TaskDetails({
         layer="record"
         className="flex flex-col"
       >
+        {isOpen && <RecordOnScreen name={taskTitle ? `Task: ${taskTitle}` : "Task"} />}
         {/* CONTENT WRAPPER */}
         <div
           className={cn(

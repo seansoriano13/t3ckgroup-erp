@@ -10,6 +10,7 @@ import PmsSections from "../../../components/sor/modal/PmsSections";
 import { opportunityService } from "../../../services/opportunityService";
 import { costingMatrixService } from "../../../services/costingMatrixService";
 import { isRecordId, itemToRecordKey, withRecord } from "../../../utils/recordLink";
+import { useRecordClose } from "@/hooks/useRecordTrail";
 
 // Close with no earlier page to return to lands on the Purchasing Dashboard.
 const LIST_PATH = "/purchasing/dashboard";
@@ -54,7 +55,7 @@ function PmsWindow() {
     retry: false,
   });
 
-  const close = () => navigate(returnTo || LIST_PATH);
+  const close = useRecordClose(returnTo || LIST_PATH);
   const openSor = () => {
     const params = withRecord(new URLSearchParams(), itemToRecordKey({ id, type: "OPPORTUNITY" }), "pms");
     navigate({ pathname: "/sors", search: `?${params}` });

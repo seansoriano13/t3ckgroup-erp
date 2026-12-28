@@ -6,6 +6,8 @@ import { cn } from "@/lib/utils";
 import { RECORD_MODAL_CLASS } from "@/components/ui/record-modal";
 import CopyLinkButton from "@/components/ui/CopyLinkButton";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import { RecordBackButton, RecordOnScreen } from "@/components/record/recordBack";
+import { useUnsavedRecordWork } from "@/hooks/useRecordTrail";
 
 // Panel widths. `compact` is a short form or confirm step; `wide` is a record
 // (IPAS, Transmittal, Packing List, Canvass). Expanded is the same for both:
@@ -51,6 +53,9 @@ function writeExpanded(value) {
  * `badge` is a module letter or small icon; it defaults to the Purchasing "P";
  * `badgeClassName` recolors it. `escLabel` is the hint after the Esc key.
  *
+ * A record window that replaced another shows "Back to …" first (ADR 0068); `recordName` is what the
+ * next one's Back calls this window, when its crumbs joined would not say it.
+ *
  * `title` is the dialog's accessible name; it defaults to the last crumb, so pass a
  * fuller one ("File TGIPAS_049?") where the crumb alone would not say what is asked.
  * A `wide` record carries `data-modal-shell="wide"`, so code that asks "is another
@@ -86,6 +91,7 @@ export default function ModalShell({
   escLabel = "to cancel",
   crumbs = [],
   title,
+  recordName,
   size = "compact",
   expandable = false,
   headerActions,
@@ -122,6 +128,7 @@ export default function ModalShell({
     else onOpenChange?.(next);
   };
   const close = () => requestOpenChange(false);
+  useUnsavedRecordWork(isRecord && open && dirty, discardWhat || "form");
   const heading = title || crumbs[crumbs.length - 1] || "Purchasing";
   const Frame = onSubmit ? "form" : "div";
   const frameProps = onSubmit ? { onSubmit } : {};
@@ -151,12 +158,14 @@ export default function ModalShell({
         )}
       >
         <DialogTitle className="sr-only">{heading}</DialogTitle>
+        {isRecord && open && !leaving && <RecordOnScreen name={recordName ?? (crumbs.length ? crumbs.join(" ") : heading)} />}
 
         <div className={cn("flex shrink-0 items-center justify-between border-b border-mauve-3/40 px-5 pt-4 pb-2", isRecord && "laptop:h-12 laptop:py-0")}>
           <nav
             aria-label="Breadcrumb"
             className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"
           >
+            {isRecord && <RecordBackButton />}
             <div
               data-modal-shell-badge
               aria-hidden="true"

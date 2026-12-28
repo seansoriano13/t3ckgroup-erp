@@ -1,7 +1,7 @@
 import RecordNotFound from "@/components/ui/RecordNotFound";
 import { isRecordId } from "@/utils/recordLink";
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
@@ -92,6 +92,7 @@ import {
   ipasSectionNo,
   ipasSectionWord,
 } from "../../../constants/ipas";
+import { useRecordClose } from "@/hooks/useRecordTrail";
 
 const LIST_PATH = "/purchasing/ipas";
 
@@ -1494,12 +1495,12 @@ function IpasPage({ onClose }) {
 // no failure, dialog or sign-off from the last IPAS carries over.
 export default function IpasPageRoute() {
   const { id } = useParams();
-  const navigate = useNavigate();
+  const close = useRecordClose(LIST_PATH);
   return (
     <>
       <IpasListPage />
       <ProtectedRoute>
-        <IpasPage key={id} onClose={() => navigate(LIST_PATH)} />
+        <IpasPage key={id} onClose={close} />
       </ProtectedRoute>
     </>
   );

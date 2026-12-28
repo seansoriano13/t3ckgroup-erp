@@ -49,6 +49,7 @@ import {
 } from "../../../constants/transmittals";
 import { ipasErrorMessage } from "../../../utils/ipas";
 import TransmittalsListPage from "./index";
+import { useRecordClose } from "@/hooks/useRecordTrail";
 
 const LIST_PATH = "/purchasing/transmittals";
 
@@ -512,13 +513,13 @@ function TransmittalPage({ onClose }) {
 }
 
 export default function TransmittalDetailPage() {
-  const navigate = useNavigate();
+  const close = useRecordClose(LIST_PATH);
   // The record is a modal over its list; the URL keeps working as a deep link.
   return (
     <>
       <TransmittalsListPage />
       <ProtectedRoute>
-        <TransmittalPage onClose={() => navigate(LIST_PATH)} />
+        <TransmittalPage onClose={close} />
       </ProtectedRoute>
     </>
   );

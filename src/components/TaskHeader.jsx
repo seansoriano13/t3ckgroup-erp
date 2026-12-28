@@ -3,6 +3,7 @@ import { Button } from "./ui/button";
 import StatusBadge from "./StatusBadge";
 import CopyLinkButton from "./ui/CopyLinkButton";
 import { RECORD_HEADER_BUTTON } from "./ui/record-modal";
+import { RecordBackButton } from "@/components/record/recordBack";
 
 // View mode leads with the task's own name — the thing the assignee came for —
 // with status above it, the same order the Group Task modal uses.
@@ -17,6 +18,7 @@ const TaskHeader = ({ isEditing, isHrVerified, title, status, onClose, onOpenCha
     ) : (
       <div className="min-w-0 flex-1 max-w-3xl mt-1 max-sm:contents">
         <div className="flex items-center gap-2 mb-2.5 max-sm:mb-0 max-sm:min-w-0 max-sm:self-center">
+          <RecordBackButton />
           {status && <StatusBadge status={status} />}
           {isHrVerified && (
             <span className="flex items-center gap-1.5 text-label font-bold text-green-10 bg-green-2 px-2.5 py-1 rounded-full border border-green-6 uppercase tracking-widest">

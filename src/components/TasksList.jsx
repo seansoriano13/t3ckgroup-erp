@@ -3,12 +3,12 @@ import { useState } from "react";
 import TaskCard from "./TaskCard";
 import Avatar from "./Avatar";
 import { useEmployeeAvatarMap } from "../hooks/useEmployeeAvatarMap";
-import TaskDetails from "./TaskDetails";
+import { openRecordWindow } from "@/utils/recordLink";
 import { useAuth } from "../context/AuthContext";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { taskService } from "../services/taskService.js";
 import { TASK_STATUS, getStatusDotColor, getStatusColorAlpha, getStatusTheme } from "../constants/status.js";
-import { useMemo, useEffect } from "react";
+import { useMemo } from "react";
 import { Link } from "react-router";
 import {
   Clock,
@@ -64,8 +64,6 @@ export default function TasksList({ selectedRange }) {
   const userSubDept = user?.sub_department || user?.subDepartment;
   const userDept = user?.department;
 
-  const [selectedTask, setSelectedTask] = useState(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isLogTaskOpen, setIsLogTaskOpen] = useState(false);
 
   const { data: rawTasks = [], isLoading } = useQuery({
@@ -78,16 +76,6 @@ export default function TasksList({ selectedRange }) {
   });
 
 
-
-  // 🔥 FIX: Keep drawer task in sync with latest data to prevent stale state after mutations
-  useEffect(() => {
-    if (selectedTask && rawTasks.length > 0) {
-      const fresh = rawTasks.find((t) => t.id === selectedTask.id);
-      if (fresh && JSON.stringify(fresh) !== JSON.stringify(selectedTask)) {
-        queueMicrotask(() => setSelectedTask(fresh));
-      }
-    }
-  }, [rawTasks, selectedTask]);
 
   const { myTasks, teamTasks } = useMemo(() => {
     const rangeStart = selectedRange?.startDate
@@ -154,22 +142,8 @@ export default function TasksList({ selectedRange }) {
     },
   });
 
-  const handleOpenDrawer = (task) => {
-    setSelectedTask(task);
-    setIsDrawerOpen(true);
-  };
-
-  const handleCloseDrawer = () => {
-    setIsDrawerOpen(false);
-    setTimeout(() => setSelectedTask(null), 300);
-  };
-
-  const deleteTaskMutation = useMutation({
-    mutationFn: ({ id, userId }) => taskService.deleteTask(id, userId),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["dashboardTasks"] });
-    },
-  });
+  // The Task opens in the one record window, whose address it is: Back from another record returns to it.
+  const handleOpenDrawer = (task) => openRecordWindow({ id: task.id, type: "TASK" });
 
   if (isLoading) return <div className="py-20 flex-center">...</div>; // Keep your existing loader here
 
@@ -547,16 +521,6 @@ export default function TasksList({ selectedRange }) {
           </div>
         </section>
       )}
-
-      <TaskDetails
-        isOpen={isDrawerOpen}
-        onClose={handleCloseDrawer}
-        task={selectedTask}
-        onUpdateTask={(updatedData) =>
-          editTaskMutation.mutateAsync(updatedData)
-        }
-        onDeleteTask={(payload) => deleteTaskMutation.mutateAsync(payload)}
-      />
 
       <LogTaskModal
         isOpen={isLogTaskOpen}
