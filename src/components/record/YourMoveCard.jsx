@@ -13,6 +13,8 @@ const needsKey = (steps) => steps.filter((step) => step.needsMe).map((step) => s
 
 function Step({ step, open, onToggle }) {
   const panelId = useId();
+  // A step nobody will come to (`state: null`) has no word; one that says nothing is waiting.
+  const { state = STATE.WAITING } = step;
   return (
     <li>
       <Button
@@ -23,12 +25,12 @@ function Step({ step, open, onToggle }) {
         onClick={onToggle}
         className="h-auto w-full min-w-0 justify-start gap-3 rounded-xl px-3 py-2 text-left font-normal whitespace-normal"
       >
-        <StepMark state={step.state} />
+        <StepMark state={state} />
         <span className="min-w-0 flex-1">
           <span className="block text-[13px] font-bold text-foreground">{step.title}</span>
           {step.summary && <span className="block truncate text-xs text-muted-foreground">{step.summary}</span>}
         </span>
-        <StateWord state={step.state ?? STATE.WAITING} className="shrink-0 text-xs" />
+        <StateWord state={state} word={step.stateWord} className="shrink-0 text-xs" />
         <ChevronRight
           size={16}
           aria-hidden="true"
@@ -53,11 +55,12 @@ function Step({ step, open, onToggle }) {
  * `status`: the one line saying what is next. `next`: an optional node under it
  * (a link to the next record waiting). `lead`: moves that belong to the record
  * itself rather than a step (Submit on a draft), drawn after the signed count.
- * `steps`: `[{ key, title, summary, state: "done" | "current" | "waiting",
- * needsMe?, body, moves }]`; `body` is the step's work and `moves` its buttons
+ * `showCount`: false once the record ended without its signatures.
+ * `steps`: `[{ key, title, summary, state: "done" | "current" | "waiting" | "ended" | null,
+ * stateWord?, needsMe?, body, moves }]`; `body` is the step's work and `moves` its buttons
  * (green `APPROVE_CLASS` for the main one).
  */
-export default function YourMoveCard({ status, next, lead, steps, className, focusOnly = false }) {
+export default function YourMoveCard({ status, next, lead, steps, className, focusOnly = false, showCount = true }) {
   const headingId = useId();
   const [openKeys, setOpenKeys] = useState(() => new Set(steps.filter((step) => step.needsMe).map((step) => step.key)));
   const needing = needsKey(steps);
@@ -93,7 +96,7 @@ export default function YourMoveCard({ status, next, lead, steps, className, foc
         <h2 id={headingId} className="text-label font-bold uppercase tracking-wider text-muted-foreground">Your move</h2>
         <p className="text-[15px] font-bold leading-snug text-foreground">{status}</p>
         {next}
-        {steps.length > 0 && (
+        {showCount && steps.length > 0 && (
           <p className="text-xs text-muted-foreground">
             {signed} of {toSign} signed
           </p>

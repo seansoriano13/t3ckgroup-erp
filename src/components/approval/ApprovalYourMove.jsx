@@ -5,7 +5,7 @@ import { STATE } from "@/components/record/statePalette";
 import { useRecordApproval } from "@/components/approval/useRecordApproval";
 import { formatDate } from "@/utils/formatDate.js";
 
-const DEFAULT_ANSWER_WORD = { approved: "Done", returned: "Returned" };
+const DEFAULT_ANSWER_WORD = { approved: "Done", returned: "Returned", declined: "Declined" };
 
 /** The approvals that stand on a step, and how many it needs: a step of two people is done at the second. */
 function countOf(step, approval) {
@@ -15,10 +15,13 @@ function countOf(step, approval) {
   return { given: waiting ? given : Math.min(given, needed), needed, done: given > 0 && !waiting };
 }
 
+const lastAnswer = (step, approval) => (approval.answers || []).filter((a) => a.step === step.key && !a.cleared_at).at(-1);
+
 /** A step's one-line summary: who answered, when, and why. */
 function summary(step, approval, { answerWord, detailOf }) {
-  const answer = (approval.answers || []).filter((a) => a.step === step.key && !a.cleared_at).at(-1);
-  if (!answer) return approval.state === "waiting" && approval.steps[(approval.current_step ?? 1) - 1]?.key === step.key ? "Waiting" : "Not reached yet";
+  const answer = lastAnswer(step, approval);
+  if (!answer && approval.state !== "waiting") return "Not reached";
+  if (!answer) return approval.steps[(approval.current_step ?? 1) - 1]?.key === step.key ? "Waiting" : "Not reached yet";
   const detail = detailOf?.(answer) ?? "";
   const when = answer.at ? ` · ${formatDate(answer.at)}` : "";
   const why = answer.reason ? ` · ${answer.reason}` : "";
@@ -36,10 +39,15 @@ function summary(step, approval, { answerWord, detailOf }) {
  * `answerWord` for the answers' names and `detailOf(answer)` for a suffix such as a grade. `bodyAt(stepKey)` is
  * optional: the work the viewer does at the step they are asked at (a grade picker), drawn above its moves.
  */
-export default function ApprovalYourMove({ type, recordId, enabled = true, busy, lines, movesAt, answerWord = DEFAULT_ANSWER_WORD, detailOf, bodyAt }) {
+export default function ApprovalYourMove({ type, recordId, enabled = true, busy, lines, movesAt, answerWord: ownWords, detailOf, bodyAt }) {
   const { approval, shows, askedStep } = useRecordApproval(type, recordId, enabled);
 
   if (!shows) return null;
+
+  const answerWord = { ...DEFAULT_ANSWER_WORD, ...ownWords };
+  // Declined, returned or cancelled: nobody is being waited for, so no step says Waiting and nothing is counted.
+  const open = approval.state === "waiting";
+  const endedWithoutYes = !open && approval.state !== "approved";
 
   const current = approval.steps[(approval.current_step ?? 1) - 1];
   const asked = !!askedStep;
@@ -56,13 +64,16 @@ export default function ApprovalYourMove({ type, recordId, enabled = true, busy,
 
   const steps = approval.steps.map((step, i) => {
     const { given, needed, done } = countOf(step, approval);
-    const isCurrent = approval.state === "waiting" && i + 1 === approval.current_step;
+    const isCurrent = open && i + 1 === approval.current_step;
+    const answer = endedWithoutYes ? lastAnswer(step, approval)?.answer : null;
+    const saidNo = !!answer && answer !== "approved";
     const mine = asked && isCurrent && moves.length > 0;
     return {
       key: step.key,
       title: step.word,
       summary: summary(step, approval, { answerWord, detailOf }),
-      state: done ? STATE.DONE : isCurrent ? STATE.CURRENT : STATE.WAITING,
+      state: saidNo ? STATE.ENDED : done ? STATE.DONE : isCurrent ? STATE.CURRENT : endedWithoutYes ? null : STATE.WAITING,
+      stateWord: saidNo ? answerWord[answer] : undefined,
       signatures: { given, needed },
       needsMe: mine,
       body: mine ? (bodyAt?.(step.key) ?? null) : null,
@@ -76,5 +87,5 @@ export default function ApprovalYourMove({ type, recordId, enabled = true, busy,
     };
   });
 
-  return <YourMoveCard status={status} steps={steps} />;
+  return <YourMoveCard status={status} steps={steps} showCount={!endedWithoutYes} />;
 }
