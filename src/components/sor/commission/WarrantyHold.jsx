@@ -12,8 +12,10 @@ import WarningLine from "../../ui/WarningLine";
 import { formatContractDate, formatDay, formatPercent, waitingReasons } from "./commissionView";
 import { refreshCommission } from "./refreshCommission";
 import { ReleaseName } from "./ReleaseFacts";
+import ReasonForm from "./ReasonForm";
 import UndoForm from "./UndoForm";
-import { COVERS_CONTRACT, WARRANTY_HELP, warrantyBadge } from "./warrantyView";
+import { useFocusBack } from "./useFocusBack";
+import { COVERS_CONTRACT, REST_IS_GONE, WARRANTY_HELP, warrantyBadge } from "./warrantyView";
 
 /** One payment of the part kept back: its day and its amount. All that still waits is filled in. */
 function RecordPayment({ opportunityId, waits, busy, save, onClose }) {
@@ -21,21 +23,23 @@ function RecordPayment({ opportunityId, waits, busy, save, onClose }) {
   const [amount, setAmount] = useState(String(waits));
   const ids = useId();
   const number = Number(amount);
-  const badAmount = !(number > 0 && number <= waits);
+  // What is wrong with what was typed. Nothing typed yet is not a mistake.
+  const problem = amount === "" ? "" : !(Math.round(number * 100) > 0) ? "The amount must be more than zero." : number > waits ? `Only ${formatPHP(waits)} still waits, so a payment cannot be more than that.` : "";
 
   return (
     <div className="space-y-3 rounded-lg border border-border/60 p-3">
       <div className="grid gap-3 sm:grid-cols-2">
         <FieldBox bare required label="Date returned" htmlFor={`${ids}-date`}>
-          <Input id={`${ids}-date`} type="date" required value={returnedOn} onChange={(e) => setReturnedOn(e.target.value)} />
+          <Input id={`${ids}-date`} autoFocus type="date" required value={returnedOn} onChange={(e) => setReturnedOn(e.target.value)} />
         </FieldBox>
         <FieldBox bare required label="Amount returned" htmlFor={`${ids}-amount`}>
-          <Input id={`${ids}-amount`} type="number" inputMode="decimal" min={0} step={0.01} required aria-invalid={amount !== "" && badAmount} title={`Up to the ${formatPHP(waits)} that still waits`} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <Input id={`${ids}-amount`} type="number" inputMode="decimal" min={0} step={0.01} required error={!!problem} aria-invalid={!!problem} aria-describedby={problem ? `${ids}-problem` : undefined} value={amount} onChange={(e) => setAmount(e.target.value)} />
+          {problem && <p id={`${ids}-problem`} className="pl-1 text-xs text-destructive">{problem}</p>}
         </FieldBox>
       </div>
       <div className="flex flex-wrap items-center justify-end gap-2">
         <Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
-        <Button type="button" variant="outline" size="sm" disabled={busy || !returnedOn || badAmount}
+        <Button type="button" variant="outline" size="sm" disabled={busy || !returnedOn || amount === "" || !!problem}
           onClick={() => save(() => commissionService.recordWarrantyReturn(opportunityId, { returnedOn, amount: number }))}>
           Save payment
         </Button>
@@ -44,25 +48,12 @@ function RecordPayment({ opportunityId, waits, busy, save, onClose }) {
   );
 }
 
-/** Says that the client will not return the rest. It needs a reason and can be undone. */
-function CloseRest({ busy, onSave, onClose }) {
-  const [reason, setReason] = useState("");
-  return (
-    <div className="flex flex-wrap items-end justify-end gap-2">
-      <FieldBox bare required label="Reason" className="w-auto min-w-[12rem] flex-1">
-        <Input required placeholder="Why will the client not return the rest?" title="Everyone who can open this SOR can read it" value={reason} onChange={(e) => setReason(e.target.value)} />
-      </FieldBox>
-      <Button type="button" variant="ghost" size="sm" onClick={onClose}>Cancel</Button>
-      <Button type="button" variant="outline" size="sm" disabled={busy || !reason.trim()} onClick={() => onSave(reason.trim())}>Save</Button>
-    </div>
-  );
-}
-
 /** Pesos where they came, and always the part of the contract. */
 const amountOf = (percent, pesos) => (pesos != null ? `${formatPHP(pesos)} (${formatPercent(percent)} of the contract)` : `${formatPercent(percent)} of the contract`);
 
-/** One record of what the client did, with its Undo for whoever may. */
-function HoldRecord({ label, who, undoing, onUndoing, canUndo, busy, onUndo, children }) {
+/** One record of what the client did, with its Undo for whoever may. `undoes` names it in "Undo ...". */
+function HoldRecord({ label, undoes, note, who, undoing, onUndoing, canUndo, busy, onUndo, children }) {
+  const undoButton = useFocusBack(undoing);
   return (
     <li aria-label={label} className="space-y-1.5">
       <div className="flex items-start justify-between gap-2">
@@ -71,10 +62,10 @@ function HoldRecord({ label, who, undoing, onUndoing, canUndo, busy, onUndo, chi
           <p>{who.by?.name} · {formatDay(who.at)}</p>
         </div>
         {canUndo && !undoing && (
-          <Button type="button" variant="ghost" size="sm" aria-label={`Undo ${label}`} onClick={() => onUndoing(true)}>Undo</Button>
+          <Button ref={undoButton} type="button" variant="ghost" size="sm" aria-label={`Undo ${undoes}`} onClick={() => onUndoing(true)}>Undo</Button>
         )}
       </div>
-      {undoing && canUndo && <UndoForm label={label} action="Undo" busy={busy} onClose={() => onUndoing(false)} onUndo={onUndo} />}
+      {undoing && canUndo && <UndoForm label={undoes} note={note} action="Undo" busy={busy} onClose={() => onUndoing(false)} onUndo={onUndo} />}
     </li>
   );
 }
@@ -108,6 +99,8 @@ export default function WarrantyHold({ opportunityId, hold }) {
     onError: (err) => toast.error(err.message),
     onSettled: () => refreshCommission(queryClient, "conditions"),
   });
+  const recordButton = useFocusBack(open === "record");
+  const closeButton = useFocusBack(open === "close");
   const { payments, closed } = hold;
   const undo = (condition, paymentId) => (reason) => change.mutate(() => commissionService.undoReleaseCondition(opportunityId, condition, reason, paymentId));
 
@@ -131,8 +124,8 @@ export default function WarrantyHold({ opportunityId, hold }) {
           <StatusBadge {...warrantyBadge(hold)} />
           {hold.canRecord && !["record", "close"].includes(open) && (
             <>
-              <Button type="button" variant="outline" size="sm" onClick={() => setOpen("record")}>Record payment</Button>
-              <Button type="button" variant="ghost" size="sm" title="For when the client will not return what still waits. It can be undone." onClick={() => setOpen("close")}>Rest will not come</Button>
+              <Button ref={recordButton} type="button" variant="outline" size="sm" onClick={() => setOpen("record")}>Record payment</Button>
+              <Button ref={closeButton} type="button" variant="ghost" size="sm" title="For when the client will not return what still waits. It can be undone." onClick={() => setOpen("close")}>{REST_IS_GONE}</Button>
             </>
           )}
         </div>
@@ -140,13 +133,14 @@ export default function WarrantyHold({ opportunityId, hold }) {
 
       {open === "record" && hold.canRecord && <RecordPayment opportunityId={opportunityId} waits={hold.waits} busy={change.isPending} save={change.mutate} onClose={() => setOpen(null)} />}
       {open === "close" && hold.canRecord && (
-        <CloseRest busy={change.isPending} onClose={() => setOpen(null)} onSave={(reason) => change.mutate(() => commissionService.closeWarrantyHold(opportunityId, reason))} />
+        <ReasonForm label={REST_IS_GONE} placeholder="Why will the client keep it?" action="Save" busy={change.isPending} onClose={() => setOpen(null)} onSave={(reason) => change.mutate(() => commissionService.closeWarrantyHold(opportunityId, reason))} />
       )}
 
       {(payments.length > 0 || closed) && (
         <ul aria-label="What the client returned" className="space-y-2">
           {payments.map((p) => (
-            <HoldRecord key={p.id} label={`the payment of ${formatContractDate(p.returnedOn)}`} who={p} canUndo={p.canUndo} busy={change.isPending}
+            <HoldRecord key={p.id} label={`Payment of ${formatContractDate(p.returnedOn)}`} undoes={`the payment of ${formatContractDate(p.returnedOn)}, ${p.amount != null ? formatPHP(p.amount) : `${formatPercent(p.percent)} of the contract`}`}
+              note={closed && "This also undoes that the rest will not come back, with the same reason."} who={p} canUndo={p.canUndo} busy={change.isPending}
               undoing={open === p.id} onUndoing={(on) => setOpen(on ? p.id : null)} onUndo={undo("warranty_return", p.id)}>
               <p className="text-foreground tabular-nums">Returned {formatContractDate(p.returnedOn)}: {amountOf(p.percent, p.amount)}</p>
               {p.note && <p className="break-words">{p.note}</p>}
@@ -159,7 +153,7 @@ export default function WarrantyHold({ opportunityId, hold }) {
             </HoldRecord>
           ))}
           {closed && (
-            <HoldRecord label="that the rest will not come back" who={closed} canUndo={closed.canUndo} busy={change.isPending}
+            <HoldRecord label={REST_IS_GONE} undoes="closing the rest" who={closed} canUndo={closed.canUndo} busy={change.isPending}
               undoing={open === "undo-close"} onUndoing={(on) => setOpen(on ? "undo-close" : null)} onUndo={undo("warranty_closed")}>
               <p className="text-foreground tabular-nums">Will not come back: {amountOf(closed.percent, closed.amount)}</p>
               {closed.reason && <p className="break-words">{closed.reason}</p>}

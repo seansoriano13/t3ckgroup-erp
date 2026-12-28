@@ -12,6 +12,7 @@ import { Tooltip } from "../../ui/Tooltip";
 import { NEVER_RELEASED, RELEASE_CONDITIONS, formatContractDate, formatDay as day, formatPercent, missingLabel } from "./commissionView";
 import { refreshCommission } from "./refreshCommission";
 import UndoForm from "./UndoForm";
+import { useFocusBack } from "./useFocusBack";
 import WarrantyHold, { WarrantyHistory } from "./WarrantyHold";
 
 const HELD_HELP = "What the client keeps until the warranty ends. The SOR counts as collected without it, and the same part of every share waits until the client returns it.";
@@ -21,6 +22,7 @@ function Condition({ opportunityId, condition }) {
   const queryClient = useQueryClient();
   const [collectedOn, setCollectedOn] = useState("");
   const [undoing, setUndoing] = useState(false);
+  const undoButton = useFocusBack(undoing);
   const [heldBack, setHeldBack] = useState("");
   const heldId = useId();
   const { label, who } = RELEASE_CONDITIONS[condition.key];
@@ -74,7 +76,7 @@ function Condition({ opportunityId, condition }) {
           />
           {condition.canTick && !condition.done && !isCollection && tick}
           {condition.canUndo && !undoing && (
-            <Button type="button" variant="ghost" size="sm" aria-label={`Undo ${label}`} onClick={() => setUndoing(true)}>
+            <Button ref={undoButton} type="button" variant="ghost" size="sm" aria-label={`Undo ${label}`} onClick={() => setUndoing(true)}>
               Undo
             </Button>
           )}

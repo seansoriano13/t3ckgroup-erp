@@ -82,7 +82,7 @@ describe("ReleaseConditions", () => {
   it("says who can read an undo reason", async () => {
     show();
     fireEvent.click(await screen.findByRole("button", { name: "Undo Finance Validation" }));
-    expect(screen.getByText("Everyone who can open this SOR can read it.")).toBeInTheDocument();
+    expect(screen.getByText("Everyone who can open this SOR can read the reason.")).toBeInTheDocument();
   });
 
   it("shows a cleared approval without a reason the viewer is not given", async () => {
@@ -100,7 +100,7 @@ describe("ReleaseConditions", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Undo Finance Validation" }));
     const confirm = screen.getByRole("button", { name: "Undo tick" });
     expect(confirm).toBeDisabled();
-    fireEvent.change(screen.getByLabelText("Reason for undoing Finance Validation"), { target: { value: "Figures changed" } });
+    fireEvent.change(within(screen.getByRole("group", { name: "Undo Finance Validation" })).getByLabelText(/^Reason/), { target: { value: "Figures changed" } });
     fireEvent.click(confirm);
     await waitFor(() =>
       expect(calls.find((c) => c.name === "commission_undo_condition")?.args).toMatchObject({ p_condition: "finance_validation", p_reason: "Figures changed" }),

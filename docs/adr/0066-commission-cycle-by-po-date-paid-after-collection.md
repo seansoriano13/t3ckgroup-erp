@@ -38,3 +38,5 @@ terms allow weeks to inspect and up to 60 days to pay, and national offices may 
   including its payments, less the same for the lines before it. The order is the order the releases were made in, not
   the day of the payment: only the newest release can be a Draft, and payments join and leave only its line, so a line
   that is Approved or paid outside the app never moves, and a payment recorded late comes after it.
+- A part marked paid outside the app fixes the whole as an Approved release does (#2028): its line keeps the figures in
+  `outside_whole`, and every other part is cut from the first whole that was fixed. Lines marked before that have no copy.

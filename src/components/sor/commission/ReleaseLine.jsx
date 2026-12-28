@@ -37,6 +37,9 @@ const LINES = {
   waiting: { default: "Waiting for the Commission Management list." },
 };
 
+/** One payment of the part kept back for the warranty (#2028). */
+const paymentSays = ({ amount, returnedOn }) => `${formatPHP(amount)} on ${formatContractDate(returnedOn)}`;
+
 const HISTORY = {
   approved: () => "Approved",
   approval_cleared: () => "Approval taken back",
@@ -45,6 +48,8 @@ const HISTORY = {
   adjustment_set: (d) => `${d.name}: ${d.oldPercent == null ? "" : `${formatPercent(d.oldPercent)} changed to `}${formatPercent(d.newPercent)} off`,
   adjustment_removed: (d) => `${d.name}: ${formatPercent(d.oldPercent)} off removed`,
   adjustment_carried: (d) => `${d.name}: ${formatPercent(d.percent)} off carried over from a held line, set by ${d.setByName}`,
+  payment_joined: (d) => `Another payment joined: ${paymentSays(d)}`,
+  payment_left: (d) => `A payment left: ${paymentSays(d)}`,
   held_back: () => "Held back",
   paid_outside: () => "Marked paid outside the app",
 };
@@ -98,21 +103,21 @@ function Ask({ ask, line, onClose }) {
   );
 }
 
-function Fact({ label, value, help }) {
+function Fact({ label, value, help, className }) {
   const figure = <dd tabIndex={help ? 0 : undefined} className={cn("font-mono tabular-nums text-foreground", help && "w-fit rounded-sm underline decoration-dotted underline-offset-2 outline-none focus-visible:ring-2 focus-visible:ring-ring/50")}>{value}</dd>;
   return (
-    <div>
+    <div className={className}>
       <dt className="text-muted-foreground">{label}</dt>
       {help ? <Tooltip content={help}>{figure}</Tooltip> : figure}
     </div>
   );
 }
 
-/** What came back, by the day; several payments on one line are listed on hover (#2028). */
+/** What came back, by the day. Several payments on one line are written out over the whole width (#2028). */
 function Returned({ hold }) {
   const { returned, returnedOn, payments } = hold;
-  if (!payments) return <Fact label="Part returned" value={`${formatPHP(returned)} on ${formatContractDate(returnedOn)}`} />;
-  return <Fact label="Part returned" value={`${formatPHP(returned)} in ${payments.length} payments`} help={payments.map((p) => `${formatPHP(p.amount)} on ${formatContractDate(p.returnedOn)}`).join(", ")} />;
+  if (!payments) return <Fact label="Part returned" value={paymentSays({ amount: returned, returnedOn })} />;
+  return <Fact className="col-span-full" label="Part returned" value={`${formatPHP(returned)} in ${payments.length} payments: ${payments.map(paymentSays).join(" · ")}`} />;
 }
 
 /** Kept for their status on an Approved release; on a Draft, what happens if it stays as it is (#1902). */
@@ -224,8 +229,8 @@ export default function ReleaseLine({ line, canManage, isDraft }) {
   const canChange = canManage && !line.approved;
   const history = line.history.length > 0 && (
     <div className="space-y-0.5 text-xs text-muted-foreground">
-      {line.history.map((h) => (
-        <p key={`${h.action}-${h.at}`}>
+      {line.history.map((h, i) => (
+        <p key={`${h.action}-${h.at}-${i}`}>
           {day(h.at)} · {actorName(h.by)} · {HISTORY[h.action]?.(h.detail) ?? h.action}
           {h.reason && `: ${h.reason}`}
         </p>

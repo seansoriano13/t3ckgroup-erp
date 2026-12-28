@@ -99,24 +99,30 @@ describe("among the Release Conditions", () => {
     fireEvent.click(within(await row()).getByRole("button", { name: "Record payment" }));
     const save = screen.getByRole("button", { name: "Save payment" });
     expect(save).toBeDisabled();
+    expect(screen.getByLabelText(/^Date returned/)).toHaveFocus();
     fireEvent.change(screen.getByLabelText(/^Date returned/), { target: { value: "2028-02-15" } });
     expect(screen.getByLabelText(/^Amount returned/)).toHaveValue(3000);
     // No reason is asked for a part of it.
     expect(screen.queryByLabelText(/^Reason/)).not.toBeInTheDocument();
-    for (const amount of ["3000.01", "0", ""]) {
+    for (const [amount, says] of [["3000.01", "Only ₱3,000.00 still waits, so a payment cannot be more than that."], ["0", "The amount must be more than zero."], ["-5", "The amount must be more than zero."], ["", ""]]) {
       fireEvent.change(screen.getByLabelText(/^Amount returned/), { target: { value: amount } });
       expect(save).toBeDisabled();
+      expect(screen.getByLabelText(/^Amount returned/)).toHaveAccessibleDescription(says);
+      if (says) expect(screen.getByText(says)).toBeVisible();
     }
     fireEvent.change(screen.getByLabelText(/^Amount returned/), { target: { value: "1000" } });
+    expect(screen.getByLabelText(/^Amount returned/)).toBeValid();
     fireEvent.click(save);
     await waitFor(() => expect(sent(calls, "commission_record_warranty_return")).toEqual({ p_opportunity_id: "sor-1", p_returned_on: "2028-02-15", p_amount: 1000 }));
   });
 
   it("says that the rest will not come only with a reason", async () => {
     const calls = show(finance());
-    fireEvent.click(within(await row()).getByRole("button", { name: "Rest will not come" }));
+    fireEvent.click(within(await row()).getByRole("button", { name: "The rest will not come back" }));
     const save = screen.getByRole("button", { name: "Save" });
     expect(save).toBeDisabled();
+    expect(screen.getByLabelText(/^Reason/)).toHaveFocus();
+    expect(screen.getByText("Everyone who can open this SOR can read the reason.")).toBeVisible();
     fireEvent.change(screen.getByLabelText(/^Reason/), { target: { value: " Broken crates " } });
     fireEvent.click(save);
     await waitFor(() => expect(sent(calls, "commission_record_warranty_return")).toEqual({ p_opportunity_id: "sor-1", p_returned_on: null, p_amount: 0, p_reason: "Broken crates" }));
@@ -132,16 +138,17 @@ describe("among the Release Conditions", () => {
       closed: { by: { name: "Nora Lim" }, at: "2028-03-01T02:00:00Z", percent: 4, amount: 2000, reason: "Broken crates", canUndo: true },
     }));
     const item = within(await row());
-    expect(item.getByText("Finished")).toBeInTheDocument();
-    expect(item.queryByRole("button", { name: /Record|Rest/ })).not.toBeInTheDocument();
+    expect(item.getByText("The rest will not come back")).toBeInTheDocument();
+    expect(item.queryByRole("button", { name: /^(Record|The rest)/ })).not.toBeInTheDocument();
     const [first, second, rest] = within(item.getByRole("list", { name: "What the client returned" })).getAllByRole("listitem");
     expect(first).toHaveTextContent("Returned Jan 15, 2028: ₱2,000.00 (4% of the contract)");
     expect(first).toHaveTextContent("Release: November 2027");
     expect(within(first).queryByRole("button")).not.toBeInTheDocument();
     expect(second).toHaveTextContent("Release: May 2028");
     expect(rest).toHaveTextContent("Will not come back: ₱2,000.00 (4% of the contract)Broken crates");
-    fireEvent.click(within(second).getByRole("button", { name: "Undo the payment of Feb 15, 2028" }));
-    fireEvent.change(within(second).getByLabelText("Reason for undoing the payment of Feb 15, 2028"), { target: { value: "Wrong day" } });
+    fireEvent.click(within(second).getByRole("button", { name: "Undo the payment of Feb 15, 2028, ₱1,000.00" }));
+    expect(within(second).getByText("This also undoes that the rest will not come back, with the same reason.")).toBeVisible();
+    fireEvent.change(within(second).getByLabelText(/^Reason/), { target: { value: "Wrong day" } });
     fireEvent.click(within(second).getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(sent(calls, "commission_undo_condition")).toEqual({ p_opportunity_id: "sor-1", p_condition: "warranty_return", p_reason: "Wrong day", p_payment_id: "p2" }));
   });
@@ -150,10 +157,28 @@ describe("among the Release Conditions", () => {
     const calls = show(finance({ canRecord: false, state: "not_returned", returnedPercent: 0, returned: 0, closed: { by: { name: "Nora Lim" }, at: "2028-03-01T02:00:00Z", percent: 10, amount: 5000, reason: "Broken crates", canUndo: true } }));
     const item = within(await row());
     expect(item.getByText("Not returned")).toBeInTheDocument();
-    fireEvent.click(item.getByRole("button", { name: "Undo that the rest will not come back" }));
-    fireEvent.change(item.getByLabelText("Reason for undoing that the rest will not come back"), { target: { value: "They paid" } });
+    fireEvent.click(item.getByRole("button", { name: "Undo closing the rest" }));
+    fireEvent.change(item.getByLabelText(/^Reason/), { target: { value: "They paid" } });
     fireEvent.click(item.getByRole("button", { name: "Undo" }));
     await waitFor(() => expect(sent(calls, "commission_undo_condition")).toEqual({ p_opportunity_id: "sor-1", p_condition: "warranty_closed", p_reason: "They paid" }));
+  });
+});
+
+describe("the focus", () => {
+  it("goes to the first field of a form, and back to its button when the form closes", async () => {
+    stubCommissionRpc({ conditions: { opportunityId: "sor-1", eligible: true, ready: true, missing: [], conditions: [{ key: "finance_validation", done: true, by: { name: "Nora Lim" }, at: "2027-05-20T02:00:00Z", canUndo: true, history: [] }, { key: "full_collection", done: true, by: { name: "Nora Lim" }, at: "2027-05-20T02:00:00Z", history: [] }], warrantyHold: finance({ state: "partly_returned", returnedPercent: 4, returned: 2000, waitsPercent: 6, waits: 3000, payments: [payment("p1"), payment("p2", { returnedOn: "2028-01-15", amount: undefined, percent: 1 })] }) } });
+    wrap(<ReleaseConditions opportunityId="sor-1" />);
+    for (const [name, field] of [["Record payment", /^Date returned/], ["The rest will not come back", /^Reason/], ["Undo the payment of Jan 15, 2028, ₱2,000.00", /^Reason/], ["Undo the payment of Jan 15, 2028, 1% of the contract", /^Reason/], ["Undo Finance Validation", /^Reason/]]) {
+      fireEvent.click(await screen.findByRole("button", { name }));
+      expect(screen.getByLabelText(field), name).toHaveFocus();
+      fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
+      expect(screen.getByRole("button", { name }), name).toHaveFocus();
+    }
+    // Opening another form closes this one, and the focus stays in the new one.
+    fireEvent.click(screen.getByRole("button", { name: "Record payment" }));
+    fireEvent.click(screen.getByRole("button", { name: "Undo the payment of Jan 15, 2028, ₱2,000.00" }));
+    expect(screen.queryByLabelText(/^Date returned/)).not.toBeInTheDocument();
+    expect(screen.getByLabelText(/^Reason/)).toHaveFocus();
   });
 });
 
@@ -244,14 +269,20 @@ describe("on a release line", () => {
 });
 
 describe("a line with several payments", () => {
-  it("lists them on hover, and says what other releases pay of the same part", () => {
+  it("writes them out, with each that joined or left, and says what other releases pay of the same part", () => {
     stubCommissionRpc();
     wrap(<ReleaseLine isDraft={false} canManage={false} line={{
       id: "l", status: "in_release", part: "warranty", sorNo: "SOR-001", contractValue: 50000, commissionableRevenue: 40000, commissionPool: 50, releaseAmount: 50, keptByCompany: 0, unassignedAmount: 0, collectedOn: "2027-05-19",
-      hold: { held: 5000, before: 1000, returned: 2500, returnedOn: "2028-02-15", contract: 50000, percent: 10, payments: [{ returnedOn: "2028-01-15", amount: 1500 }, { returnedOn: "2028-02-15", amount: 1000 }] }, approved: { at: "2028-05-01" }, history: [],
+      hold: { held: 5000, before: 1000, returned: 2500, returnedOn: "2028-02-15", contract: 50000, percent: 10, payments: [{ returnedOn: "2028-01-15", amount: 1500 }, { returnedOn: "2028-02-15", amount: 1000 }] }, approved: { at: "2028-05-01" },
+      history: [
+        { action: "payment_joined", at: "2028-02-16T02:00:00Z", by: { name: "Nora Lim" }, detail: { returnedOn: "2028-02-15", amount: 1000 } },
+        { action: "payment_left", at: "2028-02-17T02:00:00Z", by: { name: "Nora Lim" }, detail: { returnedOn: "2028-02-14", amount: 900 }, reason: "Wrong day" },
+      ],
       people: [{ employee: { id: "k", name: "Kiko" }, parts: [{ role: "deal_owner", percent: 100, amount: 50 }], amount: 50, releaseAmount: 50, cuts: [], adjustment: null, split: { full: 1000, now: 900, waits: 100, before: 20, left: 30 } }],
     }} />);
-    expect(screen.getByText("Part returned").parentElement).toHaveTextContent("₱2,500.00 in 2 payments");
+    expect(screen.getByText("Part returned").parentElement).toHaveTextContent("₱2,500.00 in 2 payments: ₱1,500.00 on Jan 15, 2028 · ₱1,000.00 on Feb 15, 2028");
+    expect(screen.getByText(/Another payment joined/)).toHaveTextContent("Feb 16, 2028 · Nora Lim · Another payment joined: ₱1,000.00 on Feb 15, 2028");
+    expect(screen.getByText(/A payment left/)).toHaveTextContent("A payment left: ₱900.00 on Feb 14, 2028: Wrong day");
     expect(screen.getByText("₱20.00 was paid before, ₱30.00 is left after this")).toBeInTheDocument();
   });
 });

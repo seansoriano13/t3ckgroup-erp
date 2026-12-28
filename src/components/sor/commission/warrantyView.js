@@ -14,9 +14,15 @@ export const WARRANTY_STATE = {
   not_returned: { label: "Not returned", theme: "mauve" },
 };
 
+/** What a button and a badge call it when the client keeps the rest for good. */
+export const REST_IS_GONE = "The rest will not come back";
+
 /** How the status badge reads. Finished, but not all of it came back: it says so. */
 export const warrantyBadge = ({ state, closed }) =>
-  state === "returned" && closed ? { label: "Finished", theme: "mauve", title: "The client returned a part, and will not return the rest." } : WARRANTY_STATE[state];
+  state === "returned" && closed ? { label: REST_IS_GONE, theme: "mauve", title: "Finished: the client returned a part, and will not return the rest." } : WARRANTY_STATE[state];
+
+/** That a part came back and the rest is still with the client, in a few words; nothing otherwise. */
+export const stillWithClient = ({ state, waitsPercent }) => (state === "partly_returned" ? `${formatPercent(waitsPercent)} still waits for the client` : "");
 
 const total = (list, of) => list.reduce((sum, x) => sum + of(x), 0);
 const cents = (amount) => Math.round(amount * 100) / 100;
@@ -25,10 +31,10 @@ const cents = (amount) => Math.round(amount * 100) / 100;
 export const alreadyPaid = ({ lines = [] }) => cents(total(lines.filter((l) => l.settled || l.paidOutside), (l) => l.paid));
 
 /** Someone's part kept back (#2028): what was `paid`, what comes `next` (on the draft, or back and waiting for a release), and what the client `still` has. */
-export function warrantyPieces({ state, comesBack, lines = [], pending = 0, ...rest }) {
+export function warrantyPieces({ state, comesBack, lines = [], pending = 0 }) {
   const draft = lines.filter((l) => !l.settled && !l.paidOutside);
   const open = state === "waiting" || state === "partly_returned";
-  return { paid: alreadyPaid({ lines, ...rest }), next: cents(total(draft, (l) => l.paid) + pending), still: open ? Math.max(0, cents(comesBack - total(lines, (l) => l.amount) - pending)) : 0 };
+  return { paid: alreadyPaid({ lines }), next: cents(total(draft, (l) => l.paid) + pending), still: open ? Math.max(0, cents(comesBack - total(lines, (l) => l.amount) - pending)) : 0 };
 }
 
 /** Several pieces to tell apart: paid on more than one release, or not all of it back yet. */
