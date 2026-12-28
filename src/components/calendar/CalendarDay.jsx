@@ -150,7 +150,7 @@ function Hours({ day, ymd, venues, onOpenEntry, onPickSlot, fill }) {
 }
 
 /**
- * One day of the Calendar as a full page: the holiday, SOR dates, Due Dates, who
+ * One day of the Calendar as a full page: the holiday, SOR dates, Due Dates, Arrivals, who
  * is out and overtime above the hours, then the Activities by room. It draws the
  * entries it is given, so hidden kinds stay hidden. The hours are left out when
  * the Activities layer is off.
@@ -166,8 +166,9 @@ export default function CalendarDay({ ymd, entries, layers, venues, onOpenEntry,
   const sorDates = of('SOR_DATE');
   const overtime = of('OVERTIME');
   const dueDates = here.filter(isDueDate);
+  const arrivals = of('IPAS_ARRIVAL');
   const out = here.filter(isOut);
-  const above = holidays.length + sorDates.length + overtime.length + dueDates.length + out.length;
+  const above = holidays.length + sorDates.length + overtime.length + dueDates.length + arrivals.length + out.length;
 
   const day = placeDay(entries.filter((e) => e.kind === 'MEETING'), ymd, venues.map((v) => v.name));
   const booked = day.columns.reduce((n, c) => n + c.blocks.length, 0);
@@ -204,6 +205,16 @@ export default function CalendarDay({ ymd, entries, layers, venues, onOpenEntry,
                     {styleOf(e).label}
                     {e.kind === 'UNDERTIME' && clock(e.starts_at) && ` from ${clock(e.starts_at)}`}
                   </span>
+                </Chip>
+              ))}
+            </Row>
+          )}
+          {arrivals.length > 0 && (
+            <Row title="Arrivals">
+              {arrivals.map((e) => (
+                <Chip key={e.id} entry={e} onOpen={onOpenEntry}>
+                  <KindDot kind="IPAS_ARRIVAL" />
+                  {e.title}
                 </Chip>
               ))}
             </Row>

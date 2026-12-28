@@ -58,6 +58,15 @@ describe('CalendarDay', () => {
     expect(within(screen.getByRole('region', { name: 'Overtime' })).getByText('Sample Person')).toBeInTheDocument();
   });
 
+  it('lists the arrivals of the day above the hours, and opens one', () => {
+    const onOpenEntry = vi.fn();
+    const arrival = { kind: 'IPAS_ARRIVAL', id: 'ipas1', manila_date: ymd, title: 'TEST arrival' };
+    show({ entries: [arrival], onOpenEntry });
+    fireEvent.click(within(screen.getByRole('region', { name: 'Arrivals' })).getByRole('button', { name: /TEST arrival/ }));
+    expect(onOpenEntry).toHaveBeenCalledWith(arrival);
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
   it('draws an entry with bad times instead of throwing', () => {
     show({ entries: [activity('odd', { starts_at: 'soon', ends_at: null })] });
     expect(screen.getByRole('button', { name: 'TEST day odd, Sample Person' })).toBeInTheDocument();
