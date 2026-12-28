@@ -1200,6 +1200,62 @@ create table if not exists public."currency_rates" (
   "replaced_php_per_unit" numeric
 );
 
+create table if not exists public."delivery_check_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "check_id" uuid not null,
+  "actor_id" uuid,
+  "kind" text not null,
+  "detail" jsonb not null default '{}'::jsonb,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."delivery_check_lines" (
+  "id" uuid not null default gen_random_uuid(),
+  "check_id" uuid not null,
+  "parent_line_id" uuid,
+  "kind" text not null,
+  "source_id" uuid,
+  "parent_label" text,
+  "description" text not null,
+  "unit" text,
+  "promised" numeric not null,
+  "sent_before" numeric not null default 0,
+  "going" numeric not null,
+  "counted" numeric,
+  "ticked" boolean not null default false,
+  "missing" boolean not null default false,
+  "note" text,
+  "checked_by" uuid,
+  "checked_at" timestamp with time zone,
+  "changed_by" uuid,
+  "changed_at" timestamp with time zone,
+  "sort_order" integer not null default 0
+);
+
+create table if not exists public."delivery_check_photos" (
+  "id" uuid not null,
+  "check_id" uuid not null,
+  "line_id" uuid not null,
+  "storage_path" text not null,
+  "file_name" text not null,
+  "mime_type" text,
+  "size_bytes" bigint not null,
+  "uploaded_by" uuid,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."delivery_checks" (
+  "id" uuid not null default gen_random_uuid(),
+  "opportunity_id" uuid not null,
+  "trip" integer not null,
+  "state" text not null default 'open'::text,
+  "started_by" uuid,
+  "started_at" timestamp with time zone not null default now(),
+  "saved_by" uuid,
+  "saved_at" timestamp with time zone,
+  "missing_note" text
+);
+
 create table if not exists public."employee_group_members" (
   "id" uuid not null default gen_random_uuid(),
   "group_id" uuid not null,
@@ -3299,6 +3355,10 @@ alter table crm_lead_sources add constraint "crm_lead_sources_pkey" PRIMARY KEY 
 alter table crm_pipeline_stages add constraint "crm_pipeline_stages_pkey" PRIMARY KEY (code);
 alter table currency_rate_currencies add constraint "currency_rate_currencies_pkey" PRIMARY KEY (currency);
 alter table currency_rates add constraint "currency_rates_pkey" PRIMARY KEY (id);
+alter table delivery_check_events add constraint "delivery_check_events_pkey" PRIMARY KEY (id);
+alter table delivery_check_lines add constraint "delivery_check_lines_pkey" PRIMARY KEY (id);
+alter table delivery_check_photos add constraint "delivery_check_photos_pkey" PRIMARY KEY (id);
+alter table delivery_checks add constraint "delivery_checks_pkey" PRIMARY KEY (id);
 alter table employee_group_members add constraint "employee_group_members_pkey" PRIMARY KEY (id);
 alter table employee_group_teams add constraint "employee_group_teams_pkey" PRIMARY KEY (id);
 alter table employee_groups add constraint "employee_groups_pkey" PRIMARY KEY (id);
@@ -3468,6 +3528,8 @@ alter table company_forms add constraint "company_forms_print_key_key" UNIQUE (p
 alter table costing_matrices add constraint "costing_matrices_opportunity_key" UNIQUE (opportunity_id);
 alter table costing_signer_lists add constraint "costing_signer_lists_unique" UNIQUE (list_key, employee_id);
 alter table currency_rates add constraint "currency_rates_currency_day_key" UNIQUE (currency, rate_date);
+alter table delivery_check_photos add constraint "delivery_check_photos_storage_path_key" UNIQUE (storage_path);
+alter table delivery_checks add constraint "delivery_checks_opportunity_id_trip_key" UNIQUE (opportunity_id, trip);
 alter table employee_group_members add constraint "employee_group_members_group_employee_key" UNIQUE (group_id, employee_id);
 alter table employee_group_teams add constraint "employee_group_teams_group_team_key" UNIQUE (group_id, team);
 alter table flow_edges add constraint "flow_edges_unique" UNIQUE (flow_id, from_stage_id, to_stage_id);
@@ -3717,6 +3779,18 @@ alter table costing_tender_lines add constraint "costing_tender_lines_source_chk
 alter table currency_rate_currencies add constraint "currency_rate_currencies_currency_check" CHECK (((currency ~ '^[A-Z]{3}$'::text) AND (currency <> 'PHP'::text)));
 alter table currency_rate_currencies add constraint "currency_rate_currencies_divergence_pct_check" CHECK ((divergence_pct > (0)::numeric));
 alter table currency_rates add constraint "currency_rates_php_per_unit_check" CHECK ((php_per_unit > (0)::numeric));
+alter table delivery_check_events add constraint "delivery_check_events_detail_check" CHECK ((jsonb_typeof(detail) = 'object'::text));
+alter table delivery_check_events add constraint "delivery_check_events_kind_check" CHECK ((length(btrim(kind)) > 0));
+alter table delivery_check_lines add constraint "delivery_check_lines_counted_check" CHECK ((counted >= (0)::numeric));
+alter table delivery_check_lines add constraint "delivery_check_lines_description_check" CHECK ((length(btrim(description)) > 0));
+alter table delivery_check_lines add constraint "delivery_check_lines_going_check" CHECK ((going >= (0)::numeric));
+alter table delivery_check_lines add constraint "delivery_check_lines_going_chk" CHECK (((kind = 'extra'::text) OR (going <= GREATEST((promised - sent_before), (0)::numeric))));
+alter table delivery_check_lines add constraint "delivery_check_lines_kind_check" CHECK ((kind = ANY (ARRAY['product'::text, 'inclusion'::text, 'extra'::text])));
+alter table delivery_check_lines add constraint "delivery_check_lines_promised_check" CHECK ((promised >= (0)::numeric));
+alter table delivery_check_lines add constraint "delivery_check_lines_sent_before_check" CHECK ((sent_before >= (0)::numeric));
+alter table delivery_checks add constraint "delivery_checks_saved_chk" CHECK (((state = 'open'::text) = (saved_at IS NULL)));
+alter table delivery_checks add constraint "delivery_checks_state_check" CHECK ((state = ANY (ARRAY['open'::text, 'all_set'::text, 'missing'::text])));
+alter table delivery_checks add constraint "delivery_checks_trip_check" CHECK ((trip > 0));
 alter table employees add constraint "employees_call_sign_chk" CHECK (((call_sign IS NULL) OR ((length(btrim(call_sign)) > 0) AND (call_sign = btrim(call_sign)))));
 alter table employees add constraint "employees_dashboard_quote_length" CHECK (((dashboard_quote IS NULL) OR (char_length(dashboard_quote) <= 100)));
 alter table facility_area_days add constraint "facility_area_days_status_check" CHECK ((status = ANY (ARRAY['clean'::text, 'skipped'::text])));
@@ -4169,6 +4243,18 @@ alter table costing_tender_lines add constraint "costing_tender_lines_matrix_id_
 alter table costing_tender_lines add constraint "costing_tender_lines_sor_item_id_fkey" FOREIGN KEY (sor_item_id) REFERENCES sales_opportunity_items(id) ON DELETE SET NULL;
 alter table currency_rates add constraint "currency_rates_currency_fkey" FOREIGN KEY (currency) REFERENCES currency_rate_currencies(currency) ON UPDATE CASCADE;
 alter table currency_rates add constraint "currency_rates_overridden_by_fkey" FOREIGN KEY (overridden_by) REFERENCES employees(id);
+alter table delivery_check_events add constraint "delivery_check_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id);
+alter table delivery_check_events add constraint "delivery_check_events_check_id_fkey" FOREIGN KEY (check_id) REFERENCES delivery_checks(id) ON DELETE CASCADE;
+alter table delivery_check_lines add constraint "delivery_check_lines_changed_by_fkey" FOREIGN KEY (changed_by) REFERENCES employees(id);
+alter table delivery_check_lines add constraint "delivery_check_lines_check_id_fkey" FOREIGN KEY (check_id) REFERENCES delivery_checks(id) ON DELETE CASCADE;
+alter table delivery_check_lines add constraint "delivery_check_lines_checked_by_fkey" FOREIGN KEY (checked_by) REFERENCES employees(id);
+alter table delivery_check_lines add constraint "delivery_check_lines_parent_line_id_fkey" FOREIGN KEY (parent_line_id) REFERENCES delivery_check_lines(id) ON DELETE CASCADE;
+alter table delivery_check_photos add constraint "delivery_check_photos_check_id_fkey" FOREIGN KEY (check_id) REFERENCES delivery_checks(id) ON DELETE CASCADE;
+alter table delivery_check_photos add constraint "delivery_check_photos_line_id_fkey" FOREIGN KEY (line_id) REFERENCES delivery_check_lines(id) ON DELETE CASCADE;
+alter table delivery_check_photos add constraint "delivery_check_photos_uploaded_by_fkey" FOREIGN KEY (uploaded_by) REFERENCES employees(id);
+alter table delivery_checks add constraint "delivery_checks_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
+alter table delivery_checks add constraint "delivery_checks_saved_by_fkey" FOREIGN KEY (saved_by) REFERENCES employees(id);
+alter table delivery_checks add constraint "delivery_checks_started_by_fkey" FOREIGN KEY (started_by) REFERENCES employees(id);
 alter table employee_group_members add constraint "employee_group_members_added_by_fkey" FOREIGN KEY (added_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table employee_group_members add constraint "employee_group_members_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table employee_group_members add constraint "employee_group_members_group_id_fkey" FOREIGN KEY (group_id) REFERENCES employee_groups(id) ON DELETE CASCADE;
@@ -4623,6 +4709,10 @@ CREATE UNIQUE INDEX crm_pipeline_stages_one_itb_gate ON public.crm_pipeline_stag
 CREATE UNIQUE INDEX crm_pipeline_stages_one_lost ON public.crm_pipeline_stages USING btree ((true)) WHERE is_lost;
 CREATE UNIQUE INDEX crm_pipeline_stages_one_won ON public.crm_pipeline_stages USING btree ((true)) WHERE is_won;
 CREATE UNIQUE INDEX crm_pipeline_stages_sort_order_key ON public.crm_pipeline_stages USING btree (sort_order);
+CREATE INDEX delivery_check_events_check_idx ON public.delivery_check_events USING btree (check_id, created_at);
+CREATE INDEX delivery_check_lines_check_idx ON public.delivery_check_lines USING btree (check_id, sort_order);
+CREATE INDEX delivery_check_photos_check_idx ON public.delivery_check_photos USING btree (check_id);
+CREATE UNIQUE INDEX delivery_checks_one_open_idx ON public.delivery_checks USING btree (opportunity_id) WHERE (state = 'open'::text);
 CREATE INDEX employee_group_members_employee_idx ON public.employee_group_members USING btree (employee_id);
 CREATE UNIQUE INDEX employee_groups_active_name_key ON public.employee_groups USING btree (lower(TRIM(BOTH FROM name))) WHERE (archived_at IS NULL);
 CREATE UNIQUE INDEX employees_call_sign_key ON public.employees USING btree (call_sign) WHERE (call_sign IS NOT NULL);
@@ -4972,6 +5062,10 @@ alter table public."crm_lead_sources" enable row level security;
 alter table public."crm_pipeline_stages" enable row level security;
 alter table public."currency_rate_currencies" enable row level security;
 alter table public."currency_rates" enable row level security;
+alter table public."delivery_check_events" enable row level security;
+alter table public."delivery_check_lines" enable row level security;
+alter table public."delivery_check_photos" enable row level security;
+alter table public."delivery_checks" enable row level security;
 alter table public."employee_group_members" enable row level security;
 alter table public."employee_group_teams" enable row level security;
 alter table public."employee_groups" enable row level security;
@@ -5889,6 +5983,32 @@ create policy "currency_rates_read" on public."currency_rates"
   for select
   to authenticated
   using (true);
+create policy "delivery_check_events_read" on public."delivery_check_events"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM delivery_checks c
+  WHERE (c.id = delivery_check_events.check_id))));
+create policy "delivery_check_lines_read" on public."delivery_check_lines"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM delivery_checks c
+  WHERE (c.id = delivery_check_lines.check_id))));
+create policy "delivery_check_photos_read" on public."delivery_check_photos"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM delivery_checks c
+  WHERE (c.id = delivery_check_photos.check_id))));
+create policy "delivery_checks_read" on public."delivery_checks"
+  as permissive
+  for select
+  to authenticated
+  using (delivery_can_read(opportunity_id));
 create policy "Employees can read employee group members" on public."employee_group_members"
   as permissive
   for select
@@ -19052,6 +19172,95 @@ begin
     raise exception 'costing_bid: there is no Go to unlock' using errcode = '22023';
   end if;
   return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._delivery_employee_can_write(p_employee uuid, p_opportunity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select exists (select 1 from public.employees e where e.id = p_employee and not coalesce(e.is_deleted, false))
+    and exists (
+      select 1 from public.sales_opportunities o
+       where o.id = p_opportunity_id and not o.is_deleted
+         and (
+           exists (select 1 from public._access_held h
+                    where h.employee_id = p_employee and h.level = 'full'
+                      and h.right_key in ('logistics', 'purchasing', 'super_admin'))
+           or public._transmittal_actor_on_list(p_employee, 'transmittal_warehouse')
+           or public._transmittal_actor_on_list(p_employee, 'transmittal_technical')
+           or public.sor_is_deal_team(o, p_employee)
+           or exists (select 1 from public.sor_stage_participants p
+                       where p.opportunity_id = o.id and p.employee_id = p_employee and p.closed_at is null)
+         )
+    );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._delivery_event(p_check uuid, p_actor uuid, p_kind text, p_detail jsonb DEFAULT '{}'::jsonb)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the write functions).
+  insert into public.delivery_check_events (check_id, actor_id, kind, detail)
+  values (p_check, p_actor, p_kind, coalesce(p_detail, '{}'::jsonb));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._delivery_qty(p_n numeric)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select regexp_replace(regexp_replace(p_n::text, '(\.\d*?)0+$', '\1'), '\.$', '');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._delivery_ready(p_opportunity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = delivery_check_get).
+  select exists (
+    select 1
+      from public.sales_opportunities o
+      left join public.flow_stages s on s.id = o.flow_stage_id
+     where o.id = p_opportunity_id and not o.is_deleted
+       and s.terminal_outcome is distinct from 'lost'
+       and (
+         s.terminal_outcome = 'won'
+         or exists (select 1 from public.ipas_sors x join public.ipas i on i.id = x.ipas_id
+                     where x.opportunity_id = o.id and i.state <> 'cancelled')
+         or exists (select 1 from public.transmittal_lines l join public.transmittals t on t.id = l.transmittal_id
+                     where l.opportunity_id = o.id and t.state not in ('draft', 'cancelled'))
+         or exists (select 1 from public.sor_stage_visits v join public.stage_conditions c on c.stage_id = v.flow_stage_id
+                     where v.opportunity_id = o.id and v.left_at is not null and v.undone_at is null
+                       and c.kind in ('goods_checked', 'orders_filed') and c.archived_at is null)
+       )
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._delivery_writer(p_fn text, p_opportunity_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if v_actor is null then
+    raise exception '%: not signed in', p_fn using errcode = '42501';
+  end if;
+  if not public.delivery_can_write(p_opportunity_id) then
+    raise exception '%: only the people who work this delivery can change its check', p_fn using errcode = '42501';
+  end if;
+  return v_actor;
 end;
 $function$
 ;
@@ -38163,6 +38372,391 @@ BEGIN
 
   RETURN v_request;
 END;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_can_read(p_opportunity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(public.sor_access_level(p_opportunity_id) = 'full', false)
+      or public.delivery_can_write(p_opportunity_id);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_can_write(p_opportunity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(public._delivery_employee_can_write(public.get_employee_id(), p_opportunity_id), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_add_photo(p_photo_id uuid, p_line_id uuid, p_path text, p_file_name text, p_mime text, p_size bigint)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_line public.delivery_check_lines;
+  v_check public.delivery_checks;
+  v_actor uuid;
+  v_name text := coalesce(nullif(btrim(coalesce(p_file_name, '')), ''), 'photo');
+begin
+  select * into v_line from public.delivery_check_lines where id = p_line_id;
+  select * into v_check from public.delivery_checks where id = v_line.check_id for update;
+  v_actor := public._delivery_writer('delivery_check_add_photo', v_check.opportunity_id);
+
+  if exists (select 1 from public.delivery_check_photos where id = p_photo_id) then
+    return;
+  end if;
+  if v_check.state <> 'open' then
+    raise exception 'delivery_check_add_photo: this check was already saved' using errcode = '22023';
+  end if;
+  if p_size is null or p_size <= 0 or p_size > 20971520 then
+    raise exception 'delivery_check_add_photo: a photo is 20 MB or less' using errcode = '22023';
+  end if;
+  if p_path is null or split_part(p_path, '/', 1) <> v_check.id::text or split_part(p_path, '/', 2) <> p_line_id::text
+     or not exists (select 1 from storage.objects o where o.bucket_id = 'delivery-photos' and o.name = p_path) then
+    raise exception 'delivery_check_add_photo: that file isn''t stored for this line' using errcode = '22023';
+  end if;
+
+  insert into public.delivery_check_photos (id, check_id, line_id, storage_path, file_name, mime_type, size_bytes, uploaded_by)
+  values (p_photo_id, v_check.id, p_line_id, p_path, v_name, p_mime, p_size, v_actor);
+  perform public._delivery_event(v_check.id, v_actor, 'photo_added',
+    jsonb_build_object('item', v_line.description, 'file', v_name));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_events_append_only()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Only the cascade from a deleted check removes history.
+  if tg_op = 'DELETE' and not exists (select 1 from public.delivery_checks c where c.id = old.check_id) then
+    return old;
+  end if;
+  raise exception 'delivery_check_events is append-only: history can''t be changed (% refused)', tg_op using errcode = '42501';
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_get(p_opportunity_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_opp public.sales_opportunities;
+begin
+  if public.get_employee_id() is null or not public.delivery_can_read(p_opportunity_id) then
+    return null;
+  end if;
+  select * into v_opp from public.sales_opportunities where id = p_opportunity_id and not is_deleted;
+  if not found then
+    return null;
+  end if;
+
+  return jsonb_build_object(
+    'can_write', public.delivery_can_write(p_opportunity_id),
+    'ready', public._delivery_ready(p_opportunity_id),
+    'sor', jsonb_build_object('id', v_opp.id, 'code', v_opp.sor_code, 'reference', v_opp.sales_reference,
+                              'title', v_opp.project_title),
+    'checks', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', c.id, 'trip', c.trip, 'state', c.state,
+               'started_by_name', sb.name, 'started_at', c.started_at,
+               'saved_by_name', vb.name, 'saved_at', c.saved_at, 'missing_note', c.missing_note,
+               'lines', coalesce((
+                 select jsonb_agg(jsonb_build_object(
+                          'id', l.id, 'parent_line_id', l.parent_line_id, 'kind', l.kind, 'parent_label', l.parent_label,
+                          'description', l.description, 'unit', l.unit, 'promised', l.promised,
+                          'sent_before', l.sent_before, 'going', l.going, 'counted', l.counted, 'ticked', l.ticked,
+                          'missing', l.missing, 'note', l.note, 'changed_at', l.changed_at,
+                          'photos', coalesce((
+                            select jsonb_agg(jsonb_build_object('id', p.id, 'storage_path', p.storage_path,
+                                                                'file_name', p.file_name) order by p.created_at, p.id)
+                              from public.delivery_check_photos p where p.line_id = l.id), '[]'::jsonb))
+                        order by l.sort_order, l.id)
+                   from public.delivery_check_lines l where l.check_id = c.id), '[]'::jsonb),
+               'events', coalesce((
+                 select jsonb_agg(jsonb_build_object('id', e.id, 'kind', e.kind, 'detail', e.detail,
+                                                     'actor_name', a.name, 'created_at', e.created_at)
+                                  order by e.created_at, e.id)
+                   from public.delivery_check_events e
+                   left join public.employees a on a.id = e.actor_id
+                  where e.check_id = c.id), '[]'::jsonb))
+             order by c.trip)
+        from public.delivery_checks c
+        left join public.employees sb on sb.id = c.started_by
+        left join public.employees vb on vb.id = c.saved_by
+       where c.opportunity_id = p_opportunity_id), '[]'::jsonb),
+    -- Open repairs of this SOR, and stock items (no SOR) with the name of something on a check.
+    'repairs', coalesce((
+      select jsonb_agg(jsonb_build_object('product', r.product, 'fault', r.fault) order by r.since, r.id)
+        from public.repairs r
+       where r.state = 'open'
+         and (r.opportunity_id = p_opportunity_id
+              or (r.opportunity_id is null and exists (
+                    select 1 from public.delivery_check_lines l join public.delivery_checks c on c.id = l.check_id
+                     where c.opportunity_id = p_opportunity_id and c.state = 'open'
+                       and lower(regexp_replace(btrim(l.description), '\s+', ' ', 'g'))
+                           = lower(regexp_replace(btrim(r.product), '\s+', ' ', 'g')))))), '[]'::jsonb)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_put_line(p_check_id uuid, p_line_id uuid, p_at timestamp with time zone, p_ticked boolean, p_counted numeric, p_going numeric, p_note text, p_description text DEFAULT NULL::text, p_unit text DEFAULT NULL::text)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_check public.delivery_checks;
+  v_actor uuid;
+  v_old public.delivery_check_lines;
+  v_new public.delivery_check_lines;
+  v_at timestamptz := least(coalesce(p_at, clock_timestamp()), clock_timestamp());
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_exists boolean;
+begin
+  select * into v_check from public.delivery_checks where id = p_check_id for update;
+  v_actor := public._delivery_writer('delivery_check_put_line', v_check.opportunity_id);
+
+  select * into v_old from public.delivery_check_lines where id = p_line_id for update;
+  v_exists := found;
+  if v_exists and v_old.check_id <> p_check_id then
+    raise exception 'delivery_check_put_line: that line is on another check' using errcode = '22023';
+  end if;
+  if v_exists and v_old.changed_at >= v_at then
+    return 'stale';
+  end if;
+  if v_check.state <> 'open' then
+    raise exception 'delivery_check_put_line: this check was already saved' using errcode = '22023';
+  end if;
+  if p_going is null or p_going < 0 or p_counted < 0 then
+    raise exception 'delivery_check_put_line: a quantity is zero or more' using errcode = '22023';
+  end if;
+
+  if not v_exists then
+    if nullif(btrim(coalesce(p_description, '')), '') is null then
+      raise exception 'delivery_check_put_line: say what the extra item is' using errcode = '22023';
+    end if;
+    insert into public.delivery_check_lines
+      (id, check_id, kind, description, unit, promised, going, counted, ticked, note, checked_by, checked_at,
+       changed_by, changed_at, sort_order)
+    values (p_line_id, p_check_id, 'extra', btrim(p_description), nullif(btrim(coalesce(p_unit, '')), ''), p_going, p_going,
+            p_counted, coalesce(p_ticked, false), v_note,
+            case when p_ticked then v_actor end, case when p_ticked then v_at end, v_actor, v_at,
+            (select coalesce(max(sort_order), 0) + 1 from public.delivery_check_lines where check_id = p_check_id
+              and sort_order >= 1000000) + 1000000)
+    returning * into v_new;
+    perform public._delivery_event(p_check_id, v_actor, 'line_added',
+      jsonb_build_object('item', v_new.description, 'going', v_new.going));
+    return 'saved';
+  end if;
+
+  if v_old.kind <> 'extra' and p_going > greatest(v_old.promised - v_old.sent_before, 0) then
+    raise exception 'delivery_check_put_line: no more than % is still to send',
+      public._delivery_qty(greatest(v_old.promised - v_old.sent_before, 0)) using errcode = '22023';
+  end if;
+
+  update public.delivery_check_lines
+     set ticked = coalesce(p_ticked, false), counted = p_counted, going = p_going, note = v_note,
+         promised = case when kind = 'extra' then p_going else promised end,
+         checked_by = case when not coalesce(p_ticked, false) then null when v_old.ticked then v_old.checked_by else v_actor end,
+         checked_at = case when not coalesce(p_ticked, false) then null when v_old.ticked then v_old.checked_at else v_at end,
+         changed_by = v_actor, changed_at = v_at
+   where id = p_line_id
+  returning * into v_new;
+
+  if (v_old.ticked, v_old.counted, v_old.going, v_old.note) is distinct from (v_new.ticked, v_new.counted, v_new.going, v_new.note) then
+    perform public._delivery_event(p_check_id, v_actor, 'line_changed', jsonb_build_object(
+      'item', v_new.description,
+      'from', jsonb_build_object('ticked', v_old.ticked, 'counted', v_old.counted, 'going', v_old.going, 'note', v_old.note),
+      'to', jsonb_build_object('ticked', v_new.ticked, 'counted', v_new.counted, 'going', v_new.going, 'note', v_new.note)));
+  end if;
+  return 'saved';
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_save(p_check_id uuid, p_outcome text, p_note text DEFAULT NULL::text, p_missing_line_ids uuid[] DEFAULT '{}'::uuid[], p_at timestamp with time zone DEFAULT NULL::timestamp with time zone)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_check public.delivery_checks;
+  v_actor uuid;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_ids uuid[] := coalesce(p_missing_line_ids, '{}');
+  v_what text;
+  v_said text;
+  v_opp public.sales_opportunities;
+  v_name text;
+begin
+  select * into v_check from public.delivery_checks where id = p_check_id for update;
+  v_actor := public._delivery_writer('delivery_check_save', v_check.opportunity_id);
+
+  if p_outcome is null or p_outcome not in ('all_set', 'missing') then
+    raise exception 'delivery_check_save: say all set or something is missing' using errcode = '22023';
+  end if;
+  if v_check.state = p_outcome and v_check.saved_by = v_actor then
+    return;
+  end if;
+  if v_check.state <> 'open' then
+    raise exception 'delivery_check_save: this check was already saved' using errcode = '22023';
+  end if;
+  if p_outcome = 'missing' then
+    if exists (select 1 from unnest(v_ids) x where not exists (
+                 select 1 from public.delivery_check_lines l where l.id = x and l.check_id = p_check_id)) then
+      raise exception 'delivery_check_save: that line isn''t on this check' using errcode = '22023';
+    end if;
+    if cardinality(v_ids) = 0 and v_note is null then
+      raise exception 'delivery_check_save: say what is missing' using errcode = '22023';
+    end if;
+    update public.delivery_check_lines set missing = true where check_id = p_check_id and id = any (v_ids);
+  else
+    v_note := null;
+  end if;
+
+  update public.delivery_checks
+     set state = p_outcome, saved_by = v_actor, saved_at = least(coalesce(p_at, now()), now()), missing_note = v_note
+   where id = p_check_id;
+
+  select string_agg(l.description || case
+           when l.counted is not null and l.counted < l.going
+             then ' (' || public._delivery_qty(l.counted) || ' of ' || public._delivery_qty(l.going) || ' here)'
+           else '' end, ', ' order by l.sort_order, l.id)
+    into v_what
+    from public.delivery_check_lines l where l.check_id = p_check_id and l.missing;
+  v_said := concat_ws('. ', 'Missing: ' || v_what, 'Note: ' || v_note);
+
+  perform public._delivery_event(p_check_id, v_actor, p_outcome,
+    jsonb_strip_nulls(jsonb_build_object('missing', v_what, 'note', v_note)));
+
+  select * into v_opp from public.sales_opportunities where id = v_check.opportunity_id;
+  select name into v_name from public.employees where id = v_actor;
+
+  insert into public.sales_opportunity_logs (opportunity_id, author_id, type, content)
+  values (v_check.opportunity_id, v_actor, 'SYSTEM',
+          'Delivery check ' || v_check.trip || ': ' ||
+          case when p_outcome = 'all_set' then 'all set.' else 'something is missing. ' || v_said end);
+
+  if p_outcome = 'missing' then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select e.id, v_actor, 'DELIVERY_CHECK_MISSING',
+           'Something is missing for ' || coalesce(v_opp.sales_reference, v_opp.sor_code),
+           left(coalesce(v_name || ' checked before leaving. ', '') || v_said, 500),
+           v_check.opportunity_id::text
+      from public.employees e
+     where not coalesce(e.is_deleted, false)
+       and e.id <> v_actor
+       and (e.id = v_opp.deal_owner_id
+            or exists (select 1 from public._access_held h
+                        where h.employee_id = e.id and h.level = 'full' and h.right_key = 'purchasing'));
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_start(p_opportunity_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._delivery_writer('delivery_check_start', p_opportunity_id);
+  v_check uuid;
+  v_trip integer;
+begin
+  perform 1 from public.sales_opportunities where id = p_opportunity_id for update;
+
+  select id into v_check from public.delivery_checks where opportunity_id = p_opportunity_id and state = 'open';
+  if v_check is not null then
+    return v_check;
+  end if;
+
+  select coalesce(max(trip), 0) + 1 into v_trip from public.delivery_checks where opportunity_id = p_opportunity_id;
+  insert into public.delivery_checks (opportunity_id, trip, started_by)
+  values (p_opportunity_id, v_trip, v_actor)
+  returning id into v_check;
+
+  -- What earlier checks sent. Where something was missing, only what was ticked went; a flagged line, what was counted.
+  with sent as (
+    select l.kind, l.source_id,
+           sum(case
+                 when c.state = 'all_set' then l.going
+                 when l.ticked and not l.missing then l.going
+                 else least(coalesce(l.counted, 0), l.going)
+               end) as qty
+      from public.delivery_check_lines l
+      join public.delivery_checks c on c.id = l.check_id
+     where c.opportunity_id = p_opportunity_id and c.state <> 'open' and l.source_id is not null
+     group by l.kind, l.source_id
+  ),
+  products as (
+    select i.id, i.product_name, i.unit, i.quantity, i.sort_order, i.created_at,
+           coalesce(s.qty, 0) as sent_before
+      from public.sales_opportunity_items i
+      left join sent s on s.kind = 'product' and s.source_id = i.id
+     where i.opportunity_id = p_opportunity_id and not i.removed_from_s0 and length(btrim(i.product_name)) > 0
+  ),
+  added_products as (
+    insert into public.delivery_check_lines
+      (check_id, kind, source_id, description, unit, promised, sent_before, going, sort_order)
+    select v_check, 'product', p.id, p.product_name, p.unit, p.quantity, p.sent_before, p.quantity - p.sent_before,
+           (row_number() over (order by p.sort_order, p.created_at, p.id))::integer * 1000
+      from products p
+     where p.quantity > p.sent_before
+    returning id, source_id, sort_order
+  ),
+  inclusions as (
+    select n.id, n.description, n.unit, n.quantity * k.quantity as quantity, t.sor_item_id,
+           coalesce(i.product_name, nullif(btrim(k.name), ''), nullif(btrim(t.tender_specification), '')) as parent_label,
+           coalesce(s.qty, 0) as sent_before,
+           (row_number() over (order by t.position, k.position, n.position, n.id))::integer as ord
+      from public.costing_matrices m
+      join public.costing_tender_lines t on t.matrix_id = m.id
+      join public.costing_components k on k.tender_line_id = t.id and k.is_bundle
+      join public.costing_inclusions n on n.component_id = k.id
+      left join public.sales_opportunity_items i on i.id = t.sor_item_id
+      left join sent s on s.kind = 'inclusion' and s.source_id = n.id
+     where m.opportunity_id = p_opportunity_id
+       and n.completeness <> 'NOT_REQUIRED'
+       and length(btrim(n.description)) > 0
+       and not coalesce(i.removed_from_s0, false)
+  )
+  insert into public.delivery_check_lines
+    (check_id, parent_line_id, kind, source_id, parent_label, description, unit, promised, sent_before, going, sort_order)
+  select v_check, a.id, 'inclusion', n.id, n.parent_label, n.description, n.unit, n.quantity, n.sent_before,
+         n.quantity - n.sent_before, coalesce(a.sort_order, 900000) + least(n.ord, 999)
+    from inclusions n
+    left join added_products a on a.source_id = n.sor_item_id
+   where n.quantity > n.sent_before;
+
+  perform public._delivery_event(v_check, v_actor, 'started', jsonb_build_object('trip', v_trip));
+  return v_check;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_photo_allowed(p_name text, p_add boolean)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public.get_employee_id() is not null and exists (
+    select 1 from public.delivery_checks c
+     where c.id::text = split_part(p_name, '/', 1)
+       and case when p_add then c.state = 'open' and public.delivery_can_write(c.opportunity_id)
+                else public.delivery_can_read(c.opportunity_id) end);
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.direct_requests_for_sor(p_opportunity_id uuid)
@@ -61767,6 +62361,7 @@ CREATE TRIGGER costing_tender_line_product_guard BEFORE UPDATE OF odoo_product_i
 CREATE TRIGGER costing_tender_line_removal_guard BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_removal_guard();
 CREATE TRIGGER costing_tender_lines_bid_approval_observe AFTER INSERT OR DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_lines_cleanup();
+CREATE TRIGGER delivery_check_events_no_change BEFORE DELETE OR UPDATE ON public.delivery_check_events FOR EACH ROW EXECUTE FUNCTION delivery_check_events_append_only();
 CREATE TRIGGER access_employee_deleted_super_admin_left AFTER UPDATE ON public.employees FOR EACH ROW WHEN (((new.is_deleted IS TRUE) AND (old.is_deleted IS NOT TRUE))) EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF is_deleted ON public.employees FOR EACH ROW WHEN ((old.is_deleted IS DISTINCT FROM new.is_deleted)) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
