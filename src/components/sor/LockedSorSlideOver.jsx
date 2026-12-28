@@ -3,6 +3,7 @@ import { formatManilaDate } from "../../lib/manilaDate";
 import SlideOver, { SlideOverBody } from "../ui/SlideOver";
 import { Tooltip } from "../ui/Tooltip";
 import SorCommission from "./commission/SorCommission";
+import { RecordBackButton } from "@/components/record/recordBack";
 
 const identity = ({ lockedSummary, commission }) => ({
   ref: lockedSummary?.sales_reference || commission?.sor?.sorNo || "SOR",
@@ -29,6 +30,7 @@ export default function LockedSorSlideOver({ isOpen, onClose, opportunityId, loc
       record={isOpen ? { lockedSummary, commission } : null}
       icon={Briefcase}
       crumb="SORs"
+      headerActions={() => <RecordBackButton />}
       identity={identity}
       onClose={onClose}
     >

@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { ExternalLink } from "@/components/ui/external-link";
 import { cn } from "@/lib/utils";
 import { formatAmount } from "@/utils/ipas";
+import { ACCOUNT_STOP_TEXT, accountStopped, chargeStopped } from "@/utils/ipasAccountCheck";
 import { askCurrency, askPriorityLabel, askWhat } from "@/utils/ipasPaymentAsk";
 import { formatPercent } from "@/utils/ipasPaymentPercent";
 import { notAskedYet, paymentQueue } from "@/utils/ipasPaymentQueue";
@@ -45,6 +46,8 @@ const focusSoon = (ref) => requestAnimationFrame(() => requestAnimationFrame(() 
 
 function AskRow({ ask, ipas, canAct, on, open, onOpen, onClose, onSaved }) {
   const trigger = useRef(null);
+  // A charge ask is paid as a charge, which the account check doesn't stop.
+  const stopped = ask.purpose !== "charge" && accountStopped(ipas);
   const what = askWhat(ask);
   const percent = formatPercent(ask.percent_of_order);
   const note = typeof ask.note === "string" ? ask.note.trim() : "";
@@ -76,7 +79,7 @@ function AskRow({ ask, ipas, canAct, on, open, onOpen, onClose, onSaved }) {
         <div className="order-2 text-right text-sm font-semibold whitespace-nowrap tabular-nums @2xl:order-3">{formatAmount(Number(ask.amount), askCurrency(ask, ipas.currency))}</div>
         {canAct && (
           <span className={cn("order-4 flex items-center justify-end gap-1", open && "hidden @2xl:invisible @2xl:flex")}>
-            <Button ref={trigger} type="button" size="xs" variant="outline" className="gap-1" aria-expanded={open} aria-label={`Record as paid: ${what}`} onClick={onOpen}>
+            <Button ref={trigger} type="button" size="xs" variant="outline" className="gap-1" aria-expanded={open} aria-label={`Record as paid: ${what}`} disabled={stopped} title={stopped ? ACCOUNT_STOP_TEXT : undefined} onClick={onOpen}>
               <WalletCards size={12} aria-hidden="true" />
               Record as paid
             </Button>
@@ -99,6 +102,7 @@ function ReminderRow({ charge, ipas, canAct, on, open, onOpen, onClose, onSaved 
   const askButton = useRef(null);
   const paidButton = useRef(null);
   const name = charge.kindLabel ?? "Charge";
+  const stopped = chargeStopped(ipas, name);
   const start = (next) => {
     setWhich(next);
     onOpen();
@@ -131,7 +135,7 @@ function ReminderRow({ charge, ipas, canAct, on, open, onOpen, onClose, onSaved 
         </span>
         {canAct && !open && (
           <span className="flex shrink-0 flex-wrap items-center gap-1">
-            <Button ref={askButton} type="button" size="xs" variant="outline" aria-label={`Ask for payment: ${name}`} onClick={() => start("ask")}>
+            <Button ref={askButton} type="button" size="xs" variant="outline" aria-label={`Ask for payment: ${name}`} disabled={stopped} title={stopped ? ACCOUNT_STOP_TEXT : undefined} onClick={() => start("ask")}>
               Ask for payment
             </Button>
             <Button ref={paidButton} type="button" size="xs" variant="ghost" aria-label={`Record as paid: ${name}`} onClick={() => start("paid")}>
@@ -225,7 +229,7 @@ export default function PaymentQueue({ ipas, canRecord = false, on = {}, editing
       >
         {canAct && (
           <>
-            <Button size="sm" variant="outline" className="gap-1.5" onClick={() => on.addMoney("payments")}>
+            <Button size="sm" variant="outline" className="gap-1.5" disabled={accountStopped(ipas)} title={accountStopped(ipas) ? ACCOUNT_STOP_TEXT : undefined} onClick={() => on.addMoney("payments")}>
               <Plus size={14} />
               Add payment
             </Button>
@@ -236,6 +240,7 @@ export default function PaymentQueue({ ipas, canRecord = false, on = {}, editing
           </>
         )}
       </SectionHeader>
+      {canAct && accountStopped(ipas) && <p className="text-xs text-red-11">{ACCOUNT_STOP_TEXT}, so a payment can&apos;t be added.</p>}
       {asks.length === 0 ? (
         <p className="text-sm text-muted-foreground">Nothing to pay right now.</p>
       ) : (

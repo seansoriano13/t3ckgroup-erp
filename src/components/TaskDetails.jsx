@@ -36,6 +36,8 @@ import { cn } from "@/lib/utils"
 import { Button } from "./ui/button"
 import ConvertToGroupTaskDialog from "./ConvertToGroupTaskDialog"
 import { canManageGroupTasks, getPermissionContext } from "../utils/permissions"
+import { RecordOnScreen } from "@/components/record/recordBack";
+import { useUnsavedRecordWork } from "@/hooks/useRecordTrail";
 
 export default function TaskDetails({
   isOpen,
@@ -216,6 +218,8 @@ export default function TaskDetails({
     }
   }, [isOpen])
 
+  useUnsavedRecordWork(isOpen && isEditing, "Task changes")
+
   if (!task) return recordWindowSkeleton({ label: "Task", isOpen, onClose })
 
   const isDelayed =
@@ -273,6 +277,10 @@ export default function TaskDetails({
   const taskTitle =
     formData.projectTitle?.trim() ||
     (task?.categoryId ? categoryLabel : "Task Details")
+
+  // What the next record's Back calls this window: its own words, not the header's "Task Details".
+  const ownWords = formData.projectTitle?.trim() || activeTask?.taskDescription?.trim()
+  const backName = ownWords ? `Task: ${ownWords}` : "Task"
 
   const isComplete = task.status === TASK_STATUS.COMPLETE
 
@@ -540,7 +548,7 @@ export default function TaskDetails({
       onConverted={(groupTaskId) => {
         onClose()
         window.dispatchEvent(
-          new CustomEvent("OPEN_ENTITY_DETAILS", { detail: { id: groupTaskId, type: "GROUP_TASK" } }),
+          new CustomEvent("OPEN_ENTITY_DETAILS", { detail: { id: groupTaskId, type: "GROUP_TASK", replace: true } }),
         )
       }}
     />
@@ -551,6 +559,7 @@ export default function TaskDetails({
         layer="record"
         className="flex flex-col"
       >
+        {isOpen && <RecordOnScreen name={backName} />}
         {/* CONTENT WRAPPER */}
         <div
           className={cn(

@@ -142,7 +142,7 @@ export default function ActivityTemplatePicker({ settings, meetingTypes, onApply
         </ul>
       )}
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent sheet={false} layer="dialog" className="sm:max-w-md">
+        <DialogContent sheet={false} step="the form" layer="dialog" className="sm:max-w-md">
           <DialogHeader>
             <DialogTitle>Use a template</DialogTitle>
             <DialogDescription>It fills the form. You still set the date and start time, and can change anything.</DialogDescription>

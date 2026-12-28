@@ -45,7 +45,9 @@ beforeAll(() => {
   }
 })
 
-afterEach(() => {
+afterEach(async () => {
+  // Lets the window limit's count of the last commit run before the screen goes.
+  await null
   // Checklist save queues live outside React (keyed by task); start each test clean.
   cleanup()
   __resetSyncedChecklists()

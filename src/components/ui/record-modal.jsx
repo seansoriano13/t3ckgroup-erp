@@ -20,6 +20,7 @@ export function RecordModalContent({ className, ref, focusWindow = false, ...pro
   );
   return (
     <DialogContent
+      windowKind="record"
       ref={setRef}
       {...(focusWindow && { initialFocus: ownRef })}
       className={cn(RECORD_MODAL_CLASS, className)}

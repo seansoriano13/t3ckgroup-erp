@@ -8,7 +8,7 @@ import { stubEdgeFunction, stubRpc } from "@/test/msw/server";
 import { stubCostingMatrixRpcs } from "@/test/stubs/costingMatrixRpc";
 import { makeEmployee, makeOpportunity, makeOpportunityItem } from "@/test/factories";
 import OpportunityDetailsModal from "@/components/sor/OpportunityDetailsModal";
-import ModalShell from "@/components/ui/ModalShell";
+import RecordTrail from "@/components/record/RecordTrail";
 
 /**
  * The PMS tab of the SOR modal (#267): the Costing Matrix card (its headline numbers and the way into
@@ -39,7 +39,7 @@ const ipasSummary = {
 /** Where the app went: the route the "Open Costing Matrix" button navigates to renders this. */
 function DeskRoute() {
   const location = useLocation();
-  return <p data-testid="desk-route">{`${location.pathname} from ${location.state?.returnTo?.path ?? "nowhere"}`}</p>;
+  return <p data-testid="desk-route">{`${location.pathname} from ${location.state?.recordFrom?.name ?? "nowhere"}`}</p>;
 }
 
 function openModal(deal, extraProps = {}) {
@@ -52,11 +52,12 @@ function openModal(deal, extraProps = {}) {
     transmittals: [{ id: "t-1", number: "TG03-901", prepared_on: "2026-10-15", priority: "high", state: "awaiting_check", na_count: 0, can_open: false }],
   });
   renderWithProviders(
-    <MemoryRouter initialEntries={["/sors"]}>
+    <MemoryRouter initialEntries={[`/sors?open=sor:${deal.id}`]}>
       <Routes>
         <Route path="/sors" element={<OpportunityDetailsModal isOpen onClose={() => {}} opportunity={deal} {...extraProps} />} />
         <Route path="/costing-matrix/:id" element={<DeskRoute />} />
       </Routes>
+      <RecordTrail />
     </MemoryRouter>,
   );
   return setupUser();
@@ -103,7 +104,7 @@ describe("the PMS tab", () => {
     await openPms();
     await user.click(await screen.findByRole("button", { name: "Open S0 Evaluation" }));
 
-    expect(await screen.findByTestId("desk-route")).toHaveTextContent(`/costing-matrix/${deal.id} from /sors`);
+    await waitFor(() => expect(screen.getByTestId("desk-route")).toHaveTextContent(new RegExp(`/costing-matrix/${deal.id} from SOR`)));
   });
 
   it("opens straight on the PMS tab when asked to, as the S0 Evaluation page does (#606)", async () => {
@@ -200,8 +201,9 @@ describe("the PMS tab", () => {
   });
 });
 
-describe("the SOR window over the S0 Evaluation sheet (#886)", () => {
-  it("stacks above the record window it is opened from, and comes after it in the page", async () => {
+// The sheet no longer stays underneath: opening the SOR from it takes its place (ADR 0068, RecordTrail).
+describe("the SOR window opened from the S0 Evaluation sheet (#886)", () => {
+  it("sits on the record layer", async () => {
     const deal = makeOpportunity({ status: "QUALIFIED", sales_reference: "S06070" });
     const owner = makeEmployee();
     authUser = { id: owner.id, accessRights: { super_admin: "full" } };
@@ -212,25 +214,11 @@ describe("the SOR window over the S0 Evaluation sheet (#886)", () => {
     stubCostingMatrixRpcs({ tier: "price", bands: ["sales"] });
 
     renderWithProviders(
-      <MemoryRouter initialEntries={["/costing-matrix/x"]}>
-        <ModalShell open size="record" onOpenChange={() => {}} crumbs={["S0 Evaluation"]}>
-          <p>S0 sheet body</p>
-        </ModalShell>
+      <MemoryRouter initialEntries={["/costing-matrix"]}>
         <OpportunityDetailsModal isOpen onClose={() => {}} opportunity={deal} initialView="pms" />
       </MemoryRouter>,
     );
 
-    // The sheet is aria-hidden while the SOR window is open on top of it, so ask for hidden dialogs too.
-    const dialogs = await waitFor(() => {
-      const found = screen.getAllByRole("dialog", { hidden: true });
-      expect(found).toHaveLength(2);
-      return found;
-    }, { timeout: 5000 });
-    const sheet = dialogs.find((d) => d.getAttribute("data-modal-shell") === "record");
-    const sor = dialogs.find((d) => d !== sheet);
-    expect(sheet).toHaveClass("z-record");
-    expect(sor).toHaveClass("z-record");
-    // Portals append in mount order and the same layer paints later content on top.
-    expect(sheet.compareDocumentPosition(sor) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(await screen.findByRole("dialog", {}, { timeout: 5000 })).toHaveClass("z-record");
   });
 });

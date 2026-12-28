@@ -22,6 +22,7 @@ import PackingListSection from "./PackingListSection";
 import SectionTitle from "./SectionTitle";
 import { transmittalKeys } from "./transmittalKeys";
 import { ipasErrorMessage } from "../../utils/ipas";
+import { useUnsavedRecordWork } from "@/hooks/useRecordTrail";
 
 let lineCounter = 0;
 const nextLineKey = () => `line-${++lineCounter}`;
@@ -141,6 +142,7 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
+  useUnsavedRecordWork(Boolean(dirty), "Transmittal changes");
 
   const { data: options = [] } = useQuery({
     queryKey: transmittalKeys.options,
