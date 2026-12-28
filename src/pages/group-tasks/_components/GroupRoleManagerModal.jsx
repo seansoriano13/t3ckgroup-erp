@@ -323,7 +323,7 @@ export default function GroupRoleManagerModal({ isOpen, onClose, step }) {
             <kbd className="px-1.5 py-0.5 bg-muted/80 border border-border rounded font-sans text-label">
               Esc
             </kbd>
-            <span>to close</span>
+            <span>{step ? "to go back" : "to close"}</span>
           </div>
           <Button
             variant="ghost"
