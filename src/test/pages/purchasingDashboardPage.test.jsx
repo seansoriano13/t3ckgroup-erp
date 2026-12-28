@@ -138,7 +138,7 @@ describe("Purchasing Dashboard page", () => {
 
     expect(await screen.findByRole("heading", { level: 1, name: /purchasing\s*dashboard/i })).toBeInTheDocument();
     // The only tabs are the views (#2005): the old Projects, What needs doing and Register are gone.
-    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["By project", "Paid but not here"]);
+    expect(screen.getAllByRole("tab").map((tab) => tab.textContent)).toEqual(["By project", "Paid but not here", "Total needed"]);
 
     const totals = await screen.findByRole("list", { name: "Stage totals" });
     for (const label of ["Not checked", "To purchase", "Still canvassing", "Purchased (not received)", "Filed", "Late orders"]) {
