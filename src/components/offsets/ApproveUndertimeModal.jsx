@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Dialog, DialogContent } from '@/components/ui/dialog';
 import toast from 'react-hot-toast';
-import { X, CheckCircle2, XCircle } from 'lucide-react';
+import { X, CheckCircle2 } from 'lucide-react';
 import { Button } from '../ui/button';
 import { offsetService } from '../../services/offsetService';
 import { Input } from "@/components/ui/input";
@@ -11,10 +11,10 @@ import { FieldBox } from "@/components/ui/FieldBox";
  * HR decides an undertime request, editing the hours actually charged
  * before they're recorded — mirrors ApproveOvertimeModal, but there is no
  * paid/offset choice to make here (undertime never moves a balance either
- * way): just Approve or Decline, with an editable approved-hours field on
- * approval.
+ * way), just an editable approved-hours field. A decline asks for its reason
+ * on the page instead.
  */
-export default function ApproveUndertimeModal({ isOpen, onClose, request, status, hrId, onSuccess }) {
+export default function ApproveUndertimeModal({ isOpen, onClose, request, hrId, onSuccess }) {
   const [approvedHours, setApprovedHours] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
@@ -24,9 +24,8 @@ export default function ApproveUndertimeModal({ isOpen, onClose, request, status
 
   if (!isOpen || !request) return null;
 
-  const isApprove = status === 'APPROVED';
   const parsedHours = parseFloat(approvedHours);
-  const isValid = !isApprove || (Number.isFinite(parsedHours) && parsedHours > 0);
+  const isValid = Number.isFinite(parsedHours) && parsedHours > 0;
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -39,11 +38,11 @@ export default function ApproveUndertimeModal({ isOpen, onClose, request, status
     try {
       await offsetService.handleUndertimeDecision({
         requestId: request.id,
-        status,
-        approvedHours: isApprove ? parsedHours : null,
+        status: 'APPROVED',
+        approvedHours: parsedHours,
         hrId,
       });
-      toast.success(isApprove ? 'Undertime approved.' : 'Undertime declined.');
+      toast.success('Undertime approved.');
       onSuccess?.();
       onClose();
     } catch (err) {
@@ -58,7 +57,7 @@ export default function ApproveUndertimeModal({ isOpen, onClose, request, status
       <DialogContent showCloseButton={false} className="max-w-sm sm:max-w-sm flex flex-col overflow-hidden p-0 gap-0">
         <div className="px-6 py-4 border-b border-border flex items-center justify-between bg-muted/30 shrink-0">
           <h2 className="text-sm font-black text-foreground tracking-wide uppercase">
-            {isApprove ? 'Approve undertime' : 'Decline undertime'}
+            Approve undertime
           </h2>
           <Button
             variant="ghost"
@@ -76,32 +75,30 @@ export default function ApproveUndertimeModal({ isOpen, onClose, request, status
             {new Date(request.date).toLocaleDateString('en-US', { month: 'short', day: 'numeric', year: 'numeric' })}.
           </p>
 
-          {isApprove && (
-            <div>
-              <FieldBox label="Approved Hours" htmlFor="approved-hours" className="block mb-1.5" />
-              <Input
-                id="approved-hours"
-                type="number"
-                step="0.5"
-                min="0"
-                value={approvedHours}
-                onChange={(e) => setApprovedHours(e.target.value)}
-                containerClassName="w-full" className="font-semibold"
-                required
-              />
-              <p className="text-[11px] font-semibold text-muted-foreground mt-1.5">
-                Undertime never credits or debits any balance — this figure is recorded only.
-              </p>
-            </div>
-          )}
+          <div>
+            <FieldBox label="Approved Hours" htmlFor="approved-hours" className="block mb-1.5" />
+            <Input
+              id="approved-hours"
+              type="number"
+              step="0.5"
+              min="0"
+              value={approvedHours}
+              onChange={(e) => setApprovedHours(e.target.value)}
+              containerClassName="w-full" className="font-semibold"
+              required
+            />
+            <p className="text-[11px] font-semibold text-muted-foreground mt-1.5">
+              Undertime never credits or debits any balance — this figure is recorded only.
+            </p>
+          </div>
 
           <Button
             type="submit"
             disabled={submitting || !isValid}
             className="w-full h-11 rounded-xl font-bold shadow-md cursor-pointer"
           >
-            {isApprove ? <CheckCircle2 size={16} className="mr-1.5" /> : <XCircle size={16} className="mr-1.5" />}
-            {submitting ? 'Saving...' : isApprove ? 'Confirm Approval' : 'Confirm decline'}
+            <CheckCircle2 size={16} className="mr-1.5" />
+            {submitting ? 'Saving...' : 'Confirm Approval'}
           </Button>
         </form>
       </DialogContent>

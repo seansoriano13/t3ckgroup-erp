@@ -9,8 +9,8 @@ import { makeEmployee, makeHrEmployee, makeUndertimeRequest } from "@/test/facto
 
 /**
  * HR's editable undertime decision step. Unlike ApproveOvertimeModal, there
- * is no paid/offset choice — just Approve or Reject — and it must never
- * touch offset_hours_balance or sil_hours_balance, on either decision.
+ * is no paid/offset choice, and it must never touch offset_hours_balance or
+ * sil_hours_balance.
  */
 describe("ApproveUndertimeModal", () => {
   let employee
@@ -33,21 +33,20 @@ describe("ApproveUndertimeModal", () => {
     return { offset: row.offset_hours_balance, sil: row.sil_hours_balance }
   }
 
-  const open = (request, status = "APPROVED") =>
+  const open = (request) =>
     renderWithProviders(
       <ApproveUndertimeModal
         isOpen
         onClose={onClose}
         onSuccess={onSuccess}
         request={request}
-        status={status}
         hrId={hr.id}
       />,
     )
 
   it("renders nothing without an open request", () => {
     const { container } = renderWithProviders(
-      <ApproveUndertimeModal isOpen={false} onClose={onClose} request={null} status="APPROVED" hrId={hr.id} />,
+      <ApproveUndertimeModal isOpen={false} onClose={onClose} request={null} hrId={hr.id} />,
     )
 
     expect(container).toBeEmptyDOMElement()
@@ -70,20 +69,6 @@ describe("ApproveUndertimeModal", () => {
 
     await waitFor(() => expect(onSuccess).toHaveBeenCalled())
     expect(balancesOf(employee.id)).toEqual(before)
-  })
-
-  it("has no hours field on decline, and sends the decline to the Approval Center for its reason (#1529)", async () => {
-    const request = makeUndertimeRequest({ employee_id: employee.id, hours: 2 })
-    open(request, "REJECTED")
-
-    expect(screen.queryByLabelText(/approved hours/i)).not.toBeInTheDocument()
-
-    const user = setupUser()
-    await user.click(screen.getByRole("button", { name: /confirm decline/i }))
-
-    await waitFor(() => expect(toast.error).toHaveBeenCalledWith(expect.stringMatching(/Decline it from the Approval Center/)))
-    expect(onSuccess).not.toHaveBeenCalled()
-    expect(db.rows("undertime_requests").find((r) => r.id === request.id).status).toBe("PENDING")
   })
 
   it("will not submit a zero approved-hours value", async () => {

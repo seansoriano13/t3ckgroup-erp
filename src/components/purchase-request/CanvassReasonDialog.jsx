@@ -12,9 +12,10 @@ import { refusal } from "./requestHooks";
  * why it wins every line, the one reason for all the picked lines, why there is no other supplier,
  * why a Purchased line is being unlocked. The reason is required (red asterisk) and Confirm stays
  * off until there is one, since the database refuses a blank. `onSubmit(reason)` may throw; the
- * refusal is shown under the box and the dialog stays open with what was typed.
+ * refusal is shown under the box and the dialog stays open with what was typed. `badge` is ModalShell's, for a page
+ * outside Purchasing.
  */
-export default function CanvassReasonDialog({ open, onOpenChange, crumbs, title, intro, label, placeholder, maxLength, initial = "", confirmLabel = "Confirm", onSubmit }) {
+export default function CanvassReasonDialog({ open, onOpenChange, badge, crumbs, title, intro, label, placeholder, maxLength, initial = "", confirmLabel = "Confirm", onSubmit }) {
   const [reason, setReason] = useState(initial);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -38,6 +39,7 @@ export default function CanvassReasonDialog({ open, onOpenChange, crumbs, title,
     <ModalShell
       open={open}
       onOpenChange={onOpenChange}
+      badge={badge}
       crumbs={crumbs}
       title={title}
       onSubmit={submit}

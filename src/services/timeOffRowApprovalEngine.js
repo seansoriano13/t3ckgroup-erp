@@ -26,15 +26,14 @@ const CREDIT_OF_STATUS = { APPROVED_OFFSET: 'offset', APPROVED_PAID: 'paid' };
 
 /**
  * HR's decision on an overtime or undertime request, through the engine. `status` is the old function's:
- * APPROVED_OFFSET or APPROVED_PAID (overtime), APPROVED (undertime), or REJECTED. A decline needs a reason, which the
- * old HR page does not ask for, so it is sent to the Approval Center where the reason box is. The page decides only
- * what it saw waiting, so a request someone answered since is refused (a stale page) instead of being changed.
+ * APPROVED_OFFSET or APPROVED_PAID (overtime), APPROVED (undertime), or REJECTED. A decline needs a
+ * reason (`hrNotes`). The page decides only what it saw waiting, so a request someone answered since is refused (a stale page) instead of being changed.
  * Returns the row, as the old decision functions do.
  */
 export async function decideTimeOffRowThroughEngine({ table, requestId, status, approvedHours, hrNotes }) {
   const approved = status !== 'REJECTED';
   if (!approved && !String(hrNotes || '').trim()) {
-    throw new Error('A decline needs a reason. Decline it from the Approval Center, where the reason is asked.');
+    throw new Error('A decline needs a reason.');
   }
   const detail = {};
   if (approved && approvedHours != null) detail.approved_hours = approvedHours;

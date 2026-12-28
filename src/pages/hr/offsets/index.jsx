@@ -22,6 +22,9 @@ import ApproveOffsetModal from '../../../components/offsets/ApproveOffsetModal';
 import ApproveUndertimeModal from '../../../components/offsets/ApproveUndertimeModal';
 import ApplyLeaveModal from '../../../components/offsets/ApplyLeaveModal';
 import FloatingMonthPicker from '../../../components/FloatingMonthPicker';
+import CanvassReasonDialog from '../../../components/purchase-request/CanvassReasonDialog';
+import { refreshAfterAnswer } from '../../../components/approval/afterAnswer';
+import { timeOffApprovalOf } from '../../../components/approval/timeOffApproval';
 import { confirmActionToast } from '../../../components/ui/CustomToast';
 import { getMonthBoundaries } from '../../../utils/dateUtils';
 import { isRequestInPendingPeriod } from '../../../utils/time';
@@ -63,7 +66,8 @@ export default function HrLeavesManagerPage() {
 
   const [overtimeApproval, setOvertimeApproval] = useState(null); // { request, status }
   const [offsetApproval, setOffsetApproval] = useState(null); // { request }
-  const [undertimeApproval, setUndertimeApproval] = useState(null); // { request, status }
+  const [undertimeApproval, setUndertimeApproval] = useState(null); // { request }
+  const [declining, setDeclining] = useState(null); // the request HR is declining
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
   const [previewToken, setPreviewToken] = useState(null);
 
@@ -183,17 +187,24 @@ export default function HrLeavesManagerPage() {
     },
   });
 
+  // The lists and balances, and the approval the open request's "Your move" card reads.
+  const refreshRequest = useCallback((request) => {
+    queryClient.invalidateQueries({ queryKey: ['hrLeaves'] });
+    const target = timeOffApprovalOf(request);
+    if (target) refreshAfterAnswer(queryClient, { typeKey: target.type, recordId: target.recordId });
+  }, [queryClient]);
+
   const handleAction = useCallback((request, actionType) => {
     // actionType: 'approve', 'approve_paid' (for OT), 'reject'
-    const isOT = request.type === 'OVERTIME';
-    const isOffset = request.type === 'OFFSET';
-    const isSIL = request.type === 'SIL';
-    const isLWOP = request.type === 'LWOP';
-    const isUndertime = request.type === 'UNDERTIME';
+    // Every decline asks for its reason: the employee reads it, and the database refuses one without it.
+    if (actionType === 'reject') {
+      setDeclining(request);
+      return;
+    }
 
     // Approving overtime lets HR edit the hours actually rendered before
     // they're credited, so it opens a modal rather than a plain confirm.
-    if (isOT && actionType !== 'reject') {
+    if (request.type === 'OVERTIME') {
       const status = actionType === 'approve' ? 'APPROVED_OFFSET' : 'APPROVED_PAID';
       setOvertimeApproval({ request, status });
       return;
@@ -201,45 +212,43 @@ export default function HrLeavesManagerPage() {
 
     // Undertime has no paid/offset split, but still lets HR edit the hours
     // actually charged before they're recorded — same modal pattern.
-    if (isUndertime) {
-      const status = actionType === 'reject' ? 'REJECTED' : 'APPROVED';
-      setUndertimeApproval({ request, status });
+    if (request.type === 'UNDERTIME') {
+      setUndertimeApproval({ request });
       return;
     }
 
     // Offset leave too: HR can approve fewer hours than requested (#328).
-    if (isOffset && actionType !== 'reject') {
+    if (request.type === 'OFFSET') {
       setOffsetApproval({ request });
       return;
     }
 
-    let actionLabel = actionType === 'reject' ? 'Decline' : 'Approve';
-    const pastTense = actionType === 'reject' ? 'declined' : 'approved';
-
     const rangeNote = request.dayCount > 1 ? ` (${request.dayCount} days, ${request.startDate} to ${request.endDate})` : '';
-    let title = `${actionLabel} Request`;
-    let msg = `Are you sure you want to ${actionLabel.toLowerCase()} this ${request.type.toLowerCase()} request for ${request.hours} hours${rangeNote}?`;
+    const msg = `Are you sure you want to approve this ${request.type.toLowerCase()} request for ${request.hours} hours${rangeNote}?`;
 
-    confirmActionToast(title, msg, actionLabel, actionType === 'reject' ? 'destructive' : 'default', async () => {
+    confirmActionToast('Approve Request', msg, 'Approve', 'default', async () => {
       try {
-        if (isOT) {
-          await offsetService.handleOvertimeDecision({ requestId: request.id, status: 'REJECTED', hrId: user?.id });
-        } else if (isOffset) {
-          await offsetService.handleOffsetLeaveDecision({ groupId: request.leave_group_id, status: 'REJECTED', hrId: user?.id });
-        } else if (isSIL) {
-          const status = actionType === 'approve' ? 'APPROVED' : 'REJECTED';
-          await silService.handleSilLeaveDecision({ groupId: request.leave_group_id, status, hrId: user?.id });
-        } else if (isLWOP) {
-          const status = actionType === 'approve' ? 'APPROVED' : 'REJECTED';
-          await lwopService.handleLwopLeaveDecision({ groupId: request.leave_group_id, status, hrId: user?.id });
-        }
-        toast.success(`Request ${pastTense} successfully.`);
-        queryClient.invalidateQueries({ queryKey: ['hrLeaves'] });
+        const service = request.type === 'SIL' ? silService.handleSilLeaveDecision : lwopService.handleLwopLeaveDecision;
+        await service({ groupId: request.leave_group_id, status: 'APPROVED', hrId: user?.id });
+        toast.success('Request approved successfully.');
+        refreshRequest(request);
       } catch (err) {
-        toast.error(err.message || `Failed to ${actionLabel.toLowerCase()} request.`);
+        toast.error(err.message || 'Failed to approve request.');
       }
     });
-  }, [user?.id, queryClient]);
+  }, [user?.id, refreshRequest]);
+
+  // A refusal is shown in the dialog, which stays open with the reason typed.
+  const declineRequest = async (request, hrNotes) => {
+    const decision = { status: 'REJECTED', hrNotes, hrId: user?.id };
+    if (request.type === 'OVERTIME') await offsetService.handleOvertimeDecision({ requestId: request.id, ...decision });
+    else if (request.type === 'UNDERTIME') await offsetService.handleUndertimeDecision({ requestId: request.id, ...decision });
+    else if (request.type === 'OFFSET') await offsetService.handleOffsetLeaveDecision({ groupId: request.leave_group_id, ...decision });
+    else if (request.type === 'SIL') await silService.handleSilLeaveDecision({ groupId: request.leave_group_id, ...decision });
+    else await lwopService.handleLwopLeaveDecision({ groupId: request.leave_group_id, ...decision });
+    toast.success('Request declined.');
+    refreshRequest(request);
+  };
 
   // HR's meal windows decide which requests offer "keep the hour in".
   useEffect(() => { mealBreakService.refresh(); }, []);
@@ -248,7 +257,7 @@ export default function HrLeavesManagerPage() {
     try {
       await mealBreakService.keepHourIn({ type: request.type, request, reason, hrId: user?.id });
       toast.success('Meal hour kept in.');
-      queryClient.invalidateQueries({ queryKey: ['hrLeaves'] });
+      refreshRequest(request);
     } catch (err) {
       toast.error(err.message || 'Could not keep the meal hour in.');
     }
@@ -280,13 +289,13 @@ export default function HrLeavesManagerPage() {
             await offsetService.undoUndertimeDecision({ requestId: request.id, hrId: user?.id, seenStatus: request.status });
           }
           toast.success('Decision undone successfully.');
-          queryClient.invalidateQueries({ queryKey: ['hrLeaves'] });
+          refreshRequest(request);
         } catch (err) {
           toast.error(err.message || 'Failed to undo decision.');
         }
       }
     );
-  }, [user?.id, queryClient]);
+  }, [user?.id, refreshRequest]);
 
   // Search, company and (for Pending) period narrow a list first; the type
   // pills then slice what is left, so their counts always add up to "All".
@@ -341,7 +350,7 @@ export default function HrLeavesManagerPage() {
           onClose={() => setOffsetApproval(null)}
           request={offsetApproval?.request}
           hrId={user?.id}
-          onSuccess={() => queryClient.invalidateQueries({ queryKey: ['hrLeaves'] })}
+          onSuccess={() => refreshRequest(offsetApproval?.request)}
         />
 
         <ApproveOvertimeModal
@@ -350,17 +359,30 @@ export default function HrLeavesManagerPage() {
           request={overtimeApproval?.request}
           status={overtimeApproval?.status}
           hrId={user?.id}
-          onSuccess={() => queryClient.invalidateQueries({ queryKey: ['hrLeaves'] })}
+          onSuccess={() => refreshRequest(overtimeApproval?.request)}
         />
 
         <ApproveUndertimeModal
           isOpen={!!undertimeApproval}
           onClose={() => setUndertimeApproval(null)}
           request={undertimeApproval?.request}
-          status={undertimeApproval?.status}
           hrId={user?.id}
-          onSuccess={() => queryClient.invalidateQueries({ queryKey: ['hrLeaves'] })}
+          onSuccess={() => refreshRequest(undertimeApproval?.request)}
         />
+
+        {declining && (
+          <CanvassReasonDialog
+            open
+            onOpenChange={(open) => !open && setDeclining(null)}
+            badge={<CalendarDays size={11} />}
+            crumbs={['Time Off & Overtime', 'Decline']}
+            title={`Decline ${declining.employee?.name || 'this employee'}'s ${TYPE_META[declining.type].label} of ${declining.hours} hrs`}
+            intro="The employee is told, with this reason."
+            label="Reason"
+            confirmLabel="Decline"
+            onSubmit={(reason) => declineRequest(declining, reason)}
+          />
+        )}
 
         <ApplyLeaveModal
           isOpen={isApplyModalOpen}
@@ -436,7 +458,7 @@ export default function HrLeavesManagerPage() {
 
   // A modal (hours, preview) opens over a hidden slide-over instead of a second
   // focus trap; the slide-over comes back if the modal is cancelled.
-  const modalOpen = !!(offsetApproval || overtimeApproval || undertimeApproval || previewToken);
+  const modalOpen = !!(offsetApproval || overtimeApproval || undertimeApproval || declining || previewToken);
 
   let view;
   if (activeTab === 'pending') {

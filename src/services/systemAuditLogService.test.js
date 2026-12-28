@@ -190,6 +190,7 @@ describe("systemAuditLogService", () => {
         "OFFSET_LEAVE",
         "SIL_LEAVE",
         "LWOP_LEAVE",
+        "UNDERTIME",
         "MEETING_REQUEST",
         "HR_SETTINGS"
       ])
