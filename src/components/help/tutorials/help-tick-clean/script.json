@@ -1,0 +1,115 @@
+{
+  "module": "facilities",
+  "number": "10.6",
+  "title": "Facilities staff: how do I mark an area clean?",
+  "level": "everyday",
+  "cover": 1,
+  "action": {
+    "label": "Open Facilities",
+    "to": "/facilities"
+  },
+  "steps": [
+    "Open Facilities on your phone. Press the round check beside the area when it's clean.",
+    "Your name and the time are saved with it.",
+    "If someone reported the area, open it. You can add an After photo before you press Mark clean, and they get a notice.",
+    "The day's cleaning task writes itself from your ticks, so you don't log it in My Tasks.",
+    "When every area is done or skipped, the task goes to your head. If not, it goes after midnight."
+  ],
+  "end": 22.44,
+  "lines": [
+    {
+      "text": "You finished cleaning a room. Mark it right there, on your phone.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.161,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Gina, facilities",
+          "on": "room"
+        }
+      ]
+    },
+    {
+      "text": "Tap the round check beside it.",
+      "pause": 0.8,
+      "at": 4.311,
+      "dur": 1.602,
+      "do": [
+        {
+          "tap": "css:button.tick-room",
+          "then": "ticked",
+          "on": "check",
+          "look": "Conference Room"
+        }
+      ]
+    },
+    {
+      "text": "Your name and the time are saved.",
+      "pause": 0.8,
+      "at": 6.713,
+      "dur": 1.806,
+      "do": [
+        {
+          "ring": "Conference Room",
+          "on": "name",
+          "up": 2,
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Did someone report an area? Open it, and add a photo of how it looks now.",
+      "pause": 0.8,
+      "at": 9.319,
+      "dur": 4.248,
+      "do": [
+        {
+          "ring": "Comfort rooms",
+          "on": "report",
+          "up": 2,
+          "pad": 4
+        },
+        {
+          "show": "report",
+          "how": "up",
+          "on": "Open",
+          "look": "Needs cleaning"
+        },
+        {
+          "show": "photo",
+          "on": "photo",
+          "look": "After photo*"
+        }
+      ]
+    },
+    {
+      "text": "Tap Mark clean. The person who reported it gets a notice.",
+      "pause": 0.8,
+      "at": 14.367,
+      "dur": 3.416,
+      "do": [
+        {
+          "tap": "Mark clean",
+          "then": "closed",
+          "on": "Mark"
+        }
+      ]
+    },
+    {
+      "text": "Your task for the day writes itself from these ticks.",
+      "pause": 1,
+      "at": 18.583,
+      "dur": 2.861,
+      "do": [
+        {
+          "show": "task",
+          "how": "side",
+          "on": "task"
+        }
+      ]
+    }
+  ]
+}

@@ -17,6 +17,7 @@
  * Entries are grouped by module and kept one per type on purpose, so tickets that
  * fill different entries touch different lines.
  */
+import { reelPath } from "@/components/release-notes/reels/reelPath";
 import { getPermissionContext } from "./permissions";
 import { openRecordWindow } from "./recordLink";
 import { TRANSMITTAL_CHAT_QUERY } from "./transmittals";
@@ -138,8 +139,17 @@ const leaveApprovalTarget = ({ notif, navigate }) =>
 const myRequestTarget = ({ notif, navigate }) =>
   navigate(`/offsets?record=${encodeURIComponent(notif.reference_id)}`);
 
+const facilityAreaTarget = ({ notif, navigate }) =>
+  navigate(`/facilities?area=${encodeURIComponent(notif.reference_id)}`);
+
 const bugReportTarget = ({ notif, navigate }) =>
   navigate(`/bug-reports?record=${encodeURIComponent(notif.reference_id)}`);
+
+/** A release reel or a help tutorial, and the comment when the reference carries one (`<reel>~<comment id>`). */
+const reelTarget = ({ notif, navigate }) => {
+  const [reel, comment] = String(notif.reference_id).split("~");
+  navigate(reelPath(reel, comment), { state: { reelFrom: { source: "notification", key: notif.id } } });
+};
 
 const memoTarget = ({ notif, navigate }) => navigate(`/memos?record=${encodeURIComponent(notif.reference_id)}`);
 
@@ -368,6 +378,10 @@ export const NOTIFICATION_TARGETS = {
   // An Activity's Status was set or cleared (how it went: "Delivered", "Done"); the click opens the Activity.
   ACTIVITY_STATUS: { module: "meetings", icon: "CheckCircle2", target: calendarMeetingTarget },
 
+  // #1856: a report that an area needs cleaning, and the news that it is done. reference_id is the area.
+  FACILITY_REPORT: { module: "other", icon: "SprayCan", target: facilityAreaTarget },
+  FACILITY_REPORT_DONE: { module: "other", icon: "SprayCan", target: facilityAreaTarget },
+
   // ---- chat ----
   // (chat mentions live with the record they belong to: TASK_MENTION, PURCHASE_REQUEST_MENTION, ...)
 
@@ -377,6 +391,11 @@ export const NOTIFICATION_TARGETS = {
   // #1581: a new Memo (and its reminder, #1588) opens on the Memos page.
   MEMO_POSTED: { module: "other", icon: "Megaphone", target: memoTarget },
   MEMO_REMINDER: { module: "other", icon: "Megaphone", target: memoTarget },
+  // Release reels: comments, replies, mentions, and one a coworker shared.
+  REEL_MENTION: { module: "other", icon: "MessageCircle", target: reelTarget },
+  REEL_REPLY: { module: "other", icon: "MessageCircle", target: reelTarget },
+  REEL_COMMENT: { module: "other", icon: "MessageCircle", target: reelTarget },
+  REEL_SHARED: { module: "other", icon: "Clapperboard", target: reelTarget },
   BUG_REPORT_SUBMITTED: { module: "other", icon: "ShieldAlert", target: bugReportTarget },
   BUG_REPORT_NOTE: { module: "other", icon: "ShieldAlert", target: bugReportTarget },
   // Old rows still in people's bells from features that were replaced (spec #1013, A8).

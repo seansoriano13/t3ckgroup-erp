@@ -1,0 +1,116 @@
+{
+  "module": "getting-started",
+  "number": "1.6",
+  "title": "What does the bell do?",
+  "level": "basic",
+  "action": {
+    "label": "Open your Dashboard",
+    "to": "/"
+  },
+  "steps": [
+    "The red number on the bell counts the notices you have not read.",
+    "Press the bell, then press a notice to open what it is about.",
+    "Press the three dots on a notice to mark it as read or unread.",
+    "Press Mark all read to clear the number.",
+    "At the bottom, press Load older notifications to see earlier ones."
+  ],
+  "recap": [
+    "The number: not read yet",
+    "Tap a notice to open it",
+    "Three dots: mark it read"
+  ],
+  "end": 29.69,
+  "lines": [
+    {
+      "text": "The bell tells you when something new happens to your work.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "ring": "css:header button:has(.lucide-bell)",
+          "on": "new",
+          "pad": 4
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.751
+    },
+    {
+      "text": "The red number counts the ones you haven't read. Tap the bell to see them.",
+      "do": [
+        {
+          "tap": "css:header button:has(.lucide-bell)",
+          "then": "list",
+          "how": "side",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.601,
+      "dur": 3.861
+    },
+    {
+      "text": "Tap a notice, and it opens what it's about, like the task that Hugo returned.",
+      "do": [
+        {
+          "tap": "Task returned",
+          "then": "task",
+          "how": "up",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.262,
+      "dur": 4.563
+    },
+    {
+      "text": "Already know about it? Tap the three dots, and mark it as read.",
+      "do": [
+        {
+          "show": "list",
+          "how": "down",
+          "on": "Already",
+          "look": "css:button:has(.lucide-ellipsis)"
+        },
+        {
+          "tap": "css:button:has(.lucide-ellipsis)",
+          "then": "dots",
+          "on": "three"
+        },
+        {
+          "ring": "Mark as read",
+          "on": "mark"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.625,
+      "dur": 3.443
+    },
+    {
+      "text": "Scroll down for older ones. Tap Load older notifications to go further back.",
+      "do": [
+        {
+          "show": "bottom",
+          "on": "down",
+          "look": "Load older notifications"
+        },
+        {
+          "ring": "Load older notifications",
+          "on": "Load"
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.868,
+      "dur": 4.773
+    },
+    {
+      "text": "So: the number is what you haven't read, a tap opens it, and the dots mark it as read.",
+      "recap": true,
+      "pause": 1,
+      "at": 23.441,
+      "dur": 5.251
+    }
+  ]
+}

@@ -1,0 +1,102 @@
+{
+  "module": "chat",
+  "number": "9.2",
+  "title": "How do I mention someone?",
+  "level": "basic",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "In a chat or a comment, type @ and the first letters of the name.",
+    "Pick the person from the list.",
+    "Write the rest, and press Send.",
+    "They get a notice that opens this chat."
+  ],
+  "recap": [
+    "Type @ and a name",
+    "Pick the person",
+    "Send"
+  ],
+  "end": 20.08,
+  "lines": [
+    {
+      "text": "Need an answer from one person? Mention them, so they get a notice.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "chat"
+        }
+      ],
+      "at": 0.35,
+      "dur": 3.771
+    },
+    {
+      "text": "Type the at sign, then the first letters of the name.",
+      "do": [
+        {
+          "show": "typing",
+          "on": "at",
+          "look": "@Be"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.621,
+      "dur": 2.81
+    },
+    {
+      "text": "Pick the person from the list.",
+      "do": [
+        {
+          "tap": "Ben Demo",
+          "then": "picked",
+          "on": "Pick",
+          "look": "@Ben Demo*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.231,
+      "dur": 1.527
+    },
+    {
+      "text": "Write your message, and tap Send.",
+      "do": [
+        {
+          "show": "written",
+          "on": "Write",
+          "look": "@Ben Demo*"
+        },
+        {
+          "tap": "Send",
+          "then": "sent",
+          "on": "tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.558,
+      "dur": 1.759
+    },
+    {
+      "text": "Ben gets a notice. One tap opens this chat.",
+      "do": [
+        {
+          "person": "Ben, operations",
+          "show": "notice",
+          "how": "side",
+          "on": "Ben",
+          "look": "You were mentioned*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.117,
+      "dur": 2.758
+    },
+    {
+      "text": "So: the at sign, pick the name, and send.",
+      "recap": true,
+      "pause": 1,
+      "at": 16.675,
+      "dur": 2.408
+    }
+  ]
+}

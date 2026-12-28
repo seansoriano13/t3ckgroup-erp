@@ -22,6 +22,7 @@ import RecordWithRail from "@/components/record/RecordWithRail"
 import { useRecordApproval } from "@/components/approval/useRecordApproval"
 import { isTaskClosedOff } from "../constants/journey"
 import { TASK_STATUS } from "../constants/status.js"
+import { appWritesDescription } from "../utils/facilityTask"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { toast } from "react-hot-toast"
 import { confirmDeleteToast } from "./ui/CustomToast"
@@ -347,6 +348,8 @@ export default function TaskDetails({
     const { department, subDepartment, status, grade, ...dbPayload } = formData
 
     const payload = { id: task.id, ...dbPayload, editedBy: user.id }
+    // The app writes a day task's description from the ticks; the copy in this form may be behind.
+    if (appWritesDescription(activeTask)) delete payload.taskDescription
 
     // Re-evaluating a COMPLETE, non-HR-verified task: the new grade is an answer, which the Tasks service passes to
     // the approval engine (#1529) before it saves the edit.
@@ -691,6 +694,8 @@ export default function TaskDetails({
                   )}
 
                   <TaskBodySection
+                    facilityDate={activeTask?.facilityDate}
+                    descriptionLocked={appWritesDescription(activeTask)}
                     isEditing={isEditing}
                     formData={formData}
                     handleChange={handleChange}

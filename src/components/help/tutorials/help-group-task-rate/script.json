@@ -1,0 +1,93 @@
+{
+  "module": "group-tasks",
+  "number": "4.8",
+  "title": "How do I rate the members?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "When everyone's part is done, open the task from To evaluate and press Rate.",
+    "Give each member a grade from 1 to 5. Add a remark if you want.",
+    "Press Submit Ratings & Complete. It goes to HR, who checks it.",
+    "Each member sees only their own grade."
+  ],
+  "end": 21,
+  "lines": [
+    {
+      "text": "Everyone finished their part, and you're the Evaluator. Now you rate them.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "ring": "To evaluate",
+          "on": "Evaluator",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.949
+    },
+    {
+      "text": "Open the task, and tap Rate.",
+      "do": [
+        {
+          "show": "task",
+          "how": "up",
+          "on": "Open"
+        },
+        {
+          "tap": "Rate",
+          "then": "rate",
+          "how": "up",
+          "on": "Rate",
+          "look": "first:Assigned task"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.099,
+      "dur": 1.709
+    },
+    {
+      "text": "Read what each person had to do, and give a grade from 1 to 5.",
+      "do": [
+        {
+          "show": "one",
+          "on": "grade",
+          "look": "Performance Grade"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.608,
+      "dur": 3.821
+    },
+    {
+      "text": "Rate everyone, then tap Submit Ratings and Complete.",
+      "do": [
+        {
+          "show": "two",
+          "on": "everyone"
+        },
+        {
+          "tap": "Submit Ratings*",
+          "then": "sent",
+          "how": "down",
+          "on": "Submit"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.229,
+      "dur": 3.114
+    },
+    {
+      "text": "HR checks it next. Each member sees only their own grade.",
+      "pause": 1,
+      "do": [],
+      "at": 16.143,
+      "dur": 3.856
+    }
+  ]
+}

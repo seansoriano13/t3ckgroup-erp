@@ -1,0 +1,85 @@
+{
+  "module": "calendar",
+  "number": "6.6",
+  "title": "How do I repeat a meeting every week?",
+  "level": "everyday",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "In the form, go down to Repeat and choose Every day, Every week or Every month. Custom lets you say every 2 weeks, for example.",
+    "For Every week, tick the days.",
+    "Under Ends, type how many times, or choose a last date. It stops at one year ahead.",
+    "The form lists every date it will make. Check them, then press Send request.",
+    "HR approves the whole series at once."
+  ],
+  "end": 18.24,
+  "lines": [
+    {
+      "text": "You have the same meeting every week. File it once.",
+      "do": [
+        {
+          "show": "form"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.731
+    },
+    {
+      "text": "Go down to Repeat, and choose Every week.",
+      "do": [
+        {
+          "show": "repeat",
+          "on": "Repeat"
+        },
+        {
+          "show": "weekly",
+          "on": "Every"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.881,
+      "dur": 2.287
+    },
+    {
+      "text": "Say when it ends: after a number of times, or on a date.",
+      "do": [
+        {
+          "ring": "Ends*",
+          "on": "ends",
+          "up": 1,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.968,
+      "dur": 3.118
+    },
+    {
+      "text": "The form shows every date it will make. Check them.",
+      "do": [
+        {
+          "show": "dates",
+          "on": "shows"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.886,
+      "dur": 2.785
+    },
+    {
+      "text": "Send it. HR answers for all of them at once.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Send request",
+          "on": "Send"
+        }
+      ],
+      "at": 14.471,
+      "dur": 2.765
+    }
+  ]
+}

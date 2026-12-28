@@ -7,6 +7,7 @@ import GradeSelector from "../../../components/GradeSelector.jsx";
 import ImageAttachment from "../../../components/ImageAttachment.jsx";
 import ChecklistTaskRenderer from "../../../components/ChecklistTaskRenderer.jsx";
 import HighlightText from "../../../components/HighlightText";
+import FacilityDayLink from "../../../components/facilities/FacilityDayLink";
 import { TASK_STATUS } from "../../../constants/status.js";
 import { formatDate } from "../../../utils/formatDate.js";
 import { relativeAge } from "../../../utils/approvalItems.js";
@@ -200,6 +201,8 @@ export function TaskReview({ item, currentUserId, onProcess, isSubmitting, onDec
             </div>
           )}
         </DetailSection>
+
+        <FacilityDayLink date={task.facilityDate} />
 
         {task.attachments?.length > 0 && (
           <DetailSection title={`Attachments · ${task.attachments.length}`}>

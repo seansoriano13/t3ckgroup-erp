@@ -1,0 +1,79 @@
+{
+  "module": "calendar",
+  "number": "6.20",
+  "title": "Why can I only file a Meeting?",
+  "level": "tricky",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "Everyone can file a Meeting.",
+    "Admin Task, Operations Task and Event are for department heads. HR can also allow one person for a type.",
+    "Not a head? Ask your head to file it, and to make you the Lead.",
+    "A Group Task goes on the Calendar from the Group Task itself."
+  ],
+  "end": 17.83,
+  "lines": [
+    {
+      "text": "You want to plan a delivery, but the form only offers a Meeting.",
+      "do": [
+        {
+          "person": "Ben, in the warehouse",
+          "show": "ben",
+          "on": "You"
+        },
+        {
+          "ring": "Activity type*",
+          "on": "Meeting",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.537
+    },
+    {
+      "text": "Everyone can file a Meeting. The other types are for department heads.",
+      "do": [
+        {
+          "person": "Cara, department head",
+          "show": "cara",
+          "how": "side",
+          "on": "other"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.687,
+      "dur": 3.72
+    },
+    {
+      "text": "So ask your head to file it. They can make you the Lead.",
+      "do": [
+        {
+          "show": "lead",
+          "on": "Lead",
+          "look": "Lead*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.207,
+      "dur": 2.818
+    },
+    {
+      "text": "Do you do this often? HR can allow you to file that type yourself.",
+      "pause": 1,
+      "do": [
+        {
+          "person": "Ben, in the warehouse",
+          "show": "ben",
+          "how": "side",
+          "on": "you"
+        }
+      ],
+      "at": 12.825,
+      "dur": 4.001
+    }
+  ]
+}

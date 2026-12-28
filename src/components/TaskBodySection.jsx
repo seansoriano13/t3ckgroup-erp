@@ -1,5 +1,7 @@
 import { FolderKanban, Paperclip, Receipt } from "lucide-react"
 import SorLink from "./sor/SorLink"
+import FacilityDayLink from "./facilities/FacilityDayLink"
+import { Tooltip } from "@/components/ui/Tooltip"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Textarea } from "@/components/ui/textarea"
@@ -28,13 +30,31 @@ export default function TaskBodySection({
   task,
   user,
   onClose,
+  facilityDate,
+  descriptionLocked = false,
 }) {
   const projectTitles = useProjectTitles(task?.loggedById || task?.logged_by || user?.id, isEditing);
+
+  const description = (
+    <Textarea
+      name="taskDescription"
+      value={formData.taskDescription || ""}
+      onChange={handleChange}
+      readOnly={descriptionLocked}
+      className="w-full bg-card border border-border text-foreground rounded-xl p-4 outline-none transition-[color,background-color,border-color,box-shadow,opacity] h-32 resize-none text-[14px] shadow-sm"
+    />
+  )
+  // Why it cannot be typed in shows on hover only.
+  const descriptionField = descriptionLocked
+    ? <Tooltip content="The app writes this from the Facilities ticks."><div>{description}</div></Tooltip>
+    : description
 
   // Where the task came from and what it is filed against. Editing keeps it
   // near the top with the other inputs; viewing puts it after the work itself.
   const sourceAndVoucher = (
     <>
+      <FacilityDayLink date={facilityDate} onClose={onClose} />
+
       {/* --- OPPORTUNITY LINK --- */}
       <SorLink opportunityId={task?.opportunityId || task?.opportunity_id} onClose={onClose} />
 
@@ -122,12 +142,7 @@ export default function TaskBodySection({
             {/* Description is always visible in edit mode */}
             <div>
               <FieldBox label="Description" className="pl-1 block mb-1" />
-              <Textarea
-                name="taskDescription"
-                value={formData.taskDescription || ""}
-                onChange={handleChange}
-                className="w-full bg-card border border-border text-foreground rounded-xl p-4 outline-none transition-[color,background-color,border-color,box-shadow,opacity] h-32 resize-none text-[14px] shadow-sm"
-              />
+              {descriptionField}
             </div>
 
             {/* Checklist is collapsible in edit mode */}

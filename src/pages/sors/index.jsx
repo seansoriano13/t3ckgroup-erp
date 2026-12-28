@@ -62,7 +62,7 @@ import { leadSourceService } from "../../services/leadSourceService";
 import { salesFlowService } from "../../services/salesFlowService";
 import { flowStageTone } from "../../constants/salesFlow";
 import { usePipelineStages } from "../../hooks/usePipelineStages";
-import { useTableRealtime } from "../../hooks/useTableRealtime";
+import { useSorRegisterRealtime } from "../../hooks/useSorRegisterRealtime";
 import { useHiddenColumns } from "../../hooks/useHiddenColumns";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
 import ColumnsMenu from "../../components/purchasing/list/ColumnsMenu";
@@ -344,13 +344,9 @@ export default function OpportunitiesPage() {
   });
 
   // Someone else moving or editing an SOR redraws the Board and the list here
-  // without a refresh. The signal carries only a row id; the refetch goes
-  // through the same RLS-filtered query as any other load. Debounced because
-  // that refetch is the whole register, and one move can touch the row twice.
-  useTableRealtime("sales_opportunities", {
-    invalidateKeys: [["opportunities"]],
-    debounceMs: 800,
-  });
+  // without a refresh. The signal carries only a row id; just that SOR is read
+  // again, through the same RLS-filtered query, and folded into the list.
+  useSorRegisterRealtime();
 
   const { data: employees = [] } = useQuery({
     queryKey: ["employees"],

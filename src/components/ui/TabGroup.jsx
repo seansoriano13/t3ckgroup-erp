@@ -2,8 +2,9 @@
  * TabGroup — Unified reusable tab bar component.
  *
  * Props:
- *  tabs       - array of strings OR { value, label, icon?, badge?, hint? } objects.
+ *  tabs       - array of strings OR { value, label, icon?, badge?, hint?, beta? } objects.
  *               `hint` is shown on hover only, for detail too long for the label.
+ *               `beta` puts the Beta tag after the label ("(Beta)" in the phone Select).
  *  activeTab  - currently active value (string)
  *  onChange   - (value: string) => void
  *  label      - optional accessible name for the strip (not shown)
@@ -40,6 +41,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { Button } from "./button";
 import { SelectField } from "./SelectField";
+import BetaTag, { BETA_HOVER_PLAIN } from "./BetaTag";
 import { useIsPhone } from "@/hooks/useScreenBand";
 
 // Wider than an arrow, so a label dies out before it reaches one.
@@ -234,7 +236,7 @@ export default function TabGroup({
         aria-label={groupLabel || "Section"}
         options={normalised.map((t) => ({
           value: t.value,
-          label: typeof t.label === "string" ? t.label : String(t.value),
+          label: `${typeof t.label === "string" ? t.label : t.value}${t.beta ? " (Beta)" : ""}`,
         }))}
         value={activeTab}
         onChange={onChange}
@@ -281,6 +283,7 @@ export default function TabGroup({
             badge,
             activeClass,
             hint,
+            beta,
             variant: tabVariant,
           }) => {
             const isActive = activeTab === value;
@@ -327,6 +330,7 @@ export default function TabGroup({
                 <span className="relative z-10 flex items-center gap-1.5">
                   {Icon && <Icon size={14} />}
                   <span className={labelClassName}>{label}</span>
+                  {beta && <BetaTag hover={BETA_HOVER_PLAIN} />}
                   {badge != null && badge > 0 && (
                     <span
                       className={cn(

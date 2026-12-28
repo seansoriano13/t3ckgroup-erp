@@ -62,6 +62,10 @@ function withoutAnswer(payload) {
   return rest;
 }
 
+/** Whether a payload still changes something on the task: more than which task it is and who saved it. */
+const hasEdits = (payload) =>
+  Object.entries(payload).some(([key, value]) => value !== undefined && !["id", "editedBy"].includes(key));
+
 /**
  * The notices the engine does not send (#1529): it tells HR a graded task waits, and the person who logged it and
  * their head once it is verified or returned. The person hears their first grade, and Super Admins hear of a
@@ -257,6 +261,7 @@ export const taskMutationService = {
     // #1529: a grade, a return, HR's verification or its undo is an answer, and only the approval engine takes
     // answers. It saves the answer, writes the task's fields and its timeline, and tells the people waiting; what
     // else the payload carries (an edit) is saved below as before.
+    let answered = false;
     if (taskAnswerFields.some((k) => payload?.[k] !== undefined)) {
       const { data: before, error: beforeErr } = await supabase
         .from("tasks")
@@ -269,6 +274,7 @@ export const taskMutationService = {
         await taskApprovalEngine.answerOne(taskId, answer);
         noticeAfterAnswer(taskId, answer, before, payload.editedBy);
         payload = withoutAnswer(payload);
+        answered = true;
       }
     }
 
@@ -307,8 +313,18 @@ export const taskMutationService = {
         "status, hr_verified, evaluated_by, logged_by, reported_to, task_description, checklist, project_title, category_id, priority, start_at, end_at, remarks, grade, payment_voucher, attachment_urls, category:categories(description), creator:employees!tasks_logged_by_fk(name, department, sub_department)",
       )
       .eq("id", taskId)
-      .single();
+      .maybeSingle();
     if (curErr) throw curErr;
+    if (!cur) {
+      // A head reads a task on an SOR they cannot open only while it waits for their grade (ADR 0021), so once
+      // they answer it is out of their reach. The answer is saved; only an edit sent with it would be lost.
+      if (answered && !hasEdits(payload)) return null;
+      throw new Error(
+        answered
+          ? "Your answer is saved, but you can no longer open this task, so your other changes were not saved."
+          : "This task no longer exists, or you can no longer open it.",
+      );
+    }
     current = cur;
 
     const isHeadApprove =

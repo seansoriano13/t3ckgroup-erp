@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { activitySettingsService } from '@/services/activitySettingsService';
 import { applyActivityTypeNames } from '@/services/meetingRequestService';
-import { applyActivityTypeStyles } from '@/components/calendar/entryKinds.jsx';
+import { applyActivityTypeStyles } from '@/components/calendar/activityTypes.js';
 import { DEFAULT_ACTIVITY_SETTINGS, getActivitySettings, setActivitySettings } from '@/utils/activitySettings';
 
 export const ACTIVITY_SETTINGS_KEY = ['activity-settings'];

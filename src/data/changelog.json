@@ -1,20 +1,192 @@
 [
+  {
+    "date": "2026-12-28",
+    "time": "13:30",
+    "title": "Commission: the whole policy, and everyone sees their own part",
+    "version": "1.115.0",
+    "changes": [
+      "Everyone can open Commission and see the projects the company has won, with the release each one belongs to and their own share. Contract values and co-workers' amounts stay hidden.",
+      "The circle is gone. One picture now shows how an amount came about, from left to right: the contract, the pool, the department, then the person. It is in the SOR window, on My commission, on the Pool and Computation tabs, and on the coloured Commission Computation Sheet.",
+      "The PO date now decides which release a sale belongs to. If the client pays after the cut-off, the sale moves to the next release.",
+      "A release is paid only after both Commission Final Approvers approve it, and only to employees who are Regular on that day.",
+      "Everyone gets a KPI Score for each half of the year, from task grades and Group Tasks done on time. You can see what it is based on and question it for 7 days after the half ends.",
+      "A head or HR can file a Negligence Case on an SOR with proof. The person named has 5 days to answer before it is decided.",
+      "KPI Scores and Negligence Cases lower commission only from the half that starts on April 1, 2027, and the yearly sales target from the May 2028 release. Every cut shows its reason.",
+      "Super Admins: set the two Commission Final Approvers in Settings > Approvers, and type the KPI table, negligence rates and sales target on the Formula tab."
+    ],
+    "link": "/sors/commission"
+  },
+  {
+    "date": "2026-12-28",
+    "time": "01:01",
+    "title": "Watch what's new, and how to do things",
+    "version": "1.114.0",
+    "changes": [
+      "Release Notes: watch short reels of what changed, each under a minute, with captions and a voice you can turn on.",
+      "Help: 143 short videos show you how, from signing in to tricky cases like a returned task or a room that is taken. Open Help from the bottom of the side menu, or press the ? beside a page's title for the videos about that page.",
+      "Help: search by what you want to do, like \"file leave\". Every video has its steps in writing, and the older written answers are still there.",
+      "Save a video, share it with coworkers, or comment and mention someone with @. Everyone in the company can read comments.",
+      "On a phone: Log Task's checklist now has room to type each step, and My Requests shows the button to withdraw a request.",
+      "Super Admins: Activity Log has a new Reels tab that shows who watched each video and how far they got."
+    ],
+    "link": "/release-notes?reel=holidays-in-leave"
+  },
     {
-        "date": "2026-12-23",
-        "time": "23:20",
-        "title": "Commission: the whole policy, and everyone sees their own part",
+    "date": "2026-12-27",
+    "time": "11:30",
+    "title": "Help is now short videos",
+    "version": "1.113.0",
+    "changes": [
+      "Help has 36 short videos that show how to do the basics: signing in, tasks, Group Tasks, time off, the Calendar, memos, files, chat, Facilities and more. Each is under a minute, with captions, a voice you can turn on, and the steps in writing.",
+      "Open Help from the bottom of the side menu. The ? beside a page's title goes straight to the videos about that page.",
+      "Search by what you want to do, like \"file leave\". A tick shows the ones you have watched.",
+      "You can save a help video, comment on it, or share it with a coworker, the same as a reel.",
+      "The older written questions are still there: press Written answers in Help.",
+      "Super Admins: the Reels tab in the Activity Log can now show Help videos too."
+    ],
+    "env": "staging",
+    "link": "/help"
+  },
+  {
+        "date": "2026-12-27",
+        "time": "06:40",
+        "title": "Reels: save, comment, share, and see who watches",
+        "version": "1.112.0",
+        "changes": [
+            "What's New now shows a new reel already playing, without sound. Press Watch the rest to go on from there, Later to close it, or Read instead for the list of changes.",
+            "On a reel, Comment opens the comments, where you can also ask IT privately. You can reply, and type @ to mention a coworker, who gets a notice. Everyone in the company can read comments, and you can remove your own.",
+            "Save keeps a reel under Saved on Release Notes. Share sends it to coworkers, a team or a department in the ERP, or copies its link.",
+            "The Dashboard shows a small card with the next new reel until you have watched it. Press the X to hide it.",
+            "Super Admins: Activity Log has a new Reels tab. It shows who watched each reel, how far they got, where they stopped, and how they opened it."
+        ],
+        "env": "staging",
+        "link": "/release-notes?reel=holidays-in-leave"
+    },
+    {
+        "date": "2026-12-27",
+        "time": "00:06",
+        "title": "Release Notes: watch what's new",
+        "version": "1.111.4",
+        "changes": [
+            "Release Notes now opens with short reels. Each one shows one change from start to finish, with real screens and captions, in under a minute.",
+            "Tap for sound to hear it. Swipe or use the arrows for the next reel. Steps lists what to tap, Ask sends your question to IT, and Copy link shares the reel with a coworker.",
+            "The first three are holidays in your leave, reporting an area that needs cleaning, and what needs you today."
+        ],
+        "env": "staging",
+        "link": "/release-notes?reel=holidays-in-leave"
+    },
+    {
+        "date": "2026-12-26",
+        "time": "17:55",
+        "title": "Facilities: the area window closes cleanly",
+        "version": "1.111.3",
+        "changes": [
+            "On phones and tablets, closing an area no longer shows an empty window for a moment."
+        ],
+        "env": "staging",
+        "link": "/facilities"
+    },
+    {
+        "date": "2026-12-26",
+        "time": "17:44",
+        "title": "Facilities: a clearer map and simpler buttons",
+        "version": "1.111.2",
+        "changes": [
+            "The 3D office map fills more of its space, rooms that nobody cleans stand back in gray, and showing all floors together no longer puts one floor in the shadow of another.",
+            "When you write a report or skip an area, only the buttons you need are shown. If an area already has an open report, the button now reads Add to the report.",
+            "Facilities staff: today's cleaning task no longer says Overdue while you are still ticking areas."
+        ],
+        "env": "staging",
+        "link": "/facilities"
+    },
+    {
+        "date": "2026-12-26",
+        "time": "17:20",
+        "title": "Facilities says when the 3D map is still loading",
+        "version": "1.111.1",
+        "changes": [
+            "While the 3D office map loads, its place on the Facilities page now says so and that you can use the list for now. The list no longer moves when the map comes in.",
+            "Super Admins: when you load a new office map, areas whose old room is gone are matched to the new rooms by name again."
+        ],
+        "env": "staging",
+        "link": "/facilities"
+    },
+    {
+        "date": "2026-12-26",
+        "time": "05:53",
+        "title": "Facilities: which areas are clean",
+        "version": "1.111.0",
+        "changes": [
+            "New page: Operations > Facilities. Everyone can see which areas of the office are clean today, who cleaned them and when, and look back at earlier days.",
+            "Anyone can report an area that needs cleaning, with a photo and a note if they want. Facilities staff are told, and you are told when it is done.",
+            "Facilities staff tick each area as they clean it, skip one that is in use, and log extra jobs such as an errand. The app writes their daily cleaning task from that and sends it to their head for grading.",
+            "Heads: a cleaning task now has a link that opens that day in Facilities, so you can check the exact work.",
+            "HR and Super Admins set up the areas, floors and schedules in Settings > Facilities. A 3D office map shows on the page once a Super Admin adds the layout."
+        ],
+        "link": "/facilities"
+    },
+    {
+        "date": "2026-12-26",
+        "time": "05:42",
+        "title": "Grading a task on an SOR you can't open",
+        "version": "1.110.1",
+        "changes": [
+            "Heads: when you grade or return a task on an SOR you can't open, the ERP now says it is saved and takes it off your list. In 1.110.0 it was saved, but the screen showed an error.",
+            "When you grade several of these tasks at once, the people who logged them are told."
+        ]
+    },
+    {
+        "date": "2026-12-25",
+        "time": "14:51",
+        "title": "Heads see every task that waits for their grade",
+        "version": "1.110.0",
+        "changes": [
+            "Heads: Task Approvals, the Dashboard and the menu count now include tasks on SORs you can't open, when they wait for your grade. Before, only All approvals listed them, so the numbers disagreed and you graded them without reading them.",
+            "You can read such a task while it waits for your grade. The SOR itself stays closed to you."
+        ]
+    },
+    {
+        "date": "2026-12-25",
+        "time": "14:30",
+        "title": "Company holidays",
+        "version": "1.109.0",
+        "changes": [
+            "HR can keep the company's holidays in Settings > HR & Schedule > Holidays. The 2027 holidays from HR's memo are already there.",
+            "Leave filed over several days now skips the days the whole office is closed, and says which holiday it skipped.",
+            "Holidays show on the Calendar for everyone."
+        ]
+    },
+    {
+        "date": "2026-12-25",
+        "time": "13:45",
+        "title": "The ERP opens faster, and the SOR list stays quick",
+        "version": "1.108.0",
+        "changes": [
+            "The ERP now downloads less when it first opens, so it starts faster, most of all on a slow connection.",
+            "Windows such as Chat, Log Task and task details now load the first time you open one. You may see the thin loading bar at the top for a moment the first time.",
+            "When someone else changes an SOR, your SOR list now updates just that SOR instead of downloading every SOR again."
+        ]
+    },
+    {
+        "date": "2026-12-25",
+        "time": "13:22",
+        "title": "Supplier Accreditation, your own commission page and Access Groups",
         "version": "1.107.0",
         "changes": [
-            "Everyone can open Commission and see the projects the company has won, with the release each one belongs to and their own share. Contract values and co-workers' amounts stay hidden.",
-            "Inside an SOR, the Commission view shows how your amount came about: from the contract, to the pool, to your department, to you. My commission shows the same picture.",
-            "The PO date now decides which release a sale belongs to. If the client pays after the cut-off, the sale moves to the next release.",
-            "A release is paid only after both Commission Final Approvers approve it, and only to employees who are Regular on that day.",
-            "Everyone gets a KPI Score for each half of the year, from task grades and Group Tasks done on time. You can see what it is based on and question it for 7 days after the half ends.",
-            "A head or HR can file a Negligence Case on an SOR with proof. The person named has 5 days to answer before it is decided.",
-            "KPI Scores and Negligence Cases lower commission only from the half that starts on April 1, 2027, and the yearly sales target from the May 2028 release. Every cut shows its reason.",
-            "Super Admins: set the two Commission Final Approvers in Settings > Approvers, and type the KPI table, negligence rates and sales target on the Formula tab."
-        ],
-        "link": "/sors/commission"
+            "New tabs carry a Beta tag: Commission, Accreditations, the Forms tab in Files, and Access and Yearly record in Settings. They work, but we are still improving them.",
+            "Commission: everyone now has a commission page with their own share on each SOR and what was released to them. You see only your own amounts. Super Admin, Finance and the Commission Management list see everything.",
+            "Dashboard: \"Needs me today\" shows what waits on you, such as tasks to grade, time off to approve and memos to sign, each one tap from its page.",
+            "Dashboard: \"Waiting on you\" counts every task waiting for your grade, from any month.",
+            "Calendar: the Due Date of every Group Task you are on now shows by itself. You can switch it off in Filters.",
+            "Files: a new Forms tab holds the company forms with their code and revision, and a blank copy to download once HR adds it.",
+            "Time off: heads and HR see the whole request before they approve it, and each approver gets one notice instead of several.",
+            "Purchasing: suppliers can send their accreditation papers through a private link, and an IPAS shows whether its supplier is accredited. It is a warning only.",
+            "Purchasing: when fewer items arrive than the slip says, the missing items stay open to deliver, and a new slip fills in only what is left.",
+            "Commission for Finance and management: work out a commission by hand and print it, name who holds each position, and draft, approve and release commissions.",
+            "Settings for HR and Super Admins: the Access page shows and changes who can open what. Everyone keeps the access they had, and a change reaches the person without signing out.",
+            "Settings for Super Admins: Yearly record makes Excel files of a year's records.",
+            "A slow server no longer signs you out or sends the same save twice."
+        ]
     },
     {
         "date": "2026-12-23",

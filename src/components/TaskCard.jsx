@@ -27,6 +27,7 @@ import {
 } from "../utils/checklist"
 import { useSyncedChecklist } from "../hooks/useSyncedChecklist"
 import { getPermissionContext } from "../utils/permissions";
+import { isTaskOverdue } from "@/utils/taskOverdue";
 
 const getRelativeTime = (dateString) => {
   if (!dateString) return ""
@@ -123,11 +124,7 @@ const TaskCard = memo(({ task: serverTask, onView, onSilentUpdate, searchTerm })
 
   // Overdue nudge: INCOMPLETE task whose deadline has passed, shown only to owner
   const isOwnerOverdue =
-    !isManagement &&
-    task.status === TASK_STATUS.INCOMPLETE &&
-    task.endAt &&
-    new Date(task.endAt) < new Date() &&
-    isOwner
+    !isManagement && isTaskOverdue(task) && isOwner
 
   let isChecklistFormat = false
   let totalItems = 0

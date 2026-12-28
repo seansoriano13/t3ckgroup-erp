@@ -279,9 +279,9 @@ if (checkOnly) {
     writeFileSync(join(dir, 'committed.sql'), stripHeader(normalize(committed)));
     writeFileSync(join(dir, 'live.sql'), stripHeader(normalize(body)));
     const d = spawnSync('diff', ['-u', 'committed.sql', 'live.sql'], { cwd: dir, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
-    console.error(d.stdout ? `--- ${compareFile} (committed)
-+++ live schema
-${d.stdout}` : '(could not run diff)');
+    // Wait until all of it is out: process.exit() below cuts off what a pipe has not taken yet.
+    const shown = d.stdout ? `--- ${compareFile} (committed)\n+++ live schema\n${d.stdout}\n` : '(could not run diff)\n';
+    await new Promise((done) => process.stderr.write(shown, done));
     console.error(`DRIFT DETECTED: the live schema on ${label} no longer matches ${compareFile}`);
     console.error(
       explicitUrl

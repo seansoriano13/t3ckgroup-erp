@@ -51,7 +51,7 @@ describe("Files page, Forms tab", () => {
     seedForm();
     renderPage("/files");
     expect(await screen.findByText("No files yet")).toBeInTheDocument();
-    await setupUser().click(screen.getByRole("tab", { name: "Forms" }));
+    await setupUser().click(screen.getByRole("tab", { name: /^Forms/ }));
     expect(await screen.findByText("Leave Request")).toBeInTheDocument();
   });
 

@@ -31,6 +31,7 @@ const OPP = {
 vi.mock("../../services/opportunityService", () => ({
   opportunityService: {
     getOpportunities: vi.fn(async () => [OPP]),
+    getOpportunitiesByIds: vi.fn(async () => []),
     getOpportunityById: vi.fn(async () => null),
     getItems: vi.fn(async () => []),
     getNotes: vi.fn(async () => []),
@@ -85,7 +86,7 @@ describe("register live updates", () => {
     expect(supabase.channel).toHaveBeenCalledWith("sales_opportunities-changes", { config: { private: true } });
   });
 
-  it("reloads the register once when another person's change is announced", async () => {
+  it("reloads the register once when a change is announced with no SOR id", async () => {
     renderWithProviders(
       <MemoryRouter initialEntries={["/sors?employee=ALL"]}>
         <OpportunitiesPage />
@@ -102,5 +103,24 @@ describe("register live updates", () => {
       () => expect(opportunityService.getOpportunities).toHaveBeenCalledTimes(loadsBefore + 1),
       { timeout: 3000 },
     );
+  });
+
+  it("reads only the changed SOR, not the whole register, when the signal names it", async () => {
+    opportunityService.getOpportunitiesByIds.mockResolvedValue([{ ...OPP, project_title: "Acme CCTV Phase 2" }]);
+    renderWithProviders(
+      <MemoryRouter initialEntries={["/sors?employee=ALL"]}>
+        <OpportunitiesPage />
+      </MemoryRouter>,
+    );
+    await screen.findByText("Acme CCTV Rollout");
+    const loadsBefore = opportunityService.getOpportunities.mock.calls.length;
+
+    broadcastHandlers[0]({ event: "UPDATE", payload: { id: "opp-1" } });
+    broadcastHandlers[0]({ event: "UPDATE", payload: { id: "opp-1" } });
+
+    await screen.findByText("Acme CCTV Phase 2", {}, { timeout: 3000 });
+    expect(opportunityService.getOpportunitiesByIds).toHaveBeenCalledTimes(1);
+    expect(opportunityService.getOpportunitiesByIds).toHaveBeenCalledWith(["opp-1"]);
+    expect(opportunityService.getOpportunities).toHaveBeenCalledTimes(loadsBefore);
   });
 });

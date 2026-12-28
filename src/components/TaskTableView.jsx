@@ -33,6 +33,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { getPermissionContext } from "../utils/permissions";
+import { isTaskOverdue } from "@/utils/taskOverdue";
 
 const formatDate = (dateString) => {
   if (!dateString) return "—";
@@ -257,10 +258,7 @@ export default function TaskTableView({
             <TableBody>
               {paginatedTasks.map((task) => {
                 const isOwner = user?.id === task.loggedById;
-                const isOverdue =
-                  task.status === TASK_STATUS.INCOMPLETE &&
-                  task.endAt &&
-                  new Date(task.endAt) < new Date();
+                const isOverdue = isTaskOverdue(task);
                 const isOwnerOverdue = !isManagement && isOverdue && isOwner;
 
                 const { displayTitle, displaySnippet } = getTaskDisplayData(task);

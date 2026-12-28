@@ -23,12 +23,14 @@ export type Path =
   | `/crm`
   | `/crm/commission`
   | `/crm/commission-formula`
+  | `/facilities`
   | `/files`
   | `/finance/opex`
   | `/finance/opex/:s0`
   | `/flow-versions/:snapshotId`
   | `/group-tasks`
   | `/group-tasks/templates`
+  | `/help`
   | `/hr`
   | `/hr/management`
   | `/hr/offsets`

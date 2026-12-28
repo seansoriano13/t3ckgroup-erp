@@ -1,0 +1,94 @@
+{
+  "module": "getting-started",
+  "number": "1.14",
+  "title": "A save took too long. Do I send it again?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "If a save takes too long, the ERP says that your change may still have been saved.",
+    "Don't press the button again yet.",
+    "Copy anything long that you typed, then refresh the page.",
+    "Look in the list. If it's there, you're done. If not, send it again."
+  ],
+  "recap": [
+    "Don't send it twice",
+    "Refresh the page",
+    "Look for it in the list",
+    "Not there? Send it again"
+  ],
+  "end": 23.95,
+  "lines": [
+    {
+      "text": "You tapped the button, and it took a very long time.",
+      "do": [
+        {
+          "show": "form"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.567
+    },
+    {
+      "text": "Then you see this. The server was too slow to answer.",
+      "do": [
+        {
+          "show": "slow",
+          "on": "this",
+          "look": "Error: The server took*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.717,
+      "dur": 2.793
+    },
+    {
+      "text": "But your work may be saved already. If you tap again, you could send it twice.",
+      "do": [
+        {
+          "ring": "Error: The server took*",
+          "on": "saved",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.31,
+      "dur": 4.34
+    },
+    {
+      "text": "So refresh the page first, and look for it in the list.",
+      "do": [
+        {
+          "show": "list",
+          "on": "refresh"
+        },
+        {
+          "ring": "Waiting on*",
+          "on": "list",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.45,
+      "dur": 2.904
+    },
+    {
+      "text": "It's there? You're done. It's not there? Then send it again.",
+      "do": [],
+      "pause": 0.8,
+      "at": 16.154,
+      "dur": 3.026
+    },
+    {
+      "text": "Remember: refresh, look, and only then send it again.",
+      "recap": true,
+      "pause": 1,
+      "at": 19.98,
+      "dur": 2.965
+    }
+  ]
+}

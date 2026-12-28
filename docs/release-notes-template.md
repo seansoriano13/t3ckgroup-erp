@@ -12,6 +12,8 @@ For the agent writing the one curated prod `changelog.json` entry. What's New sh
 6. **Add** on top of `src/data/changelog.json` (no `env` field), via `node scripts/add-changelog.mjs`. Bump the version: a prod release raises the middle number (1.9.99 → 1.10.0), and each staging update after it raises the last (1.10.1, 1.10.2). Title: short, names the release theme.
 7. **Big release?** Also rewrite the Release Notes page (`src/components/release-notes/content.js`, ADR 0030 and its 2026-11 amendment), delete the samples it no longer names, and pass `--link /release-notes`: What's New then offers it as its main button, so this entry can stay short. In Git Bash, prefix `MSYS_NO_PATHCONV=1` or the path is rewritten.
 
+8. **A change people should see?** Make a release reel of it with the `release-reel` skill (`docs/release-reels.md`), and pass `--link "/release-notes?reel=<reel id>"`: What's New then opens straight on the reel, with the button "Watch what's new".
+
 ## Shape
 
 ```json

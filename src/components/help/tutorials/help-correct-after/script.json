@@ -1,0 +1,82 @@
+{
+  "module": "calendar",
+  "number": "6.18",
+  "title": "The meeting took longer. Can I correct it after?",
+  "level": "tricky",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "Yes. Open it on the Calendar or in My Activities, even after its day, and press Edit.",
+    "Change the times, the Venue or the people to what really happened, then press Save changes.",
+    "Only the person who filed it can do this.",
+    "The ERP keeps a record of what it was before."
+  ],
+  "end": 19.43,
+  "lines": [
+    {
+      "text": "The meeting was planned for one hour, but it took two.",
+      "do": [
+        {
+          "show": "panel"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.619
+    },
+    {
+      "text": "If you filed it, you can correct it, even after the day.",
+      "do": [
+        {
+          "tap": "Edit",
+          "then": "form",
+          "how": "up",
+          "on": "correct"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.769,
+      "dur": 2.954
+    },
+    {
+      "text": "Change the end time to when it really ended.",
+      "do": [
+        {
+          "show": "times",
+          "on": "end",
+          "look": "End*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.523,
+      "dur": 2.404
+    },
+    {
+      "text": "Was someone else there too? Add them under Participants.",
+      "do": [
+        {
+          "show": "people",
+          "on": "Participants",
+          "look": "Participants"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.727,
+      "dur": 2.882
+    },
+    {
+      "text": "Then tap Save changes. Now the Calendar shows what really happened.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Save changes",
+          "on": "Save"
+        }
+      ],
+      "at": 14.409,
+      "dur": 4.024
+    }
+  ]
+}

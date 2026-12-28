@@ -1,0 +1,99 @@
+{
+  "module": "tasks",
+  "number": "3.13",
+  "title": "My head returned my task. What now?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "Its status is Not Approved. The notice in your bell says why.",
+    "You can also read the reason in the task, under History.",
+    "Press the pencil to change the task, or add the missing pictures.",
+    "Press Submit for Review again. It goes back to your head."
+  ],
+  "recap": [
+    "Read why, under History",
+    "Fix the task",
+    "Submit for Review again"
+  ],
+  "end": 19.12,
+  "lines": [
+    {
+      "text": "Your task says Not Approved. Don't worry, it isn't lost.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.142,
+      "do": [
+        {
+          "show": "list",
+          "look": "Weekly pipeline report"
+        },
+        {
+          "ring": "Not Approved",
+          "on": "Not",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Open it, and go down to History. Your head's reason is there.",
+      "pause": 0.8,
+      "at": 4.292,
+      "dur": 3.413,
+      "do": [
+        {
+          "tap": "Weekly pipeline report",
+          "then": "task",
+          "how": "up",
+          "on": "Open"
+        },
+        {
+          "show": "why",
+          "on": "History"
+        },
+        {
+          "ring": "Please add the numbers*",
+          "on": "reason",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Tap the pencil, and fix what your head asked for.",
+      "pause": 0.8,
+      "at": 8.505,
+      "dur": 2.673,
+      "do": [
+        {
+          "show": "task",
+          "on": "Tap"
+        },
+        {
+          "tap": "css:[role=dialog] button:has(.lucide-pen-line)",
+          "on": "pencil"
+        }
+      ]
+    },
+    {
+      "text": "Then tap Submit for Review. It's back with your head.",
+      "pause": 0.8,
+      "at": 11.978,
+      "dur": 2.776,
+      "do": [
+        {
+          "tap": "Submit for Review",
+          "on": "Submit"
+        }
+      ]
+    },
+    {
+      "text": "So: read why, fix it, and submit it again.",
+      "pause": 1,
+      "at": 15.554,
+      "dur": 2.566,
+      "recap": true
+    }
+  ]
+}

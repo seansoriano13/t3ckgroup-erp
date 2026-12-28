@@ -51,8 +51,8 @@ describe("Settings > Access: who may open it", () => {
     renderSettings("?tab=access&view=group");
 
     await screen.findByText("App preferences");
-    expect(screen.queryByRole("button", { name: "Access" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Access", hidden: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^Access/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /^Access/, hidden: true })).not.toBeInTheDocument();
     expect(screen.queryByTestId("access-settings")).not.toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId("loc")).toHaveTextContent("?tab=general"));
   });

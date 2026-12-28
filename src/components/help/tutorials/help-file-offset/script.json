@@ -1,0 +1,113 @@
+{
+  "module": "time-off",
+  "number": "5.6",
+  "title": "How do I use my overtime hours as time off?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "First, HR must have saved your overtime as Offset hours. Available shows how many you have.",
+    "In File Time Off, press Offset.",
+    "Pick the date, and the start and end time. You can use only part of a day.",
+    "Type your reason and press File Offset.",
+    "The hours come off when HR approves it."
+  ],
+  "end": 24.84,
+  "lines": [
+    {
+      "text": "You worked overtime, and HR saved it as hours off. Now you can use them.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.812
+    },
+    {
+      "text": "Tap File Time Off, then Offset.",
+      "do": [
+        {
+          "tap": "first:File Time Off / Overtime",
+          "then": "first",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "tap": "Offset",
+          "then": "offset",
+          "on": "Offset"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.962,
+      "dur": 1.896
+    },
+    {
+      "text": "Available shows the hours you have saved.",
+      "do": [
+        {
+          "ring": "Available:*",
+          "on": "hours",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.658,
+      "dur": 2.14
+    },
+    {
+      "text": "Pick the day, and the times you'll be away. It can be just an afternoon.",
+      "do": [
+        {
+          "show": "times",
+          "on": "day",
+          "look": "Offset date*"
+        },
+        {
+          "ring": "Derived:*",
+          "on": "afternoon",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.598,
+      "dur": 4.011
+    },
+    {
+      "text": "Type your reason, and tap File Offset.",
+      "do": [
+        {
+          "show": "reason",
+          "on": "reason",
+          "look": "Reason*"
+        },
+        {
+          "tap": "File Offset",
+          "then": "filed",
+          "how": "down",
+          "on": "File"
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.409,
+      "dur": 2.267
+    },
+    {
+      "text": "Your head answers first, then HR. The hours come off when HR approves.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Waiting on*",
+          "on": "head",
+          "pad": 6
+        }
+      ],
+      "at": 19.476,
+      "dur": 4.365
+    }
+  ]
+}

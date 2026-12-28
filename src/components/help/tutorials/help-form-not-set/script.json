@@ -1,0 +1,74 @@
+{
+  "module": "files",
+  "number": "8.6",
+  "title": "What does Not set mean on a form?",
+  "level": "tricky",
+  "action": {
+    "label": "Open the forms",
+    "to": "/files?tab=forms"
+  },
+  "steps": [
+    "Under Blank form: HR hasn't added a file to download yet.",
+    "Beside Code or Revision: HR hasn't given that form its code or its revision yet.",
+    "Some forms are printed from the ERP, already filled in. For a leave, overtime or undertime request, HR prints it after it's approved.",
+    "Do you need a blank copy now? Ask HR to add the file."
+  ],
+  "end": 26.22,
+  "lines": [
+    {
+      "text": "You found the form, but there's no Download. It says Not set.",
+      "do": [
+        {
+          "show": "form"
+        },
+        {
+          "ring": "css:main tbody tr [data-phone=badge]",
+          "on": "Not",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.568
+    },
+    {
+      "text": "It means HR hasn't added a blank file for it yet.",
+      "do": [],
+      "pause": 0.8,
+      "at": 4.718,
+      "dur": 3.235
+    },
+    {
+      "text": "You may not need one. File your leave in the ERP, and HR can print this form already filled in.",
+      "do": [
+        {
+          "look": "Leave Request",
+          "on": "leave"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.753,
+      "dur": 6.229
+    },
+    {
+      "text": "Not set can also be beside the code or the revision. HR hasn't given it one yet.",
+      "do": [
+        {
+          "ring": "css:main tbody tr td:nth-child(3)",
+          "on": "revision",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.782,
+      "dur": 5.409
+    },
+    {
+      "text": "Need a blank copy today? Ask HR to add the file.",
+      "pause": 1,
+      "do": [],
+      "at": 21.991,
+      "dur": 3.232
+    }
+  ]
+}

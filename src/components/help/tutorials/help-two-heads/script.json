@@ -1,0 +1,83 @@
+{
+  "module": "time-off",
+  "number": "5.17",
+  "title": "My team has two heads. Who do I pick?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "When your team has one head, the form picks that person for you.",
+    "With two heads, the box stays empty. Your team's heads are first in the list.",
+    "Pick the one you report to. The request goes to that person first, and then to HR.",
+    "Is that head away? Pick the other one."
+  ],
+  "end": 21.2,
+  "lines": [
+    {
+      "text": "Usually the form picks your head for you. This time, the box is empty.",
+      "do": [
+        {
+          "show": "empty"
+        },
+        {
+          "ring": "Department head*",
+          "on": "box",
+          "up": 1,
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.15
+    },
+    {
+      "text": "That's because your team has two heads, and the ERP doesn't guess.",
+      "do": [
+        {
+          "ring": "Your team has*",
+          "on": "two",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.3,
+      "dur": 3.661
+    },
+    {
+      "text": "Tap it. Your team's heads are at the top. Pick the one you report to.",
+      "do": [
+        {
+          "tap": "Select head...",
+          "then": "list",
+          "on": "Tap",
+          "look": "Cara Demo*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.761,
+      "dur": 3.715
+    },
+    {
+      "text": "The request goes to that person, and then to HR.",
+      "do": [
+        {
+          "show": "picked",
+          "on": "request",
+          "look": "Cara Demo*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.276,
+      "dur": 2.985
+    },
+    {
+      "text": "Is your head on leave? Pick the other one.",
+      "pause": 1,
+      "do": [],
+      "at": 18.061,
+      "dur": 2.141
+    }
+  ]
+}

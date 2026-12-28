@@ -1,0 +1,93 @@
+{
+  "module": "getting-started",
+  "number": "1.4",
+  "title": "How do I start something new?",
+  "level": "basic",
+  "action": {
+    "label": "Open your Dashboard",
+    "to": "/"
+  },
+  "steps": [
+    "Press the + at the top of any page.",
+    "Choose what you want to make, like Log Task or File Time Off / Overtime. The list depends on your job.",
+    "Its window opens over the page you are on. Fill it in and save, and you are back where you were."
+  ],
+  "end": 21.59,
+  "lines": [
+    {
+      "text": "Need to log a task, or file a day off? You don't have to look for the page.",
+      "do": [
+        {
+          "show": "home"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.078
+    },
+    {
+      "text": "Tap the plus at the top. It's on every page.",
+      "do": [
+        {
+          "tap": "css:header button:has(.lucide-plus)",
+          "then": "plus",
+          "on": "plus"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.228,
+      "dur": 2.647
+    },
+    {
+      "text": "Here is everything you can start: a task, time off, a meeting, or a purchase request.",
+      "do": [
+        {
+          "ring": "Log Task",
+          "on": "task"
+        },
+        {
+          "ring": "File Time Off / Overtime",
+          "on": "time"
+        },
+        {
+          "ring": "New Meeting",
+          "on": "meeting"
+        },
+        {
+          "ring": "New Purchase Request",
+          "on": "purchase"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.675,
+      "dur": 5.036
+    },
+    {
+      "text": "Tap one, and its window opens right over your page.",
+      "do": [
+        {
+          "tap": "Log Task",
+          "then": "window",
+          "how": "up",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.511,
+      "dur": 2.941
+    },
+    {
+      "text": "Save it or close it, and you're back where you were.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "home",
+          "on": "back",
+          "look": "Dashboard"
+        }
+      ],
+      "at": 18.252,
+      "dur": 2.337
+    }
+  ]
+}

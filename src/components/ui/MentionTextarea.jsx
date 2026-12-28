@@ -160,7 +160,9 @@ export default function MentionTextarea({
             e.preventDefault();
             insert(matches[active]);
           } else if (e.key === "Escape") {
+            // Closes the list only, not the window the box sits in.
             e.preventDefault();
+            e.stopPropagation();
             setQuery(null);
           }
         }}

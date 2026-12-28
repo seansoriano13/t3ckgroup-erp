@@ -1,0 +1,120 @@
+{
+  "module": "tasks",
+  "number": "3.8",
+  "title": "How do I find an old task?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "In My Tasks, type a word in Search tasks. It looks at the title and the description.",
+    "Not there? Press Filters. The list shows one year at first, so pick another year, or a month or a day.",
+    "You can also choose a status or a priority there.",
+    "At the bottom of a long list, press Load older tasks.",
+    "Still nothing? Press Clear all in Filters. A filter may be hiding it."
+  ],
+  "end": 25.76,
+  "lines": [
+    {
+      "text": "You logged it months ago, and now you need it again.",
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.714
+    },
+    {
+      "text": "Type one word of it in Search tasks. It looks in the title and in the text.",
+      "do": [
+        {
+          "show": "found",
+          "on": "Type",
+          "look": "css:main input"
+        },
+        {
+          "ring": "Follow up with Sample Clinic",
+          "on": "looks",
+          "up": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.864,
+      "dur": 4.303
+    },
+    {
+      "text": "Not there? Tap Filters. The list only shows this year.",
+      "do": [
+        {
+          "tap": "css:main button:has(.lucide-sliders-horizontal)",
+          "then": "filters",
+          "how": "up",
+          "on": "Filters"
+        },
+        {
+          "ring": "Yearly",
+          "on": "year",
+          "up": 2,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.967,
+      "dur": 3.272
+    },
+    {
+      "text": "Pick another year there, or a status, like Completed.",
+      "do": [
+        {
+          "ring": "Any status",
+          "on": "status",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.039,
+      "dur": 2.79
+    },
+    {
+      "text": "With a long list, go to the bottom, and tap Load older tasks.",
+      "do": [
+        {
+          "show": "older",
+          "how": "down",
+          "on": "bottom",
+          "look": "Load older tasks"
+        },
+        {
+          "ring": "Load older tasks",
+          "on": "Load",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.629,
+      "dur": 3.381
+    },
+    {
+      "text": "Still nothing? Tap Clear all in Filters. One of them may be hiding it.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "filters",
+          "on": "Still",
+          "look": "Clear all"
+        },
+        {
+          "ring": "Clear all",
+          "on": "Clear",
+          "pad": 6
+        }
+      ],
+      "at": 20.81,
+      "dur": 3.953
+    }
+  ]
+}

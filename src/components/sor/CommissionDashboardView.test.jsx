@@ -298,7 +298,7 @@ describe("CommissionDashboardView", () => {
       asUser(aliceUser);
       const { unmount } = renderView({ path: "/sors/commission?tab=formula" });
       await screen.findByLabelText("Contract value");
-      expect(screen.queryByRole("tab", { name: "Computation" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("tab", { name: /^Computation/ })).not.toBeInTheDocument();
       unmount();
 
       commissionService.getCommissionDashboardData.mockResolvedValue(dashboardData());
@@ -306,14 +306,14 @@ describe("CommissionDashboardView", () => {
         asUser(user);
         const view = renderView({ path: "/sors/commission?tab=formula" });
         await screen.findByText("Split rules");
-        expect(screen.getByRole("tab", { name: "Computation" })).toBeInTheDocument();
+        expect(screen.getByRole("tab", { name: /^Computation/ })).toBeInTheDocument();
         expect(screen.queryByText("Try it")).not.toBeInTheDocument();
         view.unmount();
       }
       asUser({ ...aliceUser, accessRights: { finance: "view" } });
       renderView({ path: "/sors/commission?tab=formula" });
       await screen.findByText("Split rules");
-      expect(screen.queryByRole("tab", { name: "Computation" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("tab", { name: /^Computation/ })).not.toBeInTheDocument();
     });
 
     it("filters SORs by search", async () => {
@@ -641,7 +641,7 @@ describe("CommissionDashboardView Releases tab", () => {
     asUser(aliceUser);
     renderView({ path: "/sors/commission?tab=releases" });
     expect(await screen.findByRole("tab", { name: "Pool" })).toBeInTheDocument();
-    expect(screen.queryByRole("tab", { name: "Releases" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("tab", { name: /^Releases/ })).not.toBeInTheDocument();
     expect(commissionService.getReleaseReadiness).not.toHaveBeenCalled();
   });
 
@@ -721,7 +721,7 @@ describe("where the Commission page lands each viewer (#1618)", () => {
     for (const user of [superAdmin, { ...aliceUser, accessRights: { hr: "full" } }, { ...aliceUser, isOperationsHolder: true }]) {
       asUser(user);
       const { unmount } = renderView({ path: "/sors/commission" });
-      expect(await screen.findByRole("tab", { name: "Releases" })).toBeInTheDocument();
+      expect(await screen.findByRole("tab", { name: /^Releases/ })).toBeInTheDocument();
       expect(screen.getByText("My commission")).toHaveAttribute("href", "/sors/commission/mine");
       unmount();
     }

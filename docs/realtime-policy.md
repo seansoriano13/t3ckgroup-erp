@@ -57,7 +57,10 @@ every subscriber on Realtime's RLS thread. The SORS register only needs a nudge
 to refetch through the same RLS-filtered query it already uses, so
 `20260930020000_sales_opportunities_realtime_broadcast.sql` broadcasts just the
 row id, exactly as `tasks` does, and the register subscribes with
-`useTableRealtime("sales_opportunities", { invalidateKeys: [["opportunities"]], debounceMs: 800 })`.
+`useSorRegisterRealtime()` (`src/hooks/useSorRegisterRealtime.js`), which gathers the
+announced ids for 800ms, reads only those SORs through the register's own query and folds
+them into the list on screen; it reads the whole register only when a burst names more
+than 50 SORs or a signal carries no id.
 Its qualifying reason is concurrency: two people can move the same SOR.
 
 `retail_orders` is the same shape for a different reason: push-urgency. The sync

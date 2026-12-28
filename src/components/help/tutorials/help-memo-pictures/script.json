@@ -1,0 +1,111 @@
+{
+  "module": "memos",
+  "number": "7.4",
+  "title": "For HR: how do I fix a memo's pictures?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Memos",
+    "to": "/memos"
+  },
+  "steps": [
+    "In the memo's form, press Add pictures. You can add up to 20.",
+    "Press the crop button beside a picture to cut, turn or flip it. Press Apply when it looks right.",
+    "Drag a picture by its handle to change the order. People see them in that order.",
+    "Wrong one? Press Replace, or the trash can.",
+    "Already posted? Press Edit on the memo, change the pictures, and save it as a Small fix."
+  ],
+  "end": 19.64,
+  "lines": [
+    {
+      "text": "You took photos of a memo. One is on its side, and the order is wrong.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.003,
+      "do": [
+        {
+          "person": "Finn, HR",
+          "show": "wrong",
+          "on": "photos"
+        },
+        {
+          "look": "Page 2.jpg",
+          "on": "One"
+        }
+      ]
+    },
+    {
+      "text": "Tap the crop button beside the picture.",
+      "pause": 0.8,
+      "at": 5.153,
+      "dur": 2.085,
+      "do": [
+        {
+          "tap": "css:.crop-one",
+          "then": "editor",
+          "how": "up",
+          "on": "crop",
+          "look": "css:.view"
+        }
+      ]
+    },
+    {
+      "text": "Cut off the edges, or turn it.",
+      "pause": 0.8,
+      "at": 8.038,
+      "dur": 1.643,
+      "do": [
+        {
+          "tap": "css:.turn",
+          "then": "turned",
+          "on": "turn",
+          "look": "css:.view"
+        }
+      ]
+    },
+    {
+      "text": "When it looks right, tap Apply.",
+      "pause": 0.8,
+      "at": 10.481,
+      "dur": 1.632,
+      "do": [
+        {
+          "ring": "Apply",
+          "on": "Apply",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "To change the order, drag a picture by its handle.",
+      "pause": 0.8,
+      "at": 12.913,
+      "dur": 2.794,
+      "do": [
+        {
+          "show": "upright",
+          "how": "down",
+          "on": "order",
+          "look": "Page 2.jpg"
+        },
+        {
+          "ring": "css:.handle",
+          "on": "handle",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "People read them from the top to the bottom.",
+      "pause": 1,
+      "at": 16.507,
+      "dur": 2.131,
+      "do": [
+        {
+          "show": "ordered",
+          "on": "read",
+          "look": "Page 2.jpg"
+        }
+      ]
+    }
+  ]
+}

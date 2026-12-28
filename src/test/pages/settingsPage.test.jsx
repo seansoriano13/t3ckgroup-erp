@@ -62,12 +62,12 @@ describe("SettingsPage", () => {
     expect(screen.queryByText("Employee groups", { selector: "h2" })).not.toBeInTheDocument();
   });
 
-  it("shows an HR Officer General, HR & Schedule, Venues, Activities and Access, with no Working Week", async () => {
+  it("shows an HR Officer General, HR & Schedule, Venues, Facilities, Activities and Access, with no Working Week", async () => {
     mockUser.current = makeHrEmployee({ name: "Hr Officer" });
     renderAt("/settings?tab=hr");
 
     await screen.findByRole("tab", { name: "HR & Schedule", hidden: true });
-    expect(tabNames()).toEqual(["General", "HR & Schedule", "Venues", "Activities", "Access"]);
+    expect(tabNames()).toEqual(["General", "HR & Schedule", "Venues", "Facilities", "Activities", "AccessBeta"]);
     expect(screen.queryByText(/working week/i)).not.toBeInTheDocument();
     expect(await screen.findByText("Leave categories")).toBeInTheDocument();
   });
@@ -90,7 +90,7 @@ describe("SettingsPage", () => {
     expect(screen.queryByRole("tab", { name: "Sign-off lists", hidden: true })).not.toBeInTheDocument();
   });
 
-  it("shows a Super Admin all twelve tabs, each on its own key", async () => {
+  it("shows a Super Admin all fourteen tabs, each on its own key", async () => {
     mockUser.current = makeSuperAdmin({ name: "Root Access" });
     renderAt("/settings");
 
@@ -99,15 +99,16 @@ describe("SettingsPage", () => {
       "General",
       "HR & Schedule",
       "Venues",
+      "Facilities",
       "Activities",
       "Sales Configuration",
       "Purchasing",
       "S0 Evaluation",
       "Approvers",
-      "Access",
+      "AccessBeta",
       "Employee Groups",
       "Beta tags",
-      "Yearly record",
+      "Yearly recordBeta",
       "System Announcements",
     ]);
 
@@ -149,8 +150,9 @@ describe("SettingsPage", () => {
     renderAt("/settings");
     await screen.findByText("App preferences");
 
-    for (const name of tabNames()) {
-      await user.click(screen.getByRole("tab", { name, hidden: true }));
+    // By position: a Beta tag makes a tab's text and its accessible name differ. The page's own tabs come first.
+    for (const [i, name] of tabNames().entries()) {
+      await user.click(screen.getAllByRole("tab", { hidden: true })[i]);
       expect(screen.getByRole("button", { name: "Help & FAQ", hidden: true })).toBeInTheDocument();
       // The test build is not a git SHA, so the fingerprint reads "dev".
       expect(screen.queryAllByText("dev", { exact: true })).toHaveLength(name === "General" ? 1 : 0);

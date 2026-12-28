@@ -1,0 +1,104 @@
+{
+  "module": "tasks",
+  "number": "3.5",
+  "title": "How do I use a checklist in a task?",
+  "level": "everyday",
+  "cover": 2,
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "In Log Task, press Add checklist and type the first item.",
+    "Press Enter for the next one. You can also paste a list: each line becomes an item.",
+    "An item can have its own due date and a remark.",
+    "Is it long? Press Add section to split it in parts, like Phase 1 and Phase 2.",
+    "Tick the items in the task as you finish them. Tick them all before you submit it."
+  ],
+  "end": 25.34,
+  "lines": [
+    {
+      "text": "Does your task have many small steps? Give it a checklist.",
+      "do": [
+        {
+          "show": "form"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.16
+    },
+    {
+      "text": "In Log Task, tap Add checklist, and type the first step.",
+      "do": [
+        {
+          "tap": "+ Add checklist",
+          "then": "one",
+          "on": "tap",
+          "look": "css:input[data-item-input]:nth(0)"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.31,
+      "dur": 3.24
+    },
+    {
+      "text": "Press Enter for the next one. If you paste a list, each line becomes a step.",
+      "do": [
+        {
+          "show": "three",
+          "on": "next",
+          "look": "css:input[data-item-input]:nth(1)"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.35,
+      "dur": 4.313
+    },
+    {
+      "text": "Is it a long one? Tap Add section to split it into parts.",
+      "do": [
+        {
+          "ring": "Add section*",
+          "on": "Add",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.463,
+      "dur": 3.391
+    },
+    {
+      "text": "Later, open the task, and tick each step when it's done.",
+      "do": [
+        {
+          "show": "task",
+          "how": "side",
+          "on": "open"
+        },
+        {
+          "tap": "css:button.last-step",
+          "then": "ticked",
+          "on": "tick",
+          "look": "Send the report"
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.654,
+      "dur": 3.02
+    },
+    {
+      "text": "You can submit the task when every step has its tick.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Submit for Review",
+          "on": "submit",
+          "pad": 6
+        }
+      ],
+      "at": 21.474,
+      "dur": 2.864
+    }
+  ]
+}

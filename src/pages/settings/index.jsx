@@ -1,12 +1,10 @@
 import { Bell, Moon, Sun, LogOut, HelpCircle, Sparkles, ArrowRight, BookOpen } from "lucide-react";
 import { useState, useEffect } from "react";
-import { Link, useSearchParams } from "react-router";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
 import { useCanManageMarkup } from "../../components/costing/useCostingMatrix";
-import FAQModal from "./_components/FAQModal";
 import ChangelogModal from "../../components/ChangelogModal";
 import { Button } from "@/components/ui/button";
 import { Switch } from "@/components/ui/switch";
-import { useRecordParam } from "@/hooks/useRecordParam";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
 import TabGroup from "@/components/ui/TabGroup";
 import { useAuth } from "../../context/AuthContext";
@@ -22,12 +20,15 @@ import LeaveCategoriesConfig from "../../components/hr/LeaveCategoriesConfig";
 import MealBreakConfig from "../../components/hr/MealBreakConfig";
 import VenueManager from "../../components/settings/VenueManager";
 import ActivitySettings from "../../components/settings/ActivitySettings";
+import FacilityAreaManager from "../../components/settings/FacilityAreaManager";
+import OfficeMapUpload from "../../components/settings/OfficeMapUpload";
 import DayShiftConfig from "../../components/settings/DayShiftConfig";
+import HolidaySettings from "../../components/settings/HolidaySettings";
 import LeadSourceManager from "../../components/settings/LeadSourceManager";
 import EmployeeGroupManager from "../../components/settings/EmployeeGroupManager";
 import BetaTagSettings from "../../components/settings/BetaTagSettings";
 import YearlyRecordSettings from "../../components/settings/YearlyRecordSettings";
-import BetaTag from "@/components/ui/BetaTag";
+import BetaTag, { BETA_HOVER_PLAIN } from "@/components/ui/BetaTag";
 import PurchasingSettings from "../../components/settings/PurchasingSettings";
 import ApproversSettings from "../../components/settings/approvers/ApproversSettings";
 import AccessSettings from "../../components/settings/access/AccessSettings";
@@ -165,7 +166,7 @@ function GeneralPanel() {
               </div>
               <div>
                 <p className="font-bold text-foreground text-sm">FAQ Editor</p>
-                <p className="text-xs text-muted-foreground mt-0.5">Edit the Help &amp; FAQ content shown to every role.</p>
+                <p className="text-xs text-muted-foreground mt-0.5">Edit the written answers shown in Help.</p>
               </div>
             </div>
             <ArrowRight size={16} className="text-muted-foreground group-hover:text-foreground transition-colors" />
@@ -208,6 +209,18 @@ function HrPanel() {
       <LeaveCategoriesConfig />
       <MealBreakConfig />
       {isSuperAdmin && <DayShiftConfig />}
+      <HolidaySettings />
+    </>
+  );
+}
+
+function FacilitiesPanel() {
+  const { user } = useAuth();
+  const { isSuperAdmin } = getPermissionContext(user);
+  return (
+    <>
+      <FacilityAreaManager />
+      {isSuperAdmin && <OfficeMapUpload />}
     </>
   );
 }
@@ -276,20 +289,21 @@ const TAB_GROUPS = ["Personal", "People and schedule", "Sales and purchasing", "
 /** From a laptop up the sections sit in a grouped list beside the page instead of one long tab strip. */
 const LAPTOP_UP_QUERY = "(min-width: 1024px)";
 
-/** Each tab and the one panel it mounts. General comes first and is the fallback. */
+/** Each tab and the one panel it mounts. General comes first and is the fallback. `beta` puts the Beta tag on it. */
 const TAB_DEFS = [
   { value: "general", group: "Personal", label: "General", isPermitted: () => true, Panel: GeneralPanel },
   { value: "hr", group: "People and schedule", label: "HR & Schedule", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: HrPanel },
   { value: "venues", group: "People and schedule", label: "Venues", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: VenueManager },
+  { value: "facilities", group: "People and schedule", label: "Facilities", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: FacilitiesPanel },
   { value: "activities", group: "People and schedule", label: "Activities", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: ActivitySettings },
   { value: "sales", group: "Sales and purchasing", label: "Sales Configuration", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: SalesPanel },
   { value: "purchasing", group: "Sales and purchasing", label: "Purchasing", isPermitted: (ctx) => canReadIpas(ctx), Panel: PurchasingPanel },
   { value: "costing", group: "Sales and purchasing", label: "S0 Evaluation", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasFinanceFlow || ctx.hasPurchasingFlow || ctx.managesCostingMarkup, Panel: CostingMatrixPanel },
   { value: "approvers", group: "People and schedule", label: "Approvers", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: ApproversSettings },
-  { value: "access", group: "People and schedule", label: "Access", isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: AccessSettings },
+  { value: "access", group: "People and schedule", label: "Access", beta: true, isPermitted: (ctx) => ctx.isSuperAdmin || ctx.isHr, Panel: AccessSettings },
   { value: "groups", group: "People and schedule", label: "Employee Groups", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: EmployeeGroupManager },
   { value: "beta", group: "System", label: "Beta tags", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: BetaTagSettings },
-  { value: "yearly-record", group: "System", label: "Yearly record", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: YearlyRecordSettings },
+  { value: "yearly-record", group: "System", label: "Yearly record", beta: true, isPermitted: (ctx) => ctx.isSuperAdmin, Panel: YearlyRecordSettings },
   { value: "announcements", group: "System", label: "System Announcements", isPermitted: (ctx) => ctx.isSuperAdmin, Panel: AnnouncementsPanel },
 ];
 
@@ -304,7 +318,7 @@ function SettingsNav({ tabs, activeTab, onChange }) {
           <div key={group}>
             <p className="px-3 pb-1.5 text-xs font-medium text-muted-foreground">{group}</p>
             <ul className="space-y-0.5">
-              {items.map(({ value, label }) => {
+              {items.map(({ value, label, beta }) => {
                 const active = value === activeTab;
                 return (
                   <li key={value}>
@@ -316,6 +330,7 @@ function SettingsNav({ tabs, activeTab, onChange }) {
                       className={`h-8 w-full justify-start rounded-lg px-3 text-sm ${active ? "bg-muted font-semibold text-foreground hover:bg-muted" : "font-normal text-muted-foreground hover:text-foreground"}`}
                     >
                       {label}
+                      {beta && <BetaTag hover={BETA_HOVER_PLAIN} className="ml-auto" />}
                     </Button>
                   </li>
                 );
@@ -331,10 +346,8 @@ function SettingsNav({ tabs, activeTab, onChange }) {
 export default function SettingsPage() {
   const { user } = useAuth();
   const [searchParams, setSearchParams] = useSearchParams();
-  // Help & FAQ is `?help=1`, so a refresh reopens it.
-  const { recordId: helpParam, open: openHelp, close: closeHelp } = useRecordParam("help");
-  const showFAQ = helpParam === "1";
-  const setShowFAQ = (on) => (on ? openHelp("1") : closeHelp());
+  const navigate = useNavigate();
+  const openHelp = () => navigate("/help");
 
   // The Final Acquire list edits the Costing Matrix's markup presets, so it gets the Costing Matrix tab too (#269).
   // Only asked of someone who has neither Purchasing access nor Super Admin.
@@ -358,13 +371,16 @@ export default function SettingsPage() {
     }
   }, [requestedTab, requested, setSearchParams, askingMarkupAccess, checkingMarkupAccess]);
 
+  // The address the old Help & FAQ window had.
+  if (searchParams.get("help")) return <Navigate to="/help" replace />;
+
   return (
     <PageShell
       frame={laptopUp ? "centred" : "narrow"}
       title="Settings"
       description="Configure your portal experience."
       action={
-        <Button id="open-faq-btn" variant="outline" onClick={() => setShowFAQ(true)}>
+        <Button id="open-faq-btn" variant="outline" onClick={openHelp}>
           <HelpCircle size={15} />
           Help & FAQ
         </Button>
@@ -374,15 +390,13 @@ export default function SettingsPage() {
           <TabGroup
             variant="underline"
             size="md"
-            tabs={visibleTabs.map(({ value, label }) => ({ value, label }))}
+            tabs={visibleTabs.map(({ value, label, beta }) => ({ value, label, beta }))}
             activeTab={activeTab}
             onChange={chooseTab}
           />
         )
       }
     >
-      <FAQModal isOpen={showFAQ} onClose={() => setShowFAQ(false)} />
-
       {/* Only the active panel is mounted, so an inactive tab issues no queries. */}
       <div className={laptopUp ? "grid grid-cols-[13rem_minmax(0,56rem)] items-start gap-8" : undefined}>
         {laptopUp && <SettingsNav tabs={visibleTabs} activeTab={activeTab} onChange={chooseTab} />}
@@ -393,7 +407,7 @@ export default function SettingsPage() {
           <div className="mt-8 flex items-center justify-center">
             <Button
               variant="link"
-              onClick={() => setShowFAQ(true)}
+              onClick={openHelp}
               className="h-auto gap-1.5 p-0 max-md:min-h-10 text-xs font-normal text-muted-foreground/60 hover:text-muted-foreground hover:no-underline"
             >
               <HelpCircle size={12} />

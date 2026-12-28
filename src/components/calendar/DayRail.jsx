@@ -45,6 +45,7 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
   const unplaced = meetings.filter((m) => !m.venue);
   const overtime = day.filter((e) => e.kind === 'OVERTIME').sort(byStart);
   const sorDates = day.filter((e) => e.kind === 'SOR_DATE');
+  const holidays = day.filter((e) => e.kind === 'HOLIDAY');
   const dueDates = day.filter(isDueDate);
 
   return (
@@ -75,6 +76,18 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
           </Button>
         )}
       </header>
+
+      {/* A holiday comes first: it explains why the day is quiet. */}
+      {layers.holidays !== false && holidays.length > 0 && (
+        <RailSection title="Holiday" count={holidays.length}>
+          {holidays.map((e) => (
+            <Button key={e.id} variant="ghost" onClick={() => onOpenEntry(e)} title={e.title} className="h-auto justify-start gap-3 px-2 py-1.5 text-left">
+              <KindDot kind="HOLIDAY" />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{e.title}</span>
+            </Button>
+          ))}
+        </RailSection>
+      )}
 
       {/* Only on a day that has one, and first, so a date to collect on is not below the rooms. */}
       {layers.sorDates && sorDates.length > 0 && (

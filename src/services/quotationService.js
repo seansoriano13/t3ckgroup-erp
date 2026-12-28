@@ -1,7 +1,10 @@
-import { PDFDocument } from "pdf-lib";
 import { brochureUrl } from "../lib/brochureUrl";
-import { replaceLetterheadText, resolveStoreLetterhead } from "../lib/pdfLetterhead";
 import { supabase } from "../lib/supabase";
+
+// pdf-lib and the letterhead patch are large and only needed while a PDF is
+// being built, so they load then, not with the app's first download.
+const loadPdfLib = () => import("pdf-lib");
+const loadLetterhead = () => import("../lib/pdfLetterhead");
 
 /**
  * Assembles the customer-facing quotation PDF: the Odoo quotation first, then
@@ -197,6 +200,7 @@ function unavailableMessage(entries) {
 
 /** Copies every page of `bytes` onto `target`. */
 async function appendPdf(target, bytes) {
+  const { PDFDocument } = await loadPdfLib();
   // ignoreEncryption lets through the "protected but not password-locked"
   // PDFs that manufacturers routinely publish. A genuinely locked file still
   // throws, and the caller skips it.
@@ -339,6 +343,7 @@ export const quotationService = {
     if (!manifest?.success) {
       throw new Error(manifest?.message || "Could not read the quotation.");
     }
+    const { PDFDocument } = await loadPdfLib();
 
     const documents = manifest.documents || [];
     const total = documents.length + 1;
@@ -441,6 +446,7 @@ export const quotationService = {
     const quotationPages = await target.copyPages(rendered, keep);
     quotationPages.forEach((page) => target.addPage(page));
 
+    const { replaceLetterheadText, resolveStoreLetterhead } = await loadLetterhead();
     const storeLetterhead = resolveStoreLetterhead(requestedByEmail);
     if (storeLetterhead) {
       const patched = await replaceLetterheadText(target, quotationPages, { to: storeLetterhead });

@@ -36,8 +36,8 @@ describe("the copy", { timeout: 60000 }, () => {
     await copy(store)
     await copy(store, { now: new Date(NOW.getTime() + 86400000) })
     expect([...store.objects.keys()].sort()).toEqual([
-      "daily/20270131T181700Z.dump.enc",
-      "daily/20270131T181700Z.manifest.enc",
+      "daily/20270203T181700Z.dump.enc",
+      "daily/20270203T181700Z.manifest.enc",
       "daily/20270201T181700Z.dump.enc",
       "daily/20270201T181700Z.manifest.enc",
       "monthly/2027-02.dump.enc",

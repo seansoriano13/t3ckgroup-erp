@@ -1,0 +1,94 @@
+{
+  "module": "memos",
+  "number": "7.2",
+  "title": "Where are the old memos?",
+  "level": "basic",
+  "action": {
+    "label": "Open Memos",
+    "to": "/memos"
+  },
+  "steps": [
+    "Open Memos in the side menu. It lists every memo meant for you.",
+    "Turn on To sign to see only the ones you haven't signed.",
+    "Press a memo to read it again.",
+    "Under Signatures, see who signed and who hasn't yet."
+  ],
+  "end": 18.41,
+  "lines": [
+    {
+      "text": "Signed a memo last week, and need to read it again?",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.713
+    },
+    {
+      "text": "Open Memos. Every memo that was meant for you is here.",
+      "do": [
+        {
+          "ring": "css:main table",
+          "on": "Every",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.563,
+      "dur": 3.177
+    },
+    {
+      "text": "Turn on To sign, to see only the ones that still need you.",
+      "do": [
+        {
+          "tap": "css:main [role=switch]",
+          "then": "to-sign",
+          "on": "Turn"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.54,
+      "dur": 3.029
+    },
+    {
+      "text": "Tap a memo to open it.",
+      "do": [
+        {
+          "show": "list",
+          "on": "memo"
+        },
+        {
+          "tap": "New parking slots",
+          "then": "memo",
+          "how": "up",
+          "on": "open"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.369,
+      "dur": 1.489
+    },
+    {
+      "text": "Go down to Signatures. You can see who signed, and who hasn't yet.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "signatures",
+          "on": "Signatures"
+        },
+        {
+          "ring": [
+            "Everyone*",
+            "Signed (*"
+          ],
+          "on": "signed",
+          "pad": 8
+        }
+      ],
+      "at": 13.658,
+      "dur": 3.756
+    }
+  ]
+}

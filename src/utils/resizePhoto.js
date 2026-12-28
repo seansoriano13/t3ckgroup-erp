@@ -1,4 +1,3 @@
-import imageCompression from "browser-image-compression";
 import { MAX_PHOTO_SIDE } from "./attachments";
 
 /** GIFs (animation) and SVGs (vector) are never re-encoded. */
@@ -23,6 +22,8 @@ export async function resizePhoto(file) {
   if (!isResizablePhoto(file)) return file;
   try {
     if ((await readSide(file)) <= MAX_PHOTO_SIDE) return file;
+    // Loaded only when a photo really needs shrinking, not with the app's first download.
+    const { default: imageCompression } = await import("browser-image-compression");
     return await imageCompression(file, {
       maxWidthOrHeight: MAX_PHOTO_SIDE,
       maxSizeMB: 10,

@@ -224,6 +224,10 @@ _Avoid_: Employee code, Employee ID
 Any time an employee is away from work that HR keeps a record of: SIL, LWOP, an Offset, or undertime. Overtime is not Time Off; the HR area covers both under the name "Time Off & Overtime".
 _Avoid_: Leaves (as the name for all of them)
 
+**Company holiday**:
+A day on HR's holiday list (Settings > HR & Schedule > Holidays), taken from HR's yearly holiday memo. A Regular holiday is a paid day off; a Special non-working day closes the office, no work no pay; a Special working day is a normal work day that is still marked. A leave filed over several days skips the days the whole office is closed. A regional holiday names its place and is shown on the Calendar, but not skipped, because the app does not know who works where.
+_Avoid_: Day off (for a holiday), Non-working day (for a holiday)
+
 **Offset**:
 Time off an employee pays for with their Offset Credits. Not a leave: it spends overtime already worked, not a leave entitlement, though it is filed on the same paper form as a leave (TG-11).
 _Avoid_: Offset Leave, Leave credit, OT slip
@@ -309,6 +313,32 @@ _Avoid_: Attendee, Invitee
 **Return** (of an Activity):
 HR sending an Activity that needs HR back to its applicant with a note to fix it. Only HR returns one. Sending it again puts it back in front of HR. Not a decline, which ends the Activity.
 _Avoid_: Reject, Send back
+
+### Facilities
+
+**Area**:
+A place that gets cleaned, such as a room, the comfort rooms or the railings. Each has a floor, a schedule (every day or chosen weekdays) and a place in the list. HR and Super Admins set them up in Settings > Facilities; one that is no longer cleaned is retired and keeps its history. It is not a Venue, which is a room that gets booked.
+_Avoid_: Room, Zone, Location, Venue
+
+**Facilities staff**:
+The people with the Facilities right, given by the Facilities Access Group. They tick areas clean; every employee can read the Facilities page. A Super Admin is not one unless in the group.
+_Avoid_: Janitor, Cleaner, Utility
+
+**Status** (of an Area):
+Where an Area stands on one Manila day: Clean, Not yet, Needs cleaning, Skipped or Not due today. A new day starts with nothing done. On a past day "Not yet" reads "Not cleaned".
+_Avoid_: Done, Dirty, Pending
+
+**Report** (of an Area):
+An employee's word that an Area needs cleaning, with an optional note and photos. An Area has one open Report at most; whoever reports while it is open joins it. It stays until Facilities staff mark it clean or everyone on it takes it back.
+_Avoid_: Ticket, Complaint, Request
+
+**Skip** (of an Area):
+Facilities staff setting an Area aside for one day, such as a room in use, with a reason if they give one. It counts as handled, so the day's list can finish, and the Area can still be marked clean that day.
+_Avoid_: Cancel, Ignore
+
+**Extra job**:
+Work of Facilities staff that is not an Area, such as an errand, logged by name on the day it is done. Only its own person changes it, until that day's cleaning task is graded.
+_Avoid_: Errand, Side task
 
 ### Commission
 
@@ -1803,6 +1833,10 @@ _Avoid_: Helper text, Caption (when meaning this)
 **Beta tag**:
 A small "Beta" badge on a screen or nav item that is live but not finished, such as Purchasing in the 2026-11 release. The screen stays usable, never locked. The hover says why (a Hover detail), for example "Still being built. Keep using group tasks for purchasing."
 _Avoid_: Hidden module, Feature flag, Coming soon
+
+**Release Reel**:
+A portrait walkthrough of one change, under a minute, on Release Notes. Drawn by the app from recorded screens of made-up people, not a video file. People can save it, share it, and comment on it for the whole company to read.
+_Avoid_: Video, Story, Clip
 
 **Release Notes**:
 The page every employee can open to see what changed in the ERP over a window of time, grouped by screen. Each change is shown with the real screen fed Sample Data, never live records.

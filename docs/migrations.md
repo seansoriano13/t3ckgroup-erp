@@ -168,9 +168,17 @@ such rows straight to a live project with the anon key.
 ## Migrations that wait for a later release
 
 A migration that takes something away from people with an older copy of the app open is on `staging`
-as soon as it is merged, but must not go to prod with the release that stops using that thing. Leave
-its file out of the release branch, and tick it off here once prod has it.
+as soon as it is merged, but must not go to prod with the release that stops using that thing. Name its
+file in `supabase/held-from-prod.list`. The production migration step, the release rehearsal and the
+access comparison on production move every file named there out of the way before they look at the
+migrations, so it cannot run, whichever branch they run from.
 
-- [ ] `20270130110000_1853_remove_switches.sql` drops the old access switches. It waits for a later
-  release than the one that carries the app of #1853 and `20270130100000`, so everyone has reloaded
-  first. That release also runs `20270130100000` before its app goes live. See ADR 0064.
+**Never delete the file from a release branch instead.** Once that branch is merged, git treats the file
+as deleted, and the next merge of `staging` into `main` leaves it out without a word.
+
+To release one: delete its line from the list, on `staging`, and release as usual. If prod has run a
+newer migration by then, the step needs `include_all`. Tick it off here once prod has it.
+
+- [x] `20270130110000_1853_remove_switches.sql` dropped the old access switches. Prod had it on
+  2026-12-25, after the 1.107.0 release and outside the migration step, so it is off the list: a held
+  file that prod already ran makes `db push` refuse everything. See ADR 0064.

@@ -7,10 +7,10 @@ const MEETING_THEME = { PENDING_HEAD: 'amber', PENDING_HR: 'amber', DECLINED: 'r
 
 /**
  * The status an entry's detail panel shows as its header badge (#1675): an Activity's stage, or the Approved /
- * Pending of Time Off and Overtime, or a Group Task's status on its Due Date. `null` for an entry that has no status of its own (an SOR date).
+ * Pending of Time Off and Overtime, or a Group Task's status on its Due Date. `null` for an entry that has no status of its own (an SOR date, a holiday).
  */
 export function entryStatus(entry) {
-  if (!entry || entry.kind === 'SOR_DATE') return null;
+  if (!entry || entry.kind === 'SOR_DATE' || entry.kind === 'HOLIDAY') return null;
   if (isDueDate(entry)) {
     return { status: entry.details?.task_status, label: taskStatusLabel(entry), theme: isFinishedDue(entry) ? 'green' : 'blue' };
   }

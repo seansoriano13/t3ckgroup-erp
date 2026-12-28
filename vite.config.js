@@ -49,6 +49,22 @@ function versionGeneratorPlugin() {
         }
     }
 
+// The libraries every page needs get chunks of their own, so a release that
+// changes only app code leaves them cached in the browser. Libraries that only
+// some pages use are left to Vite, so they stay out of the first download.
+const VENDOR_CHUNKS = [
+    ['vendor-react', /[\\/]node_modules[\\/](react|react-dom|scheduler)[\\/]/],
+    ['vendor-supabase', /[\\/]node_modules[\\/]@supabase[\\/]/],
+    ['vendor-query', /[\\/]node_modules[\\/]@tanstack[\\/](react-query|query-core)[\\/]/],
+    ['vendor-sentry', /[\\/]node_modules[\\/]@sentry(-internal)?[\\/]/],
+    ['vendor-motion', /[\\/]node_modules[\\/](framer-motion|motion-dom|motion-utils)[\\/]/],
+]
+
+function vendorChunk(id) {
+    if (!id.includes('node_modules')) return undefined
+    return VENDOR_CHUNKS.find(([, pattern]) => pattern.test(id))?.[0]
+}
+
     // https://vite.dev/config/
     export default defineConfig(({ mode }) => {
         // Source maps go to Bugsink only on a build that has the upload token (set in
@@ -75,7 +91,10 @@ function versionGeneratorPlugin() {
                 sourcemaps: { filesToDeleteAfterUpload: ['./dist/**/*.map'] },
             }),
         ],
-        build: { sourcemap: uploadSourceMaps ? 'hidden' : false },
+        build: {
+            sourcemap: uploadSourceMaps ? 'hidden' : false,
+            rollupOptions: { output: { manualChunks: vendorChunk } },
+        },
         define: {
             __APP_VERSION__: JSON.stringify(appVersion),
             __APP_SEMVER__: JSON.stringify(visibleEntries(readChangelog(), mode === 'staging' || process.env.VITE_APP_ENV === 'staging')[0]?.version || 'dev'),

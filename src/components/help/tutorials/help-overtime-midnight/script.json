@@ -1,0 +1,86 @@
+{
+  "module": "time-off",
+  "number": "5.15",
+  "title": "My overtime went past midnight. How do I file it?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Requests",
+    "to": "/offsets"
+  },
+  "steps": [
+    "Use the date you started. Put the start time, and the end time after midnight.",
+    "The form says This ends the next day, with the hours.",
+    "When you press File overtime, it asks once more. Press Yes, file it.",
+    "If the hours look wrong, press Fix the times. AM and PM are easy to mix up."
+  ],
+  "end": 23.16,
+  "lines": [
+    {
+      "text": "You started at ten in the evening, and finished at two in the morning.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.181,
+      "do": [
+        {
+          "show": "form"
+        }
+      ]
+    },
+    {
+      "text": "Pick the day you started, and type both times.",
+      "pause": 0.8,
+      "at": 4.331,
+      "dur": 2.685,
+      "do": [
+        {
+          "show": "times",
+          "on": "type",
+          "look": "Start time*"
+        }
+      ]
+    },
+    {
+      "text": "The form sees that it ends the next day, and counts four hours.",
+      "pause": 0.8,
+      "at": 7.816,
+      "dur": 3.389,
+      "do": [
+        {
+          "ring": "This ends the next day*",
+          "on": "ends",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "When you file it, it asks you again. If four hours is right, tap Yes, file it.",
+      "pause": 0.8,
+      "at": 12.005,
+      "dur": 4.47,
+      "do": [
+        {
+          "show": "ask",
+          "how": "up",
+          "on": "asks"
+        },
+        {
+          "tap": "Yes, file it",
+          "on": "Yes"
+        }
+      ]
+    },
+    {
+      "text": "Are the hours too long? You may have mixed up AM and PM. Tap Fix the times.",
+      "pause": 1,
+      "at": 17.275,
+      "dur": 4.888,
+      "do": [
+        {
+          "ring": "Fix the times",
+          "on": "Fix",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

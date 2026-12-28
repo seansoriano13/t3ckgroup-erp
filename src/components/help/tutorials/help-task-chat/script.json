@@ -1,0 +1,90 @@
+{
+  "module": "tasks",
+  "number": "3.9",
+  "title": "How do I ask my head about a task?",
+  "level": "everyday",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "Open the task and press the chat icon at the top, or go down to Activity. On a PC, the chat is beside the task.",
+    "Type your message and press Send. The person who logged the task and the head can both read it.",
+    "Attach a file if it helps.",
+    "Each message is a notice for the other side, so you don't need to call.",
+    "Under History, see every step of the task: who submitted it, returned it or graded it."
+  ],
+  "end": 20.58,
+  "lines": [
+    {
+      "text": "You have a question about one task. Ask it inside the task.",
+      "do": [
+        {
+          "show": "task"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.545
+    },
+    {
+      "text": "Tap the chat icon at the top.",
+      "do": [
+        {
+          "tap": "css:[role=dialog] button:has(.lucide-message-circle)",
+          "then": "chat",
+          "how": "up",
+          "on": "chat"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.695,
+      "dur": 1.78
+    },
+    {
+      "text": "Type your question, and tap Send. Your head gets a notice.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:textarea"
+        },
+        {
+          "tap": "Send",
+          "then": "sent",
+          "on": "Send",
+          "look": "Do you want*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.275,
+      "dur": 3.428
+    },
+    {
+      "text": "Hugo answers in the same place. So everything about the task stays with the task.",
+      "do": [
+        {
+          "show": "answered",
+          "on": "answers",
+          "look": "Yes, please*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.503,
+      "dur": 4.642
+    },
+    {
+      "text": "Under History, you can see who did what, and when.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "history",
+          "on": "History",
+          "look": "css:.what-happened"
+        }
+      ],
+      "at": 16.945,
+      "dur": 2.633
+    }
+  ]
+}

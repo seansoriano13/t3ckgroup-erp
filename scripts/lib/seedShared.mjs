@@ -34,6 +34,8 @@ export const SEED_TABLES = [
   "hr_leave_categories",
   "hr_day_shift_config",
   "employees",
+  // HR's holiday list. After employees (created_by).
+  "company_holidays",
   // The access engine (#1831): who is in which Access Group. After employees.
   "access_rights",
   "access_groups",
@@ -288,6 +290,20 @@ export const SEED_EXCLUDED_TABLES = {
     "Supplier Accreditation (#1547): the starting papers are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   accreditation_group_access:
     "Supplier Accreditation (#1547): the starting access is inserted by the migration itself, so a seed would only replace it with whatever the remote held.",
+  facility_areas:
+    "Facilities (#1854): the starting areas are inserted by the migration itself. Their floors and rooms on a real database are the office's layout, which is private.",
+  facility_area_days:
+    "Facilities (#1854): what real people cleaned on real days. It follows facility_areas, which the seed leaves out.",
+  facility_events:
+    "Facilities (#1854): the history of facility_areas, which the seed leaves out.",
+  facility_reports:
+    "Facilities (#1856): reports about facility_areas, which the seed leaves out.",
+  facility_report_people:
+    "Facilities (#1856): the people on facility_reports. Their photos sit in private storage the seed does not copy.",
+  facility_maps:
+    "Facilities (#1816): the layout of the real office. Private. Never copied.",
+  facility_jobs:
+    "Facilities (#1857): real people's extra jobs. A local stack makes its own.",
   yearly_record_runs:
     "Yearly records made on the source database (#1847). Their files are in that database's private storage, which a local stack does not have.",
   yearly_record_files: "The files of yearly_record_runs, excluded with it.",
@@ -307,6 +323,16 @@ export const SEED_EXCLUDED_TABLES = {
     "Approval engine (#1508): an operator log of engine faults. Nothing to copy.",
   page_visits:
     "Usage tracker (#1609): page visits belong to real people and real days, are kept 90 days and deleted daily. A local stack records its own.",
+  release_reel_comments:
+    "Release reels: what real people wrote on a reel. A local stack makes its own.",
+  release_reel_saves:
+    "Release reels: reels real people saved. A local stack makes its own.",
+  release_reel_shares:
+    "Release reels: who sent a reel to whom. A local stack makes its own.",
+  release_reel_views:
+    "Release reels: how real people watched, for the Reels tab. A local stack records its own.",
+  release_reel_offers:
+    "Release reels: what real people did when the ERP offered a reel. A local stack records its own.",
   meal_break_settings:
     "The default meal-break windows (#759) are inserted by the migration itself, so a seed would only replace them with whatever the remote held.",
   calendar_venues:

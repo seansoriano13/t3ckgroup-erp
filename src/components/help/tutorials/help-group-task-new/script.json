@@ -1,0 +1,131 @@
+{
+  "module": "group-tasks",
+  "number": "4.2",
+  "title": "How do I create a Group Task?",
+  "level": "basic",
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "This is for department heads, HR and Super Admins.",
+    "In Group Tasks, press the red +. On a PC, it says Create Group Task.",
+    "Type a title, and what the group should finish.",
+    "Set the Target Due Date and the Start Date.",
+    "Under Members, choose a person, then type what their part is. Press Add for each next person.",
+    "Press Create. Every member gets a notice."
+  ],
+  "recap": [
+    "The red plus",
+    "Title and dates",
+    "Each member, and their part",
+    "Create"
+  ],
+  "end": 30.04,
+  "lines": [
+    {
+      "text": "Heads and HR can give one job to several people.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "HR"
+        }
+      ],
+      "at": 0.35,
+      "dur": 3.403
+    },
+    {
+      "text": "In Group Tasks, tap the red plus.",
+      "do": [
+        {
+          "tap": "css:main button:has(.lucide-plus)",
+          "then": "form",
+          "how": "up",
+          "on": "plus"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.253,
+      "dur": 2.114
+    },
+    {
+      "text": "Type a title. Then set when it's due, and when it starts.",
+      "do": [
+        {
+          "show": "title",
+          "on": "title"
+        },
+        {
+          "show": "due",
+          "on": "due",
+          "look": "Target due date*"
+        },
+        {
+          "show": "start",
+          "on": "starts",
+          "look": "Start date*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.167,
+      "dur": 3.045
+    },
+    {
+      "text": "Now add the members. Choose a person, and type exactly what they should do.",
+      "do": [
+        {
+          "show": "member",
+          "on": "members",
+          "look": "Assignee*"
+        },
+        {
+          "show": "part",
+          "on": "type",
+          "look": "Specific task"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.012,
+      "dur": 4.298
+    },
+    {
+      "text": "Tap Add for the next person. Each one gets a part of their own.",
+      "do": [
+        {
+          "tap": "Add",
+          "then": "second",
+          "on": "Add",
+          "look": "Members*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.11,
+      "dur": 3.581
+    },
+    {
+      "text": "Tap Create. Everyone gets a notice, and sees it in Group Tasks.",
+      "do": [
+        {
+          "tap": "Create",
+          "then": "made",
+          "how": "down",
+          "on": "Create"
+        }
+      ],
+      "pause": 0.8,
+      "at": 20.491,
+      "dur": 3.69
+    },
+    {
+      "text": "So: the red plus, a title and dates, then a part for each person.",
+      "recap": true,
+      "pause": 1,
+      "at": 24.981,
+      "dur": 4.055
+    }
+  ]
+}

@@ -11,7 +11,7 @@ import { API_URL, ANON_KEY, serviceClient, sql } from "./support/stack.js"
 import { FIXTURE_DOMAIN, CAST_PASSWORD, anonymousClient } from "./support/cast.js"
 
 const RIGHTS = [
-    "bug_reports", "finance", "flow_editor", "hr", "leave_management", "logistics",
+    "bug_reports", "facilities", "finance", "flow_editor", "hr", "leave_management", "logistics",
     "purchasing", "retail", "sales", "super_admin", "task_flow",
 ]
 /** key -> the switches the person is created with. */

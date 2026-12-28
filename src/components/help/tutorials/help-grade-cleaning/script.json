@@ -1,0 +1,111 @@
+{
+  "module": "facilities",
+  "number": "10.8",
+  "title": "Heads: how do I check the cleaning before I grade it?",
+  "level": "everyday",
+  "cover": 1,
+  "action": {
+    "label": "Open Task Approvals",
+    "to": "/approvals/tasks"
+  },
+  "steps": [
+    "The cleaning task is in Task Approvals, like any other task. Press it to open it. It lists what was cleaned, skipped and not done.",
+    "Press See the day in Facilities to open that day.",
+    "There you see each area with its time. Press an area for its history, with any report about it.",
+    "Go back to the task, pick a grade, and press Approve."
+  ],
+  "end": 20.71,
+  "lines": [
+    {
+      "text": "The cleaning task of the day waits for your grade, in Task Approvals.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Cara, department head",
+          "on": "grade"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.711
+    },
+    {
+      "text": "Open it. It says what was cleaned, and what was skipped.",
+      "do": [
+        {
+          "tap": "first:Cleaned: *",
+          "then": "task",
+          "how": "side",
+          "on": "Open",
+          "look": "Cleaned: *"
+        },
+        {
+          "ring": "Cleaned: *",
+          "on": "cleaned",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.861,
+      "dur": 2.799
+    },
+    {
+      "text": "To check it, tap See the day in Facilities.",
+      "do": [
+        {
+          "tap": "See the day in Facilities",
+          "then": "day",
+          "on": "See"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.46,
+      "dur": 2.259
+    },
+    {
+      "text": "Here is every area, with the time. Tap one to see if anyone reported it.",
+      "do": [
+        {
+          "ring": "Reception",
+          "on": "every",
+          "up": 2,
+          "pad": 4
+        },
+        {
+          "show": "area",
+          "how": "up",
+          "on": "Tap",
+          "look": "Ben Demo reported*"
+        },
+        {
+          "ring": "Ben Demo reported*",
+          "on": "reported",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.519,
+      "dur": 4.239
+    },
+    {
+      "text": "Then go back to the task, pick a grade, and tap Approve.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "grade",
+          "how": "side",
+          "on": "back",
+          "look": "Approve"
+        },
+        {
+          "tap": "Approve",
+          "on": "Approve"
+        }
+      ],
+      "at": 16.558,
+      "dur": 3.148
+    }
+  ]
+}

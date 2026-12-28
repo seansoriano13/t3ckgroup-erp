@@ -2074,6 +2074,24 @@ export const opportunityService = {
   },
 
   /**
+   * The same rows as getOpportunities, for a few ids only, so a change signal can refresh
+   * just the SORs it names (useSorRegisterRealtime). Same filters, so an SOR that has
+   * been deleted, or is Scratch or Retail, comes back missing and leaves the register.
+   */
+  async getOpportunitiesByIds(ids) {
+    if (!ids?.length) return [];
+    const { data, error } = await supabase
+      .from("sales_opportunities")
+      .select(PARTICIPANT_SELECT)
+      .in("id", ids)
+      .neq("is_deleted", true)
+      .eq("is_scratch", false)
+      .eq("is_retail", false);
+    if (error) throw error;
+    return data ?? [];
+  },
+
+  /**
    * The Retail tab (issue #174) — the same table as getOpportunities, flag
    * inverted. No new table: a retail record is a real SOR with a real
    * sales_reference and amount, just excluded from the pipeline (#171).

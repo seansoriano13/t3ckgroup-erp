@@ -1,0 +1,109 @@
+{
+  "module": "calendar",
+  "number": "6.3",
+  "title": "How do I show only what I need?",
+  "level": "basic",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "On the Calendar, press Filters.",
+    "Under Layers, choose what to show, like Activities, Time Off or Holidays.",
+    "Under Activity Type, choose the kinds you want.",
+    "Under People, tick Only me, a department, or a person.",
+    "Press Done. The Calendar shows only those."
+  ],
+  "end": 22.84,
+  "lines": [
+    {
+      "text": "Too much on the Calendar? Show only what you need.",
+      "pause": 0.5,
+      "do": [
+        {
+          "show": "month"
+        }
+      ],
+      "at": 0.35,
+      "dur": 2.624
+    },
+    {
+      "text": "Tap Filters.",
+      "do": [
+        {
+          "tap": "Filters",
+          "then": "filters",
+          "how": "up",
+          "on": "Filters",
+          "look": "Layers"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.474,
+      "dur": 0.976
+    },
+    {
+      "text": "Layers are the kinds of things: Activities, time off, due dates, and holidays.",
+      "do": [
+        {
+          "ring": [
+            "Layers",
+            "Holidays*"
+          ],
+          "on": "kinds",
+          "pad": 10
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.25,
+      "dur": 4.538
+    },
+    {
+      "text": "Under People, tick Only me, a whole department, or one person.",
+      "do": [
+        {
+          "show": "me",
+          "on": "Only",
+          "look": "Only me"
+        },
+        {
+          "ring": "Only me",
+          "on": "me",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.588,
+      "dur": 3.634
+    },
+    {
+      "text": "Tap Done. Now Ana sees only her own days.",
+      "do": [
+        {
+          "tap": "Done",
+          "then": "mine",
+          "how": "down",
+          "on": "Done"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.022,
+      "dur": 2.684
+    },
+    {
+      "text": "The number on Filters reminds you that some things are hidden.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Filters*",
+          "on": "number",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "at": 18.506,
+      "dur": 3.338
+    }
+  ]
+}

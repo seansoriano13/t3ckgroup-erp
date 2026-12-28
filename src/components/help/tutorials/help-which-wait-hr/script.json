@@ -1,0 +1,75 @@
+{
+  "module": "calendar",
+  "number": "6.16",
+  "title": "Does HR have to approve my meeting?",
+  "level": "tricky",
+  "action": {
+    "label": "Open the Calendar",
+    "to": "/calendar"
+  },
+  "steps": [
+    "A meeting that books a room waits for HR. Until then it's pending, but the room is held for you.",
+    "An online meeting doesn't wait. It's approved right away.",
+    "Admin Tasks, Operations Tasks and Events are approved right away too.",
+    "See where it is in My Activities: Waiting for HR, Approved or Returned.",
+    "HR can change these rules in Settings."
+  ],
+  "end": 19.88,
+  "lines": [
+    {
+      "text": "Some meetings wait for HR, and some don't. Here's how you know.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.869,
+      "do": [
+        {
+          "show": "list"
+        }
+      ]
+    },
+    {
+      "text": "Does it use a room? Then HR has to approve it.",
+      "pause": 0.8,
+      "at": 5.019,
+      "dur": 2.84,
+      "do": [
+        {
+          "ring": "Waiting for HR",
+          "on": "approve",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Don't worry about the room. It's already held for you while you wait.",
+      "pause": 0.8,
+      "at": 8.659,
+      "dur": 3.292,
+      "do": []
+    },
+    {
+      "text": "Is it only online? Then it's approved right away.",
+      "pause": 0.8,
+      "at": 12.751,
+      "dur": 2.805,
+      "do": [
+        {
+          "show": "online",
+          "on": "online"
+        },
+        {
+          "ring": "css:.online-row",
+          "on": "approved",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "You see both in My Activities, on the Calendar.",
+      "pause": 1,
+      "at": 16.356,
+      "dur": 2.529,
+      "do": []
+    }
+  ]
+}

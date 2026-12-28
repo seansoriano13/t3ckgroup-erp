@@ -1,0 +1,83 @@
+{
+  "module": "chat",
+  "number": "9.6",
+  "title": "I sent the wrong message. Can I take it back?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open Group Tasks",
+    "to": "/group-tasks"
+  },
+  "steps": [
+    "Yes, within 15 minutes, and only your own message. This works in the chats of tasks and Group Tasks.",
+    "On a phone, hold the message. On a computer, point at it and press the three dots.",
+    "Press Unsend. It then says Message removed for everyone.",
+    "Someone may have read it already, in the chat or in the notice on their phone.",
+    "After 15 minutes, or in the chat of another record, write a new message to correct it."
+  ],
+  "end": 18.3,
+  "lines": [
+    {
+      "text": "You sent a message to the wrong chat. Take it back.",
+      "do": [
+        {
+          "show": "sent"
+        },
+        {
+          "look": "Lunch at twelve?*",
+          "on": "message"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.795
+    },
+    {
+      "text": "Hold your message, and tap Unsend.",
+      "do": [
+        {
+          "tap": "Lunch at twelve?*",
+          "then": "menu",
+          "on": "Hold",
+          "look": "Unsend"
+        },
+        {
+          "tap": "Unsend",
+          "then": "removed",
+          "on": "Unsend",
+          "look": "Message removed"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.945,
+      "dur": 2.013
+    },
+    {
+      "text": "Now it says Message removed, for everyone.",
+      "do": [
+        {
+          "ring": "Message removed",
+          "on": "removed",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.758,
+      "dur": 2.357
+    },
+    {
+      "text": "You have fifteen minutes. After that, Unsend is gone.",
+      "do": [],
+      "pause": 0.8,
+      "at": 9.915,
+      "dur": 3.204
+    },
+    {
+      "text": "Someone may have read it before that. So if it matters, tell them.",
+      "pause": 1,
+      "do": [],
+      "at": 13.919,
+      "dur": 3.385
+    }
+  ]
+}

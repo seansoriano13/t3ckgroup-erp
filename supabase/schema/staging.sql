@@ -888,6 +888,17 @@ create table if not exists public."company_forms" (
   "retired_by" uuid
 );
 
+create table if not exists public."company_holidays" (
+  "id" uuid not null default gen_random_uuid(),
+  "holiday_date" date not null,
+  "name" text not null,
+  "kind" text not null default 'REGULAR'::text,
+  "region" text,
+  "created_by" uuid default get_employee_id(),
+  "created_at" timestamp with time zone not null default now(),
+  "updated_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."costing_bid_decisions" (
   "id" uuid not null default gen_random_uuid(),
   "matrix_id" uuid not null,
@@ -1227,6 +1238,75 @@ create table if not exists public."employees" (
   "company_id" uuid,
   "is_issued_password" boolean not null default false,
   "call_sign" text
+);
+
+create table if not exists public."facility_area_days" (
+  "area_id" uuid not null,
+  "work_date" date not null,
+  "status" text not null,
+  "done_by" uuid,
+  "done_at" timestamp with time zone not null default now(),
+  "skip_reason" text
+);
+
+create table if not exists public."facility_areas" (
+  "id" uuid not null default gen_random_uuid(),
+  "name" text not null,
+  "floor" smallint,
+  "weekdays" int2[],
+  "sort_order" integer not null default 0,
+  "active" boolean not null default true,
+  "retired_at" timestamp with time zone,
+  "map_room" text,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."facility_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "area_id" uuid,
+  "work_date" date,
+  "kind" text not null,
+  "actor_id" uuid,
+  "detail" jsonb not null default '{}'::jsonb,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."facility_jobs" (
+  "id" uuid not null default gen_random_uuid(),
+  "work_date" date not null,
+  "employee_id" uuid not null,
+  "name" text not null,
+  "created_at" timestamp with time zone not null default clock_timestamp(),
+  "updated_at" timestamp with time zone,
+  "removed_at" timestamp with time zone
+);
+
+create table if not exists public."facility_maps" (
+  "floor" smallint not null,
+  "layout" jsonb not null,
+  "updated_at" timestamp with time zone not null default now(),
+  "updated_by" uuid
+);
+
+create table if not exists public."facility_report_people" (
+  "report_id" uuid not null,
+  "employee_id" uuid not null,
+  "note" text,
+  "photos" jsonb not null default '[]'::jsonb,
+  "created_at" timestamp with time zone not null default clock_timestamp(),
+  "taken_back_at" timestamp with time zone,
+  "told_at" timestamp with time zone
+);
+
+create table if not exists public."facility_reports" (
+  "id" uuid not null default gen_random_uuid(),
+  "area_id" uuid not null,
+  "status" text not null default 'open'::text,
+  "created_at" timestamp with time zone not null default clock_timestamp(),
+  "closed_by" uuid,
+  "closed_at" timestamp with time zone,
+  "closed_how" text,
+  "after_photos" jsonb not null default '[]'::jsonb
 );
 
 create table if not exists public."faq_data" (
@@ -2209,6 +2289,58 @@ create table if not exists public."push_subscriptions" (
   "created_at" timestamp with time zone not null default timezone('utc'::text, now())
 );
 
+create table if not exists public."release_reel_comments" (
+  "id" uuid not null default gen_random_uuid(),
+  "reel_id" text not null,
+  "parent_id" uuid,
+  "author_id" uuid not null,
+  "content" text not null,
+  "mentions" jsonb not null default '[]'::jsonb,
+  "created_at" timestamp with time zone not null default clock_timestamp(),
+  "removed_at" timestamp with time zone,
+  "removed_by" uuid
+);
+
+create table if not exists public."release_reel_offers" (
+  "employee_id" uuid not null,
+  "reel_id" text not null,
+  "place" text not null,
+  "first_shown_at" timestamp with time zone not null default now(),
+  "last_shown_at" timestamp with time zone not null default now(),
+  "watched_at" timestamp with time zone,
+  "put_off_at" timestamp with time zone
+);
+
+create table if not exists public."release_reel_saves" (
+  "employee_id" uuid not null,
+  "reel_id" text not null,
+  "saved_at" timestamp with time zone not null default now(),
+  "taken_back_at" timestamp with time zone
+);
+
+create table if not exists public."release_reel_shares" (
+  "id" uuid not null default gen_random_uuid(),
+  "reel_id" text not null,
+  "sender_id" uuid not null,
+  "recipient_id" uuid not null,
+  "note" text,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."release_reel_views" (
+  "id" uuid not null,
+  "employee_id" uuid not null,
+  "reel_id" text not null,
+  "source" text not null,
+  "started_at" timestamp with time zone not null default now(),
+  "last_at" timestamp with time zone not null default now(),
+  "seconds" integer not null default 0,
+  "parts" integer not null default 0,
+  "finished" boolean not null default false,
+  "sound" boolean not null default false,
+  "opened_page" boolean not null default false
+);
+
 create table if not exists public."request_canvass_line_unlocks" (
   "id" uuid not null default gen_random_uuid(),
   "item_id" uuid not null,
@@ -2731,7 +2863,8 @@ create table if not exists public."tasks" (
   "held_from_visit_id" uuid,
   "carried_from_visit_id" uuid,
   "cancelled_by_visit_id" uuid,
-  "converted_to_group_task_id" uuid
+  "converted_to_group_task_id" uuid,
+  "facility_date" date
 );
 
 create table if not exists public."transmittal_cleared_signatures" (
@@ -3065,6 +3198,7 @@ alter table companies add constraint "companies_pkey" PRIMARY KEY (id);
 alter table company_form_events add constraint "company_form_events_pkey" PRIMARY KEY (id);
 alter table company_form_revisions add constraint "company_form_revisions_pkey" PRIMARY KEY (id);
 alter table company_forms add constraint "company_forms_pkey" PRIMARY KEY (id);
+alter table company_holidays add constraint "company_holidays_pkey" PRIMARY KEY (id);
 alter table costing_bid_decisions add constraint "costing_bid_decisions_pkey" PRIMARY KEY (id);
 alter table costing_column_bands add constraint "costing_column_bands_pkey" PRIMARY KEY (table_name, column_name);
 alter table costing_column_tiers add constraint "costing_column_tiers_pkey" PRIMARY KEY (table_name, column_name);
@@ -3093,6 +3227,13 @@ alter table employee_group_members add constraint "employee_group_members_pkey" 
 alter table employee_group_teams add constraint "employee_group_teams_pkey" PRIMARY KEY (id);
 alter table employee_groups add constraint "employee_groups_pkey" PRIMARY KEY (id);
 alter table employees add constraint "employees_pkey" PRIMARY KEY (id);
+alter table facility_area_days add constraint "facility_area_days_pkey" PRIMARY KEY (area_id, work_date);
+alter table facility_areas add constraint "facility_areas_pkey" PRIMARY KEY (id);
+alter table facility_events add constraint "facility_events_pkey" PRIMARY KEY (id);
+alter table facility_jobs add constraint "facility_jobs_pkey" PRIMARY KEY (id);
+alter table facility_maps add constraint "facility_maps_pkey" PRIMARY KEY (floor);
+alter table facility_report_people add constraint "facility_report_people_pkey" PRIMARY KEY (report_id, employee_id);
+alter table facility_reports add constraint "facility_reports_pkey" PRIMARY KEY (id);
 alter table faq_data add constraint "faq_data_pkey" PRIMARY KEY (id);
 alter table flow_access_settings add constraint "flow_access_settings_pkey" PRIMARY KEY (flow_id);
 alter table flow_edges add constraint "flow_edges_pkey" PRIMARY KEY (id);
@@ -3164,6 +3305,11 @@ alter table purchase_request_messages add constraint "purchase_request_messages_
 alter table purchase_request_types add constraint "purchase_request_types_pkey" PRIMARY KEY (id);
 alter table purchase_requests add constraint "purchase_requests_pkey" PRIMARY KEY (id);
 alter table push_subscriptions add constraint "push_subscriptions_pkey" PRIMARY KEY (id);
+alter table release_reel_comments add constraint "release_reel_comments_pkey" PRIMARY KEY (id);
+alter table release_reel_offers add constraint "release_reel_offers_pkey" PRIMARY KEY (employee_id, reel_id, place);
+alter table release_reel_saves add constraint "release_reel_saves_pkey" PRIMARY KEY (employee_id, reel_id);
+alter table release_reel_shares add constraint "release_reel_shares_pkey" PRIMARY KEY (id);
+alter table release_reel_views add constraint "release_reel_views_pkey" PRIMARY KEY (id);
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_pkey" PRIMARY KEY (id);
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_pkey" PRIMARY KEY (canvass_id);
 alter table request_canvass_quote_prices add constraint "request_canvass_quote_prices_pkey" PRIMARY KEY (quote_id);
@@ -3408,6 +3554,9 @@ alter table commission_splits add constraint "commission_splits_share_role_chk" 
 alter table committee_task_references add constraint "committee_task_references_kind_check" CHECK ((kind = ANY (ARRAY['PURCHASE_REQUEST'::text, 'SOR'::text, 'IPAS'::text, 'CANVASS'::text])));
 alter table company_form_events add constraint "company_form_events_action_check" CHECK ((action = ANY (ARRAY['ADDED'::text, 'EDITED'::text, 'NEW_REVISION'::text, 'RETIRED'::text])));
 alter table company_forms add constraint "company_forms_name_check" CHECK ((btrim(name) <> ''::text));
+alter table company_holidays add constraint "company_holidays_kind_check" CHECK ((kind = ANY (ARRAY['REGULAR'::text, 'SPECIAL_NON_WORKING'::text, 'SPECIAL_WORKING'::text])));
+alter table company_holidays add constraint "company_holidays_name_check" CHECK ((btrim(name) <> ''::text));
+alter table company_holidays add constraint "company_holidays_region_check" CHECK (((region IS NULL) OR (btrim(region) <> ''::text)));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_cleared_chk" CHECK (((cleared_at IS NULL) = (cleared_reason IS NULL)));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_verdict_chk" CHECK ((verdict = ANY (ARRAY['go'::text, 'no_go'::text, 'revise'::text])));
@@ -3479,6 +3628,12 @@ alter table currency_rate_currencies add constraint "currency_rate_currencies_di
 alter table currency_rates add constraint "currency_rates_php_per_unit_check" CHECK ((php_per_unit > (0)::numeric));
 alter table employees add constraint "employees_call_sign_chk" CHECK (((call_sign IS NULL) OR ((length(btrim(call_sign)) > 0) AND (call_sign = btrim(call_sign)))));
 alter table employees add constraint "employees_dashboard_quote_length" CHECK (((dashboard_quote IS NULL) OR (char_length(dashboard_quote) <= 100)));
+alter table facility_area_days add constraint "facility_area_days_status_check" CHECK ((status = ANY (ARRAY['clean'::text, 'skipped'::text])));
+alter table facility_areas add constraint "facility_areas_floor_check" CHECK (((floor >= 1) AND (floor <= 50)));
+alter table facility_areas add constraint "facility_areas_weekdays_check" CHECK (((weekdays IS NULL) OR ((cardinality(weekdays) > 0) AND (weekdays <@ '{1,2,3,4,5,6,7}'::smallint[]))));
+alter table facility_maps add constraint "facility_maps_floor_check" CHECK (((floor >= 1) AND (floor <= 50)));
+alter table facility_reports add constraint "facility_reports_closed_how_check" CHECK ((closed_how = ANY (ARRAY['button'::text, 'tick'::text])));
+alter table facility_reports add constraint "facility_reports_status_check" CHECK ((status = ANY (ARRAY['open'::text, 'closed'::text, 'taken_back'::text])));
 alter table faq_data add constraint "faq_data_id_check" CHECK ((id = 1));
 alter table flow_edges add constraint "flow_edges_no_self_loop" CHECK ((from_stage_id <> to_stage_id));
 alter table flow_form_fields add constraint "flow_form_fields_custom_shape_chk" CHECK (((source <> 'custom'::text) OR ((label IS NOT NULL) AND (btrim(label) <> ''::text) AND (field_type IS NOT NULL))));
@@ -3663,6 +3818,17 @@ alter table purchase_requests add constraint "purchase_requests_access_until_chk
 alter table purchase_requests add constraint "purchase_requests_approval_state_chk" CHECK (((approval_state IS NULL) OR (approval_state = ANY (ARRAY['waiting'::text, 'approved'::text, 'declined'::text]))));
 alter table purchase_requests add constraint "purchase_requests_for_opportunity_chk" CHECK (((for_opportunity_id IS NULL) OR (opportunity_id IS NULL)));
 alter table purchase_requests add constraint "purchase_requests_title_chk" CHECK ((((title IS NULL) OR ((char_length(title) >= 1) AND (char_length(title) <= 120))) AND ((opportunity_id IS NOT NULL) OR (NULLIF(btrim(title), ''::text) IS NOT NULL))));
+alter table release_reel_comments add constraint "release_reel_comments_content_check" CHECK ((char_length(content) <= 1000));
+alter table release_reel_comments add constraint "release_reel_comments_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
+alter table release_reel_offers add constraint "release_reel_offers_place_check" CHECK ((place = ANY (ARRAY['whats_new'::text, 'dashboard'::text])));
+alter table release_reel_offers add constraint "release_reel_offers_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
+alter table release_reel_saves add constraint "release_reel_saves_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
+alter table release_reel_shares add constraint "release_reel_shares_note_check" CHECK ((char_length(note) <= 300));
+alter table release_reel_shares add constraint "release_reel_shares_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
+alter table release_reel_views add constraint "release_reel_views_parts_check" CHECK (((parts >= 0) AND (parts <= 1023)));
+alter table release_reel_views add constraint "release_reel_views_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
+alter table release_reel_views add constraint "release_reel_views_seconds_check" CHECK ((seconds >= 0));
+alter table release_reel_views add constraint "release_reel_views_source_check" CHECK ((source = ANY (ARRAY['whats_new'::text, 'dashboard'::text, 'release_notes'::text, 'next'::text, 'notification'::text, 'link'::text, 'help'::text, 'page_help'::text])));
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table request_canvass_quote_prices add constraint "request_canvass_quote_prices_price_chk" CHECK (((unit_price IS NULL) OR (unit_price >= (0)::numeric)));
@@ -3861,6 +4027,7 @@ alter table company_form_revisions add constraint "company_form_revisions_form_i
 alter table company_form_revisions add constraint "company_form_revisions_replaced_by_fkey" FOREIGN KEY (replaced_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table company_forms add constraint "company_forms_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table company_forms add constraint "company_forms_retired_by_fkey" FOREIGN KEY (retired_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table company_holidays add constraint "company_holidays_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table costing_bid_decisions add constraint "costing_bid_decisions_decided_by_fkey" FOREIGN KEY (decided_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_unlocked_by_fkey" FOREIGN KEY (unlocked_by) REFERENCES employees(id) ON DELETE SET NULL;
@@ -3906,6 +4073,9 @@ alter table employee_group_teams add constraint "employee_group_teams_group_id_f
 alter table employee_groups add constraint "employee_groups_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table employees add constraint "employees_company_id_fkey" FOREIGN KEY (company_id) REFERENCES companies(id) ON DELETE SET NULL;
 alter table employees add constraint "employees_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
+alter table facility_area_days add constraint "facility_area_days_area_id_fkey" FOREIGN KEY (area_id) REFERENCES facility_areas(id) ON DELETE CASCADE;
+alter table facility_report_people add constraint "facility_report_people_report_id_fkey" FOREIGN KEY (report_id) REFERENCES facility_reports(id) ON DELETE CASCADE;
+alter table facility_reports add constraint "facility_reports_area_id_fkey" FOREIGN KEY (area_id) REFERENCES facility_areas(id) ON DELETE CASCADE;
 alter table flow_access_settings add constraint "flow_access_settings_flow_id_fkey" FOREIGN KEY (flow_id) REFERENCES sales_flows(id) ON DELETE CASCADE;
 alter table flow_edges add constraint "flow_edges_flow_id_fkey" FOREIGN KEY (flow_id) REFERENCES sales_flows(id) ON DELETE CASCADE;
 alter table flow_edges add constraint "flow_edges_from_in_flow" FOREIGN KEY (flow_id, from_stage_id) REFERENCES flow_stages(flow_id, id) ON DELETE CASCADE;
@@ -4066,6 +4236,14 @@ alter table purchase_requests add constraint "purchase_requests_opened_visit_id_
 alter table purchase_requests add constraint "purchase_requests_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
 alter table purchase_requests add constraint "purchase_requests_type_id_fkey" FOREIGN KEY (type_id) REFERENCES purchase_request_types(id);
 alter table push_subscriptions add constraint "push_subscriptions_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
+alter table release_reel_comments add constraint "release_reel_comments_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
+alter table release_reel_comments add constraint "release_reel_comments_parent_id_fkey" FOREIGN KEY (parent_id) REFERENCES release_reel_comments(id) ON DELETE CASCADE;
+alter table release_reel_comments add constraint "release_reel_comments_removed_by_fkey" FOREIGN KEY (removed_by) REFERENCES employees(id);
+alter table release_reel_offers add constraint "release_reel_offers_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table release_reel_saves add constraint "release_reel_saves_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table release_reel_shares add constraint "release_reel_shares_recipient_id_fkey" FOREIGN KEY (recipient_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table release_reel_shares add constraint "release_reel_shares_sender_id_fkey" FOREIGN KEY (sender_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table release_reel_views add constraint "release_reel_views_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_item_id_fkey" FOREIGN KEY (item_id) REFERENCES purchase_request_items(id) ON DELETE CASCADE;
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
@@ -4307,6 +4485,7 @@ CREATE UNIQUE INDEX companies_sort_order_key ON public.companies USING btree (so
 CREATE INDEX company_form_events_form_idx ON public.company_form_events USING btree (form_id, created_at DESC);
 CREATE INDEX company_form_revisions_form_idx ON public.company_form_revisions USING btree (form_id, used_until DESC);
 CREATE INDEX company_forms_file_path_idx ON public.company_forms USING btree (file_path) WHERE (file_path IS NOT NULL);
+CREATE UNIQUE INDEX company_holidays_one_per_day_and_place ON public.company_holidays USING btree (holiday_date, COALESCE(region, ''::text));
 CREATE UNIQUE INDEX costing_bid_decisions_live_key ON public.costing_bid_decisions USING btree (matrix_id) WHERE (cleared_at IS NULL);
 CREATE INDEX costing_bid_decisions_matrix_idx ON public.costing_bid_decisions USING btree (matrix_id, decided_at);
 CREATE INDEX costing_components_line_idx ON public.costing_components USING btree (tender_line_id, "position");
@@ -4332,6 +4511,11 @@ CREATE UNIQUE INDEX employee_groups_active_name_key ON public.employee_groups US
 CREATE UNIQUE INDEX employees_call_sign_key ON public.employees USING btree (call_sign) WHERE (call_sign IS NOT NULL);
 CREATE INDEX employees_company_id_idx ON public.employees USING btree (company_id);
 CREATE INDEX employees_email_idx ON public.employees USING btree (email);
+CREATE INDEX facility_area_days_date_idx ON public.facility_area_days USING btree (work_date);
+CREATE UNIQUE INDEX facility_areas_name_floor_key ON public.facility_areas USING btree (lower(name), COALESCE((floor)::integer, 0)) WHERE active;
+CREATE INDEX facility_events_area_idx ON public.facility_events USING btree (area_id, created_at DESC);
+CREATE INDEX facility_jobs_day_idx ON public.facility_jobs USING btree (work_date, employee_id) WHERE (removed_at IS NULL);
+CREATE UNIQUE INDEX facility_reports_one_open_per_area ON public.facility_reports USING btree (area_id) WHERE (status = 'open'::text);
 CREATE INDEX flow_edges_from_idx ON public.flow_edges USING btree (flow_id, from_stage_id);
 CREATE INDEX flow_form_fields_flow_id_idx ON public.flow_form_fields USING btree (flow_id);
 CREATE INDEX flow_stage_actions_stage_idx ON public.flow_stage_actions USING btree (stage_id, sort_order);
@@ -4462,6 +4646,14 @@ CREATE UNIQUE INDEX purchase_requests_pr_number_key ON public.purchase_requests 
 CREATE INDEX purchase_requests_type_id_idx ON public.purchase_requests USING btree (type_id);
 CREATE INDEX purchase_requests_unassigned_idx ON public.purchase_requests USING btree (created_at) WHERE (buyer_id IS NULL);
 CREATE INDEX push_subscriptions_employee_id_idx ON public.push_subscriptions USING btree (employee_id);
+CREATE INDEX release_reel_comments_author_idx ON public.release_reel_comments USING btree (author_id);
+CREATE INDEX release_reel_comments_parent_idx ON public.release_reel_comments USING btree (parent_id);
+CREATE INDEX release_reel_comments_reel_idx ON public.release_reel_comments USING btree (reel_id, created_at);
+CREATE INDEX release_reel_shares_recipient_idx ON public.release_reel_shares USING btree (recipient_id);
+CREATE INDEX release_reel_shares_reel_idx ON public.release_reel_shares USING btree (reel_id, created_at);
+CREATE INDEX release_reel_shares_sender_idx ON public.release_reel_shares USING btree (sender_id);
+CREATE INDEX release_reel_views_person_idx ON public.release_reel_views USING btree (employee_id, reel_id);
+CREATE INDEX release_reel_views_started_idx ON public.release_reel_views USING btree (started_at);
 CREATE INDEX request_canvass_line_unlocks_item_idx ON public.request_canvass_line_unlocks USING btree (item_id, created_at DESC);
 CREATE INDEX request_canvass_quotes_canvass_idx ON public.request_canvass_quotes USING btree (canvass_id);
 CREATE INDEX request_canvass_quotes_item_idx ON public.request_canvass_quotes USING btree (item_id);
@@ -4518,6 +4710,7 @@ CREATE INDEX task_activity_author_idx ON public.task_activity USING btree (autho
 CREATE INDEX task_activity_created_at_idx ON public.task_activity USING btree (created_at);
 CREATE INDEX task_activity_task_type_created_idx ON public.task_activity USING btree (task_id, type, created_at DESC);
 CREATE UNIQUE INDEX task_tags_active_name_key ON public.task_tags USING btree (lower(name)) WHERE (archived_at IS NULL);
+CREATE UNIQUE INDEX tasks_facility_day_key ON public.tasks USING btree (logged_by, facility_date) WHERE (facility_date IS NOT NULL);
 CREATE INDEX tasks_opportunity_id_idx ON public.tasks USING btree (opportunity_id);
 CREATE INDEX tasks_stage_visit_id_idx ON public.tasks USING btree (stage_visit_id);
 CREATE INDEX transmittal_cleared_signatures_cleared_by_idx ON public.transmittal_cleared_signatures USING btree (cleared_by);
@@ -4630,6 +4823,7 @@ alter table public."companies" enable row level security;
 alter table public."company_form_events" enable row level security;
 alter table public."company_form_revisions" enable row level security;
 alter table public."company_forms" enable row level security;
+alter table public."company_holidays" enable row level security;
 alter table public."costing_bid_decisions" enable row level security;
 alter table public."costing_column_bands" enable row level security;
 alter table public."costing_column_tiers" enable row level security;
@@ -4658,6 +4852,13 @@ alter table public."employee_group_members" enable row level security;
 alter table public."employee_group_teams" enable row level security;
 alter table public."employee_groups" enable row level security;
 alter table public."employees" enable row level security;
+alter table public."facility_area_days" enable row level security;
+alter table public."facility_areas" enable row level security;
+alter table public."facility_events" enable row level security;
+alter table public."facility_jobs" enable row level security;
+alter table public."facility_maps" enable row level security;
+alter table public."facility_report_people" enable row level security;
+alter table public."facility_reports" enable row level security;
 alter table public."faq_data" enable row level security;
 alter table public."flow_access_settings" enable row level security;
 alter table public."flow_edges" enable row level security;
@@ -4729,6 +4930,11 @@ alter table public."purchase_request_messages" enable row level security;
 alter table public."purchase_request_types" enable row level security;
 alter table public."purchase_requests" enable row level security;
 alter table public."push_subscriptions" enable row level security;
+alter table public."release_reel_comments" enable row level security;
+alter table public."release_reel_offers" enable row level security;
+alter table public."release_reel_saves" enable row level security;
+alter table public."release_reel_shares" enable row level security;
+alter table public."release_reel_views" enable row level security;
 alter table public."request_canvass_line_unlocks" enable row level security;
 alter table public."request_canvass_no_other_supplier" enable row level security;
 alter table public."request_canvass_quote_prices" enable row level security;
@@ -5288,6 +5494,27 @@ create policy "company_forms_select" on public."company_forms"
   for select
   to authenticated
   using ((((retired_at IS NULL) AND (( SELECT get_employee_id() AS get_employee_id) IS NOT NULL)) OR ( SELECT company_form_is_keeper() AS company_form_is_keeper)));
+create policy "HR and Super Admin add company holidays" on public."company_holidays"
+  as permissive
+  for insert
+  to authenticated
+  with check (can_manage_activity_settings());
+create policy "HR and Super Admin change company holidays" on public."company_holidays"
+  as permissive
+  for update
+  to authenticated
+  using (can_manage_activity_settings())
+  with check (can_manage_activity_settings());
+create policy "HR and Super Admin remove company holidays" on public."company_holidays"
+  as permissive
+  for delete
+  to authenticated
+  using (can_manage_activity_settings());
+create policy "Signed-in people read company holidays" on public."company_holidays"
+  as permissive
+  for select
+  to authenticated
+  using (true);
 create policy "costing_bid_decisions_read" on public."costing_bid_decisions"
   as permissive
   for select
@@ -5613,6 +5840,55 @@ create policy "Employees can update their own profile" on public."employees"
   to authenticated
   using ((auth.email() = email))
   with check ((auth.email() = email));
+create policy "facility_area_days_read" on public."facility_area_days"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
+create policy "facility_areas_read" on public."facility_areas"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
+create policy "facility_events_read" on public."facility_events"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
+create policy "facility_jobs_read" on public."facility_jobs"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
+create policy "facility_maps_read" on public."facility_maps"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
+create policy "facility_report_people_read" on public."facility_report_people"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
+create policy "facility_reports_read" on public."facility_reports"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
 create policy "faq_data_select" on public."faq_data"
   as permissive
   for select
@@ -6385,6 +6661,13 @@ create policy "Users can view own push subscriptions" on public."push_subscripti
   for select
   to authenticated
   using ((employee_id = get_employee_id()));
+create policy "release_reel_comments_read" on public."release_reel_comments"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM employees e
+  WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
 create policy "request_canvass_line_unlocks_read" on public."request_canvass_line_unlocks"
   as permissive
   for select
@@ -6919,6 +7202,11 @@ create policy "Allow public read of tasks" on public."tasks"
   for select
   to authenticated
   using (((opportunity_id IS NULL) OR ( SELECT is_super_admin() AS is_super_admin) OR (logged_by = ( SELECT get_employee_id() AS get_employee_id)) OR (reported_to = ( SELECT get_employee_id() AS get_employee_id)) OR ( SELECT is_hr() AS is_hr) OR ((stage_visit_id IS NOT NULL) AND (stage_visit_id IN ( SELECT sor_visible_visit_ids(tasks.opportunity_id) AS sor_visible_visit_ids))) OR ((stage_visit_id IS NULL) AND (sor_access_level(opportunity_id) = ANY (ARRAY['full'::text, 'participant'::text])))));
+create policy "Heads read SOR tasks waiting for their grade" on public."tasks"
+  as permissive
+  for select
+  to authenticated
+  using ((id IN ( SELECT sor_task_ids_waiting_for_my_grade() AS sor_task_ids_waiting_for_my_grade)));
 create policy "Users and Managers can insert tasks" on public."tasks"
   as permissive
   for insert
@@ -18087,6 +18375,632 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._facilities_assert_day_open(p_employee uuid, p_date date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated.
+declare
+  v_task public.tasks;
+begin
+  perform public._facilities_lock_day(p_date);
+  select * into v_task from public.tasks where logged_by = p_employee and facility_date = p_date for update;
+  if v_task.status in ('COMPLETED', 'NOT APPROVED') or v_task.evaluated_by is not null
+     or v_task.converted_to_group_task_id is not null then
+    raise exception 'The cleaning task of that day has been graded, so its extra jobs can no longer change.'
+      using errcode = '22023';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_assert_may_set_up()
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design beyond this one: EXECUTE is revoked from anon and authenticated.
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if v_actor is null
+     or not (public._employee_has_access(v_actor, 'hr') or public._employee_has_access(v_actor, 'super_admin')) then
+    raise exception 'Only HR and Super Admins set up Facilities areas.' using errcode = '42501';
+  end if;
+  return v_actor;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_assert_may_tick(p_date date)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design beyond this one: EXECUTE is revoked from anon and authenticated.
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if v_actor is null or not public._employee_has_access(v_actor, 'facilities') then
+    raise exception 'Only Facilities staff can do this.' using errcode = '42501';
+  end if;
+  if p_date is distinct from public.facilities_today() then
+    raise exception 'The day has changed. Refresh the page.' using errcode = '22023';
+  end if;
+  return v_actor;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_day_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check: a trigger function.
+declare
+  v_date date := case when tg_op = 'DELETE' then old.work_date else new.work_date end;
+  v_old uuid := case when tg_op <> 'INSERT' then old.done_by end;
+  v_new uuid := case when tg_op <> 'DELETE' then new.done_by end;
+  v_person uuid;
+begin
+  perform public._facilities_lock_day(v_date);
+  for v_person in
+    select t.logged_by from public.tasks t where t.facility_date = v_date and t.status <> 'DELETED'
+    union
+    select v_new where v_new is not null
+    union
+    select v_old where v_old is not null
+       and not exists (select 1 from public.tasks t where t.logged_by = v_old and t.facility_date = v_date)
+    order by 1
+  loop
+    perform public._facilities_sync_task(v_person, v_date);
+  end loop;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_day_finished(p_date date)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated.
+  select coalesce(bool_and(exists (select 1 from public.facility_area_days d where d.area_id = a.id and d.work_date = p_date)), false)
+    from public.facility_areas a
+   where a.active and (a.weekdays is null or extract(isodow from p_date)::smallint = any (a.weekdays));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_ensure_category()
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated.
+  insert into public.categories (category_id, description, department, sub_department)
+  values ('CLEAN UP', 'CLEAN', 'OPERATIONS', 'FACILITIES MGMT')
+  on conflict (category_id) do nothing;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_entries(p_value jsonb)
+ RETURNS SETOF jsonb
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select e from jsonb_array_elements(
+    case when jsonb_typeof(p_value) = 'array' and jsonb_array_length(p_value) <= 2000 then p_value
+         else '[null]'::jsonb end) e;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_is_numbers(p_value jsonb, p_min integer, p_max integer)
+ RETURNS boolean
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select case
+    when jsonb_typeof(p_value) is distinct from 'array' then false
+    when jsonb_array_length(p_value) not between p_min and p_max then false
+    else not exists (
+      select 1 from jsonb_array_elements(p_value) e
+       where case when jsonb_typeof(e) = 'number' then abs((e #>> '{}')::numeric) > 10000 else true end)
+  end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_job_changed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check: a trigger function.
+begin
+  perform public._facilities_lock_day(new.work_date);
+  if tg_op = 'UPDATE' and exists (select 1 from public.tasks t
+                                   where t.logged_by = new.employee_id and t.facility_date = new.work_date
+                                     and t.status = 'DELETED') then
+    return null;
+  end if;
+  perform public._facilities_sync_task(new.employee_id, new.work_date);
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_job_name(p_name text)
+ RETURNS text
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_name text := btrim(regexp_replace(coalesce(p_name, ''), '\s+', ' ', 'g'));
+begin
+  if v_name = '' then
+    raise exception 'Give the job a name.' using errcode = '22023';
+  end if;
+  if length(v_name) > 120 then
+    raise exception 'Keep the name to 120 characters.' using errcode = '22023';
+  end if;
+  return v_name;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_layout_ok(p_layout jsonb)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  c_needed constant text[] := array['version', 'size', 'ground', 'walls', 'columns', 'doors', 'dashed',
+                                    'rails', 'voids', 'stairs', 'items', 'rooms'];
+  v_key text;
+  e jsonb;
+begin
+  if jsonb_typeof(p_layout) is distinct from 'object'
+     or not p_layout ?& c_needed
+     or exists (select 1 from jsonb_object_keys(p_layout) k where k <> all (c_needed || 'ladder'::text))
+     or p_layout -> 'version' <> '1'::jsonb
+     or not public._facilities_is_numbers(p_layout -> 'size', 2, 2)
+     or (p_layout ? 'ladder' and not public._facilities_is_numbers(p_layout -> 'ladder', 4, 4)) then
+    return false;
+  end if;
+
+  -- Rectangles [x, y, w, h].
+  foreach v_key in array array['ground', 'columns', 'voids', 'stairs'] loop
+    for e in select * from public._facilities_entries(p_layout -> v_key) loop
+      if not public._facilities_is_numbers(e, 4, 4) then return false; end if;
+    end loop;
+  end loop;
+
+  -- Lines [x1, y1, x2, y2]; anything after them must be null.
+  foreach v_key in array array['dashed', 'rails'] loop
+    for e in select * from public._facilities_entries(p_layout -> v_key) loop
+      if jsonb_typeof(e) is distinct from 'array' then return false; end if;
+      if not public._facilities_is_numbers(jsonb_path_query_array(e, '$[0 to 3]'), 4, 4)
+         or exists (select 1 from jsonb_array_elements(e) with ordinality x(v, n) where n > 4 and v <> 'null'::jsonb) then
+        return false;
+      end if;
+    end loop;
+  end loop;
+
+  -- Walls [x1, y1, x2, y2, thickness, gaps?].
+  for e in select * from public._facilities_entries(p_layout -> 'walls') loop
+    if jsonb_typeof(e) is distinct from 'array' then return false; end if;
+    if jsonb_array_length(e) not between 5 and 6
+       or not public._facilities_is_numbers(jsonb_path_query_array(e, '$[0 to 4]'), 5, 5) then
+      return false;
+    end if;
+    if coalesce(e -> 5, 'null'::jsonb) <> 'null'::jsonb
+       and exists (select 1 from public._facilities_entries(e -> 5) g where not public._facilities_is_numbers(g, 2, 2)) then
+      return false;
+    end if;
+  end loop;
+
+  -- Doors [hinge, leaf, jamb].
+  for e in select * from public._facilities_entries(p_layout -> 'doors') loop
+    if jsonb_typeof(e) is distinct from 'array' then return false; end if;
+    if jsonb_array_length(e) <> 3
+       or exists (select 1 from jsonb_array_elements(e) p where not public._facilities_is_numbers(p, 2, 2)) then
+      return false;
+    end if;
+  end loop;
+
+  -- Furniture [type, x, y] or [type, x, y, w, h].
+  for e in select * from public._facilities_entries(p_layout -> 'items') loop
+    if jsonb_typeof(e) is distinct from 'array' then return false; end if;
+    if jsonb_array_length(e) not in (3, 5)
+       or jsonb_typeof(e -> 0) <> 'string'
+       or not public._facilities_is_numbers(e - 0, 2, 4) then
+      return false;
+    end if;
+  end loop;
+
+  for e in select * from public._facilities_entries(p_layout -> 'rooms') loop
+    if jsonb_typeof(e) is distinct from 'object' then return false; end if;
+    if not e ?& array['key', 'name', 'x', 'y', 'w', 'h', 'label']
+       or exists (select 1 from jsonb_object_keys(e) k where k <> all (array['key', 'name', 'x', 'y', 'w', 'h', 'label', 'icon']))
+       or jsonb_typeof(e -> 'key') <> 'string'
+       or jsonb_typeof(e -> 'name') <> 'string'
+       or length(btrim(e ->> 'key')) not between 1 and 40
+       or length(btrim(e ->> 'name')) not between 1 and 60
+       or (e ? 'icon' and jsonb_typeof(e -> 'icon') <> 'string')
+       or not public._facilities_is_numbers(jsonb_build_array(e -> 'x', e -> 'y', e -> 'w', e -> 'h'), 4, 4)
+       or not public._facilities_is_numbers(e -> 'label', 2, 2) then
+      return false;
+    end if;
+  end loop;
+
+  -- One room per key.
+  return (select count(*) = count(distinct r ->> 'key') from jsonb_array_elements(p_layout -> 'rooms') r);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_lock_day(p_date date)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated.
+  select pg_advisory_xact_lock(hashtext('facilities_day'), p_date - date '2000-01-01');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_own_job(p_job uuid)
+ RETURNS facility_jobs
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- The caller check of rename and remove: only one's own job.
+declare
+  v_actor uuid := public.get_employee_id();
+  v_job public.facility_jobs;
+begin
+  select * into v_job from public.facility_jobs where id = p_job;
+  if v_job.id is null then
+    raise exception 'That job does not exist.' using errcode = 'P0002';
+  end if;
+  if v_actor is null or v_job.employee_id <> v_actor or not public._employee_has_access(v_actor, 'facilities') then
+    raise exception 'Only the person who logged a job can change it.' using errcode = '42501';
+  end if;
+  perform public._facilities_assert_day_open(v_actor, v_job.work_date);
+  select * into v_job from public.facility_jobs where id = p_job for update;
+  if v_job.removed_at is not null then
+    raise exception 'That job was removed. Refresh the page.' using errcode = '22023';
+  end if;
+  return v_job;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_submit_task(p_task uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated.
+declare
+  v_task public.tasks;
+  v_name text;
+  v_engine text := coalesce(current_setting('approval.engine', true), '');
+begin
+  select * into v_task from public.tasks where id = p_task for update;
+  if v_task.status is distinct from 'INCOMPLETE' or v_task.evaluated_by is not null then
+    return;
+  end if;
+  select name into v_name from public.employees where id = v_task.logged_by;
+
+  -- Off, so the observer opens the Approval (it sends no notice on this path).
+  perform set_config('approval.engine', '', true);
+  update public.tasks set status = 'AWAITING APPROVAL' where id = p_task;
+  perform set_config('approval.engine', v_engine, true);
+
+  perform public._facilities_task_line(p_task, coalesce(v_name, 'Employee') || ' submitted task for review.',
+    jsonb_build_object('event', 'STATUS_CHANGE', 'old_status', 'INCOMPLETE', 'new_status', 'AWAITING APPROVAL'));
+
+  -- The words of taskMutationService.updateTask. Skipped for a head already told about this task.
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select p.id, v_task.logged_by, 'TASK_AWAITING_APPROVAL', 'Task Awaiting Approval',
+         coalesce(v_name, 'An employee') || ' has submitted a task for your approval: "'
+           || case when length(v_task.task_description) > 30 then left(v_task.task_description, 30) || '...'
+                   else coalesce(v_task.task_description, '(no description)') end || '".',
+         p_task::text
+    from public._approval_task_grade_people(p_task) as p(id)
+   where not exists (select 1 from public.notifications n
+                      where n.reference_id = p_task::text and n.recipient_id = p.id
+                        and n.type in ('TASK_AWAITING_APPROVAL', 'TASK_APPROVAL_NEEDED'));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_sync_task(p_employee uuid, p_date date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated.
+declare
+  v_task public.tasks;
+  v_name text;
+  v_head uuid;
+  v_head_name text;
+  v_work int;
+  v_first timestamptz;
+  v_last timestamptz;
+  v_description text;
+  v_approval uuid;
+  v_submitted boolean;
+  v_engine text := coalesce(current_setting('approval.engine', true), '');
+begin
+  -- Every task write for one day waits here, and then reads what the other committed.
+  perform public._facilities_lock_day(p_date);
+
+  select * into v_task from public.tasks where logged_by = p_employee and facility_date = p_date for update;
+  if v_task.status in ('COMPLETED', 'NOT APPROVED') or v_task.evaluated_by is not null
+     or v_task.converted_to_group_task_id is not null then
+    return;
+  end if;
+
+  -- A skip alone is not work.
+  select count(*), min(w.at), max(w.at) into v_work, v_first, v_last
+    from (select done_at from public.facility_area_days
+           where work_date = p_date and done_by = p_employee and status = 'clean'
+          union all
+          select created_at from public.facility_jobs
+           where work_date = p_date and employee_id = p_employee and removed_at is null) as w(at);
+  select a.id into v_approval from public.approvals a
+   where a.type_key = 'task' and a.record_id = v_task.id order by a.round desc limit 1;
+
+  if v_work = 0 then
+    if v_task.id is null or v_task.status = 'DELETED' then
+      return;
+    end if;
+    -- The observer cancels an open Approval; with none, it must not make one.
+    perform set_config('approval.engine', case when v_approval is null then 'on' else '' end, true);
+    update public.tasks set status = 'DELETED' where id = v_task.id;
+    perform set_config('approval.engine', v_engine, true);
+    perform public._facilities_task_line(v_task.id, 'Task removed: all of its work was undone.',
+      jsonb_build_object('event', 'STATUS_CHANGE', 'old_status', v_task.status, 'new_status', 'DELETED'));
+    return;
+  end if;
+
+  v_description := public._facilities_task_description(p_employee, p_date);
+
+  if v_task.id is null then
+    select name into v_name from public.employees where id = p_employee and is_deleted is not true;
+    if not found then
+      return;
+    end if;
+    perform public._facilities_ensure_category();
+    v_head := public._facilities_task_head(p_employee);
+    select name into v_head_name from public.employees where id = v_head;
+
+    perform set_config('approval.engine', 'on', true);
+    insert into public.tasks (task_description, category_id, logged_by, reported_to, priority, status, remarks,
+                              start_at, end_at, facility_date)
+    values (v_description, 'CLEAN UP', p_employee, v_head, 'LOW', 'INCOMPLETE', '', v_first, v_last, p_date)
+    returning * into v_task;
+    perform set_config('approval.engine', v_engine, true);
+
+    perform public._facilities_task_line(v_task.id,
+      'Task submitted by ' || coalesce(v_name, 'an employee') || '.' || coalesce(' Reported to: ' || v_head_name || '.', ''),
+      jsonb_build_object('event', 'TASK_CREATED', 'submittedById', p_employee, 'submittedByName', v_name,
+                         'reportedToId', v_head));
+  else
+    -- Read off the timeline: deleting a task by hand opens a cancelled Approval even if it never reached grading.
+    v_submitted := exists (select 1 from public.task_activity l
+                            where l.task_id = v_task.id and l.metadata->>'new_status' = 'AWAITING APPROVAL');
+    perform set_config('approval.engine', 'on', true);
+    update public.tasks
+       set task_description = v_description, start_at = v_first, end_at = v_last,
+           -- A task that had reached grading comes back to it.
+           status = case when status <> 'DELETED' then status
+                         when v_submitted then 'AWAITING APPROVAL'
+                         else 'INCOMPLETE' end
+     where id = v_task.id;
+    perform set_config('approval.engine', v_engine, true);
+
+    if v_task.status = 'DELETED' then
+      -- Reopens the same round, so the head is not told again.
+      if v_approval is not null then
+        perform public._approval_reconcile(v_approval, 'task', v_task.id);
+      end if;
+      perform public._facilities_task_line(v_task.id, 'Task brought back by new work.',
+        jsonb_build_object('event', 'STATUS_CHANGE', 'old_status', 'DELETED',
+                           'new_status', case when v_submitted then 'AWAITING APPROVAL' else 'INCOMPLETE' end));
+    end if;
+  end if;
+
+  if public._facilities_day_finished(p_date) then
+    perform public._facilities_submit_task(v_task.id);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_task_description(p_employee uuid, p_date date)
+ RETURNS text
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated.
+  select concat_ws(E'\n',
+    'Cleaned: ' || (
+      select string_agg(a.name, ', ' order by a.floor nulls last, a.sort_order, a.name)
+        from public.facility_area_days d join public.facility_areas a on a.id = d.area_id
+       where d.work_date = p_date and d.done_by = p_employee and d.status = 'clean') || '.',
+    'Extra jobs: ' || (
+      select string_agg(j.name, ', ' order by j.created_at, j.id)
+        from public.facility_jobs j
+       where j.work_date = p_date and j.employee_id = p_employee and j.removed_at is null) || '.',
+    'Skipped: ' || (
+      select string_agg(a.name || coalesce(' (' || nullif(btrim(d.skip_reason), '') || ')', ''), ', '
+                        order by a.floor nulls last, a.sort_order, a.name)
+        from public.facility_area_days d join public.facility_areas a on a.id = d.area_id
+       where d.work_date = p_date and d.done_by = p_employee and d.status = 'skipped') || '.',
+    'Not done: ' || (
+      select string_agg(a.name, ', ' order by a.floor nulls last, a.sort_order, a.name)
+        from public.facility_areas a
+       where (a.created_at at time zone 'Asia/Manila')::date <= p_date
+         and (a.active or (a.retired_at at time zone 'Asia/Manila')::date > p_date)
+         and (a.weekdays is null or extract(isodow from p_date)::smallint = any (a.weekdays))
+         and not exists (select 1 from public.facility_area_days d where d.area_id = a.id and d.work_date = p_date)) || '.');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_task_head(p_employee uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated.
+declare
+  v_me public.employees;
+  v_heads uuid[];
+begin
+  select * into v_me from public.employees where id = p_employee;
+
+  select array_agg(h.id) into v_heads from public.employees h
+   where h.is_head and h.is_deleted is not true and h.id <> p_employee
+     and lower(btrim(h.sub_department)) = lower(btrim(nullif(v_me.sub_department, '')));
+  if v_heads is null then
+    select array_agg(h.id) into v_heads from public.employees h
+     where h.is_head and h.is_deleted is not true and h.id <> p_employee
+       and coalesce(h.sub_department, '') = ''
+       and lower(btrim(h.department)) = lower(btrim(nullif(v_me.department, '')));
+  end if;
+  if cardinality(v_heads) = 1 then
+    return v_heads[1];
+  end if;
+
+  return (
+    select e.id
+      from (select t.reported_to from public.tasks t
+             where t.logged_by = p_employee and t.category_id = 'CLEAN UP'
+             order by t.created_at desc limit 1) last
+      join public.employees e on e.id = last.reported_to and e.is_deleted is not true);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facilities_task_line(p_task uuid, p_content text, p_metadata jsonb)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated.
+  insert into public.task_activity (task_id, author_id, type, content, metadata)
+  values (p_task, null, 'SYSTEM', p_content, p_metadata);
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facility_photos(p_photos jsonb, p_actor uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+declare
+  v_clean jsonb;
+begin
+  if p_photos is null or p_photos = 'null'::jsonb then
+    return '[]';
+  end if;
+  if jsonb_typeof(p_photos) <> 'array' then
+    raise exception 'The photos must be a list.' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_photos) > 5 then
+    raise exception 'You can add up to 5 photos.' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_photos) x
+     where coalesce(x ->> 'path', '') !~ ('^' || p_actor::text || '/[^/]+$')
+        or not exists (select 1 from storage.objects o
+                        where o.bucket_id = 'facility-photos' and o.name = x ->> 'path')
+  ) then
+    raise exception 'A photo did not upload properly. Add it again.' using errcode = '22023';
+  end if;
+  select coalesce(jsonb_agg(jsonb_build_object('path', x.photo ->> 'path',
+                                               'name', coalesce(nullif(x.photo ->> 'name', ''), 'Photo'))
+                            order by x.place), '[]')
+    into v_clean
+    from jsonb_array_elements(p_photos) with ordinality as x(photo, place);
+  return v_clean;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facility_report_tell(p_report uuid, p_area uuid, p_closer uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+begin
+  with told as (
+    update public.facility_report_people
+       set told_at = clock_timestamp()
+     where report_id = p_report and taken_back_at is null and told_at is null
+       and employee_id is distinct from p_closer
+    returning employee_id
+  )
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select t.employee_id, p_closer, 'FACILITY_REPORT_DONE', 'Cleaned', a.name || ': your report is done.', p_area::text
+    from told t
+    join public.employees e on e.id = t.employee_id and e.is_deleted is not true
+    join public.facility_areas a on a.id = p_area;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._facility_reports_follow_day()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: a trigger on facility_area_days, which only the definer functions write.
+declare
+  v_report uuid;
+begin
+  if tg_op = 'DELETE' then
+    if old.status = 'clean' then
+      -- "That tick": closed by a tick, at the time on the row now going.
+      update public.facility_reports r
+         set status = 'open', closed_by = null, closed_at = null, closed_how = null
+       where r.area_id = old.area_id and r.status = 'closed' and r.closed_how = 'tick' and r.closed_at = old.done_at
+         and not exists (select 1 from public.facility_reports o where o.area_id = old.area_id and o.status = 'open')
+      returning r.id into v_report;
+      if v_report is not null then
+        insert into public.facility_events (area_id, work_date, kind, actor_id, detail)
+        values (old.area_id, old.work_date, 'report_reopened', public.get_employee_id(),
+                jsonb_build_object('report_id', v_report));
+      end if;
+    end if;
+    return old;
+  end if;
+
+  if new.status = 'clean' then
+    update public.facility_reports
+       set status = 'closed', closed_by = new.done_by, closed_at = new.done_at, closed_how = 'tick'
+     where area_id = new.area_id and status = 'open'
+    returning id into v_report;
+    if v_report is not null then
+      insert into public.facility_events (area_id, work_date, kind, actor_id, detail)
+      values (new.area_id, new.work_date, 'report_closed', new.done_by,
+              jsonb_build_object('report_id', v_report, 'how', 'tick'));
+      perform public._facility_report_tell(v_report, new.area_id, new.done_by);
+    end if;
+  end if;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._flag_short_available_items()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -22260,6 +23174,21 @@ AS $function$
   end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._release_reel_staff(p_caller uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the functions here).
+begin
+  if p_caller is null or not exists (select 1 from public.employees where id = p_caller and is_deleted is not true) then
+    raise exception 'Sign in first.' using errcode = '42501';
+  end if;
+  return p_caller;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._seed_request_approvers()
  RETURNS integer
  LANGUAGE plpgsql
@@ -26012,6 +26941,73 @@ BEGIN
 END;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.add_release_reel_comment(p_reel text, p_content text, p_parent uuid DEFAULT NULL::uuid, p_mentions uuid[] DEFAULT '{}'::uuid[])
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
+  v_text text := public.bug_report_trim(coalesce(p_content, ''));
+  v_parent public.release_reel_comments;
+  v_root uuid;
+  v_mentions jsonb;
+  v_told uuid[];
+  v_id uuid;
+  v_name text;
+  v_ref text;
+begin
+  if length(v_text) = 0 then
+    raise exception 'Write something before sending.' using errcode = '22023';
+  end if;
+  if length(v_text) > 1000 then
+    raise exception 'Keep a comment under 1000 characters.' using errcode = '22023';
+  end if;
+  if p_parent is not null then
+    select * into v_parent from public.release_reel_comments where id = p_parent;
+    if v_parent.id is null or v_parent.reel_id <> p_reel then
+      raise exception 'The comment you are replying to is not there any more.' using errcode = '22023';
+    end if;
+    v_root := coalesce(v_parent.parent_id, v_parent.id);
+  end if;
+
+  -- Only people whose name is really in the words are mentioned.
+  select coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'name', e.name) order by e.name), '[]'), coalesce(array_agg(e.id), '{}')
+    into v_mentions, v_told
+    from public.employees e
+   where e.id = any (p_mentions) and e.is_deleted is not true and strpos(v_text, '@' || e.name) > 0;
+
+  insert into public.release_reel_comments (reel_id, parent_id, author_id, content, mentions)
+  values (p_reel, v_root, v_me, v_text, v_mentions)
+  returning id into v_id;
+
+  select name into v_name from public.employees where id = v_me;
+  v_ref := p_reel || '~' || v_id;
+
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select p, v_me, 'REEL_MENTION', coalesce(v_name, 'Someone') || ' mentioned you on ' || case when p_reel like 'help-%' then 'a help video' else 'a reel' end, left(v_text, 280), v_ref
+    from unnest(v_told) p where p <> v_me;
+
+  if v_root is not null then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select distinct c.author_id, v_me, 'REEL_REPLY', coalesce(v_name, 'Someone') || ' replied on ' || case when p_reel like 'help-%' then 'a help video' else 'a reel' end, left(v_text, 280), v_ref
+      from public.release_reel_comments c
+      join public.employees e on e.id = c.author_id and e.is_deleted is not true
+     where (c.id = v_root or c.parent_id = v_root) and c.removed_at is null
+       and c.author_id <> v_me and not (c.author_id = any (v_told));
+  else
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select e.id, v_me, 'REEL_COMMENT', coalesce(v_name, 'Someone') || ' commented on ' || case when p_reel like 'help-%' then 'a help video' else 'a reel' end, left(v_text, 280), v_ref
+      from public.employees e
+     where e.is_deleted is not true and e.id <> v_me and not (e.id = any (v_told))
+       and exists (select 1 from public._access_held h
+                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin', 'bug_reports'));
+  end if;
+  return v_id;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.approval_answer(p_type text, p_record uuid, p_step text, p_answer text, p_reason text DEFAULT NULL::text, p_detail jsonb DEFAULT '{}'::jsonb, p_seen_state text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -26530,6 +27526,27 @@ AS $function$
       and ct.due_date is not null
       and ct.status not in ('ON_HOLD', 'CANCELLED')
       and (ct.due_date at time zone 'Asia/Manila')::date between p_from and p_to
+
+    union all
+
+    -- ---- HOLIDAY: a company holiday from Settings > HR & Schedule (company_holidays) ----
+    -- One all-day row on its day, for every signed-in employee. A regional holiday says its place.
+    select
+      'HOLIDAY'::text,
+      h.id,
+      h.id,
+      (h.holiday_date::timestamp at time zone 'Asia/Manila'),
+      ((h.holiday_date + 1)::timestamp at time zone 'Asia/Manila') - interval '1 second',
+      true,
+      h.holiday_date,
+      null::jsonb,
+      'APPROVED'::text,
+      null::numeric,
+      null::text,
+      h.name || case when h.region is not null then ' (' || h.region || ')' else '' end,
+      jsonb_build_object('holiday_kind', h.kind, 'region', h.region, 'name', h.name)
+    from public.company_holidays h
+    where h.holiday_date between p_from and p_to
   ) q
   order by q.manila_date, q.starts_at, q.id;
 $function$
@@ -36556,6 +37573,555 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.facilities_close_day()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = pg_cron).
+declare
+  v_task record;
+  v_count int := 0;
+begin
+  for v_task in
+    select id, facility_date from public.tasks
+     where facility_date < public.facilities_today() and status = 'INCOMPLETE'
+     order by facility_date, logged_by
+  loop
+    perform public._facilities_lock_day(v_task.facility_date);
+    perform public._facilities_submit_task(v_task.id);
+    v_count := v_count + 1;
+  end loop;
+  return v_count;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facilities_close_report(p_report uuid, p_date date, p_after_photos jsonb DEFAULT NULL::jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_tick(p_date); -- the caller check
+  v_area uuid;
+  v_active boolean;
+  v_photos jsonb;
+begin
+  select area_id into v_area from public.facility_reports where id = p_report;
+  if not found then
+    raise exception 'That report does not exist.' using errcode = 'P0002';
+  end if;
+  -- The area first, as the tick and the report do.
+  select active into v_active from public.facility_areas where id = v_area for no key update;
+  v_photos := public._facility_photos(p_after_photos, v_actor);
+
+  update public.facility_reports
+     set status = 'closed', closed_by = v_actor, closed_at = clock_timestamp(), closed_how = 'button',
+         after_photos = v_photos
+   where id = p_report and status = 'open';
+  if not found then
+    raise exception 'That report is already closed. Refresh the page.' using errcode = '22023';
+  end if;
+
+  insert into public.facility_events (area_id, work_date, kind, actor_id, detail)
+  values (v_area, p_date, 'report_closed', v_actor,
+          jsonb_build_object('report_id', p_report, 'how', 'button', 'photos', v_photos));
+  if v_active then
+    perform public.facilities_tick(v_area, p_date);
+  end if;
+  perform public._facility_report_tell(p_report, v_area, v_actor);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facilities_report(p_area uuid, p_note text DEFAULT NULL::text, p_photos jsonb DEFAULT NULL::jsonb)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_name text;
+  v_active boolean;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_photos jsonb;
+  v_report uuid;
+  v_first boolean := false;
+  v_mine public.facility_report_people;
+begin
+  if v_actor is null
+     or not exists (select 1 from public.employees e where e.id = v_actor and e.is_deleted is not true) then
+    raise exception 'Only employees can report an area.' using errcode = '42501';
+  end if;
+  -- Two reports of one area wait here, so the second joins the first.
+  select name, active into v_name, v_active from public.facility_areas where id = p_area for no key update;
+  if not found then
+    raise exception 'That area does not exist.' using errcode = 'P0002';
+  end if;
+  if not v_active then
+    raise exception 'That area has been retired.' using errcode = '22023';
+  end if;
+  if length(v_note) > 500 then
+    raise exception 'Keep the note to 500 characters.' using errcode = '22023';
+  end if;
+  v_photos := public._facility_photos(p_photos, v_actor);
+
+  select id into v_report from public.facility_reports where area_id = p_area and status = 'open';
+  if v_report is null then
+    insert into public.facility_reports (area_id) values (p_area) returning id into v_report;
+    v_first := true;
+  end if;
+
+  select * into v_mine from public.facility_report_people where report_id = v_report and employee_id = v_actor;
+  if v_mine.employee_id is null then
+    insert into public.facility_report_people (report_id, employee_id, note, photos)
+    values (v_report, v_actor, v_note, v_photos);
+  elsif v_mine.taken_back_at is not null then
+    update public.facility_report_people
+       set note = v_note, photos = v_photos, created_at = clock_timestamp(), taken_back_at = null, told_at = null
+     where report_id = v_report and employee_id = v_actor;
+  else
+    -- Already on it: more for the same report, or nothing new.
+    if v_note is null and v_photos = '[]' then
+      return v_report;
+    end if;
+    if jsonb_array_length(v_mine.photos) + jsonb_array_length(v_photos) > 5 then
+      raise exception 'You can add up to 5 photos.' using errcode = '22023';
+    end if;
+    update public.facility_report_people
+       set note = coalesce(v_note, note), photos = photos || v_photos, told_at = null
+     where report_id = v_report and employee_id = v_actor;
+  end if;
+
+  insert into public.facility_events (area_id, work_date, kind, actor_id, detail)
+  values (p_area, public.facilities_today(), case when v_first then 'reported' else 'report_joined' end, v_actor,
+          jsonb_build_object('report_id', v_report, 'note', v_note, 'photos', v_photos));
+
+  if v_first then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select h.id, v_actor, 'FACILITY_REPORT', 'Needs cleaning', v_name || coalesce(': ' || v_note, ''), p_area::text
+      from public._access_people('facilities') as h(id)
+     where h.id <> v_actor;
+  end if;
+  return v_report;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facilities_skip(p_area uuid, p_date date, p_reason text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_tick(p_date); -- the caller check
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_active boolean;
+  v_before text;
+begin
+  if length(v_reason) > 200 then
+    raise exception 'Keep the reason to 200 characters.' using errcode = '22023';
+  end if;
+  -- A tick and a skip of one area wait here.
+  select active into v_active from public.facility_areas where id = p_area for no key update;
+  if not found then
+    raise exception 'That area does not exist.' using errcode = 'P0002';
+  end if;
+  if not v_active then
+    raise exception 'That area has been retired.' using errcode = '22023';
+  end if;
+
+  select status into v_before from public.facility_area_days where area_id = p_area and work_date = p_date;
+  if v_before = 'clean' then
+    raise exception 'That area is already clean. Refresh the page.' using errcode = '22023';
+  end if;
+  -- Already skipped: the first person keeps it.
+  if v_before = 'skipped' then
+    return;
+  end if;
+
+  insert into public.facility_area_days (area_id, work_date, status, done_by, done_at, skip_reason)
+  values (p_area, p_date, 'skipped', v_actor, clock_timestamp(), v_reason);
+
+  insert into public.facility_events (area_id, work_date, kind, actor_id, detail)
+  values (p_area, p_date, 'skipped', v_actor,
+          jsonb_build_object('from', 'not_yet', 'to', 'skipped', 'reason', v_reason));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facilities_take_back_report(p_report uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_area uuid;
+  v_status text;
+  v_taken timestamptz;
+  v_ended boolean;
+begin
+  select area_id into v_area from public.facility_reports where id = p_report;
+  perform 1 from public.facility_areas where id = v_area for no key update;
+  select r.status, p.taken_back_at into v_status, v_taken
+    from public.facility_report_people p
+    join public.facility_reports r on r.id = p.report_id
+   where p.report_id = p_report and p.employee_id = v_actor;
+  -- The caller check: only someone on the report.
+  if not found then
+    raise exception 'Only the person who reported can take it back.' using errcode = '42501';
+  end if;
+  if v_taken is not null then
+    return;
+  end if;
+  if v_status <> 'open' then
+    raise exception 'That report is already closed.' using errcode = '22023';
+  end if;
+
+  update public.facility_report_people set taken_back_at = clock_timestamp()
+   where report_id = p_report and employee_id = v_actor;
+  v_ended := not exists (select 1 from public.facility_report_people
+                          where report_id = p_report and taken_back_at is null);
+  if v_ended then
+    update public.facility_reports set status = 'taken_back' where id = p_report;
+  end if;
+
+  insert into public.facility_events (area_id, work_date, kind, actor_id, detail)
+  values (v_area, public.facilities_today(), 'report_taken_back', v_actor,
+          jsonb_build_object('report_id', p_report, 'ended', v_ended));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facilities_tick(p_area uuid, p_date date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_tick(p_date); -- the caller check
+  v_active boolean;
+  v_before text;
+begin
+  -- Two ticks of one area wait here.
+  select active into v_active from public.facility_areas where id = p_area for no key update;
+  if not found then
+    raise exception 'That area does not exist.' using errcode = 'P0002';
+  end if;
+  if not v_active then
+    raise exception 'That area has been retired.' using errcode = '22023';
+  end if;
+
+  select status into v_before from public.facility_area_days where area_id = p_area and work_date = p_date;
+  -- Already clean: the first person keeps it.
+  if v_before = 'clean' then
+    return;
+  end if;
+
+  insert into public.facility_area_days (area_id, work_date, status, done_by, done_at, skip_reason)
+  values (p_area, p_date, 'clean', v_actor, clock_timestamp(), null)
+  on conflict (area_id, work_date) do update
+    set status = excluded.status, done_by = excluded.done_by, done_at = excluded.done_at, skip_reason = null;
+
+  insert into public.facility_events (area_id, work_date, kind, actor_id, detail)
+  values (p_area, p_date, 'ticked', v_actor,
+          jsonb_build_object('from', coalesce(v_before, 'not_yet'), 'to', 'clean'));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facilities_today()
+ RETURNS date
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  select (now() at time zone 'Asia/Manila')::date;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facilities_unskip(p_area uuid, p_date date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_tick(p_date); -- the caller check
+  v_row public.facility_area_days;
+begin
+  perform 1 from public.facility_areas where id = p_area for no key update;
+
+  delete from public.facility_area_days
+   where area_id = p_area and work_date = p_date and status = 'skipped'
+  returning * into v_row;
+  if v_row.area_id is null then
+    return;
+  end if;
+
+  insert into public.facility_events (area_id, work_date, kind, actor_id, detail)
+  values (p_area, p_date, 'unskipped', v_actor,
+          jsonb_build_object('from', 'skipped', 'to', 'not_yet', 'done_by', v_row.done_by, 'reason', v_row.skip_reason));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facilities_untick(p_area uuid, p_date date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_tick(p_date); -- the caller check
+  v_row public.facility_area_days;
+begin
+  perform 1 from public.facility_areas where id = p_area for no key update;
+
+  delete from public.facility_area_days
+   where area_id = p_area and work_date = p_date and status = 'clean'
+  returning * into v_row;
+  if v_row.area_id is null then
+    return;
+  end if;
+
+  insert into public.facility_events (area_id, work_date, kind, actor_id, detail)
+  values (p_area, p_date, 'unticked', v_actor,
+          jsonb_build_object('from', 'clean', 'to', 'not_yet', 'done_by', v_row.done_by, 'done_at', v_row.done_at));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facility_area_save(p_id uuid, p_name text, p_floor integer, p_weekdays integer[], p_map_room text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_set_up(); -- the caller check
+  v_name text := btrim(coalesce(p_name, ''));
+  v_room text := nullif(btrim(coalesce(p_map_room, '')), '');
+  v_days smallint[];
+  v_old public.facility_areas;
+  v_id uuid := p_id;
+  v_detail jsonb := '{}';
+begin
+  if v_name = '' then
+    raise exception 'Give the area a name.' using errcode = '22023';
+  end if;
+  if p_floor is not null and p_floor not between 1 and 50 then
+    raise exception 'The floor is a number from 1 to 50.' using errcode = '22023';
+  end if;
+  if p_weekdays is not null then
+    select array_agg(distinct d order by d) into v_days from unnest(p_weekdays) d;
+    if v_days is null then
+      raise exception 'Choose at least one weekday.' using errcode = '22023';
+    end if;
+    if exists (select 1 from unnest(v_days) d where d is null or d not between 1 and 7) then
+      raise exception 'A weekday is a number from 1 (Monday) to 7 (Sunday).' using errcode = '22023';
+    end if;
+  end if;
+
+  begin
+    if p_id is null then
+      insert into public.facility_areas (name, floor, weekdays, map_room, sort_order)
+      select v_name, p_floor, v_days, v_room, coalesce(max(a.sort_order), 0) + 1 from public.facility_areas a
+      returning id into v_id;
+      insert into public.facility_events (area_id, kind, actor_id, detail)
+      values (v_id, 'area_added', v_actor,
+              jsonb_build_object('name', v_name, 'floor', p_floor, 'weekdays', v_days));
+    else
+      select * into v_old from public.facility_areas where id = p_id for no key update;
+      if not found then
+        raise exception 'That area does not exist.' using errcode = 'P0002';
+      end if;
+      if v_old.name is distinct from v_name then
+        v_detail := v_detail || jsonb_build_object('name', jsonb_build_object('from', v_old.name, 'to', v_name));
+      end if;
+      if v_old.floor is distinct from p_floor then
+        v_detail := v_detail || jsonb_build_object('floor', jsonb_build_object('from', v_old.floor, 'to', p_floor));
+      end if;
+      if v_old.weekdays is distinct from v_days then
+        v_detail := v_detail || jsonb_build_object('weekdays', jsonb_build_object('from', v_old.weekdays, 'to', v_days));
+      end if;
+      if v_old.map_room is distinct from v_room then
+        v_detail := v_detail || jsonb_build_object('map_room', jsonb_build_object('from', v_old.map_room, 'to', v_room));
+      end if;
+      if v_detail <> '{}' then
+        update public.facility_areas
+           set name = v_name, floor = p_floor, weekdays = v_days, map_room = v_room
+         where id = p_id;
+        insert into public.facility_events (area_id, kind, actor_id, detail)
+        values (p_id, 'area_changed', v_actor, v_detail);
+      end if;
+    end if;
+  exception when unique_violation then
+    raise exception 'There is already an area with that name on that floor.' using errcode = '23505';
+  end;
+  return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facility_area_set_active(p_id uuid, p_active boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_set_up(); -- the caller check
+  v_active boolean;
+begin
+  select active into v_active from public.facility_areas where id = p_id for no key update;
+  if not found then
+    raise exception 'That area does not exist.' using errcode = 'P0002';
+  end if;
+  if p_active is null or v_active = p_active then
+    return;
+  end if;
+
+  begin
+    update public.facility_areas
+       set active = p_active, retired_at = case when p_active then null else clock_timestamp() end
+     where id = p_id;
+  exception when unique_violation then
+    raise exception 'There is already an area with that name on that floor.' using errcode = '23505';
+  end;
+
+  insert into public.facility_events (area_id, kind, actor_id, detail)
+  values (p_id, case when p_active then 'area_restored' else 'area_retired' end, v_actor,
+          jsonb_build_object('from', case when v_active then 'on' else 'off' end,
+                             'to', case when p_active then 'on' else 'off' end));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facility_areas_reorder(p_ids uuid[])
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_set_up(); -- the caller check
+  v_before jsonb;
+  v_after jsonb;
+  v_changed int;
+begin
+  select jsonb_agg(name order by sort_order, name) into v_before from public.facility_areas;
+
+  update public.facility_areas a set sort_order = w.ord
+    from unnest(p_ids) with ordinality as w(id, ord)
+   where a.id = w.id and a.sort_order is distinct from w.ord;
+  get diagnostics v_changed = row_count;
+  if v_changed = 0 then
+    return;
+  end if;
+
+  select jsonb_agg(name order by sort_order, name) into v_after from public.facility_areas;
+  insert into public.facility_events (kind, actor_id, detail)
+  values ('areas_reordered', v_actor, jsonb_build_object('from', v_before, 'to', v_after));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facility_job_add(p_date date, p_name text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public._facilities_assert_may_tick(p_date); -- the caller check
+  v_name text := public._facilities_job_name(p_name);
+  v_id uuid;
+begin
+  perform public._facilities_assert_day_open(v_actor, p_date);
+  insert into public.facility_jobs (work_date, employee_id, name) values (p_date, v_actor, v_name) returning id into v_id;
+  insert into public.facility_events (work_date, kind, actor_id, detail)
+  values (p_date, 'job_added', v_actor, jsonb_build_object('job_id', v_id, 'name', v_name));
+  return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facility_job_remove(p_job uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_job public.facility_jobs := public._facilities_own_job(p_job); -- the caller check
+begin
+  update public.facility_jobs set removed_at = clock_timestamp() where id = p_job;
+  insert into public.facility_events (work_date, kind, actor_id, detail)
+  values (v_job.work_date, 'job_removed', v_job.employee_id, jsonb_build_object('job_id', p_job, 'name', v_job.name));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facility_job_rename(p_job uuid, p_name text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_job public.facility_jobs := public._facilities_own_job(p_job); -- the caller check
+  v_name text := public._facilities_job_name(p_name);
+begin
+  if v_job.name = v_name then
+    return;
+  end if;
+  update public.facility_jobs set name = v_name, updated_at = clock_timestamp() where id = p_job;
+  insert into public.facility_events (work_date, kind, actor_id, detail)
+  values (v_job.work_date, 'job_changed', v_job.employee_id,
+          jsonb_build_object('job_id', p_job, 'name', jsonb_build_object('from', v_job.name, 'to', v_name)));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.facility_map_save(p_floor integer, p_layout jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id(); -- the caller check
+  v_old jsonb;
+begin
+  if v_actor is null or not public._employee_has_access(v_actor, 'super_admin') then
+    raise exception 'Only Super Admins set up the office map.' using errcode = '42501';
+  end if;
+  if p_floor is null or p_floor not between 1 and 50 then
+    raise exception 'The floor is a number from 1 to 50.' using errcode = '22023';
+  end if;
+  if octet_length(p_layout::text) > 100000 then
+    raise exception 'That office map is too big.' using errcode = '22023';
+  end if;
+  if not public._facilities_layout_ok(p_layout) then
+    raise exception 'That is not an office map layout.' using errcode = '22023';
+  end if;
+
+  -- Two saves of one floor wait here.
+  perform pg_advisory_xact_lock(hashtext('facility_maps'), p_floor);
+  select layout into v_old from public.facility_maps where floor = p_floor;
+  if v_old = p_layout then
+    return;
+  end if;
+
+  insert into public.facility_maps (floor, layout, updated_at, updated_by)
+  values (p_floor, p_layout, clock_timestamp(), v_actor)
+  on conflict (floor) do update
+    set layout = excluded.layout, updated_at = excluded.updated_at, updated_by = excluded.updated_by;
+
+  -- The history names the rooms; the layout itself stays out of it.
+  insert into public.facility_events (kind, actor_id, detail)
+  values ('map_saved', v_actor, jsonb_build_object(
+    'floor', p_floor,
+    'from', case when v_old is null then null else
+      jsonb_build_object('rooms', jsonb_path_query_array(v_old, '$.rooms[*].name')) end,
+    'to', jsonb_build_object('rooms', jsonb_path_query_array(p_layout, '$.rooms[*].name'))));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.file_activity_series(p_dates jsonb, p_unit text, p_every integer, p_weekdays integer[], p_ends_on date, p_ends_after integer, p_facilitator_id uuid, p_purpose text, p_venue_id uuid DEFAULT NULL::uuid, p_guests text[] DEFAULT '{}'::text[], p_participant_ids uuid[] DEFAULT '{}'::uuid[], p_meeting_type text DEFAULT NULL::text, p_meeting_link text DEFAULT NULL::text, p_guest_emails text[] DEFAULT '{}'::text[], p_activity_type text DEFAULT 'MEETING'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -44354,6 +45920,28 @@ AS $function$
    where ctm.employee_id = public.get_employee_id()
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.my_release_reels()
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
+begin
+  return jsonb_build_object(
+    'comments', (select coalesce(jsonb_object_agg(reel_id, n), '{}')
+                   from (select reel_id, count(*) as n from public.release_reel_comments where removed_at is null group by reel_id) c),
+    'saved', (select coalesce(jsonb_agg(reel_id order by saved_at desc), '[]')
+                from public.release_reel_saves where employee_id = v_me and taken_back_at is null),
+    'watched', (select coalesce(jsonb_agg(distinct reel_id), '[]')
+                  from public.release_reel_views where employee_id = v_me and finished),
+    'put_off', (select coalesce(jsonb_agg(reel_id), '[]')
+                  from public.release_reel_offers where employee_id = v_me and place = 'dashboard' and put_off_at is not null)
+  );
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.my_unread_notification_count()
  RETURNS integer
  LANGUAGE sql
@@ -48043,6 +49631,57 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.record_release_reel_offer(p_reel text, p_place text, p_answer text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
+begin
+  if p_answer is null or p_answer not in ('shown', 'watch', 'later') then
+    raise exception 'Unknown answer.' using errcode = '22023';
+  end if;
+  insert into public.release_reel_offers as o (employee_id, reel_id, place, watched_at, put_off_at)
+  values (v_me, p_reel, p_place,
+          case when p_answer = 'watch' then now() end, case when p_answer = 'later' then now() end)
+  on conflict (employee_id, reel_id, place) do update
+     set last_shown_at = now(),
+         watched_at = coalesce(o.watched_at, excluded.watched_at),
+         put_off_at = coalesce(o.put_off_at, excluded.put_off_at);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.record_release_reel_view(p_view uuid, p_reel text, p_source text, p_seconds integer, p_parts integer, p_finished boolean DEFAULT false, p_sound boolean DEFAULT false, p_opened_page boolean DEFAULT false)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
+  v_seconds integer := least(greatest(coalesce(p_seconds, 0), 0), 3600);
+  v_parts integer := coalesce(p_parts, 0) & 1023;
+begin
+  if p_view is null then
+    raise exception 'A view needs its id.' using errcode = '22023';
+  end if;
+  -- A person cannot fill the table: past 200 views in a day, new ones are not kept.
+  if not exists (select 1 from public.release_reel_views where id = p_view)
+     and (select count(*) from public.release_reel_views where employee_id = v_me and started_at > now() - interval '1 day') >= 200 then
+    return;
+  end if;
+  insert into public.release_reel_views as v (id, employee_id, reel_id, source, seconds, parts, finished, sound, opened_page)
+  values (p_view, v_me, p_reel, p_source, v_seconds, v_parts, coalesce(p_finished, false), coalesce(p_sound, false), coalesce(p_opened_page, false))
+  on conflict (id) do update
+     set seconds = greatest(v.seconds, excluded.seconds), parts = v.parts | excluded.parts,
+         finished = v.finished or excluded.finished, sound = v.sound or excluded.sound,
+         opened_page = v.opened_page or excluded.opened_page, last_at = now()
+   where v.employee_id = v_me and v.reel_id = excluded.reel_id;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.record_stage_visit()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -48145,6 +49784,56 @@ AS $function$
   limit 1;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.release_reel_report(p_from date DEFAULT NULL::date, p_to date DEFAULT NULL::date, p_kind text DEFAULT 'release'::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_from timestamptz := coalesce(p_from::timestamp at time zone 'Asia/Manila', '-infinity');
+  v_help boolean := p_kind = 'help';
+  v_to timestamptz := coalesce((p_to + 1)::timestamp at time zone 'Asia/Manila', 'infinity');
+begin
+  if not coalesce(public.is_super_admin(), false) then
+    raise exception 'Only Super Admin can read how reels are used.' using errcode = '42501';
+  end if;
+  if p_kind is null or p_kind not in ('release', 'help') then
+    raise exception 'The report counts release reels or help tutorials.' using errcode = '22023';
+  end if;
+  return jsonb_build_object(
+    'people', (select coalesce(jsonb_agg(jsonb_build_object('id', id, 'name', name, 'department', department) order by name), '[]')
+                 from public.employees where is_deleted is not true and is_role_simulator is not true),
+    'watches', (select coalesce(jsonb_agg(to_jsonb(w)), '[]') from (
+        select v.employee_id as person, v.reel_id as reel, count(*) as views, sum(v.seconds) as seconds,
+               bit_or(v.parts) as parts, bool_or(v.finished) as finished, bool_or(v.sound) as sound,
+               bool_or(v.opened_page) as opened_page, max(v.last_at) as last_at
+          from public.release_reel_views v join public.employees e on e.id = v.employee_id
+         where v.started_at >= v_from and v.started_at < v_to and (v.reel_id like 'help-%') = v_help and e.is_role_simulator is not true
+         group by v.employee_id, v.reel_id) w),
+    'sources', (select coalesce(jsonb_agg(to_jsonb(s)), '[]') from (
+        select reel_id as reel, source, count(*) as views, count(distinct employee_id) as people
+          from public.release_reel_views where started_at >= v_from and started_at < v_to and (reel_id like 'help-%') = v_help group by reel_id, source) s),
+    'offers', (select coalesce(jsonb_agg(jsonb_build_object('person', employee_id, 'reel', reel_id, 'place', place,
+                                                            'watched', watched_at is not null, 'put_off', put_off_at is not null)), '[]')
+                 from public.release_reel_offers where last_shown_at >= v_from and first_shown_at < v_to and (reel_id like 'help-%') = v_help),
+    'counts', (select coalesce(jsonb_agg(to_jsonb(c)), '[]') from (
+        select reel, sum(comments) as comments, sum(saves) as saves, sum(shares) as shares from (
+          select reel_id as reel, 1 as comments, 0 as saves, 0 as shares from public.release_reel_comments
+           where removed_at is null and created_at >= v_from and created_at < v_to
+          union all
+          select reel_id, 0, 1, 0 from public.release_reel_saves
+           where taken_back_at is null and saved_at >= v_from and saved_at < v_to
+          union all
+          select reel_id, 0, 0, 1 from public.release_reel_shares where created_at >= v_from and created_at < v_to
+        ) x where (reel like 'help-%') = v_help group by reel) c),
+    'days', (select coalesce(jsonb_agg(jsonb_build_object('day', day, 'person_ids', ids) order by day), '[]') from (
+        select (started_at at time zone 'Asia/Manila')::date as day, jsonb_agg(distinct employee_id) as ids
+          from public.release_reel_views where started_at >= v_from and started_at < v_to and (reel_id like 'help-%') = v_help group by 1) d)
+  );
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.remind_memo(p_memo_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -48229,6 +49918,36 @@ begin
   insert into public.committee_task_activity (task_id, author_id, type, content, metadata)
   values (v_ref.committee_task_id, null, 'SYSTEM', v_noun || ' Reference removed.',
           jsonb_build_object('event', 'REFERENCE_REMOVED', 'kind', v_ref.kind));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.remove_release_reel_comment(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
+  v_comment public.release_reel_comments;
+begin
+  select * into v_comment from public.release_reel_comments where id = p_id for update;
+  if v_comment.id is null then
+    raise exception 'Comment not found.' using errcode = '22023';
+  end if;
+  if v_comment.author_id <> v_me and not coalesce(public.is_super_admin(), false) then
+    raise exception 'You can only remove your own comments.' using errcode = '42501';
+  end if;
+  if v_comment.removed_at is not null then
+    return;
+  end if;
+  update public.release_reel_comments
+     set content = '', mentions = '[]', removed_at = now(), removed_by = v_me
+   where id = p_id;
+  update public.notifications
+     set message = 'Comment removed'
+   where reference_id = v_comment.reel_id || '~' || p_id
+     and type in ('REEL_MENTION', 'REEL_REPLY', 'REEL_COMMENT');
 end;
 $function$
 ;
@@ -50292,6 +52011,29 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.set_release_reel_saved(p_reel text, p_saved boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
+begin
+  if p_saved is null then
+    raise exception 'Say whether to save the reel.' using errcode = '22023';
+  end if;
+  if p_saved then
+    insert into public.release_reel_saves (employee_id, reel_id) values (v_me, p_reel)
+    on conflict (employee_id, reel_id) do update set saved_at = now(), taken_back_at = null
+      where release_reel_saves.taken_back_at is not null;
+  else
+    update public.release_reel_saves set taken_back_at = now()
+     where employee_id = v_me and reel_id = p_reel and taken_back_at is null;
+  end if;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.set_retail_orders_updated_at()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -50462,6 +52204,45 @@ begin
   values (v_actor, 'OPPORTUNITY', v_opp.id::text, v_content, 'SYSTEM', v_meta);
 
   return jsonb_build_object('sales_reference', v_new, 'odoo_state', v_state, 'checked_at', v_checked);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.share_release_reel(p_reel text, p_title text, p_people uuid[], p_note text DEFAULT NULL::text)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public._release_reel_staff(public.get_employee_id());
+  v_note text := nullif(public.bug_report_trim(coalesce(p_note, '')), '');
+  v_title text := left(public.bug_report_trim(coalesce(p_title, '')), 120);
+  v_name text;
+  v_n integer;
+begin
+  if coalesce(cardinality(p_people), 0) > 300 then
+    raise exception 'Share with up to 300 people at a time.' using errcode = '22023';
+  end if;
+  if length(v_note) > 300 then
+    raise exception 'Keep the note under 300 characters.' using errcode = '22023';
+  end if;
+  select name into v_name from public.employees where id = v_me;
+  with told as (
+    insert into public.release_reel_shares (reel_id, sender_id, recipient_id, note)
+    select p_reel, v_me, e.id, v_note
+      from public.employees e
+     where e.id = any (p_people) and e.id <> v_me and e.is_deleted is not true
+    returning recipient_id
+  )
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select recipient_id, v_me, 'REEL_SHARED', coalesce(v_name, 'Someone') || ' shared ' || case when p_reel like 'help-%' then 'a help video' else 'a reel' end || ' with you',
+         left(v_title || coalesce(': ' || v_note, ''), 420), p_reel
+    from told;
+  get diagnostics v_n = row_count;
+  if v_n = 0 then
+    raise exception 'Pick at least one coworker.' using errcode = '22023';
+  end if;
+  return v_n;
 end;
 $function$
 ;
@@ -54294,6 +56075,22 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.sor_task_ids_waiting_for_my_grade()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with me as materialized (select public.get_employee_id() as id)
+  select t.id
+    from me
+    join public.tasks t
+      on t.opportunity_id is not null
+     and t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
+   where coalesce((select public.is_head()), false)
+     and me.id in (select p from public._approval_task_grade_people(t.id) p);
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sor_visible_visit_ids(p_opportunity_id uuid)
  RETURNS SETOF uuid
  LANGUAGE sql
@@ -54590,6 +56387,20 @@ begin
   if new.status = 'DELETED' and old.status is distinct from 'DELETED' then
     perform public.close_windows_for_cancelled_stage_task(
       new.opportunity_id, new.stage_action_id, new.stage_visit_id, array[new.logged_by]);
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.tasks_guard_facility_date()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  if current_user in ('authenticated', 'anon')
+     and new.facility_date is distinct from (case when tg_op = 'UPDATE' then old.facility_date end) then
+    raise exception 'The app sets the Facilities day of a task.' using errcode = '42501';
   end if;
   return new;
 end;
@@ -58124,6 +59935,9 @@ CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF is_deleted ON pub
 CREATE TRIGGER trg_employees_self_update_allowlist BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_self_update_allowlist();
 CREATE TRIGGER trg_prevent_privileged_flags_on_insert BEFORE INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_privileged_flags_on_insert();
 CREATE TRIGGER trg_prevent_role_escalation BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_role_escalation();
+CREATE TRIGGER facility_area_days_reports AFTER INSERT OR DELETE OR UPDATE OF status ON public.facility_area_days FOR EACH ROW EXECUTE FUNCTION _facility_reports_follow_day();
+CREATE TRIGGER facility_area_days_task AFTER INSERT OR DELETE OR UPDATE ON public.facility_area_days FOR EACH ROW EXECUTE FUNCTION _facilities_day_changed();
+CREATE TRIGGER facility_jobs_task AFTER INSERT OR UPDATE ON public.facility_jobs FOR EACH ROW EXECUTE FUNCTION _facilities_job_changed();
 CREATE TRIGGER group_task_templates_block_delete_in_use BEFORE DELETE ON public.group_task_templates FOR EACH ROW EXECUTE FUNCTION group_task_templates_block_delete_in_use();
 CREATE TRIGGER trg_group_task_templates_touch BEFORE UPDATE ON public.group_task_templates FOR EACH ROW EXECUTE FUNCTION group_task_templates_touch();
 CREATE TRIGGER ipas_actual_checking_hand_guard BEFORE UPDATE ON public.ipas FOR EACH ROW EXECUTE FUNCTION ipas_actual_checking_hand_guard();
@@ -58318,6 +60132,7 @@ CREATE TRIGGER tasks_approval_ask AFTER INSERT ON public.tasks FOR EACH ROW EXEC
 CREATE TRIGGER tasks_approval_observe AFTER UPDATE ON public.tasks FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.hr_verified IS DISTINCT FROM new.hr_verified) OR (old.evaluated_by IS DISTINCT FROM new.evaluated_by) OR (old.grade IS DISTINCT FROM new.grade))) EXECUTE FUNCTION _approval_observe_task();
 CREATE TRIGGER tasks_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_broadcast_change();
 CREATE TRIGGER tasks_cancel_closes_windows AFTER UPDATE OF status ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_cancel_closes_windows();
+CREATE TRIGGER tasks_guard_facility_date BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_facility_date();
 CREATE TRIGGER trg_tasks_guard_review BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_review();
 CREATE TRIGGER transmittal_cleared_signatures_no_change BEFORE DELETE OR UPDATE ON public.transmittal_cleared_signatures FOR EACH ROW EXECUTE FUNCTION transmittal_cleared_signatures_append_only();
 CREATE TRIGGER transmittal_lines_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_guard();

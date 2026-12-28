@@ -21,7 +21,13 @@ describe('entry-kind registry', () => {
   });
 
   it('has the layers, Meetings, SOR dates and Due Dates included', () => {
-    expect(LAYERS.map((l) => l.label)).toEqual(['Meetings', 'Time Off', 'Overtime', 'SOR dates', 'Due Dates']);
+    expect(LAYERS.map((l) => l.label)).toEqual(['Meetings', 'Time Off', 'Overtime', 'SOR dates', 'Due Dates', 'Holidays']);
+  });
+
+  it('puts a company holiday on the Holidays layer, shown in the Time Off and Overtime view too', () => {
+    expect(layerOf('HOLIDAY')).toBe('holidays');
+    expect(DEFAULT_LAYERS.holidays).toBe(true);
+    expect(TIME_OFF_OVERTIME_LAYERS.holidays).toBe(true);
   });
 
   it('puts a retention release entry on the SOR dates layer, and keeps it out of the Time Off and Overtime view', () => {
@@ -31,12 +37,12 @@ describe('entry-kind registry', () => {
   });
 
   it('does not know a kind it was not given', () => {
-    expect(kindOf('HOLIDAY')).toBeNull();
-    expect(layerOf('HOLIDAY')).toBeNull();
+    expect(kindOf('MOON_LANDING')).toBeNull();
+    expect(layerOf('MOON_LANDING')).toBeNull();
   });
 
   it('hides entries of a layer that is off and skips unknown kinds', () => {
-    const entries = [{ kind: 'SIL' }, { kind: 'OVERTIME' }, { kind: 'HOLIDAY' }];
+    const entries = [{ kind: 'SIL' }, { kind: 'OVERTIME' }, { kind: 'MOON_LANDING' }];
     expect(visibleEntries(entries, DEFAULT_LAYERS).map((e) => e.kind)).toEqual(['SIL', 'OVERTIME']);
     expect(visibleEntries(entries, { ...DEFAULT_LAYERS, overtime: false }).map((e) => e.kind)).toEqual(['SIL']);
   });

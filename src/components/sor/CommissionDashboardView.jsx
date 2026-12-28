@@ -20,7 +20,7 @@ import WonProjectsTab from "./commission/WonProjectsTab";
 import { getPermissionContext } from "../../utils/permissions";
 import { kpiScoreService } from "../../services/kpiScoreService";
 
-const PROJECTS = { value: "projects", label: "Projects" };
+const PROJECTS = { value: "projects", label: "Projects", beta: true };
 const POOL = { value: "pool", label: "Pool" };
 const FORMULA = { value: "formula", label: "Formula" };
 
@@ -47,13 +47,13 @@ export default function CommissionDashboardView() {
   const tabs = [
     ...(canSeeCommissionReleases ? [POOL, PROJECTS] : [PROJECTS, POOL]),
     FORMULA,
-    ...(canComputeCommission ? [{ value: "computation", label: "Computation" }] : []),
-    ...(canSeeCommissionReleases ? [{ value: "releases", label: "Releases" }] : []),
+    ...(canComputeCommission ? [{ value: "computation", label: "Computation", beta: true }] : []),
+    ...(canSeeCommissionReleases ? [{ value: "releases", label: "Releases", beta: true }] : []),
   ];
   const asked = params.get("tab");
   // The database knows who heads people. A link to the tab opens it at once, and it says so if they may not.
   const { data: scores } = useQuery({ queryKey: ["commissionKpiAccess"], queryFn: () => kpiScoreService.getAccess() });
-  if (scores || asked === "scores") tabs.push({ value: "scores", label: "Scores" });
+  if (scores || asked === "scores") tabs.push({ value: "scores", label: "Scores", beta: true });
   const first = tabs[0].value;
   const tab = params.get("record") ? "pool" : tabs.some((t) => t.value === asked) ? asked : first;
   const setTab = (value) => {
