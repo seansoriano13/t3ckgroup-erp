@@ -466,6 +466,9 @@ export const IPAS_WARNING = {
 export const IPAS_NOTIFICATION = {
   PO_CHANGED: "IPAS_PO_CHANGED",
   ACCOUNT_FLAGGED: "IPAS_ACCOUNT_FLAGGED",
+  // Written by the database (#2004): the Warehouse the day before, Purchasing once per date that passed.
+  ARRIVAL_TOMORROW: "IPAS_ARRIVAL_TOMORROW",
+  ARRIVAL_LATE: "IPAS_ARRIVAL_LATE",
   SIGNOFF_READY: "IPAS_SIGNOFF_READY",
   SENT_BACK: "IPAS_SENT_BACK",
   APPROVAL_UNDONE: "IPAS_APPROVAL_UNDONE",
@@ -749,6 +752,8 @@ export const IPAS_EVENT_LABELS = {
   status_changed: "Status changed",
   status_date_changed: "Status date changed",
   status_remark_changed: "Status remark changed",
+  expected_arrival_set: "Expected day set",
+  expected_arrival_skipped: "Expected day skipped",
   actual_checking_stamped: "Actual Checking stamped",
   actual_checking_cleared: "Actual Checking cleared",
   item_location_changed: "Item Location changed",

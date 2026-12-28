@@ -61,6 +61,7 @@ import { isBlankCharge } from "../../../utils/ipasDocuments";
 import { notAskedYet } from "../../../utils/ipasPaymentQueue";
 import IpasStatusControl from "../../../components/ipas/IpasStatusControl";
 import IpasStatusRemark from "../../../components/ipas/IpasStatusRemark";
+import IpasExpectedArrival from "../../../components/ipas/IpasExpectedArrival";
 import IpasComplianceLine from "../../../components/ipas/IpasComplianceLine";
 import IpasPaymentStatusPill from "../../../components/ipas/IpasPaymentStatusPill";
 import AskForPaymentDialog from "../../../components/ipas/AskForPaymentDialog";
@@ -1261,6 +1262,7 @@ function IpasPage({ onClose }) {
                   </p>
                 )}
                 {ipas.status && <IpasStatusRemark key={ipas.status_remark ?? ""} ipas={ipas} canEdit={canSetStatusStep} />}
+                <IpasExpectedArrival ipas={ipas} canSet={canSetStatusStep} />
                 {digest.figures.onHoldNote && (
                   <p className="text-xs text-muted-foreground" data-testid="ipas-record-on-hold-note">
                     {digest.figures.onHoldNote}

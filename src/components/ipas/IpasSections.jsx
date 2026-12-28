@@ -924,6 +924,10 @@ function eventDetail(event) {
     case "compliance_file_added":
     case "compliance_file_removed":
       return [detail.kind, detail.file_name].filter(Boolean).join(" · ");
+    case "expected_arrival_set":
+      return `${detail.from ? `${formatDay(detail.from)} → ` : ""}${formatDay(detail.to)}${detail.reason ? ` · “${detail.reason}”` : ""}`;
+    case "expected_arrival_skipped":
+      return detail.date ? `${formatDay(detail.date)} passed; asked again tomorrow` : "No date; asked again tomorrow";
     case "status_remark_changed":
       return detail.to ? `“${detail.to}”` : "cleared";
     case "status_date_changed":

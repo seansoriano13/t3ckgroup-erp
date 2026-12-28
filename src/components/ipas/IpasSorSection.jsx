@@ -15,6 +15,7 @@ import { LandedCostMark } from "../costing/LandedCost";
 import { formatPHP } from "../../constants/sor";
 import { shortDay } from "../../utils/ipasSummary";
 import IpasComplianceLine from "./IpasComplianceLine";
+import { isOnTheWay } from "../../utils/expectedArrival";
 import { useIpasSorSummaries } from "./useIpasSorSummaries";
 
 /** Opens the full IPAS in its own tab, so the SOR stays where it is. */
@@ -84,6 +85,13 @@ function SummaryRow({ summary, canOpen }) {
             </span>
           )}
           {summary.directDelivery && <span className="text-muted-foreground">· Direct delivery to client</span>}
+        </p>
+      )}
+
+      {(summary.expectedOn || isOnTheWay(summary)) && (
+        <p className="flex flex-wrap items-center gap-x-2 text-xs" data-testid="ipas-summary-expected">
+          <span className="font-semibold text-muted-foreground">Expected</span>
+          <span className="tabular-nums text-foreground">{summary.expectedOn ? shortDay(summary.expectedOn) : "No date"}</span>
         </p>
       )}
 

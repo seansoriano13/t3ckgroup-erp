@@ -1,4 +1,4 @@
-import { CalendarCheck, Flag, CalendarClock, CalendarDays, CalendarOff, Hourglass, Landmark, Timer, Users } from 'lucide-react';
+import { CalendarCheck, Flag, CalendarClock, CalendarDays, CalendarOff, Hourglass, Landmark, Timer, Truck, Users } from 'lucide-react';
 import MeetingDetail, { MeetingDetailActions } from './MeetingDetail.jsx';
 import SorDateDetail from './SorDateDetail.jsx';
 import DueDateDetail from './DueDateDetail.jsx';
@@ -44,6 +44,7 @@ export const LAYERS = [
   { key: 'dueDates', label: 'Due Dates', icon: Flag, calendarPageOnly: true },
   // Company holidays from Settings > HR & Schedule. Shown in the Time Off views too: they explain a gap.
   { key: 'holidays', label: 'Holidays', icon: Landmark },
+  { key: 'arrivals', label: 'Arrivals', icon: Truck, calendarPageOnly: true },
 ];
 
 /** The layers a view offers: a filtered view (one with a preset) leaves out the Calendar page's own. */
@@ -52,10 +53,10 @@ export const layersFor = (presetLayers) => (presetLayers ? LAYERS.filter((layer)
 /** The name people read for a layer: the `meetings` layer holds Activities. */
 export const layerLabel = (layer) => (layer.key === 'meetings' ? 'Activities' : layer.label);
 
-export const DEFAULT_LAYERS = { meetings: true, timeOff: true, overtime: true, sorDates: true, dueDates: true, holidays: true };
+export const DEFAULT_LAYERS = { meetings: true, timeOff: true, overtime: true, sorDates: true, dueDates: true, holidays: true, arrivals: true };
 
 /** The preset for the filtered views (HR's Time Off & Overtime tab, My Requests): no Meetings. */
-export const TIME_OFF_OVERTIME_LAYERS = { meetings: false, timeOff: true, overtime: true, sorDates: false, dueDates: false, holidays: true };
+export const TIME_OFF_OVERTIME_LAYERS = { meetings: false, timeOff: true, overtime: true, sorDates: false, dueDates: false, holidays: true, arrivals: false };
 
 const shared = {
   lineText: (e) => `${shortName(e.employee?.name)} · ${kindOf(e.kind)?.label ?? ''}`,
@@ -152,6 +153,20 @@ export const ENTRY_KINDS = {
     hover: (e) => `${dueLineText(e)} · Group Task Due Date`,
     when: taskStatusLabel,
     people: (e) => e.details?.members ?? [],
+  },
+  // The day an open IPAS is expected (#2004). It opens the IPAS; no amounts.
+  IPAS_ARRIVAL: {
+    ...shared,
+    layer: 'arrivals',
+    label: 'Arrival',
+    icon: Truck,
+    chip: 'bg-crimson-2 text-crimson-11 border-crimson-6',
+    dot: 'bg-crimson-9',
+    bar: 'bg-crimson-5',
+    lineText: (e) => `Arriving: ${e.title}`,
+    hover: (e) => `${e.title} · Expected arrival`,
+    when: () => 'All day',
+    people: () => null,
   },
   // A company holiday (company_holidays): one all-day entry for everyone.
   HOLIDAY: {

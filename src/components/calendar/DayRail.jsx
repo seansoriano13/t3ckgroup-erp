@@ -47,6 +47,7 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
   const sorDates = day.filter((e) => e.kind === 'SOR_DATE');
   const holidays = day.filter((e) => e.kind === 'HOLIDAY');
   const dueDates = day.filter(isDueDate);
+  const arrivals = day.filter((e) => e.kind === 'IPAS_ARRIVAL');
 
   return (
     <div
@@ -102,6 +103,17 @@ export default function DayRail({ ymd, entries, layers, venues, todayYmd, onOpen
                   {[e.details?.field_label, e.details?.sales_reference].filter(Boolean).join(' · ')}
                 </span>
               </span>
+            </Button>
+          ))}
+        </RailSection>
+      )}
+
+      {layers.arrivals && arrivals.length > 0 && (
+        <RailSection title="Arrivals" count={arrivals.length}>
+          {arrivals.map((e) => (
+            <Button key={e.id} variant="ghost" onClick={() => onOpenEntry(e)} title={e.title} className="h-auto justify-start gap-3 px-2 py-1.5 text-left">
+              <KindDot kind="IPAS_ARRIVAL" />
+              <span className="min-w-0 flex-1 truncate text-sm font-medium">{e.title}</span>
             </Button>
           ))}
         </RailSection>
