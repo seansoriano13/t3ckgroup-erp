@@ -1,6 +1,23 @@
 [
     {
         "date": "2026-12-28",
+        "time": "18:00",
+        "title": "Commission: the warranty money can come back in several payments",
+        "version": "1.117.0",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "When a client returns the money kept back for the warranty in parts, Finance records each payment with its date and amount. The Warranty Hold shows how much came back and how much still waits.",
+            "Each payment joins the first release it is in time for. Payments that reach the same release are one line there.",
+            "If the rest will not come back, Finance says so with a reason. It can be undone.",
+            "My commission and the SOR's Commission view show what was paid of that part, what comes next, and what still waits.",
+            "Undo no longer shows on a Release Condition, or on a payment, that can no longer be undone."
+        ],
+        "link": "/sors/commission"
+    },
+    {
+        "date": "2026-12-28",
         "time": "14:00",
         "title": "Commission: the whole policy, and everyone sees their own part",
         "version": "1.116.0",

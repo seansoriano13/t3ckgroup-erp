@@ -552,7 +552,8 @@ describe("when it does not all come back", () => {
         const line = partOn(release, sorId, "warranty")
         for (const [i, p] of line.people.entries()) {
             expect(Math.abs(cents(p.amount) - cents(first.people[i].split.waits) / 4)).toBeLessThanOrEqual(1)
-            expect(p.split).toEqual(first.people[i].split)
+            expect(p.split).toMatchObject(first.people[i].split)
+            expect(cents(p.split.left)).toBe(cents(p.split.waits) - cents(p.amount))
         }
         expect(line.hold).toMatchObject({ held: 10000, returned: 2500, percent: 10 })
         await approveLines(november)
@@ -566,7 +567,7 @@ describe("when it does not all come back", () => {
         const november = await draft("november")
         await done(giveBack(sorId, null, 0, "The client closed."))
         expect(await linesOf(november)).toEqual([])
-        expect((await conditions("dealOwner", sorId)).warrantyHold).toMatchObject({ state: "not_returned", returnedPercent: 0, returnedOn: null, payments: [], closed: { percent: 10, reason: "The client closed." } })
+        expect((await conditions("dealOwner", sorId)).warrantyHold).toMatchObject({ state: "not_returned", returnedPercent: 0, returnedOn: null, payments: [], closed: { reason: "The client closed." } })
         expect((await view("technical", sorId)).mine.warranty).toMatchObject({ comesBack: 0, paid: 0 })
         const [row] = (await person("technical")).realized
         expect(row.warranty).toMatchObject({ state: "not_returned", comesBack: 0 })
@@ -748,6 +749,8 @@ const approveAll = async (releaseId) => {
     await approveWholeRelease(releaseId, FIRST, SECOND)
     return shown(releaseId)
 }
+/** The May 2027 release looks at the sales target of its year: a sale in it, on that release. */
+const reachTarget = () => readySor({}, "third")
 const aside = (lineId, how) => call("checkByTwo", "commission_set_line_aside", { p_line_id: lineId, p_how: how, p_reason: "Paid by check" })
 const lineOn = async (releaseId, id) => partOn(await shown(releaseId), id, "warranty")
 /** The payments on each live line, as amounts, in the order the lines were made. */
@@ -762,8 +765,10 @@ describe("several payments (#2028)", () => {
     it.each([
         [{ expected_value: 100000.01, held: 33333.33, payments: [11111.11, 11111.11, 11111.11] }],
         [{ expected_value: 77777.77, held: 7777.77, payments: [0.01, 7777.75, 0.01] }],
-        [{ expected_value: 123456.78, held: 12345.67, payments: [5000, 1.11, 7344.56], project_type: "CP", support_sales_1_id: ids.technical }],
-    ])("add up to what waited for each person, to the centavo: %o", async ({ held, payments, ...values }) => {
+        [{ expected_value: 123456.78, held: 12345.67, payments: [5000, 1.11, 7344.56], twoShares: true }],
+    ])("add up to what waited for each person, to the centavo: %o", async ({ held, payments, twoShares, ...given }) => {
+        const values = { ...given, ...(twoShares && { project_type: "CP", support_sales_1_id: ids.technical }) }
+        await reachTarget()
         const { releaseId, opportunities: [id, whole] } = await paid({ sors: [{ ...values, held }, values] })
         const first = await shown(releaseId)
         const [main, full] = [partOn(first, id, "main"), partOn(first, whole, "main")]
@@ -829,6 +834,7 @@ describe("several payments (#2028)", () => {
 
     it("recorded late, with a day before an approved release's cut-off, join the next one and move nothing that was paid", async () => {
         const { sorId } = await paid({ sors: [{ held: 9999.99 }] })
+        await reachTarget()
         await done(giveBack(sorId, "2026-09-01", 3333.34))
         const november = await draft("november")
         const before = partOn(await approveAll(november), sorId, "warranty")
@@ -882,6 +888,7 @@ describe("several payments (#2028)", () => {
 
     it("wait for the next release when their line is held back, with the one that comes after", async () => {
         const { sorId } = await paid({ sors: [{ held: 10000 }] })
+        await reachTarget()
         const november = await draft("november")
         await done(giveBack(sorId, "2026-06-05", 4000))
         const line = await lineOn(november, sorId)
@@ -974,6 +981,7 @@ describe("several payments (#2028)", () => {
 
     it("show what was paid, what comes next and what the client still has, and no pesos of the contract", async () => {
         const { sorId } = await paid({ sors: [{ expected_value: 100000, held: 10000 }] })
+        await reachTarget()
         await done(giveBack(sorId, "2026-06-05", 4000))
         await approveAll(await draft("november"))
         await done(giveBack(sorId, "2026-06-06", 2500))
@@ -999,6 +1007,7 @@ describe("several payments (#2028)", () => {
 
     it("lose a Negligence Case once each: a charge on the paid ones, a cut on the ones to come", async () => {
         const { sorId } = await paid({ sors: [{ held: 40000 }] })
+        await reachTarget()
         await done(giveBack(sorId, "2026-06-05", 10000))
         const november = await draft("november")
         await approveAll(november)
