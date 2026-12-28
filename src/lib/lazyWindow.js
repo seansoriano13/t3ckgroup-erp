@@ -1,5 +1,6 @@
 import { createElement, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import toast from "react-hot-toast";
+import { isMissingFileError, reloadOncePerMinute, repairRememberedMisses } from "./staleAssets";
 
 /**
  * Windows (modals, drawers, slide-overs) whose code is not part of the app's
@@ -22,8 +23,11 @@ import toast from "react-hot-toast";
  * hears when a load fails. Neither is passed on to the window.
  *
  * While a person waits on a window's code, the loading bar along the top shows
- * (RouteProgress reads useWindowLoadsPending). A failed load shows an error
- * toast and closes the window again, so the next click tries once more.
+ * (RouteProgress reads useWindowLoadsPending). When a file would not load, the
+ * browser may only remember it as missing: that is repaired and the window loaded
+ * again on the spot (lib/staleAssets). If it is really gone (a new release), the page
+ * reloads. Otherwise an error toast shows and the window closes again, so the next
+ * click tries once more.
  */
 
 const FAILED_MESSAGE = "Could not open this window. Check your connection and try again.";
@@ -43,7 +47,8 @@ const cancelFrame = (handle) =>
 const records = new Set();
 const listeners = new Set();
 let foregroundLoads = 0;
-let backgroundLoads = 0;
+// The failures dealt with here, so main.jsx leaves them alone.
+const windowErrors = new WeakSet();
 
 function emit() {
   for (const listener of listeners) listener();
@@ -59,13 +64,25 @@ export function useWindowLoadsPending() {
   return useSyncExternalStore(subscribe, () => foregroundLoads, () => 0);
 }
 
-/**
- * True while the only window code on its way is a quiet background fetch. A
- * failure then is nobody's click, so it is not worth reloading the page for
- * (main.jsx reloads on vite:preloadError otherwise).
- */
-export function isOnlyBackgroundLoading() {
-  return backgroundLoads > 0 && foregroundLoads === 0;
+/** Was this failed load a window's? Then it is dealt with here, and main.jsx does not reload the page for it. */
+export function isWindowError(error) {
+  return error instanceof Object && windowErrors.has(error);
+}
+
+/** Loads a window's code, once more if the browser only remembered a file as missing. */
+async function loadCode(record) {
+  try {
+    return await record.load();
+  } catch (error) {
+    if (error instanceof Object) windowErrors.add(error);
+    if (!(await repairRememberedMisses(error))) throw error;
+  }
+  try {
+    return await record.load();
+  } catch (error) {
+    if (error instanceof Object) windowErrors.add(error);
+    throw error;
+  }
 }
 
 /**
@@ -78,7 +95,6 @@ function start(record, { background }) {
     // A person now waits on a fetch the background began: count it as theirs.
     if (!background && record.background) {
       record.background = false;
-      backgroundLoads -= 1;
       foregroundLoads += 1;
       emit();
     }
@@ -86,24 +102,27 @@ function start(record, { background }) {
   }
   record.status = "loading";
   record.background = background;
-  if (background) backgroundLoads += 1;
-  else foregroundLoads += 1;
+  if (!background) foregroundLoads += 1;
   emit();
-  record.promise = record.load().then(
+  record.promise = loadCode(record).then(
     (module) => {
       record.Component = module.default;
       record.status = "loaded";
       return true;
     },
     (error) => {
+      if (!record.background) {
+        console.warn(`Could not load ${record.name}.`, error);
+        // Never settles: the page is on its way out, and closing the window first would
+        // take the open record out of the address it comes back to.
+        if (isMissingFileError(error) && reloadOncePerMinute()) return new Promise(() => {});
+      }
       // A failed fetch can be tried again on the next open.
       record.status = "idle";
-      if (!record.background) console.warn(`Could not load ${record.name}.`, error);
       return false;
     },
   ).then((ok) => {
-    if (record.background) backgroundLoads -= 1;
-    else foregroundLoads -= 1;
+    if (!record.background) foregroundLoads -= 1;
     emit();
     return ok;
   });
