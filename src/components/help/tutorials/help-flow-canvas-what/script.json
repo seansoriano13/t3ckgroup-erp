@@ -1,0 +1,98 @@
+{
+  "module": "flow-canvas",
+  "number": "27.1",
+  "title": "What is the Flow Canvas?",
+  "level": "basic",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "The Flow Canvas is the map that every SOR follows. Only Super Admins and Flow editors have it in their menu.",
+    "Each Sale Type has its own flow. Press its name at the top to see another one.",
+    "A box is a stage. An arrow is a move: an SOR can go only where an arrow goes.",
+    "Under a stage, on the left, is what must be done before leaving it. On the right is what happens on arrival.",
+    "Press a stage to open its settings. The page works on a phone, but it's easier on a computer."
+  ],
+  "lines": [
+    {
+      "text": "The Flow Canvas is the map that every sale follows, from the first call to the end.",
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "look": "css:.react-flow__viewport .react-flow__node-stage",
+          "on": "map"
+        }
+      ]
+    },
+    {
+      "text": "Each Sale Type has its own flow. This one is Client Project.",
+      "do": [
+        {
+          "ring": "first:Client Project",
+          "on": "own",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Each box is a stage. That's a step in the sale, like Registered.",
+      "do": [
+        {
+          "show": "stages",
+          "on": "box",
+          "look": "css:.reg"
+        },
+        {
+          "ring": "css:.reg",
+          "on": "stage",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "An arrow is a move. A sale can only go where an arrow goes.",
+      "do": [
+        {
+          "show": "arrow",
+          "on": "arrow",
+          "look": "css:.arrow"
+        },
+        {
+          "ring": "css:.arrow",
+          "on": "move",
+          "pad": 10
+        }
+      ]
+    },
+    {
+      "text": "Under a stage, you see what must be done there, and what starts when a sale arrives.",
+      "do": [
+        {
+          "show": "under",
+          "on": "Under",
+          "look": "css:.under"
+        },
+        {
+          "ring": "css:.under",
+          "on": "done",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap a stage to see its settings.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "css:.won",
+          "then": "panel",
+          "how": "up",
+          "on": "Tap"
+        }
+      ]
+    }
+  ]
+}

@@ -127,6 +127,8 @@ const markLines = (page) => mark(page.locator("[role=dialog] section").filter({ 
 const openMoves = async (page) => {
   await bar(page).click()
   await page.getByText("Your move", { exact: true }).last().waitFor()
+  // A long card is squeezed and cut off in this sheet, so it keeps its own height and the sheet scrolls
+  await page.locator("[data-slot=drawer-content] section").evaluateAll((all) => all.forEach((el) => (el.style.flexShrink = 0)))
   await page.waitForTimeout(900)
 }
 /** Brings one step of the sheet up. */
@@ -447,7 +449,7 @@ export default {
         line("Tap Sign, and confirm.", [{ tap: "css:.sign", then: "sure", on: "Sign" }, { ring: "css:.yes", on: "confirm", pad: 4 }]),
         line("Now the Check by list signs. That's two different people.", [{ person: "Cara, Check by list", on: "Now" }, { show: "one", how: "side", on: "Now", look: "css:.checks" }, { ring: "css:.checks", on: "two", pad: 4 }]),
         line("The person who made the slip can't be one of them.", []),
-        line("When the second one signs, the slip closes.", [{ person: "Ivy, Check by list", on: "second" }, { show: "two", how: "side", on: "second", look: "css:.second" }, { tap: "css:.second", then: "closed", on: "signs", look: "first:Closed" }], { pause: 1 }),
+        line("When the second one signs, the slip closes.", [{ person: "Ivy, Check by list", on: "second" }, { show: "two", how: "side", on: "second", look: "css:.second" }, { tap: "css:.second", then: "closed", on: "signs", look: "css:.chip" }, { ring: "css:.chip", on: "closes", pad: 5 }], { pause: 1 }),
       ],
       async record({ open, shot }) {
         const id = await slip({ upTo: "inspected" })
@@ -487,6 +489,9 @@ export default {
         await ivy.waitForTimeout(2500)
         await ivy.keyboard.press("Escape")
         await ivy.waitForTimeout(900)
+        const chip = ivy.locator("[role=dialog]").first().getByText("Closed", { exact: true }).first()
+        await scrollTo(chip, 0.1)
+        await mark(chip, "chip")
         await shot(ivy, "closed")
       },
     },
@@ -821,7 +826,7 @@ export default {
         await shot(page, "why")
         await page.getByRole("button", { name: "Undo signature" }).click()
         await page.waitForTimeout(6500)
-        await page.keyboard.press("Escape")
+        await page.getByRole("button", { name: /^Close (Your|Next) move/ }).click()
         await page.waitForTimeout(900)
         await shot(page, "undone")
         await markLines(page)
@@ -873,7 +878,7 @@ export default {
         await mark(late.getByRole("button", { name: "Edit", exact: true }).first(), "edit")
         await more(late)
         await late.waitForTimeout(600)
-        await mark(late.locator("[role=menu]").last(), "menu")
+        await mark(late.locator(".popover-enter").last(), "menu")
         await shot(late, "late")
       },
     },

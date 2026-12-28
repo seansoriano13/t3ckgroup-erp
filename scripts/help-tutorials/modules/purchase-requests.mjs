@@ -167,12 +167,18 @@ const chat = async (page) => {
   await page.waitForTimeout(1000)
 }
 
+/** "S0" and "P0" said with a zero, as people say them; the caption keeps them as written. */
+const finished = (tutorials) =>
+  Object.fromEntries(
+    Object.entries(tutorials).map(([key, { lines, ...rest }]) => [key, { ...rest, lines: lines.map((line) => (/\b[SP]0s?\b/.test(line.text) ? { ...line, say: line.text.replace(/\b([SP])0(s?)\b/g, "$1 zero$2") } : line)) }]),
+  )
+
 export default {
   async seed() {
     await seed()
     S = await buying()
   },
-  tutorials: {
+  tutorials: finished({
     "help-ask-purchasing": {
       number: "18.1",
       title: "How do I ask Purchasing to buy something?",
@@ -1121,5 +1127,214 @@ export default {
         await shot(page, "merged")
       },
     },
-  },
+    "help-order-early": {
+      number: "18.18",
+      title: "The deal isn't won yet. Can I order early?",
+      level: "tricky",
+      action,
+      steps: [
+        "Yes, if you're in Purchasing. Buying normally opens at a stage your company picks, such as Awarded.",
+        "Attach the P0 as usual. If the deal has not reached that stage, a red line says so.",
+        "Under Order early: why now?, type your reason. Then press Order early and attach.",
+        "The Deal Owner gets a notice with your reason, and the item keeps it too.",
+        "Can it wait? Close the window. Nothing is attached.",
+      ],
+      lines: [
+        { text: "The supplier needs weeks, but this deal isn't awarded yet. Can you order now?", do: [{ show: "page" }] },
+        { text: "Attach the P0 as usual. The ERP stops you, and says buying isn't open yet.", do: [{ show: "chosen", how: "up", on: "Attach", look: "css:.x-attach" }, { tap: "Attach P90517", then: "stopped", on: "stops", look: "css:.x-early" }] },
+        { text: "Must it be now? Type your reason.", do: [{ show: "typed", on: "Type", look: "css:.x-early" }, { ring: "css:.x-early", on: "reason", pad: 6 }] },
+        { text: "Then tap Order early and attach.", do: [{ tap: "Order early and attach P90517", then: "done", how: "down", on: "attach", look: "css:.x-item" }] },
+        { text: "The item is Purchased, and it keeps your reason.", do: [{ ring: "css:.x-why", on: "keeps", pad: 6 }] },
+        { text: "The Deal Owner gets a notice too, because money is out before the win.", pause: 1, do: [{ person: "Ana, the Deal Owner", on: "Owner" }, { show: "notice", how: "side", on: "Owner", look: "css:.x-notice" }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        ODOO["First aid cabinet"] = 704
+        const id = await dealRequest("clinic", { status: "to_purchase" })
+        odoo([order("P90517", "Hill Safety (sample)", [["Stretcher", 4]], { origin: "S90102" })])
+        const page = await openRequest(open, "dan", id)
+        await toList(page)
+        await shot(page, "page")
+        await press(page, "Stretcher")
+        await inWindow(page).getByRole("group", { name: "Purchasing actions for Stretcher" }).getByRole("button", { name: "Attach P0" }).click()
+        await page.getByRole("button", { name: "Choose P90517" }).click()
+        await page.waitForTimeout(500)
+        await mark(page.getByRole("button", { name: "Attach P90517" }), "x-attach")
+        await shot(page, "chosen")
+        await page.getByRole("button", { name: "Attach P90517" }).click()
+        const early = page.getByTestId("order-early")
+        await early.waitFor()
+        await page.waitForTimeout(6500)
+        const near = async () => {
+          await mark(early, "x-early")
+          await scrollTo(early, 0.35)
+          await page.waitForTimeout(300)
+        }
+        await near()
+        await shot(page, "stopped")
+        await early.locator("textarea").fill("Delivery takes six weeks and the client is in a hurry")
+        await near()
+        await shot(page, "typed")
+        await page.getByRole("button", { name: "Order early and attach P90517" }).click()
+        await inWindow(page).getByText(/on P90517/).first().waitFor()
+        await page.waitForTimeout(6500)
+        await officeHours()
+        await again(page)
+        await mark(row(page, "Stretcher"), "x-item")
+        await mark(page.getByTestId("requested-item-ordered-early").first(), "x-why")
+        await scrollTo(row(page, "Stretcher"), 0.3)
+        await page.waitForTimeout(300)
+        await shot(page, "done")
+        const bell = await open("ana", "/purchasing", "New Purchase Request")
+        await bell.getByRole("button", { name: /^Notifications/ }).first().click()
+        await bell.getByText("Ordered early on your deal").first().waitFor()
+        await bell.waitForTimeout(800)
+        await mark(bell.getByText("Ordered early on your deal").first().locator("xpath=ancestor::*[self::button or self::li or @role='button'][1]"), "x-notice")
+        await shot(bell, "notice")
+      },
+    },
+    "help-p0-other-product": {
+      number: "18.19",
+      title: "The P0 has a different product. What do I check?",
+      level: "tricky",
+      action,
+      steps: [
+        "In Attach P0, orders with a different product are under Other P0s. Open the products inside before you choose.",
+        "If you attach one anyway, a yellow notice says: This P0 has no line for this product. It may be the wrong P0.",
+        "The item then shows Bought as, with what the P0 really has.",
+        "Bought something else on purpose? Leave it, and tell Sales so they can change the S0.",
+        "Wrong P0? Press Attach P0 again and choose the right one. It takes the place of the first.",
+      ],
+      lines: [
+        { text: "You attached a P0, and a yellow notice shows up. What does it mean?", do: [{ show: "warned" }, { ring: "css:.x-warned", on: "yellow", pad: 4 }] },
+        { text: "This P0 has no line for the product they asked for. It may be the wrong one.", do: [{ ring: "css:.x-warned", on: "no", pad: 4 }] },
+        { text: "Look at the item. Bought as tells you what the P0 really has.", do: [{ show: "item", on: "Look", look: "css:.x-item" }, { ring: "css:.x-as", on: "Bought", pad: 6 }] },
+        { text: "Did you buy that one on purpose? Then leave it, and tell Sales.", do: [{ look: "css:.x-item", on: "leave" }] },
+        { text: "If it's a mistake, tap Attach P0 again.", do: [{ tap: "css:.x-attach", then: "dialog", how: "up", on: "Attach", look: "css:.x-choose" }] },
+        { text: "Choose the order that lists this item. It takes the place of the wrong one.", pause: 1, do: [{ ring: "css:.x-mine", on: "lists", pad: 2 }, { show: "fixed", how: "down", on: "place", look: "css:.x-item" }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await dealRequest("tower", { status: "to_purchase" })
+        ODOO["Climbing harness"] = 720
+        odoo([order("P90518", "Bay Trading (sample)", [["Climbing harness", 30]]), order("P90519", "North Supply (sample)", [["Full body harness", 30]])])
+        const page = await openRequest(open, "dan", id)
+        await press(page, "Full body harness")
+        const group = () => inWindow(page).getByRole("group", { name: "Purchasing actions for Full body harness" })
+        await group().getByRole("button", { name: "Attach P0" }).click()
+        await page.getByRole("button", { name: "Choose P90518" }).click()
+        await page.getByRole("button", { name: "Attach P90518" }).click()
+        const notice = page.getByText(/no line for this product/).first()
+        await notice.waitFor()
+        await page.waitForTimeout(7000)
+        await mark(notice, "x-warned")
+        await withNotice(page)
+        await shot(page, "warned")
+        await page.waitForTimeout(9000)
+        await officeHours()
+        const show = async () => {
+          await again(page)
+          if (!(await group().count())) await press(page, "Full body harness")
+          await opened(page, "Full body harness", 0.75)
+          await mark(row(page, "Full body harness"), "x-item")
+        }
+        await show()
+        await mark(page.getByTestId("requested-item-bought-as").first(), "x-as")
+        await shot(page, "item")
+        await group().getByRole("button", { name: "Attach P0" }).click()
+        await page.getByRole("button", { name: "Choose P90519" }).waitFor()
+        await page.waitForTimeout(600)
+        await mark(page.getByRole("button", { name: "Choose P90519" }), "x-choose")
+        await mark(page.getByTestId("p0-line").first(), "x-mine")
+        await shot(page, "dialog")
+        await page.getByRole("button", { name: "Choose P90519" }).click()
+        await page.getByRole("button", { name: "Attach P90519" }).click()
+        await inWindow(page).getByText(/on P90519/).first().waitFor()
+        await page.waitForTimeout(6500)
+        await officeHours()
+        await show()
+        await shot(page, "fixed")
+      },
+    },
+    "help-delete-purchase-request": {
+      number: "18.20",
+      title: "How do I delete a request, or bring it back?",
+      level: "tricky",
+      action,
+      steps: [
+        "Open the request, press More, then Delete request. Type why and confirm.",
+        "You can delete your own request. Purchasing can delete any.",
+        "It leaves every list, and the people on it get a notice.",
+        "To bring it back, someone in Purchasing presses Deleted at the top of Purchase Requests, then Restore.",
+        "It's refused once an item is Purchased, Received or on an IPAS. Cancel the items you don't need one by one instead.",
+      ],
+      lines: [
+        { text: "You don't need this request anymore. Open it, and tap More.", do: [{ show: "page" }, { tap: "css:.x-more", then: "menu", on: "More", look: "css:.x-menu" }] },
+        { text: "Tap Delete request, say why, and confirm.", do: [{ tap: "css:.x-delete", then: "why", how: "up", on: "Delete", look: "css:.x-ask" }, { show: "typed", on: "why", look: "css:.x-ask" }, { tap: "css:.x-yes", then: "gone", how: "down", on: "confirm" }] },
+        { text: "Oh no, you still need it? Purchasing can bring it back.", do: [{ person: "Dan, in Purchasing", on: "Purchasing" }, { show: "queue", how: "side", on: "Purchasing" }] },
+        { text: "They tap Deleted, then Restore. It comes back the way it was.", do: [{ tap: "css:.x-deleted", then: "deleted", how: "up", on: "Deleted" }, { tap: "Restore", then: "back", how: "down", on: "Restore", look: "css:.x-row" }] },
+        { text: "Was something already bought? Then the ERP won't delete it. Cancel the other items one by one instead.", pause: 1, do: [{ show: "refused", how: "up", on: "already", look: "css:.x-ask" }, { ring: "css:.x-refused", on: "delete", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await clean()
+        const id = await ask("ben", "Tape and boxes for the warehouse", TAPE, { yes: true, buyer: true })
+        await officeHours()
+        const page = await openRequest(open, "ben", id)
+        const more = () => inWindow(page).getByRole("button", { name: /^More/ }).first()
+        const askWhy = async (reason) => {
+          await more().click()
+          await page.waitForTimeout(600)
+          await mark(page.getByRole("menuitem", { name: "Delete request" }), "x-delete")
+          await mark(page.getByRole("menu"), "x-menu")
+          await shot(page, "menu")
+          await page.getByRole("menuitem", { name: "Delete request" }).click()
+          await page.getByPlaceholder("One line, for the history").waitFor()
+          await page.waitForTimeout(700)
+          await mark(inWindow(page), "x-ask")
+          await shot(page, "why")
+          await inWindow(page).locator("textarea").fill(reason)
+          await page.waitForTimeout(300)
+          await mark(inWindow(page).getByRole("button", { name: "Delete request" }), "x-yes")
+        }
+        await mark(more(), "x-more")
+        await shot(page, "page")
+        await askWhy("We found enough tape and boxes in the back room")
+        await shot(page, "typed")
+        await inWindow(page).getByRole("button", { name: "Delete request" }).click()
+        await page.getByText("No Purchase Requests yet").waitFor()
+        await page.waitForTimeout(6500)
+        await shot(page, "gone")
+        await db((c) => c.query("update purchase_requests set deleted_at = $2 where id = $1", [id, at(-LAST, 11)]))
+        const queue = await open("dan", "/purchasing", "New Purchase Request")
+        await queue.waitForTimeout(1500)
+        await mark(queue.getByRole("button", { name: "Deleted", exact: true }), "x-deleted")
+        await shot(queue, "queue")
+        await queue.getByRole("button", { name: "Deleted", exact: true }).click()
+        await queue.getByRole("button", { name: "Restore" }).waitFor()
+        await queue.waitForTimeout(800)
+        await shot(queue, "deleted")
+        await queue.getByRole("button", { name: "Restore" }).click()
+        await queue.getByText("No deleted requests.").waitFor()
+        await inWindow(queue).getByRole("button", { name: /close/i }).first().click()
+        await queue.getByText("Tape and boxes for the warehouse").first().waitFor()
+        await queue.waitForTimeout(6500)
+        await mark(queue.locator("[data-testid=queue-row]"), "x-row")
+        await shot(queue, "back")
+        await db((c) => c.query("update purchase_request_items set status = 'purchased', po_number = 'P90520', po_state = 'confirmed' where request_id = $1 and name = 'Packing tape'", [id]))
+        await page.goto(page.url().replace(/\/purchasing.*/, `/purchasing?request=${id}`))
+        await page.getByText(/ of \d+ ready/).first().waitFor()
+        await page.waitForTimeout(1500)
+        const kept = shot
+        shot = async () => {}
+        await askWhy("We don't need these anymore")
+        shot = kept
+        await inWindow(page).getByRole("button", { name: "Delete request" }).click()
+        await inWindow(page).getByRole("alert").waitFor()
+        await page.waitForTimeout(600)
+        await mark(inWindow(page), "x-ask")
+        await mark(inWindow(page).getByRole("alert"), "x-refused")
+        await shot(page, "refused")
+      },
+    },
+  }),
 }

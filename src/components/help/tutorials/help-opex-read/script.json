@@ -1,0 +1,98 @@
+{
+  "module": "opex",
+  "number": "24.2",
+  "title": "How do I read an OPEX Report?",
+  "level": "basic",
+  "action": {
+    "label": "Open OPEX Report",
+    "to": "/finance/opex"
+  },
+  "steps": [
+    "Contract price is the price of the S0 in Odoo, with VAT.",
+    "Actual OPEX is the P0s, the expenses, and the retention that the client keeps.",
+    "Revenue is what's left of the contract price after VAT, Actual OPEX and ITR.",
+    "The badge says On target when the revenue reaches the go line, and Below go line or Loss when it doesn't.",
+    "Open Summary to see how each figure is worked out."
+  ],
+  "end": 28.29,
+  "lines": [
+    {
+      "text": "An OPEX Report has three figures to read first.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.993,
+      "do": [
+        {
+          "show": "top"
+        }
+      ],
+      "say": "An Opex Report has three figures to read first."
+    },
+    {
+      "text": "Contract price is what the client pays, with VAT.",
+      "pause": 0.8,
+      "at": 4.143,
+      "dur": 3.086,
+      "do": [
+        {
+          "ring": "css:.the-contract",
+          "on": "Contract",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Actual OPEX is what was spent: the P0s, the expenses, and what the client keeps as retention.",
+      "pause": 0.8,
+      "at": 8.029,
+      "dur": 6.399,
+      "do": [
+        {
+          "ring": "css:.the-spent",
+          "on": "OPEX",
+          "pad": 6
+        }
+      ],
+      "say": "Actual Opex is what was spent: the P zeros, the expenses, and what the client keeps as retention."
+    },
+    {
+      "text": "Revenue is what's left after that, the VAT, and the ITR.",
+      "pause": 0.8,
+      "at": 15.228,
+      "dur": 3.543,
+      "do": [
+        {
+          "ring": "css:.the-revenue",
+          "on": "Revenue",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The badge tells you if that's enough. On target means it reached the go line.",
+      "pause": 0.8,
+      "at": 19.571,
+      "dur": 3.924,
+      "do": [
+        {
+          "ring": "On target",
+          "on": "badge",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "To see how each figure is worked out, open Summary.",
+      "pause": 1,
+      "at": 24.295,
+      "dur": 2.994,
+      "do": [
+        {
+          "show": "summary",
+          "how": "up",
+          "on": "Summary"
+        }
+      ]
+    }
+  ]
+}

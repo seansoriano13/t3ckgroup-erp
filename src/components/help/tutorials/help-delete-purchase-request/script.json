@@ -1,0 +1,120 @@
+{
+  "module": "purchase-requests",
+  "number": "18.20",
+  "title": "How do I delete a request, or bring it back?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Open the request, press More, then Delete request. Type why and confirm.",
+    "You can delete your own request. Purchasing can delete any.",
+    "It leaves every list, and the people on it get a notice.",
+    "To bring it back, someone in Purchasing presses Deleted at the top of Purchase Requests, then Restore.",
+    "It's refused once an item is Purchased, Received or on an IPAS. Cancel the items you don't need one by one instead."
+  ],
+  "end": 23.64,
+  "lines": [
+    {
+      "text": "You don't need this request anymore. Open it, and tap More.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.441,
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "tap": "css:.x-more",
+          "then": "menu",
+          "on": "More",
+          "look": "css:.x-menu"
+        }
+      ]
+    },
+    {
+      "text": "Tap Delete request, say why, and confirm.",
+      "pause": 0.8,
+      "at": 4.591,
+      "dur": 2.615,
+      "do": [
+        {
+          "tap": "css:.x-delete",
+          "then": "why",
+          "how": "up",
+          "on": "Delete",
+          "look": "css:.x-ask"
+        },
+        {
+          "show": "typed",
+          "on": "why",
+          "look": "css:.x-ask"
+        },
+        {
+          "tap": "css:.x-yes",
+          "then": "gone",
+          "how": "down",
+          "on": "confirm"
+        }
+      ]
+    },
+    {
+      "text": "Oh no, you still need it? Purchasing can bring it back.",
+      "pause": 0.8,
+      "at": 8.006,
+      "dur": 2.948,
+      "do": [
+        {
+          "person": "Dan, in Purchasing",
+          "on": "Purchasing"
+        },
+        {
+          "show": "queue",
+          "how": "side",
+          "on": "Purchasing"
+        }
+      ]
+    },
+    {
+      "text": "They tap Deleted, then Restore. It comes back the way it was.",
+      "pause": 0.8,
+      "at": 11.754,
+      "dur": 3.677,
+      "do": [
+        {
+          "tap": "css:.x-deleted",
+          "then": "deleted",
+          "how": "up",
+          "on": "Deleted"
+        },
+        {
+          "tap": "Restore",
+          "then": "back",
+          "how": "down",
+          "on": "Restore",
+          "look": "css:.x-row"
+        }
+      ]
+    },
+    {
+      "text": "Was something already bought? Then the ERP won't delete it. Cancel the other items one by one instead.",
+      "pause": 1,
+      "at": 16.231,
+      "dur": 6.408,
+      "do": [
+        {
+          "show": "refused",
+          "how": "up",
+          "on": "already",
+          "look": "css:.x-ask"
+        },
+        {
+          "ring": "css:.x-refused",
+          "on": "delete",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,128 @@
+{
+  "module": "ipas",
+  "number": "21.16",
+  "title": "I paid in dollars. Which pesos do I type?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Type the pesos that the bank really took. They are on the bank's debit memo.",
+    "You can type them while you record the payment, under Pesos taken from the bank.",
+    "Or add them later: open the IPAS, press Your move, then Type pesos in 3 · Costs.",
+    "Don't type the rate. The ERP works it out. If it looks far off, a yellow note asks you to check for a missing or extra zero.",
+    "Press Save all. An IPAS can't be filed while a payment still has no pesos."
+  ],
+  "end": 25.68,
+  "lines": [
+    {
+      "text": "The supplier is paid in dollars, but the ERP still needs the pesos.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.486,
+      "do": [
+        {
+          "show": "costs",
+          "look": "css:.paid"
+        },
+        {
+          "ring": "css:.paid",
+          "on": "dollars",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Tap Your move, then the button to type the pesos.",
+      "pause": 0.8,
+      "at": 5.636,
+      "dur": 2.666,
+      "do": [
+        {
+          "tap": "css:.bar",
+          "then": "move",
+          "how": "up",
+          "on": "Tap",
+          "look": "css:.forex"
+        },
+        {
+          "tap": "css:.type",
+          "then": "form",
+          "how": "up",
+          "on": "button",
+          "look": "css:.pesos"
+        }
+      ]
+    },
+    {
+      "text": "Copy the pesos your bank really took, from the bank's debit memo.",
+      "pause": 0.8,
+      "at": 9.102,
+      "dur": 3.644,
+      "do": [
+        {
+          "ring": "css:.pesos",
+          "on": "pesos",
+          "pad": 6
+        },
+        {
+          "show": "typed",
+          "on": "took",
+          "look": "css:.pesos"
+        }
+      ]
+    },
+    {
+      "text": "Don't work out a rate. The ERP does that for you.",
+      "pause": 0.8,
+      "at": 13.546,
+      "dur": 2.993,
+      "do": [
+        {
+          "ring": "css:.rate",
+          "on": "ERP",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Is there a zero too many? A yellow note tells you.",
+      "pause": 0.8,
+      "at": 17.339,
+      "dur": 2.913,
+      "do": [
+        {
+          "show": "wrong",
+          "on": "zero",
+          "look": "css:.note"
+        },
+        {
+          "ring": "css:.note",
+          "on": "yellow",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Then tap Save all. Without the pesos, the order can't be filed.",
+      "pause": 1,
+      "at": 21.052,
+      "dur": 3.629,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Then",
+          "look": "css:.save"
+        },
+        {
+          "tap": "css:.save",
+          "then": "after",
+          "how": "down",
+          "on": "Save",
+          "look": "css:.paid"
+        }
+      ]
+    }
+  ]
+}

@@ -14,9 +14,13 @@
     "Or type what's missing in the remarks, and press Return.",
     "When you grade in Task Approvals, the button isn't gray. Look at the checklist there before you approve."
   ],
+  "end": 21.44,
   "lines": [
     {
       "text": "You picked a grade, but you still can't tap Approve.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.7,
       "do": [
         {
           "show": "graded",
@@ -35,6 +39,9 @@
     },
     {
       "text": "Go down to the checklist. One step has no tick yet.",
+      "pause": 0.8,
+      "at": 3.85,
+      "dur": 3.103,
       "do": [
         {
           "show": "list",
@@ -50,6 +57,9 @@
     },
     {
       "text": "Ask the person who logged the task to finish it, and tick it.",
+      "pause": 0.8,
+      "at": 7.753,
+      "dur": 3.081,
       "do": [
         {
           "ring": "css:.assignee",
@@ -60,6 +70,9 @@
     },
     {
       "text": "Or send it back. Type what's missing, and tap Return.",
+      "pause": 0.8,
+      "at": 11.634,
+      "dur": 3.168,
       "do": [
         {
           "show": "why",
@@ -76,6 +89,8 @@
     {
       "text": "In Task Approvals, the button isn't gray. So check the steps there before you approve.",
       "pause": 1,
+      "at": 15.602,
+      "dur": 4.835,
       "do": [
         {
           "show": "sheet",

@@ -1,0 +1,106 @@
+{
+  "module": "flow-canvas",
+  "number": "27.3",
+  "title": "How do I make my changes to a flow live?",
+  "level": "basic",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "Press the Publish button. It shows the number of the next version.",
+    "Read the changes. You can type a note on why you made them.",
+    "Press Publish. New SORs follow the new version from now on.",
+    "The ERP offers to update the SORs that are already running. Nothing moves unless you accept.",
+    "If Publish is gray, the list below it says what is missing, or there is nothing new to publish.",
+    "To change the flow again, press Edit draft."
+  ],
+  "lines": [
+    {
+      "text": "You changed a flow, but it's only a draft. Publish it to make it count.",
+      "do": [
+        {
+          "show": "draft"
+        },
+        {
+          "look": "Client Project · v1.1*",
+          "on": "draft"
+        }
+      ]
+    },
+    {
+      "text": "The button shows the next version number. Tap it.",
+      "do": [
+        {
+          "ring": "Publish v1.1",
+          "on": "button",
+          "pad": 5
+        },
+        {
+          "tap": "Publish v1.1",
+          "then": "window",
+          "how": "up",
+          "on": "Tap"
+        }
+      ]
+    },
+    {
+      "text": "Check the list of changes, and write why, so others understand it.",
+      "do": [
+        {
+          "ring": "css:.changes",
+          "on": "list",
+          "pad": 6
+        },
+        {
+          "show": "note",
+          "on": "write",
+          "look": "css:input[placeholder^=Why]"
+        }
+      ]
+    },
+    {
+      "text": "Tap Publish. New sales now follow this version.",
+      "do": [
+        {
+          "tap": "Publish",
+          "then": "offer",
+          "how": "up",
+          "on": "Tap"
+        }
+      ]
+    },
+    {
+      "text": "Sales already running stay as they are, unless you update them here.",
+      "do": [
+        {
+          "ring": "Update all SORs",
+          "on": "running",
+          "pad": 6
+        },
+        {
+          "ring": "Cancel",
+          "on": "stay",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The flow is locked again. To change it, tap Edit draft.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "live",
+          "on": "locked",
+          "how": "down",
+          "look": "Client Project · v1.1*"
+        },
+        {
+          "ring": "Edit draft",
+          "on": "Edit",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

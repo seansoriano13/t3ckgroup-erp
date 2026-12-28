@@ -1,0 +1,113 @@
+{
+  "module": "sors",
+  "number": "13.17",
+  "title": "Why does it say my S0 is already on another SOR?",
+  "level": "tricky",
+  "steps": [
+    "One S0 goes on one SOR only. The message names the project and the client that already have it.",
+    "Check the number in Odoo first. You may have typed it wrong.",
+    "Is it the same sale, registered twice? Keep one SOR and delete the other. A deleted SOR doesn't hold its S0 anymore.",
+    "Is the number wrong on the other SOR? Its team must change it there first. If it's locked, ask a Super Admin.",
+    "Are they really two sales? Make another quotation in Odoo, and use its number here.",
+    "A Lost or archived SOR still holds its S0."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 30.97,
+  "lines": [
+    {
+      "text": "You type the S0, tap Save, and it refuses.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.949,
+      "do": [
+        {
+          "show": "typed",
+          "look": "css:.new-s0"
+        },
+        {
+          "tap": "css:.save-s0",
+          "then": "refused",
+          "on": "Save",
+          "look": "css:.refusal"
+        }
+      ],
+      "say": "You type the S zero, tap Save, and it refuses."
+    },
+    {
+      "text": "Read the message. It names the project and the client that already use this S0.",
+      "pause": 0.8,
+      "at": 4.099,
+      "dur": 4.953,
+      "do": [
+        {
+          "ring": "css:.refusal",
+          "on": "message",
+          "pad": 6
+        }
+      ],
+      "say": "Read the message. It names the project and the client that already use this S zero."
+    },
+    {
+      "text": "One S0 goes on one SOR only. So check the number in Odoo first.",
+      "pause": 0.8,
+      "at": 9.852,
+      "dur": 5.316,
+      "do": [
+        {
+          "ring": "css:.new-s0",
+          "on": "number",
+          "pad": 6
+        }
+      ],
+      "say": "One S zero goes on one SOR only. So check the number in Odoo first."
+    },
+    {
+      "text": "Is the number right? Then look for the other SOR in your List.",
+      "pause": 0.8,
+      "at": 15.968,
+      "dur": 3.683,
+      "do": [
+        {
+          "show": "found",
+          "how": "side",
+          "on": "look",
+          "look": "css:.search"
+        },
+        {
+          "ring": "first:Sample Harbor",
+          "on": "other",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "If it's the same sale, registered twice, keep one, and delete the other.",
+      "pause": 0.8,
+      "at": 20.451,
+      "dur": 3.921,
+      "do": []
+    },
+    {
+      "text": "If they're two different sales, make a new quotation in Odoo, and use its number here.",
+      "pause": 1,
+      "at": 25.172,
+      "dur": 4.795,
+      "do": [
+        {
+          "show": "new",
+          "how": "side",
+          "on": "new",
+          "look": "css:.new-s0"
+        },
+        {
+          "ring": "css:.new-s0",
+          "on": "number",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

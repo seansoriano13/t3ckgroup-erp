@@ -14,9 +14,13 @@
     "If the head already said no, type your reason first. HR can't approve over a head's no without one.",
     "You can't answer your own request."
   ],
+  "end": 23.59,
   "lines": [
     {
       "text": "Ana asked for a day off, but the head is away. HR can still go ahead.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.296,
       "do": [
         {
           "show": "open"
@@ -29,6 +33,9 @@
     },
     {
       "text": "The request is waiting for the department head. You can answer for them.",
+      "pause": 0.8,
+      "at": 5.446,
+      "dur": 3.712,
       "do": [
         {
           "show": "steps",
@@ -49,6 +56,9 @@
     },
     {
       "text": "Tap Approve. Your name is saved on the head's step.",
+      "pause": 0.8,
+      "at": 9.958,
+      "dur": 2.749,
       "do": [
         {
           "tap": "Approve",
@@ -65,6 +75,9 @@
     },
     {
       "text": "Now it's at HR's step. Open it again, and tap Approve once more.",
+      "pause": 0.8,
+      "at": 13.507,
+      "dur": 4.443,
       "do": [
         {
           "ring": "Approve",
@@ -76,6 +89,8 @@
     {
       "text": "Did the head say no? You can still approve it, but type your reason first.",
       "pause": 1,
+      "at": 18.75,
+      "dur": 3.843,
       "do": [
         {
           "show": "no",

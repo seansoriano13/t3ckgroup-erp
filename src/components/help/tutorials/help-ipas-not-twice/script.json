@@ -1,0 +1,109 @@
+{
+  "module": "ipas",
+  "number": "21.17",
+  "title": "How do I avoid paying the same thing twice?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Before you add a payment, look in 2 · Payments. The request may be there already.",
+    "If it is, press Record as paid beside it. Don't add a new one.",
+    "If you add it as a new payment, the ERP says Already in the queue. Press Yes, same one if it is the same payment.",
+    "Fill the rest and press Save all. The request leaves the list, so nobody pays it again.",
+    "If you skip the note, the request stays in the list, and someone may pay it a second time."
+  ],
+  "end": 24.69,
+  "lines": [
+    {
+      "text": "Did you pay for an order? Look in Payments first. It may be asked for already.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.166,
+      "do": [
+        {
+          "show": "queue",
+          "on": "Look"
+        },
+        {
+          "ring": "css:.down",
+          "on": "asked",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "If it's there, use its own button, Record as paid.",
+      "pause": 0.8,
+      "at": 5.316,
+      "dur": 2.814,
+      "do": [
+        {
+          "ring": "css:.own",
+          "on": "button",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "What if you added a new payment instead? The ERP tells you it's already in the queue.",
+      "pause": 0.8,
+      "at": 8.93,
+      "dur": 5.111,
+      "do": [
+        {
+          "show": "note",
+          "on": "new",
+          "look": "css:.note"
+        },
+        {
+          "ring": "css:.note",
+          "on": "already",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "If it's the same payment, tap Yes, same one.",
+      "pause": 0.8,
+      "at": 14.841,
+      "dur": 2.536,
+      "do": [
+        {
+          "tap": "css:.same",
+          "then": "picked",
+          "on": "Yes",
+          "look": "css:.note"
+        }
+      ]
+    },
+    {
+      "text": "Fill the rest, and save it.",
+      "pause": 0.8,
+      "at": 18.177,
+      "dur": 1.428,
+      "do": [
+        {
+          "ring": "css:.save",
+          "on": "save",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Now the request leaves the list, so nobody pays it again.",
+      "pause": 1,
+      "at": 20.405,
+      "dur": 3.281,
+      "do": [
+        {
+          "show": "after",
+          "how": "down",
+          "on": "leaves",
+          "look": "css:.list"
+        }
+      ]
+    }
+  ]
+}

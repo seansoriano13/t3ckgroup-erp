@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "You signed too early. If it was just now, tap Undo in the notice.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.773,
       "do": [
         {
           "show": "notice"
@@ -31,20 +28,20 @@
           "on": "Undo",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.773
     },
     {
       "text": "The notice stays for about ten seconds.",
+      "do": [],
       "pause": 0.8,
       "at": 4.923,
-      "dur": 1.996,
-      "do": []
+      "dur": 1.996
     },
     {
       "text": "Is it gone? Open the slip, and tap the bar at the bottom.",
-      "pause": 0.8,
-      "at": 7.719,
-      "dur": 3.241,
       "do": [
         {
           "show": "slip",
@@ -57,13 +54,13 @@
           "how": "up",
           "on": "bar"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.719,
+      "dur": 3.241
     },
     {
       "text": "Open the step you signed, and tap Undo.",
-      "pause": 0.8,
-      "at": 11.76,
-      "dur": 2.264,
       "do": [
         {
           "tap": "css:.step",
@@ -77,13 +74,13 @@
           "how": "up",
           "on": "Undo"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.76,
+      "dur": 2.264
     },
     {
       "text": "Type the reason, then tap Undo signature.",
-      "pause": 0.8,
-      "at": 14.824,
-      "dur": 2.529,
       "do": [
         {
           "show": "why",
@@ -101,13 +98,14 @@
           "how": "down",
           "on": "signature"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.824,
+      "dur": 2.529
     },
     {
       "text": "It's your turn again. Your ratings are still there.",
       "pause": 1,
-      "at": 18.153,
-      "dur": 2.596,
       "do": [
         {
           "look": "Waiting on Warehouse",
@@ -123,7 +121,9 @@
           "on": "ratings",
           "pad": 4
         }
-      ]
+      ],
+      "at": 18.153,
+      "dur": 2.596
     }
   ]
 }

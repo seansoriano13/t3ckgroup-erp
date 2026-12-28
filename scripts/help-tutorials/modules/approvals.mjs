@@ -862,7 +862,7 @@ export default {
         await rpc("finn", "approval_answer", { p_type: one.type_key, p_record: one.record_id, p_step: "hr", p_answer: "approved" })
         await answeredYesterday("sil_leaves")
         await put("sil_leaves set hr_processed_at = $1", [at(-1, 18)])
-        const phone = await open("finn", "/hr/offsets", "File")
+        const phone = await open("finn", "/hr/offsets", "Everyone’s in")
         await phone.waitForTimeout(2000)
         await phone.getByText("Calendar", { exact: true }).last().click()
         await phone.waitForTimeout(600)
@@ -908,7 +908,7 @@ export default {
         { text: "But it says that someone already answered this. Did you do something wrong?", do: [{ ring: "someone already answered this*", on: "someone", pad: 10 }] },
         { text: "No. Two people can answer the same request, and the other one was faster.", do: [] },
         { text: "Nothing is counted twice. Their answer stays, and yours isn't saved.", do: [{ show: "error", on: "stays" }] },
-        { text: "To see who answered, HR can open it in Request History.", pause: 1, do: [{ show: "who", how: "side", on: "History", look: "css:.answer" }, { ring: "css:.answer", on: "Request", pad: 6 }] },
+        { text: "To see who answered, HR can open it in Request History.", pause: 1, do: [{ show: "who", how: "side", on: "HR", look: "css:.answer" }, { ring: "css:.answer", on: "History", pad: 6 }] },
       ],
       async record({ open, shot }) {
         await clear()
@@ -927,7 +927,7 @@ export default {
         await shot(phone, "error")
         await answeredYesterday("sil_leaves")
         await put("sil_leaves set hr_processed_at = $1", [at(-1, 18)])
-        const hr = await open("finn", "/hr/offsets", "File")
+        const hr = await open("finn", "/hr/offsets", "Everyone’s in")
         await hr.waitForTimeout(2000)
         await hr.getByText("Calendar", { exact: true }).last().click()
         await hr.waitForTimeout(600)
@@ -954,7 +954,7 @@ export default {
       ],
       lines: [
         { text: "You're a head, and you did a task yourself. Why can't you grade it?", do: [{ show: "task" }, { person: "Hugo, department head", on: "head" }] },
-        { text: "Nobody grades their own work. So it isn't in your approvals.", do: [{ show: "empty", how: "side", on: "approvals" }, { ring: "Queue is clear", on: "your", pad: 10 }] },
+        { text: "Nobody grades their own work. So it isn't in your approvals.", do: [{ show: "empty", how: "side", on: "So" }, { ring: "Queue is clear", on: "approvals", pad: 10 }] },
         { text: "Open the task. Reported To shows who grades it. Here, it's Ivy.", do: [{ show: "details", how: "side", on: "Open", look: "css:.reported" }, { ring: "css:.reported", on: "Reported", pad: 8 }] },
         { text: "Ivy gets it in the approvals list, and gives the grade.", do: [{ show: "ivy", how: "side", on: "Ivy" }, { person: "Ivy, general manager", on: "Ivy" }, { ring: "css:.this", on: "list", pad: 0 }] },
         { text: "So when you log a task, report it to another head, not to yourself.", do: [{ show: "details", how: "side", on: "log", look: "css:.reported" }, { person: "Hugo, department head", on: "log" }, { ring: "css:.reported", on: "report", pad: 8 }] },

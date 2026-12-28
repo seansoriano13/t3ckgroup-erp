@@ -1,0 +1,106 @@
+{
+  "module": "opex",
+  "number": "24.1",
+  "title": "How do I see what a project really spent?",
+  "level": "basic",
+  "action": {
+    "label": "Open OPEX Report",
+    "to": "/finance/opex"
+  },
+  "steps": [
+    "Open OPEX Report. People with Finance access and Super Admins see it.",
+    "Press New OPEX Report.",
+    "Type the S0 number of the project and press Start OPEX Report.",
+    "The ERP reads the contract price, the P0s and the expenses from Odoo.",
+    "One S0 has one report. If there's one already, it opens."
+  ],
+  "end": 22.84,
+  "lines": [
+    {
+      "text": "What did a project really spend? An OPEX Report reads it from Odoo.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.024,
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "say": "What did a project really spend? An Opex Report reads it from Odoo."
+    },
+    {
+      "text": "Tap New OPEX Report, and type the S0 number of the project.",
+      "pause": 0.8,
+      "at": 5.174,
+      "dur": 3.989,
+      "do": [
+        {
+          "tap": "New OPEX Report",
+          "then": "form",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "show": "typed",
+          "on": "type",
+          "look": "css:.number-box"
+        }
+      ],
+      "say": "Tap New Opex Report, and type the S zero number of the project."
+    },
+    {
+      "text": "Then tap Start OPEX Report.",
+      "pause": 0.8,
+      "at": 9.963,
+      "dur": 1.843,
+      "do": [
+        {
+          "tap": "Start OPEX Report",
+          "then": "report",
+          "how": "up",
+          "on": "Start"
+        }
+      ],
+      "say": "Then tap Start Opex Report."
+    },
+    {
+      "text": "The ERP gets the contract price, the P0s and the expenses for you.",
+      "pause": 0.8,
+      "at": 12.606,
+      "dur": 5.003,
+      "do": [
+        {
+          "ring": "css:.the-contract",
+          "on": "contract",
+          "pad": 6
+        },
+        {
+          "ring": "css:.the-spent",
+          "on": "P0s",
+          "pad": 6
+        }
+      ],
+      "say": "The ERP gets the contract price, the P zeros and the expenses for you."
+    },
+    {
+      "text": "The report stays on the list, so you can open it again any time.",
+      "pause": 1,
+      "at": 18.409,
+      "dur": 3.434,
+      "do": [
+        {
+          "show": "after",
+          "how": "down",
+          "on": "list",
+          "look": "S09051"
+        },
+        {
+          "ring": "Sample Harbor safety lines",
+          "on": "open",
+          "up": 2,
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

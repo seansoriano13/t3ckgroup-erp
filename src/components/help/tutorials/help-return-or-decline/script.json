@@ -14,9 +14,13 @@
     "Tasks have only Return. Time off and overtime have only Decline.",
     "For time off, a department head's decline still goes to HR. HR gives the last answer."
   ],
+  "end": 26.34,
   "lines": [
     {
       "text": "Here you can return it, or decline it. What's the difference?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.06,
       "do": [
         {
           "show": "open",
@@ -40,6 +44,9 @@
     },
     {
       "text": "Return means, fix this first. The person changes it, sends it again, and it comes back to you.",
+      "pause": 0.8,
+      "at": 4.21,
+      "dur": 5.621,
       "do": [
         {
           "rows": [
@@ -66,6 +73,9 @@
     },
     {
       "text": "Decline means no. For an Activity, that's the end.",
+      "pause": 0.8,
+      "at": 10.631,
+      "dur": 2.946,
       "do": [
         {
           "rows": [
@@ -83,6 +93,9 @@
     },
     {
       "text": "Both need a reason. Type it first, and then you can tap them.",
+      "pause": 0.8,
+      "at": 14.377,
+      "dur": 3.377,
       "do": [
         {
           "show": "why",
@@ -104,6 +117,8 @@
     {
       "text": "Tasks can only be returned. Time off can only be declined, and then HR still gives the last answer.",
       "pause": 1,
+      "at": 18.554,
+      "dur": 6.783,
       "do": [
         {
           "rows": [

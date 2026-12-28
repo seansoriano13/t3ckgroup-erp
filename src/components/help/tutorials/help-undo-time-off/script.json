@@ -1,0 +1,106 @@
+{
+  "module": "approvals",
+  "number": "12.16",
+  "title": "HR: how do I undo an answer on time off?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Time Off & Overtime",
+    "to": "/hr/offsets"
+  },
+  "steps": [
+    "Under Human Resources, open Time Off & Overtime. Choose Request History, and open the request.",
+    "Press Undo decision, then Undo Decision again to confirm.",
+    "Only the person who gave the answer, or a Super Admin, can undo it.",
+    "The request is Pending again, and SIL or Offset hours go back to the balance. SIL goes back only to a regular employee.",
+    "Overtime saved as Offset can't be undone once those hours are used.",
+    "Tell the person yourself. The ERP doesn't send them a notice about an undo."
+  ],
+  "end": 20.98,
+  "lines": [
+    {
+      "text": "You approved a leave by mistake. You can undo it.",
+      "do": [
+        {
+          "show": "history"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "You"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.644
+    },
+    {
+      "text": "Open Request History, and tap the request.",
+      "do": [
+        {
+          "ring": "Request History",
+          "on": "History",
+          "pad": 6
+        },
+        {
+          "tap": "Ana Demo",
+          "then": "open",
+          "how": "up",
+          "on": "tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.794,
+      "dur": 2.578
+    },
+    {
+      "text": "At the bottom, tap Undo decision. It asks you once more, so confirm it.",
+      "do": [
+        {
+          "tap": "Undo decision",
+          "then": "sure",
+          "on": "Undo",
+          "look": "css:.sure"
+        },
+        {
+          "ring": "css:.sure",
+          "on": "confirm",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.172,
+      "dur": 4.287
+    },
+    {
+      "text": "Now it's pending again, and the hours are back in the balance.",
+      "do": [
+        {
+          "show": "pending",
+          "how": "side",
+          "on": "pending",
+          "look": "Balance impact"
+        },
+        {
+          "ring": "css:.balance",
+          "on": "balance",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.259,
+      "dur": 3.304
+    },
+    {
+      "text": "Tell the person, too. The ERP doesn't send them a notice.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.who",
+          "on": "person",
+          "pad": 6
+        }
+      ],
+      "at": 16.363,
+      "dur": 3.621
+    }
+  ]
+}

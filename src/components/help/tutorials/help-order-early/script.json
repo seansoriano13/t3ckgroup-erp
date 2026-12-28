@@ -1,0 +1,115 @@
+{
+  "module": "purchase-requests",
+  "number": "18.18",
+  "title": "The deal isn't won yet. Can I order early?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Yes, if you're in Purchasing. Buying normally opens at a stage your company picks, such as Awarded.",
+    "Attach the P0 as usual. If the deal has not reached that stage, a red line says so.",
+    "Under Order early: why now?, type your reason. Then press Order early and attach.",
+    "The Deal Owner gets a notice with your reason, and the item keeps it too.",
+    "Can it wait? Close the window. Nothing is attached."
+  ],
+  "end": 25.66,
+  "lines": [
+    {
+      "text": "The supplier needs weeks, but this deal isn't awarded yet. Can you order now?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.422,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Attach the P0 as usual. The ERP stops you, and says buying isn't open yet.",
+      "pause": 0.8,
+      "at": 5.572,
+      "dur": 5.758,
+      "do": [
+        {
+          "show": "chosen",
+          "how": "up",
+          "on": "Attach",
+          "look": "css:.x-attach"
+        },
+        {
+          "tap": "Attach P90517",
+          "then": "stopped",
+          "on": "stops",
+          "look": "css:.x-early"
+        }
+      ]
+    },
+    {
+      "text": "Must it be now? Type your reason.",
+      "pause": 0.8,
+      "at": 12.13,
+      "dur": 1.928,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:.x-early"
+        },
+        {
+          "ring": "css:.x-early",
+          "on": "reason",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Then tap Order early and attach.",
+      "pause": 0.8,
+      "at": 14.858,
+      "dur": 1.791,
+      "do": [
+        {
+          "tap": "Order early and attach P90517",
+          "then": "done",
+          "how": "down",
+          "on": "attach",
+          "look": "css:.x-item"
+        }
+      ]
+    },
+    {
+      "text": "The item is Purchased, and it keeps your reason.",
+      "pause": 0.8,
+      "at": 17.449,
+      "dur": 2.582,
+      "do": [
+        {
+          "ring": "css:.x-why",
+          "on": "keeps",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The Deal Owner gets a notice too, because money is out before the win.",
+      "pause": 1,
+      "at": 20.831,
+      "dur": 3.833,
+      "do": [
+        {
+          "person": "Ana, the Deal Owner",
+          "on": "Owner"
+        },
+        {
+          "show": "notice",
+          "how": "side",
+          "on": "Owner",
+          "look": "css:.x-notice"
+        }
+      ]
+    }
+  ]
+}

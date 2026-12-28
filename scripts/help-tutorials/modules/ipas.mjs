@@ -60,7 +60,7 @@ export const hideAmounts = async (page) => {
     })
 }
 /** A sheet's height is a share of the window, and the player's window is not a phone: this keeps the phone's height. */
-const keepHeights = (page) =>
+export const keepHeights = (page) =>
   page.evaluate(() => {
     for (const el of document.querySelectorAll("[class*='vh']")) {
       const { maxHeight } = getComputedStyle(el)
@@ -74,7 +74,7 @@ export const officeHours = async () => {
     await put(`${table} set ${column} = $1 where ${column} > now() - interval '15 minutes' and ${column} < now() + interval '1 minute'`, [at(0, 10, 5)])
 }
 /** The same tutorials, with every screen's amounts hidden before it is kept. */
-const withoutAmounts = (tutorials) =>
+export const withoutAmounts = (tutorials) =>
   Object.fromEntries(
     Object.entries(tutorials).map(([key, { record, ...rest }]) => [key, { ...rest, record: ({ shot, ...tools }) => record({ ...tools, shot: async (page, name) => (await hideAmounts(page), await keepHeights(page), shot(page, name)) }) }]),
   )
@@ -107,7 +107,7 @@ export const approved = async ({ b: order }) => {
   await officeHours()
 }
 /** The printed form in the signing window is a page of its own, which a recording leaves out: a picture of it takes its place. */
-const formAsPicture = async (page) => {
+export const formAsPicture = async (page) => {
   const form = page.locator("[role=dialog] iframe").last()
   await form.waitFor()
   await page.waitForTimeout(1500)
@@ -124,7 +124,7 @@ const formAsPicture = async (page) => {
   await page.waitForTimeout(400)
 }
 /** Section 6 of an order, with this person's Sign button pressed and the form on the screen. */
-const signing = async (page, shot, names) => {
+export const signing = async (page, shot, names) => {
   await openSection(page, 6, 0.12)
   const sign = inWindow(page).getByRole("button", { name: "Sign", exact: true }).first()
   await mark(sign, "sign")
@@ -156,14 +156,14 @@ export const yourMove = async (page) => {
   await page.waitForTimeout(1200)
 }
 /** An order that Odoo has and the ERP doesn't, and what Odoo says about it. */
-const HOOKS = {
+export const HOOKS = {
   supplier: { id: 9600, name: "Coast Rescue (sample)", contact: "sales@demo.local" },
   po: { id: 9600, name: "P90601", state: "purchase", currency: "PHP", partner_ref: "PI-P90601", origin: "S90101", company: "T3CK GROUP", amount_untaxed: 84000, amount_tax: 0, amount_total: 84000, date_order: date(-1) },
   lines: [["Rescue hook", 20, 2700], ["Throw bag", 20, 1500]].map(([name, quantity, price_unit], i) => ({ line_id: 9600 + i, product_id: 9700 + i, name, quantity, unit: "pc", price_unit, price_subtotal: quantity * price_unit, taxes: [], analytic: [], brand: "Sample", received: 0 })),
   receipts: { status: "pending", done: 0, total: 1 },
   bills: { count: 0, draft: 0 },
 }
-const raiseIt = (body) =>
+export const raiseIt = (body) =>
   db(async (c) => {
     const { dan } = await people(c)
     await c.query("begin")

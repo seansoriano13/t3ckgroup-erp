@@ -1,0 +1,111 @@
+{
+  "module": "approvals",
+  "number": "12.15",
+  "title": "HR: the person had no lunch break. How do I count the hour?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Time Off & Overtime",
+    "to": "/hr/offsets"
+  },
+  "steps": [
+    "Do this before you approve. Under Human Resources, open Time Off & Overtime, and choose Pending.",
+    "Open the request and go down to Meal Break. It's there only if a meal hour was taken off.",
+    "Type why there was no break.",
+    "Press Keep the hour in. The hours go up, and your reason is saved on the request.",
+    "You can do it once for each request, and only while it's pending.",
+    "Then approve it as usual."
+  ],
+  "end": 22.73,
+  "lines": [
+    {
+      "text": "Ana worked from eight to five, and the ERP counted eight hours. The lunch hour was taken off.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 6.027,
+      "do": [
+        {
+          "show": "open",
+          "look": "Request"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "ERP"
+        },
+        {
+          "ring": "Hours",
+          "up": 1,
+          "on": "eight",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "But there was no lunch break that day. HR can put the hour back.",
+      "pause": 0.8,
+      "at": 7.177,
+      "dur": 3.999,
+      "do": [
+        {
+          "show": "meal",
+          "on": "break",
+          "look": "css:textarea"
+        },
+        {
+          "ring": "css:.meal",
+          "on": "back",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Under Meal Break, type the reason.",
+      "pause": 0.8,
+      "at": 11.976,
+      "dur": 1.909,
+      "do": [
+        {
+          "show": "why",
+          "on": "type",
+          "look": "css:textarea"
+        },
+        {
+          "ring": "css:textarea",
+          "on": "reason",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap Keep the hour in. Now it's nine hours.",
+      "pause": 0.8,
+      "at": 14.685,
+      "dur": 2.624,
+      "do": [
+        {
+          "tap": "Keep the hour in",
+          "then": "nine",
+          "on": "Keep",
+          "look": "css:.hours-now"
+        },
+        {
+          "ring": "css:.hours-now",
+          "on": "nine",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Do this before you approve. After that, it can't be changed here.",
+      "pause": 1,
+      "at": 18.109,
+      "dur": 3.617,
+      "do": [
+        {
+          "ring": "Approve as Offset",
+          "on": "before",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}
