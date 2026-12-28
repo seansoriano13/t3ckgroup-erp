@@ -13,7 +13,7 @@
  *   - Landed Cost carries its mark: Draft until Final: LC Odoo Done, every payment with its pesos and no open ask
  *     after, and a filed IPAS is always final.
  *   - Statuses Odoo stamped carry a mark; the Odoo read time goes in the footer.
- *   - Account numbers print as the last four, in full only on the filing copy.
+ *   - Account numbers print as the last four only, filing copy included (#2003).
  *   - Bank details print only when the person printing may read them, filing
  *     copy included: the database returns none to anyone else, and this
  *     double-checks it.
@@ -286,7 +286,7 @@ function landedTableOf(ipas) {
 /**
  * @param {object} ipas    `ipasService.get`'s result (or `getForPrint`'s)
  * @param {object} [options]
- * @param {boolean} [options.filingCopy]  print account numbers in full (honoured only when the IPAS is filed)
+ * @param {boolean} [options.filingCopy]  mark it as the filing copy (honoured only when the IPAS is filed)
  * @param {string}  [options.printedAt]   when it was printed (ISO), for the footer
  * @param {string}  [options.printedBy]   who printed it, for the footer
  */
@@ -294,7 +294,7 @@ export function buildIpasViewModel(ipas, { filingCopy = false, printedAt = null,
   if (!ipas) throw new Error('An IPAS is needed to print.');
 
   const filed = ipas.state === IPAS_STATE.FILED;
-  // The filing copy exists only for a filed IPAS; anything else prints masked.
+  // The filing copy exists only for a filed IPAS.
   filingCopy = Boolean(filingCopy) && filed;
   const currency = ipas.currency ?? null;
   const isPhp = isPhpCurrency(currency);
@@ -388,8 +388,8 @@ export function buildIpasViewModel(ipas, { filingCopy = false, printedAt = null,
       present: Boolean(details),
       bankName: text(details?.bankName),
       accountName: text(details?.accountName),
-      accountNumber: raw === null ? null : filingCopy ? raw : maskAccountNumber(raw),
-      masked: raw !== null && !filingCopy,
+      accountNumber: raw === null ? null : maskAccountNumber(raw),
+      masked: raw !== null,
       flagged: Boolean(details?.flagged),
     };
   }

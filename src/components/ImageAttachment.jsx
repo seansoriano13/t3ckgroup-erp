@@ -215,6 +215,7 @@ export default function ImageAttachment({
           <DialogContent
             showCloseButton={false}
             layer="dialog-over"
+            windowKind={null}
             className="max-w-[95vw] sm:max-w-[95vw] items-center justify-items-center bg-transparent p-0 ring-0"
           >
             <Button

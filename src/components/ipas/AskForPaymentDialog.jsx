@@ -14,6 +14,7 @@ import {
 } from "@/constants/ipas";
 import { ipasErrorMessage } from "@/utils/ipas";
 import { isPhpCurrency } from "@/utils/landedCost";
+import { ACCOUNT_STOP_TEXT } from "@/utils/ipasAccountCheck";
 import { parseAmountInput } from "@/utils/ipasPayments";
 import { AskCurrencySwitch } from "@/components/ipas/record/AskRows";
 import { askLine, askPriorityOptions, firstOpenPurpose, lockNoteLines } from "@/utils/ipasPaymentAsk";
@@ -35,7 +36,7 @@ export default function AskForPaymentDialog({ open, onOpenChange, ...body }) {
   return open ? <Body {...body} onClose={() => onOpenChange(false)} /> : null;
 }
 
-function Body({ number, figures, initial, locks = null, only, onAsk, onEdit, onWithdraw, onClose }) {
+function Body({ number, figures, initial, locks = null, only, stopped = false, onAsk, onEdit, onWithdraw, onClose }) {
   // `only` (#1225): opened from an ask's grey row to change just that ask. Cancel and Save both close it.
   const openAsks = only ? [] : (figures?.paymentAsks ?? []);
   const [editing, setEditing] = useState(only ?? null); // the open ask being changed, or null for a new one
@@ -60,7 +61,7 @@ function Body({ number, figures, initial, locks = null, only, onAsk, onEdit, onW
   const parsed = parseAmountInput(amount);
   const percentRead = parsePercentInput(percent);
   const valid =
-    parsed.ok && parsed.value !== null && parsed.value > 0 && (isCharge || inPesos || percentRead.ok) && Boolean(priority) && (editing || !purposeLock);
+    parsed.ok && parsed.value !== null && parsed.value > 0 && (isCharge || inPesos || percentRead.ok) && Boolean(priority) && (editing || (!purposeLock && !stopped));
   const askCurrency = inPesos ? "PHP" : (isCharge ? editing?.currency : null) ?? figures?.currency;
   const currency = askCurrency ? ` (${askCurrency})` : "";
   // The same base as a payment's percent: the P.I/QT Amount, else the P0 total.
@@ -153,6 +154,11 @@ function Body({ number, figures, initial, locks = null, only, onAsk, onEdit, onW
             </li>
           ))}
         </ul>
+      )}
+      {stopped && !editing && (
+        <p role="alert" className="text-sm font-medium text-red-11">
+          {ACCOUNT_STOP_TEXT}, so nothing can be asked for yet.
+        </p>
       )}
       <p className="text-sm text-muted-foreground">
         {editing

@@ -6,10 +6,16 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { cn } from "@/lib/utils";
 import { layerClass } from "@/lib/layers";
 import { Button } from "@/components/ui/button";
-import { XIcon } from "lucide-react";
+import { ArrowLeft, XIcon } from "lucide-react";
+import { useWindow, useWindowRoot, WindowContext } from "@/hooks/useWindow";
 
-function Dialog({ ...props }) {
-  return <DialogPrimitive.Root data-slot="dialog" {...props} />;
+function Dialog({ onOpenChange, ...props }) {
+  const shell = useWindowRoot({ ...props, onOpenChange });
+  return (
+    <WindowContext value={shell.context}>
+      <DialogPrimitive.Root data-slot="dialog" {...props} onOpenChange={shell.onOpenChange} />
+    </WindowContext>
+  );
 }
 
 function DialogTrigger({ ...props }) {
@@ -48,8 +54,14 @@ function DialogContent({
   showCloseButton = true,
   sheet = true,
   layer = "dialog",
+  windowKind = "panel",
+  step,
   ...props
 }) {
+  // `windowKind` and `step` are for the window limit (ADR 0068, src/lib/windows.js): what this
+  // window counts as ("record", "panel", "confirm", or null for not counted), and, for the next
+  // step of the form beneath, the name its Back goes to.
+  const tucked = useWindow({ kind: windowKind, step: Boolean(step) });
   // `layer` is a name from the stacking ladder (src/lib/layers.js, ADR 0058). Every
   // dialog sits on `dialog`, above the record windows (`record`) and the side panels
   // opened over them (`record-drawer`), so one opened from a record window shows on
@@ -59,7 +71,8 @@ function DialogContent({
   const z = layerClass(layer);
   return (
     <DialogPortal>
-      <DialogOverlay layer={layer} />
+      {/* A step keeps the backdrop of the form it belongs to. */}
+      <DialogOverlay layer={layer} className={step ? "bg-transparent backdrop-blur-none" : undefined} />
       <DialogPrimitive.Popup
         data-slot="dialog-content"
         className={cn(
@@ -71,9 +84,16 @@ function DialogContent({
             "max-md:duration-300 max-md:ease-[cubic-bezier(0.32,0.72,0,1)] max-md:starting:[transform:translateY(100%)] max-md:data-starting-style:[transform:translateY(100%)] max-md:data-ending-style:[transform:translateY(100%)] max-md:!top-0 max-md:!left-0 max-md:!translate-x-0 max-md:!translate-y-0 max-md:!bottom-0 max-md:!h-auto max-md:!max-h-none max-md:!w-full max-md:!max-w-none max-md:flex max-md:flex-col max-md:rounded-t-2xl max-md:rounded-b-none max-md:[&>*]:shrink-0",
           className,
           z,
+          tucked && "!invisible",
         )}
         {...props}
       >
+        {step && showCloseButton && (
+          <DialogPrimitive.Close render={<Button variant="outline" size="sm" className="gap-1.5 self-start justify-self-start" />}>
+            <ArrowLeft />
+            Back to {step}
+          </DialogPrimitive.Close>
+        )}
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close

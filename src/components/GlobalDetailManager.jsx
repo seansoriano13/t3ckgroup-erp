@@ -12,7 +12,7 @@ import { canManageGroupTasks, getPermissionContext } from "../utils/permissions"
 import { isGroupTaskEvaluator } from "../utils/groupTaskEvaluator";
 import { refusal } from "../utils/refusal";
 import { refreshApprovalQueue } from "./approval/afterAnswer";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useLocation, useSearchParams } from "react-router";
 import { useRecordParam } from "../hooks/useRecordParam";
 import { useHeldValue } from "../hooks/useHeldValue";
 import {
@@ -57,41 +57,36 @@ export default function GlobalDetailManager() {
   // of the link; it rides along in state, matched to the record it was for.
   const { recordId } = useRecordParam(RECORD_LINK_PARAM);
   const [searchParams, setSearchParams] = useSearchParams();
-  const navigate = useNavigate();
   const location = useLocation();
-  // A Purchase Request (#1019) is `?open=pr:<id>` with its tab in `&view=`. It
-  // opens on top of whatever was open: that record's key rides in the history
-  // entry's state (`under`), and the entry beneath is the record's own address,
-  // so closing the request steps Back to it.
-  const underKey = location.state?.under ?? null;
+  // A Purchase Request (#1019) is `?open=pr:<id>` with its tab in `&view=`. One record is open at a
+  // time (ADR 0068): opening another replaces it, and RecordTrail gives it the way Back.
   const linkedItem = useMemo(() => recordKeyToItem(recordId), [recordId]);
   const requestId = linkedItem?.type === "PURCHASE_REQUEST" ? linkedItem.id : null;
   const requestView = requestId ? searchParams.get(RECORD_VIEW_PARAM) : null;
-  // { id, type: 'TASK' | 'GROUP_TASK' | 'OPPORTUNITY' | 'OPPORTUNITY_QUICK_VIEW' }: the record behind a request when one is stacked.
+  // { id, type: 'TASK' | 'GROUP_TASK' | 'OPPORTUNITY' | 'OPPORTUNITY_QUICK_VIEW' | 'PURCHASE_REQUEST' }
   const activeItem = useMemo(() => {
-    const linked = requestId ? recordKeyToItem(underKey) : linkedItem;
-    // #1020: the SOR's tab is `&view=` in the address (it belongs to the request while one is stacked on top).
-    const view = requestId ? null : searchParams.get(RECORD_VIEW_PARAM);
-    return linked && view && linked.type === "OPPORTUNITY" ? { ...linked, view } : linked;
-  }, [requestId, underKey, linkedItem, searchParams]);
+    // #1020: the SOR's tab is `&view=` in the address.
+    const view = searchParams.get(RECORD_VIEW_PARAM);
+    return linkedItem && view && linkedItem.type === "OPPORTUNITY" ? { ...linkedItem, view } : linkedItem;
+  }, [linkedItem, searchParams]);
   // The record on screen: the open one, and for a moment after closing the one just closed, so its window
   // can play its closing animation instead of vanishing with the address.
   const shownItem = useHeldValue(activeItem).held;
   const isShownOpen = Boolean(activeItem);
   // Writes go straight to setSearchParams, not through useRecordParam's "held" copy: the window is derived
   // from the address alone (no list or query in between), so there is no render that reads shut while a write lands.
-  // Opening or closing in the app writes the address. A fresh open adds a
-  // history entry; swapping one record for another replaces it.
+  // Opening or closing in the app writes the address. Opening adds a history entry, so Back returns
+  // to what was there; closing, a new tab and `replace` (the same record under a new address) do not.
   const setActiveItem = useCallback(
-    (item) => {
+    (item, { replace = false } = {}) => {
       const key = itemToRecordKey(item);
       // The tab (`item.view`) rides in the address with the record; any other record's tab is dropped.
-      const write = (replace) => setSearchParams((prev) => withRecord(prev, key, key ? (item.view ?? null) : null), { replace });
+      const write = (replacing) => setSearchParams((prev) => withRecord(prev, key, key ? (item.view ?? null) : null), { replace: replacing });
       if (!key) write(true);
-      else if (key !== recordId) write(Boolean(recordId));
-      else if (requestId || item.view !== (searchParams.get(RECORD_VIEW_PARAM) ?? undefined)) write(true);
+      else if (key !== recordId) write(replace);
+      else if (item.view !== (searchParams.get(RECORD_VIEW_PARAM) ?? undefined)) write(true);
     },
-    [setSearchParams, searchParams, recordId, requestId],
+    [setSearchParams, searchParams, recordId],
   );
   // Moving between an SOR's tabs replaces the entry, so Back leaves the SOR rather than replaying tabs.
   const changeSorView = useCallback(
@@ -103,15 +98,6 @@ export default function GlobalDetailManager() {
   const searchTermFor = (id) => (searchHit && searchHit.id === id ? searchHit.term : undefined);
   const [isRateOpen, setIsRateOpen] = useState(false);
   const [employees, setEmployees] = useState([]);
-  // Quick View's Tasks section opens a Task stacked on top of it —
-  // it's a drill-down, not a replacement, so closing the Task returns to
-  // Quick View rather than to nothing.
-  const [stackedTaskId, setStackedTaskId] = useState(null);
-  const openStackedTaskId = activeItem ? stackedTaskId : null;
-  const shownStackedTaskId = useHeldValue(openStackedTaskId).held;
-  // A Purchase Request (#309) always opens stacked: it never replaces an open
-  // SOR/task (#310 opens it from the SOR), and closing it leaves the page, or
-  // whatever was open underneath, exactly as it was.
   // Set by a mention notification: the request opens with its Chat ready to type in.
   const [purchaseRequestFocusChat, setPurchaseRequestFocusChat] = useState(false);
   // Counts every open, so a mention clicked while its request is already open still refreshes the Chat.
@@ -129,21 +115,20 @@ export default function GlobalDetailManager() {
         const wantedTab = tab ?? (focusChat === true ? "chat" : null);
         setPurchaseRequestFocusChat(focusChat === true);
         setPurchaseRequestOpenCount((n) => n + 1);
-        // Already open: swap in place. Over another record: push, remembering what is underneath.
-        const stacked = recordId && recordId !== key && !requestId;
         setSearchParams(
           (prev) => {
             const next = withRecord(prev, key, wantedTab ?? (recordId === key ? prev.get(RECORD_VIEW_PARAM) : null));
             for (const name of dropParams ?? []) next.delete(name);
             return next;
           },
-          { replace: replace === true || Boolean(requestId), state: stacked ? { under: recordId } : requestId ? location.state : null },
+          // Already open: swap in place.
+          { replace: replace === true || recordId === key, state: recordId === key ? location.state : null },
         );
       } else if (id && type) {
         // The list's search words ride in the event, not the address: the opened task marks them (#1023).
         setSearchHit(searchTerm ? { id, term: searchTerm } : null);
         // `view` names the tab an SOR opens on (the Costing Matrix page opens "pms"); absent, it opens on its Summary.
-        setActiveItem(view ? { id, type, view } : { id, type });
+        setActiveItem(view ? { id, type, view } : { id, type }, { replace });
         if (isNew) {
           setHighlightIdOnClose(id);
         }
@@ -152,7 +137,7 @@ export default function GlobalDetailManager() {
 
     window.addEventListener("OPEN_ENTITY_DETAILS", handleOpenDetails);
     return () => window.removeEventListener("OPEN_ENTITY_DETAILS", handleOpenDetails);
-  }, [setActiveItem, setSearchParams, recordId, requestId, location.state]);
+  }, [setActiveItem, setSearchParams, recordId, location.state]);
 
   // Everyone needs the roster, not just managers: the detail modal feeds it to
   // the mention picker, and gating it on `canManage` left a normal employee
@@ -197,19 +182,10 @@ export default function GlobalDetailManager() {
     staleTime: 0,
   });
 
-  // The Task stacked on top of Quick View — a separate fetch from the
-  // primary `activeItem`, since both can be open at once.
-  const { data: stackedTaskData } = useQuery({
-    queryKey: ["globalTask", shownStackedTaskId],
-    queryFn: () => taskService.getTaskById(stackedTaskId),
-    enabled: !!stackedTaskId,
-    staleTime: 0,
-  });
-
   // #657: an old link to a task that was converted lands on the Group Task it became.
   useEffect(() => {
     if (activeItem?.type === "TASK" && taskData?.convertedToGroupTaskId) {
-      setActiveItem({ id: taskData.convertedToGroupTaskId, type: "GROUP_TASK" });
+      setActiveItem({ id: taskData.convertedToGroupTaskId, type: "GROUP_TASK" }, { replace: true });
     }
   }, [activeItem?.type, taskData?.convertedToGroupTaskId, setActiveItem]);
 
@@ -255,28 +231,24 @@ export default function GlobalDetailManager() {
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
       queryClient.invalidateQueries({ queryKey: ["dashboardTasks"] });
-      // No id: this also covers the Task stacked on top of Quick View, whose
-      // cache entry keys off `stackedTaskId` rather than `activeItem.id`.
       queryClient.invalidateQueries({ queryKey: ["globalTask"] });
       queryClient.invalidateQueries({ queryKey: ["quickViewTasks"] });
       queryClient.invalidateQueries({ queryKey: ["superAdminActivityLog"] });
+      queryClient.invalidateQueries({ queryKey: ["managerReplies"] });
       toast.success("Task updated.");
     },
   });
 
   const deleteTaskMutation = useMutation({
     mutationFn: ({ id, userId }) => taskService.deleteTask(id, userId),
-    onSuccess: (_data, variables) => {
+    onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["tasks"] });
+      queryClient.invalidateQueries({ queryKey: ["dashboardTasks"] });
       queryClient.invalidateQueries({ queryKey: ["quickViewTasks"] });
       queryClient.invalidateQueries({ queryKey: ["superAdminActivityLog"] });
-      // Deleting the stacked Task should only close the stack, not the Quick
-      // View underneath it.
-      if (variables.id === stackedTaskId) {
-        setStackedTaskId(null);
-      } else {
-        setActiveItem(null);
-      }
+      // The Task Approvals queue reads its Manager replies on their own.
+      queryClient.invalidateQueries({ queryKey: ["managerReplies"] });
+      setActiveItem(null);
       toast.success("Task deleted.");
     },
   });
@@ -461,22 +433,21 @@ export default function GlobalDetailManager() {
     }
     setActiveItem(null);
     setIsRateOpen(false);
-    setStackedTaskId(null);
   };
 
-  // Closing the request steps Back to the record under it. `leaving` (Open SOR) is
-  // about to navigate elsewhere, and a request opened by its own link has nothing
-  // under it: both just drop the request from the address.
-  const closeRequest = ({ leaving = false } = {}) => {
-    // #310: an SOR behind the request re-reads its card and item statuses.
-    queryClient.invalidateQueries({ queryKey: ["sor-purchase-request"] });
-    queryClient.invalidateQueries({ queryKey: ["sorModalTab"] });
-    // P8: so does the Purchasing Dashboard the request may have been opened from.
-    queryClient.invalidateQueries({ queryKey: ["purchasing-dashboard"] });
-    queryClient.invalidateQueries({ queryKey: ["order-monitoring", "list"] });
-    if (underKey && !leaving) navigate(-1);
-    else setSearchParams((prev) => withRecord(prev, null), { replace: true });
-  };
+  // However the request leaves the screen (closed, Back, or replaced by another record):
+  useEffect(() => {
+    if (!requestId) return undefined;
+    return () => {
+      // #310: an SOR returned to re-reads its card and item statuses.
+      queryClient.invalidateQueries({ queryKey: ["sor-purchase-request"] });
+      queryClient.invalidateQueries({ queryKey: ["sorModalTab"] });
+      // P8: so does the Purchasing Dashboard the request may have been opened from.
+      queryClient.invalidateQueries({ queryKey: ["purchasing-dashboard"] });
+      queryClient.invalidateQueries({ queryKey: ["order-monitoring", "list"] });
+    };
+  }, [requestId, queryClient]);
+  const closeRequest = () => setSearchParams((prev) => withRecord(prev, null), { replace: true });
   // The Members / Chat toggle is the request's tab in the address; a toggle replaces, so Back doesn't replay tabs.
   const changeRequestPanel = (panel) => {
     const nextView = panel === "chat" ? "chat" : null;
@@ -618,23 +589,11 @@ export default function GlobalDetailManager() {
             opportunity={opportunityData?.opportunity}
             opportunityId={shownItem?.id}
             userId={user?.id}
-            onViewFullDetails={() => setActiveItem({ id: shownItem.id, type: "OPPORTUNITY" })}
-            onOpenTask={(taskId) => setStackedTaskId(taskId)}
+            onViewFullDetails={() => setActiveItem({ id: shownItem.id, type: "OPPORTUNITY" }, { replace: true })}
+            onOpenTask={(taskId) => setActiveItem({ id: taskId, type: "TASK" })}
             onOpenGroupTask={(groupTaskId) => setActiveItem({ id: groupTaskId, type: "GROUP_TASK" })}
           />
         ))}
-
-      {/* TASK STACKED ON QUICK VIEW — a drill-down, so it renders alongside
-          Quick View rather than replacing it. */}
-      {shownStackedTaskId && (
-        <TaskDetails
-          isOpen={Boolean(openStackedTaskId)}
-          onClose={() => setStackedTaskId(null)}
-          task={stackedTaskData}
-          onUpdateTask={(updated) => editTaskMutation.mutateAsync(updated)}
-          onDeleteTask={(payload) => deleteTaskMutation.mutateAsync(payload)}
-        />
-      )}
     </>
   );
 }

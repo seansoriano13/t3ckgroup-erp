@@ -789,12 +789,13 @@ export default function CreateGroupTaskModal({
               </Button>
             </div>
           </div>
+          <GroupRoleManagerModal
+            step="the task"
+            isOpen={isRoleManagerOpen}
+            onClose={() => setIsRoleManagerOpen(false)}
+          />
         </DialogContent>
       </Dialog>
-      <GroupRoleManagerModal
-        isOpen={isRoleManagerOpen}
-        onClose={() => setIsRoleManagerOpen(false)}
-      />
       <SaveGroupTaskTemplateModal
         isOpen={isSaveTemplateModalOpen}
         onClose={() => setIsSaveTemplateModalOpen(false)}

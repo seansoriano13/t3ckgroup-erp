@@ -99,6 +99,7 @@ export default function AccreditationRecord({ id, onClose }) {
       size="record"
       onOpenChange={(open) => !open && onClose()}
       crumbs={["Accreditations", app?.invite?.company_name ?? "Application"]}
+      recordName={`Accreditation ${app?.invite?.company_name ?? ""}`.trim()}
     >
       {isPending && <PageLoading label="application" />}
       {isError && <QueryError title="The application could not be loaded." onRetry={refetch} />}

@@ -64,7 +64,7 @@ export default function SlideOver({
 
   return (
     <Drawer open={!!record} onOpenChange={(open) => !open && onClose()}>
-      <DrawerContent layer={overModal ? "record-drawer" : "drawer"} className={cn("w-[560px] max-md:w-full", instant && "duration-0 data-ending-style:duration-300")} initialFocus={focusRef}>
+      <DrawerContent windowKind={overModal ? "panel" : "record"} layer={overModal ? "record-drawer" : "drawer"} className={cn("w-[560px] max-md:w-full", instant && "duration-0 data-ending-style:duration-300")} initialFocus={focusRef}>
         {current && (
           <div ref={focusRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
             <div className="flex items-start gap-3 border-b border-border px-6 py-5 max-md:flex-wrap max-md:px-4 max-md:py-4">

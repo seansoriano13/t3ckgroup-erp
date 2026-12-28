@@ -5,6 +5,7 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 
 import { cn } from "@/lib/utils";
 import { layerClass } from "@/lib/layers";
+import { useWindow, useWindowRoot, WindowContext } from "@/hooks/useWindow";
 
 // Side panel. Same focus trap, Escape and backdrop click as Dialog, pinned to
 // a viewport edge instead of centred. `starting:` covers a drawer drawn already open (see dialog.jsx).
@@ -19,8 +20,13 @@ const SIDES = {
     "inset-x-0 bottom-0 top-auto h-auto max-h-[90dvh] w-full rounded-t-2xl border-t pb-[env(safe-area-inset-bottom)] starting:translate-y-full data-starting-style:translate-y-full data-ending-style:translate-y-full",
 };
 
-function Drawer({ ...props }) {
-  return <DialogPrimitive.Root data-slot="drawer" {...props} />;
+function Drawer({ onOpenChange, ...props }) {
+  const shell = useWindowRoot({ ...props, onOpenChange });
+  return (
+    <WindowContext value={shell.context}>
+      <DialogPrimitive.Root data-slot="drawer" {...props} onOpenChange={shell.onOpenChange} />
+    </WindowContext>
+  );
 }
 
 function DrawerTrigger({ ...props }) {
@@ -31,7 +37,10 @@ function DrawerClose({ ...props }) {
   return <DialogPrimitive.Close data-slot="drawer-close" {...props} />;
 }
 
-function DrawerContent({ side = "right", className, layer = "drawer", children, ...props }) {
+// A side panel steps out of sight while a form is opened over it, and comes back after (ADR 0068).
+// `windowKind` is for that limit: "panel", "record" (a record slide-over) or null for a menu.
+function DrawerContent({ side = "right", className, layer = "drawer", windowKind = "panel", children, ...props }) {
+  const tucked = useWindow({ kind: windowKind, yields: windowKind === "panel" });
   // `layer` is a name from the stacking ladder (src/lib/layers.js): `record-drawer` for a
   // drawer opened over a record window. The backdrop gets the same layer, last, as Dialog does.
   const z = layerClass(layer);
@@ -53,6 +62,7 @@ function DrawerContent({ side = "right", className, layer = "drawer", children, 
           SIDES[side],
           className,
           z,
+          tucked && "!invisible",
         )}
         {...props}
       >

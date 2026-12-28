@@ -296,6 +296,37 @@ function DueDateRow({ entry, days, cols, todayYmd, onOpenEntry }) {
   );
 }
 
+/** One IPAS's expected arrival (#2004): its own row; a click opens the IPAS. */
+function ArrivalRow({ entry, days, cols, todayYmd, onOpenEntry }) {
+  return (
+    <Row
+      cols={cols}
+      testId={`arrival-row-${entry.id}`}
+      name={
+        <span className="flex min-w-0 flex-col py-2">
+          <span className="truncate text-sm font-semibold" title={entry.title}>{entry.title}</span>
+        </span>
+      }
+    >
+      {days.map((d) => (
+        <div key={d.ymd} className={cn('flex min-w-0 flex-col justify-center border-l border-mauve-5 p-1.5', dayTint(d, todayYmd))}>
+          {entry.manila_date === d.ymd && (
+            <Button
+              variant="ghost"
+              onClick={() => onOpenEntry(entry)}
+              title={`${entry.title} · ${format(d.date, 'MMM d')}`}
+              aria-label={`${entry.title} expected ${format(d.date, 'MMMM d')}`}
+              className={cn('h-6 min-w-0 justify-start rounded-md border px-1 text-xs font-semibold', styleOf(entry).chip)}
+            >
+              <span className="truncate">Arriving</span>
+            </Button>
+          )}
+        </div>
+      ))}
+    </Row>
+  );
+}
+
 const EASE = [0.16, 1, 0.3, 1];
 
 /**
@@ -345,6 +376,7 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
       .entries(),
   ];
   const dueDates = entries.filter((e) => isDueDate(e) && days.some((d) => d.ymd === e.manila_date));
+  const arrivals = entries.filter((e) => e.kind === 'IPAS_ARRIVAL' && days.some((d) => d.ymd === e.manila_date));
   const out = outByDay(entries);
   const needle = query.trim();
   const groups = groupByDepartment(entries, days.map((d) => d.ymd), needle);
@@ -394,6 +426,16 @@ export default function CalendarGantt({ days, entries, layers, venues, todayYmd,
                 {!closed.__sorDates &&
                   sorRows.map(([id, list]) => (
                     <SorDateRow key={id} id={id} entries={list} days={days} cols={cols} todayYmd={todayYmd} onOpenEntry={onOpenEntry} />
+                  ))}
+              </>
+            )}
+
+            {layers.arrivals && arrivals.length > 0 && (
+              <>
+                <GroupRow label="Arrivals" count={arrivals.length} open={!closed.__arrivals} onToggle={() => toggle('__arrivals')} />
+                {!closed.__arrivals &&
+                  arrivals.map((e) => (
+                    <ArrivalRow key={e.id} entry={e} days={days} cols={cols} todayYmd={todayYmd} onOpenEntry={onOpenEntry} />
                   ))}
               </>
             )}

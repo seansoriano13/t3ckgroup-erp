@@ -84,6 +84,7 @@ export default function ReleaseList() {
         const next = new URLSearchParams(prev);
         next.delete("release");
         next.delete("line");
+        next.delete("lines");
         return next;
       },
       { replace: true },

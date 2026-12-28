@@ -68,6 +68,7 @@ import { shapeDocuments, unfiledRequiredDocuments } from "../utils/ipasDocuments
 import { isLandedCostFinal, shapeSignoff } from "../utils/ipasSignoffs";
 import { rawOf } from "../utils/ipasOptimistic";
 import { REFUSAL } from "../constants/refusal";
+import { ipasAccountCheckService } from "./ipasAccountCheckService";
 import { shapeIpasSummaries } from "../utils/ipasSummary";
 import { ipasFigures, odooPoTotal } from "../utils/ipasFigures";
 import { TRANSMITTAL_OPTION_LIST, TRANSMITTAL_STAFF_LISTS } from "../constants/transmittals";
@@ -92,7 +93,7 @@ const LIST_COLUMNS = [
   "state", "cancel_reason", "cancelled_by", "cancelled_at", "filed_at", "created_by", "created_at", "updated_at",
   "supplier_contact", "pi_number", "entity_override", "source_doc_override", "analytic_override",
   "odoo_change_note", "odoo_changed_since_filing", "pi_qt_amount", "freight_service_id", "landed_cost_split",
-  "computation_status", "status", "shipped_out_on", "onboard_on", "arrived_in_ph_on", "arrived_in_whs_on",
+  "computation_status", "status", "status_before_payment", "expected_on", "shipped_out_on", "onboard_on", "arrived_in_ph_on", "arrived_in_whs_on",
   "import_clearance_on", "import_clearance_typed_by", "import_clearance_typed_at", "delivered_on",
   "delivered_typed_by", "delivered_typed_at", "actual_checking_by", "actual_checking_at", "item_location_id", "direct_delivery",
   "google_sheet", "gantt_chart", "on_hold", "on_hold_note", "status_remark", "status_remark_at", "sor_warning_checked", "freight_amount",
@@ -428,6 +429,8 @@ export const ipasService = {
       // to people the database lets read it.
       bankDetails: bank.bankDetails,
       canReadBankDetails: bank.canRead,
+      // The bank account check (#2003): why payment is stopped, if it is.
+      accountCheck: bank.accountCheck,
       refresh: outcome,
     };
   },
@@ -2223,7 +2226,11 @@ async function readBankDetails(id) {
   ]);
   if (rows.error) throw rows.error;
   const canRead = allowed.error ? false : allowed.data === true;
-  return { canRead, bankDetails: canRead ? shapeBankDetails(rows.data) : null };
+  return {
+    canRead,
+    bankDetails: canRead ? shapeBankDetails(rows.data) : null,
+    accountCheck: canRead ? await ipasAccountCheckService.state(id) : null,
+  };
 }
 
 function failedRefresh(reason, message, fetchedAt) {

@@ -37,6 +37,7 @@ import { RequiredMark } from "@/components/ui/RequiredMark";
 import { sorCodeOf } from "../../../utils/sorCode";
 import { blockedLabels } from "./summary/shared";
 import { useIsPhone, useShortScreen } from "@/hooks/useScreenBand";
+import { RecordBackButton } from "@/components/record/recordBack";
 
 /**
  * Two rows: identity/actions (Sales Reference or Company, stage badge,
@@ -353,6 +354,7 @@ export default function SorModalHeader({
         <div className={cn("min-w-0 flex-1", isEditing ? "max-sm:basis-full" : "max-sm:contents")}>
           {/* Phones: the code line wraps (badge on its own line) instead of running under the buttons beside it. */}
           <div className={cn("flex min-w-0 items-center gap-x-2.5 max-sm:flex-wrap max-sm:gap-y-1", !(compact && !isEditing) && "mb-1")}>
+            <RecordBackButton />
             <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Target size={13} strokeWidth={2.5} />
             </div>

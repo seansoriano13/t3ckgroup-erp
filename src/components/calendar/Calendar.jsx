@@ -155,8 +155,12 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   // leaves the Calendar's open entry rather than replaying it. One that arrived by
   // a link (or was swapped for another) has no such step, so it just drops the address.
   const openedHere = location.state?.entryOpenedHere === true;
-  // An SOR date (#1400) has no panel of its own: it opens the SOR.
+  // An SOR date (#1400) has no panel of its own: it opens the SOR. An arrival (#2004) opens its IPAS.
   const open = (e) => {
+    if (e.kind === 'IPAS_ARRIVAL') {
+      navigate(`/purchasing/ipas/${e.id}`);
+      return;
+    }
     if (e.kind === 'SOR_DATE' && e.details?.opportunity_id) {
       navigate(`/sors?open=sor:${e.details.opportunity_id}`);
       return;

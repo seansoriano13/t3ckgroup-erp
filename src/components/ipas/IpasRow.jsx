@@ -1,5 +1,6 @@
 import { TableCell, TableRow } from "../ui/table";
 import { listDate } from "../../utils/listDates.js";
+import { hasArrived, isArrivalLate, isOnTheWay } from "../../utils/expectedArrival";
 import { cellsInOrder } from "../../utils/columnOrder";
 import { IdentityText } from "../purchasing/list/IdentityCell";
 import {
@@ -26,6 +27,20 @@ const AMOUNT_SOURCE_NOTE = {
   [IPAS_AMOUNT_SOURCE.PI_QT]: "P.I/QT",
   [IPAS_AMOUNT_SOURCE.ODOO_PO]: "Odoo PO",
 };
+
+/** The expected day, red once passed; "No date" while the order is on the way without one. */
+function ExpectedDay({ row, prefix = "" }) {
+  const arrived = row.state === IPAS_STATE.CANCELLED || hasArrived(row);
+  const text = !arrived && row.expected_on ? listDate(row.expected_on) : !arrived && isOnTheWay(row) ? "No date" : null;
+  if (!text) return prefix ? null : <span className="text-xs text-muted-foreground">—</span>;
+  const late = isArrivalLate(row);
+  return (
+    <span className={`whitespace-nowrap text-xs tabular-nums ${late ? "font-semibold text-destructive" : "text-foreground"}`} data-testid="ipas-row-expected">
+      {prefix}
+      {text}
+    </span>
+  );
+}
 
 /** A down or full payment total: blank when none was recorded. */
 const paymentTotal = (value, currency) => (value > 0 ? formatAmount(value, currency) : "—");
@@ -147,12 +162,21 @@ export default function IpasRow({ row, onOpen, columns, search = "" }) {
                     {row.status_remark}
                   </span>
                 )}
+                <span className="hidden md:max-lg:block">
+                  <ExpectedDay row={row} prefix="Expected " />
+                </span>
                 {/* On a tablet the Payment status column is hidden, so it shows here under the IPAS Status. */}
                 <span className="hidden md:max-lg:block">
                   <IpasPaymentStatusPill figures={row.figures} />
                 </span>
               </div>
             )}
+          </TableCell>
+        ),
+        // The expected arrival day (#2004); hidden on a tablet, where it shows under the IPAS Status.
+        expected: () => (
+          <TableCell className={TABLET_HIDE}>
+            <ExpectedDay row={row} />
           </TableCell>
         ),
         // The Payment status (ADR 0055), read from the same figures as the record's pill and the export.
