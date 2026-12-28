@@ -37,6 +37,7 @@ function supplierColumn(supplier, canReadMoney) {
     validUntil: supplier.valid_until ?? null,
     expired: Boolean(supplier.expired),
     leadTime: supplier.lead_time ?? null,
+    leadTimeDays: supplier.lead_time_days ?? null,
     qualityNote: supplier.quality_note ?? null,
     odooSupplierId: supplier.odoo_supplier_id ?? null,
     rate: null,
@@ -153,6 +154,23 @@ export function buildCanvassGrid({ items = [], canvass = null, unlockedIds = new
       linesText: `${winnerCount} of ${open.length} ${open.length === 1 ? "line has" : "lines have"} a winner`,
       note,
     },
+  };
+}
+
+/** The same grid with the shortest lead time first. A supplier with no days goes last; ties keep their order. */
+export function sortByLeadTime(grid) {
+  const days = (s) => s.leadTimeDays ?? Number.POSITIVE_INFINITY;
+  const order = grid.suppliers
+    .map((_, index) => index)
+    .sort((a, b) => {
+      const x = days(grid.suppliers[a]);
+      const y = days(grid.suppliers[b]);
+      return x === y ? a - b : x - y;
+    });
+  return {
+    ...grid,
+    suppliers: order.map((i) => grid.suppliers[i]),
+    lines: grid.lines.map((line) => ({ ...line, cells: order.map((i) => line.cells[i]) })),
   };
 }
 

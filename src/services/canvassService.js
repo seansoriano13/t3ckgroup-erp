@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
-import { DEFAULT_CURRENCY } from "../constants/canvass";
+import { DEFAULT_CURRENCY, MAX_LEAD_DAYS } from "../constants/canvass";
 import { isExpired, phpFigure } from "../utils/canvassMath";
 
 /**
@@ -51,7 +51,15 @@ const toNumber = (value, noun) => {
 function cleanSupplierInput(input = {}) {
   const row = {};
   if (input.supplierName !== undefined) row.supplier_name = text(input.supplierName);
+  // lead_time is the note beside the days. The database reads days from a clear note (#1995).
   if (input.leadTime !== undefined) row.lead_time = text(input.leadTime);
+  if (input.leadTimeDays !== undefined) {
+    const days = toNumber(input.leadTimeDays, "The lead time");
+    if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= MAX_LEAD_DAYS)) {
+      throw new Error(`The lead time has to be a whole number of days from 1 to ${MAX_LEAD_DAYS}.`);
+    }
+    row.lead_time_days = days;
+  }
   if (input.qualityNote !== undefined) row.quality_note = text(input.qualityNote);
   if (input.validUntil !== undefined) row.valid_until = text(input.validUntil);
 

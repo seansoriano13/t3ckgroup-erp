@@ -24,6 +24,7 @@
 import { moreOffersWarning, offerCurrency } from '../../utils/canvassMath';
 import { DEFAULT_CURRENCY } from '../../constants/canvass';
 import { boughtWithoutCanvass } from '../../utils/itemCanvass';
+import { leadTimeText } from '../../utils/leadTime';
 import { extended } from '../../utils/costingMath';
 import { printAmount, printDate } from './ipasViewModel';
 
@@ -76,7 +77,7 @@ function supplierHeading(supplier, money) {
     name: text(supplier.supplier_name) ?? BLANK,
     currency,
     holds: supplier.valid_until ? `Valid to ${printDate(supplier.valid_until) ?? BLANK}` : BLANK,
-    leadTime: text(supplier.lead_time) ?? BLANK,
+    leadTime: leadTimeText(supplier.lead_time_days, supplier.lead_time) ?? BLANK,
   };
   if (money && currency !== DEFAULT_CURRENCY) {
     heading.rate = isBlank(supplier.comparison_rate) ? 'no rate recorded' : `1 ${currency} = PHP ${rateText(supplier.comparison_rate)}`;

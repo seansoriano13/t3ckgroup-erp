@@ -89,6 +89,14 @@ describe('headings and cells', () => {
     expect(head.leadTime).toBe('21 days');
   });
 
+  it('prints the lead time days with the note, and a note alone when there are no days', () => {
+    const c = canvass(3);
+    c.suppliers[0] = supplier(1, { lead_time_days: 21, lead_time: '2 to 3 weeks' });
+    c.suppliers[1] = supplier(2, { lead_time_days: 14, lead_time: '14 days' });
+    c.suppliers[2] = supplier(3, { lead_time_days: null, lead_time: 'ex stock' });
+    expect(build(c).pages[0].suppliers.map((s) => s.leadTime)).toEqual(['21 days · 2 to 3 weeks', '14 days', 'ex stock']);
+  });
+
   it('gives each quoted cell brand, description, price and total, and marks the line winner', () => {
     const cells = build(canvass(3)).pages[0].rows[0].cells;
     expect(cells[1]).toMatchObject({ state: 'quoted', winner: true, brand: 'Brand 2', description: 'Offer 2/1', price: 'PHP 900.00', total: 'PHP 1,800.00' });

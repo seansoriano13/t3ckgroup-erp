@@ -2446,7 +2446,8 @@ create table if not exists public."request_canvass_suppliers" (
   "sort_order" integer not null default 0,
   "created_by" uuid,
   "created_at" timestamp with time zone not null default now(),
-  "updated_at" timestamp with time zone not null default now()
+  "updated_at" timestamp with time zone not null default now(),
+  "lead_time_days" integer
 );
 
 create table if not exists public."request_canvass_winners" (
@@ -3900,6 +3901,7 @@ alter table request_canvass_no_other_supplier add constraint "request_canvass_no
 alter table request_canvass_quote_prices add constraint "request_canvass_quote_prices_price_chk" CHECK (((unit_price IS NULL) OR (unit_price >= (0)::numeric)));
 alter table request_canvass_supplier_prices add constraint "request_canvass_supplier_prices_rate_chk" CHECK (((comparison_rate IS NULL) OR (comparison_rate > (0)::numeric)));
 alter table request_canvass_suppliers add constraint "request_canvass_suppliers_currency_chk" CHECK ((currency ~ '^[A-Z]{3}$'::text));
+alter table request_canvass_suppliers add constraint "request_canvass_suppliers_lead_days_chk" CHECK (((lead_time_days >= 1) AND (lead_time_days <= 999)));
 alter table request_canvass_suppliers add constraint "request_canvass_suppliers_name_chk" CHECK ((length(btrim(supplier_name)) > 0));
 alter table request_units add constraint "request_units_label_chk" CHECK (((btrim(label) <> ''::text) AND (char_length(label) <= 24)));
 alter table retail_orders add constraint "retail_orders_source_check" CHECK ((source = ANY (ARRAY['sync'::text, 'queue'::text, 'sor'::text])));
@@ -14117,6 +14119,20 @@ AS $function$
     join public.costing_components c on c.tender_line_id = l.id
    where i.id = p_requested_item_id
      and i.sor_item_id is not null;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._canvass_lead_time_words(p_days integer, p_note text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case
+    when p_days is not null then
+      p_days || case when p_days = 1 then ' day' else ' days' end
+      || coalesce(' (note: ' || nullif(btrim(p_note), '') || ')', '')
+    else coalesce('"' || nullif(btrim(p_note), '') || '"', 'blank')
+  end
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._canvass_refill_winners(p_supplier_id uuid, p_item_id uuid DEFAULT NULL::uuid)
@@ -29467,7 +29483,7 @@ begin
   end if;
 
   insert into public.request_canvass_suppliers (
-    canvass_id, supplier_name, odoo_supplier_id, currency, valid_until, lead_time, quality_note,
+    canvass_id, supplier_name, odoo_supplier_id, currency, valid_until, lead_time, lead_time_days, quality_note,
     sort_order, created_by
   ) values (
     v_canvass.id,
@@ -29476,6 +29492,7 @@ begin
     coalesce(nullif(p_supplier ->> 'currency', ''), 'PHP'),
     nullif(p_supplier ->> 'valid_until', '')::date,
     p_supplier ->> 'lead_time',
+    nullif(p_supplier ->> 'lead_time_days', '')::integer,
     p_supplier ->> 'quality_note',
     (select count(*)::integer from public.request_canvass_suppliers where canvass_id = v_canvass.id),
     public.get_employee_id()
@@ -46767,6 +46784,23 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.lead_time_days_from_text(p_text text)
+ RETURNS integer
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case when d between 1 and 999 then d end
+    from (
+      select greatest(m[1]::integer, coalesce(m[2]::integer, 0))
+             * case left(m[3], 1) when 'w' then 7 when 'm' then 30 else 1 end as d
+        from regexp_match(
+          lower(btrim(p_text, E' \t\r\n.')),
+          '^([0-9]{1,4})(?:\s*(?:to|-|–)\s*([0-9]{1,4}))?\s*(days?|calendar days?|weeks?|months?)$'
+        ) as m
+    ) x
+$function$
+;
 CREATE OR REPLACE FUNCTION public.lock_sales_flow(p_flow_id uuid, p_actor_id uuid, p_snapshot_data jsonb, p_note text DEFAULT NULL::text)
  RETURNS json
  LANGUAGE plpgsql
@@ -52135,6 +52169,62 @@ begin
       using errcode = '22023';
   end if;
   return old;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_lead_time_history()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor  uuid := public.get_employee_id();
+  v_canvass public.request_canvasses;
+  v_new    text := public._canvass_lead_time_words(new.lead_time_days, new.lead_time);
+  v_old    text := 'blank';
+begin
+  if tg_op = 'UPDATE' then
+    v_old := public._canvass_lead_time_words(old.lead_time_days, old.lead_time);
+  end if;
+  -- Only what a person does is history.
+  if v_actor is null or v_new = v_old then
+    return null;
+  end if;
+
+  select * into v_canvass from public.request_canvasses where id = new.canvass_id;
+  insert into public.purchase_request_messages (request_id, author_id, content, metadata)
+  values (
+    v_canvass.request_id,
+    v_actor,
+    case
+      when tg_op = 'INSERT' then format('%s: lead time of %s is %s.', v_canvass.number, new.supplier_name, v_new)
+      else format('%s: lead time of %s changed from %s to %s.', v_canvass.number, new.supplier_name, v_old, v_new)
+    end,
+    jsonb_build_object('event', 'canvass_lead_time', 'supplier_id', new.id,
+      'days', new.lead_time_days, 'note', new.lead_time)
+  );
+  return null;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_read_lead_days()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'INSERT' then
+    if new.lead_time_days is null then
+      new.lead_time_days := public.lead_time_days_from_text(new.lead_time);
+    end if;
+  elsif new.lead_time is distinct from old.lead_time
+    and new.lead_time_days is not distinct from old.lead_time_days
+    and (old.lead_time_days is null or old.lead_time_days = public.lead_time_days_from_text(old.lead_time)) then
+    new.lead_time_days := coalesce(public.lead_time_days_from_text(new.lead_time), old.lead_time_days);
+  end if;
+  return new;
 end
 $function$
 ;
@@ -61821,6 +61911,8 @@ CREATE TRIGGER trg_request_canvass_supplier_prices_refill_winner AFTER INSERT OR
 CREATE TRIGGER trg_request_canvass_suppliers_check_currency BEFORE UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_check_currency();
 CREATE TRIGGER trg_request_canvass_suppliers_keep_created_by BEFORE UPDATE OF created_by ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_keep_created_by();
 CREATE TRIGGER trg_request_canvass_suppliers_keep_winners_covered BEFORE DELETE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_keep_winners_covered();
+CREATE TRIGGER trg_request_canvass_suppliers_lead_time_history AFTER INSERT OR UPDATE OF lead_time, lead_time_days ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_lead_time_history();
+CREATE TRIGGER trg_request_canvass_suppliers_read_lead_days BEFORE INSERT OR UPDATE OF lead_time, lead_time_days ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_read_lead_days();
 CREATE TRIGGER trg_request_canvass_suppliers_refill_winner AFTER UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_refill_winner();
 CREATE TRIGGER trg_request_canvass_suppliers_touch BEFORE UPDATE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_winners_fill AFTER INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_fill();

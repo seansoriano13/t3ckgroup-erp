@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { ExternalLink as ExternalLinkIcon, LockOpen, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowUpDown, ExternalLink as ExternalLinkIcon, LockOpen, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ModalShell from "@/components/ui/ModalShell";
@@ -32,7 +32,9 @@ import {
   formatAmount,
   pickAllBlockedReason,
   pickBlockedReason,
+  sortByLeadTime,
 } from "../../utils/canvassGrid";
+import { leadTimeText } from "../../utils/leadTime";
 import { projectOffer } from "../../utils/offerProjection";
 import { getPermissionContext } from "../../utils/permissions";
 import { isAllowedAttachment } from "../../utils/attachments";
@@ -241,6 +243,7 @@ function CellLiner({ line, supplier, cell, editable, canReadMoney, save, onRemov
 
 /** One supplier's header: who, currency, rate, how long it holds, lead time, quality, and its actions. */
 function SupplierHeader({ supplier, canReadMoney, canEdit, wins, winsBlocked, onEdit, onRemove, onWinsAll }) {
+  const leadTime = leadTimeText(supplier.leadTimeDays, supplier.leadTime);
   return (
     <div role="columnheader" className="flex min-w-0 flex-col gap-1 border-b border-r border-border bg-card px-3 py-2" data-testid={`supplier-${supplier.id}`}>
       <div className="flex items-start justify-between gap-2">
@@ -264,11 +267,12 @@ function SupplierHeader({ supplier, canReadMoney, canEdit, wins, winsBlocked, on
       <p className={HINT}>
         {[
           supplier.validUntil && `Holds until ${String(supplier.validUntil).slice(0, 10)}`,
-          supplier.leadTime && `Lead time ${supplier.leadTime}`,
+          leadTime && `Lead time ${leadTime}`,
         ]
           .filter(Boolean)
           .join(" · ") || "No hold or lead time yet"}
       </p>
+      {canEdit && supplier.leadTimeDays == null && supplier.leadTime && <StatusBadge label="Type the days" theme="amber" />}
       {supplier.qualityNote && <p className={cn(HINT, "break-words")}>{supplier.qualityNote}</p>}
       {canEdit && (
         <Button
@@ -296,6 +300,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
   const refresh = useRefreshRequest(requestId);
 
   const [openCell, setOpenCell] = useState(null);
+  const [byLeadTime, setByLeadTime] = useState(false); // how this reader looks at it; never saved
 
   const itemsQuery = useQuery({
     queryKey: purchaseRequestKeys.items(requestId),
@@ -390,7 +395,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
     );
   }
 
-  const { strip, suppliers, lines, canReadMoney } = grid;
+  const { strip, suppliers, lines, canReadMoney } = byLeadTime ? sortByLeadTime(grid) : grid;
   const supplierNameOf = (id) => suppliers.find((s) => s.id === id)?.name ?? "this supplier";
   const columns = COLUMNS(suppliers.length);
   const width = suppliers.length > 0 ? `calc(15rem + ${suppliers.length} * 17rem)` : undefined;
@@ -417,6 +422,12 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
               </Button>
             )}
           </span>
+        )}
+        {suppliers.length > 1 && (
+          <Button type="button" variant={byLeadTime ? "secondary" : "ghost"} size="sm" aria-pressed={byLeadTime} onClick={() => setByLeadTime((on) => !on)}>
+            <ArrowUpDown size={14} aria-hidden="true" />
+            Sort by lead time
+          </Button>
         )}
         {canEdit && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
