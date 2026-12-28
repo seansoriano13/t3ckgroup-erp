@@ -41,8 +41,11 @@ export function IpasBankDetails({ ipas, canChange: granted = false, onEdit }) {
           <div>
             <p className="font-semibold">Account # changed</p>
             <p className="mt-0.5 text-xs opacity-90">
-              It differs from this supplier&apos;s last IPAS. Confirm it with the supplier before anyone approves or
-              pays. Any approval given on section {ipasSectionLabel(3)} was cleared.
+              It differs from this supplier&apos;s last IPAS.{" "}
+              {ipas.accountCheck && !ipas.accountCheck.reason
+                ? "It has been checked and confirmed."
+                : "Confirm it with the supplier before anyone approves or pays."}{" "}
+              Any approval given on section {ipasSectionLabel(3)} was cleared.
             </p>
           </div>
         </div>

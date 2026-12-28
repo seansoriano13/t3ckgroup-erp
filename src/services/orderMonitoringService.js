@@ -13,6 +13,8 @@ import { ipasCurrency, ipasEntity, ipasSupplier, shapeIpas, statusDayOf } from "
 import { ipasFigures } from "../utils/ipasFigures";
 import { isLandedCostFinal } from "../utils/ipasSignoffs";
 import { checkResultOf, daysBetweenManila, orderStanding } from "../utils/orderStanding";
+import { lateDays } from "../utils/expectedArrival";
+import { manilaDayOf } from "../lib/manilaDate";
 import { inDateOrder } from "../utils/ipasTransmittals";
 import { transmittalStateLabel } from "../utils/transmittals";
 import { orderStandingInput, submittedSlips } from "../utils/orderAgeing";
@@ -189,6 +191,8 @@ async function loadOrders(today) {
       ruleDays: standing.ruleDays,
       late: standing.late,
       daysPastRule: standing.daysPastRule,
+      // Past its expected day and not delivered (#2004).
+      daysPastDate: lateDays(row, manilaDayOf(today)),
       deadline,
     };
   });

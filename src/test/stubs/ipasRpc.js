@@ -516,6 +516,7 @@ export function stubIpasRpcs({
             rowsOf("ipas_status_steps").find((st) => st.ipas_id === row.id && st.step === row.status)?.reached_on ?? null,
           on_hold: row.on_hold === true,
           direct_delivery: row.direct_delivery === true,
+          expected_on: row.expected_on ?? null,
           compliance: row.compliance_asked
             ? {
                 needed: row.compliance_needed ?? null,

@@ -33,6 +33,7 @@ const TITLES = [
   ["/offsets", "My Requests"],
   ["/profile", "Profile"],
   ["/purchasing/accreditations", "Accreditations"],
+  ["/purchasing/account-checks", "Account checks"],
   ["/purchasing/ipas", "IPAS"],
   ["/purchasing/packing-lists", "Packing Lists"],
   ["/purchasing/transmittals", "Transmittals"],
