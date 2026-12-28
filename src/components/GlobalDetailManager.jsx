@@ -10,6 +10,8 @@ import toast from "react-hot-toast";
 import { meetingRequestService } from "@/services/meetingRequestService";
 import { canManageGroupTasks, getPermissionContext } from "../utils/permissions";
 import { isGroupTaskEvaluator } from "../utils/groupTaskEvaluator";
+import { refusal } from "../utils/refusal";
+import { refreshApprovalQueue } from "./approval/afterAnswer";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useRecordParam } from "../hooks/useRecordParam";
 import { useHeldValue } from "../hooks/useHeldValue";
@@ -317,6 +319,21 @@ export default function GlobalDetailManager() {
     onError: (err) => toast.error(err.message),
   });
 
+  const changeEvaluatorMutation = useMutation({
+    mutationFn: ({ id, evaluatorId }) => groupTaskService.changeEvaluator(id, evaluatorId, user?.id),
+    onSuccess: async (_data, { id }) => {
+      refreshApprovalQueue(queryClient);
+      queryClient.invalidateQueries({ queryKey: ["groupHistory", id] });
+      // A head who only rated it, or was only told it is late, is off the task once someone else rates it.
+      const canStillOpen = await groupTaskService.getGroupTaskById(id).then(() => true, (err) => !isGone(err));
+      invalidateGroup();
+      if (canStillOpen) return toast.success("Evaluator changed.");
+      setActiveItem(null);
+      return toast.success("Evaluator changed. You are no longer on this Group Task.");
+    },
+    onError: (err) => toast.error(refusal(err)),
+  });
+
   const markDoneMutation = useMutation({
     mutationFn: (memberId) => groupTaskService.updateMemberStatus(memberId, "DONE", user?.id),
     onSuccess: () => {
@@ -495,9 +512,12 @@ export default function GlobalDetailManager() {
             searchTerm={searchTermFor(shownItem.id)}
             currentUserId={user?.id}
             isSuperAdmin={isSuperAdmin}
+            isHead={isHead}
             isHr={isHr}
             canManage={canManageGroupTasks({ isHead, isHr, isSuperAdmin })}
             employees={employees}
+            onChangeEvaluator={(evaluatorId) => changeEvaluatorMutation.mutate({ id: shownItem.id, evaluatorId })}
+            isChangingEvaluator={changeEvaluatorMutation.isPending}
             onMarkDone={(memberId) => markDoneMutation.mutate(memberId)}
             onRevertDone={(memberId) => revertDoneMutation.mutate(memberId)}
             onAddAttachment={(memberId, url) => addMemberAttachmentMutation.mutateAsync({ memberId, url })}

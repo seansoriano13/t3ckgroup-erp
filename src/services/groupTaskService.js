@@ -341,44 +341,29 @@ export const groupTaskService = {
   },
 
   /**
-   * Changes who evaluates (rates) a Group Task. The UI offers this to the
-   * task's creator, Super Admins and Heads; an older task, made before
-   * evaluators existed, is how it gets one. A task that belongs to an SOR also
-   * calls the new evaluator into it, the same as a Stage Action does, so they
-   * can open the deal and find it under My SORs.
+   * Changes who evaluates (rates) a Group Task: the creator, a manager on the
+   * task, or a head who was told it is still not rated. The database checks
+   * that, writes the history line and tells the new evaluator. An older task,
+   * made before evaluators existed, gets one this way. A task that belongs to
+   * an SOR also calls the new evaluator into it, the same as a Stage Action
+   * does, so they can open the deal and find it under My SORs.
    */
   async changeEvaluator(groupTaskId, evaluatorId, actorId) {
     if (!evaluatorId) throw new Error("Pick who will evaluate this group task.");
 
     const { data: task, error: fetchError } = await supabase
       .from("committee_tasks")
-      .select("id, evaluator_id, created_by, opportunity_id, stage_visit_id, stage_action_id")
+      .select("evaluator_id, created_by, opportunity_id, stage_visit_id, stage_action_id")
       .eq("id", groupTaskId)
       .single();
     if (fetchError) throw fetchError;
+    if ((task.evaluator_id ?? task.created_by) === evaluatorId) return;
 
-    const previousId = task.evaluator_id ?? task.created_by;
-    if (previousId === evaluatorId) return task;
-
-    const { data: updated, error } = await supabase
-      .from("committee_tasks")
-      .update({ evaluator_id: evaluatorId })
-      .eq("id", groupTaskId)
-      .select()
-      .single();
+    const { error } = await supabase.rpc("group_task_change_evaluator", {
+      p_group_task_id: groupTaskId,
+      p_evaluator_id: evaluatorId,
+    });
     if (error) throw error;
-
-    await logGroupTaskActivity(
-      groupTaskId,
-      "TASK_UPDATED",
-      { old: { evaluator_id: previousId }, new: { evaluator_id: evaluatorId } },
-      actorId,
-    );
-    groupTaskActivityService.addSystemEvent(
-      groupTaskId,
-      "The evaluator of this group task was changed.",
-      { event: "EVALUATOR_CHANGED", from: previousId, to: evaluatorId },
-    ).catch(console.error);
 
     if (task.opportunity_id && task.stage_visit_id) {
       await sorStageParticipantService
@@ -394,8 +379,6 @@ export const groupTaskService = {
         )
         .catch((err) => console.error("Calling the new evaluator into the SOR failed:", err));
     }
-
-    return updated;
   },
 
   // READ (Heads see all they created or are part of, super admin sees all, employees see where they are members)

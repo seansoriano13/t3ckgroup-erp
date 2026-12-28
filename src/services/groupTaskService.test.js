@@ -3,7 +3,7 @@ import { groupTaskService } from "./groupTaskService"
 import { db } from "@/test/db/store"
 import { waitForNetworkIdle } from "@/test/network"
 import { makeEmployee, makeHead, makeHrEmployee, makeOpportunity, makeStageVisit, makeSuperAdmin } from "@/test/factories"
-import { stubEdgeFunction } from "@/test/msw/server"
+import { stubEdgeFunction, stubRpc } from "@/test/msw/server"
 import { stubGroupTaskRateRpc } from "@/test/stubs/groupTaskRateRpc"
 
 /**
@@ -794,12 +794,22 @@ describe("groupTaskService", () => {
   })
 
   describe("changing who evaluates", () => {
+    // The function's own rules (who may, the history line, the notice) are proven in the policy tier.
+    const calls = []
+    beforeEach(() => {
+      calls.length = 0
+      stubRpc("group_task_change_evaluator", (args) => {
+        calls.push(args)
+        return args.p_group_task_id
+      })
+    })
+
     it("sets the evaluator on a task that never had one", async () => {
       const task = await createTask()
 
       await groupTaskService.changeEvaluator(task.id, bob.id, creator.id)
 
-      expect((await groupTaskService.getGroupTaskById(task.id)).evaluator_id).toBe(bob.id)
+      expect(calls).toEqual([{ p_group_task_id: task.id, p_evaluator_id: bob.id }])
     })
 
     it("refuses to clear the evaluator", async () => {
@@ -815,7 +825,7 @@ describe("groupTaskService", () => {
 
       await groupTaskService.changeEvaluator(task.id, creator.id, creator.id)
 
-      expect((await groupTaskService.getGroupTaskById(task.id)).evaluator_id).toBeNull()
+      expect(calls).toEqual([])
     })
 
     it("calls the new evaluator into the SOR a task belongs to", async () => {

@@ -5156,6 +5156,11 @@ create policy "committee_tasks_read_on_hold" on public."committee_tasks"
    FROM (employees h
      JOIN employees c ON ((c.id = committee_tasks.created_by)))
   WHERE ((h.id = ( SELECT get_employee_id() AS get_employee_id)) AND h.is_head AND (NOT COALESCE(h.is_deleted, false)) AND (h.department IS NOT NULL) AND (h.department = c.department)))))));
+create policy "committee_tasks_read_told_head" on public."committee_tasks"
+  as permissive
+  for select
+  to authenticated
+  using (((status = 'AWAITING_EVALUATION'::text) AND (evaluation_reminders_sent >= 4) AND group_task_told_head(COALESCE(evaluator_id, created_by))));
 create policy "committee_tasks_update" on public."committee_tasks"
   as permissive
   for update
@@ -24097,6 +24102,28 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.approvals_broadcast_change()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+begin
+  -- A broadcast that fails must never undo the answer or the withdrawal it is about.
+  begin
+    perform realtime.send(
+      jsonb_build_object('id', new.id),
+      tg_op,
+      'approvals-changes',
+      true -- private: gated by the realtime.messages policy, not public
+    );
+  exception when others then
+    null;
+  end;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.approve_retail_queue_item(p_queue_item_id uuid, p_client_name text DEFAULT NULL::text, p_contact_person text DEFAULT NULL::text, p_project_title text DEFAULT NULL::text, p_expected_value numeric DEFAULT NULL::numeric)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -27584,6 +27611,11 @@ AS $function$
                and h.department is not null
                and h.department = c.department
           )
+        )
+        or (
+          ct.status = 'AWAITING_EVALUATION'
+          and ct.evaluation_reminders_sent >= 4
+          and public.group_task_told_head(coalesce(ct.evaluator_id, ct.created_by))
         )
       )
   )
@@ -35250,6 +35282,69 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.group_task_change_evaluator(p_group_task_id uuid, p_evaluator_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_task public.committee_tasks;
+  v_from uuid;
+  v_to_name text;
+begin
+  select * into v_task from public.committee_tasks where id = p_group_task_id for update;
+  if v_task.id is null or v_actor is null or not public.committee_task_visible(p_group_task_id) then
+    raise exception 'This Group Task no longer exists, or you can no longer open it.' using errcode = 'P0002';
+  end if;
+  if not (v_task.created_by = v_actor or public.can_manage_group_tasks()) then
+    raise exception 'Only the creator or a manager can change the evaluator' using errcode = '42501';
+  end if;
+  if v_task.status in ('CANCELLED', 'ON_HOLD', 'HR_VERIFIED') then
+    raise exception 'The evaluator of this Group Task can no longer be changed.' using errcode = 'P0001';
+  end if;
+
+  select name into v_to_name from public.employees where id = p_evaluator_id and not coalesce(is_deleted, false);
+  if v_to_name is null then
+    raise exception 'Pick who will evaluate this group task.' using errcode = 'P0001';
+  end if;
+
+  v_from := coalesce(v_task.evaluator_id, v_task.created_by);
+  if v_from = p_evaluator_id then
+    return p_group_task_id;
+  end if;
+
+  update public.committee_tasks set evaluator_id = p_evaluator_id where id = p_group_task_id;
+
+  insert into public.committee_task_logs (committee_task_id, action, details, actor_id)
+  values (p_group_task_id, 'TASK_UPDATED',
+          jsonb_build_object('old', jsonb_build_object('evaluator_id', v_from),
+                             'new', jsonb_build_object('evaluator_id', p_evaluator_id)),
+          v_actor);
+
+  insert into public.committee_task_activity (task_id, author_id, type, content, metadata)
+  select p_group_task_id, null, 'SYSTEM',
+         format('%s changed the evaluator from %s to %s.', a.name, coalesce(f.name, 'nobody'), v_to_name),
+         jsonb_build_object('event', 'EVALUATOR_CHANGED', 'from', v_from, 'to', p_evaluator_id, 'by', v_actor)
+    from public.employees a
+    left join public.employees f on f.id = v_from
+   where a.id = v_actor;
+
+  if p_evaluator_id is distinct from v_actor then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    values (p_evaluator_id, v_actor, 'GROUP_TASK_AWAITING_EVALUATION',
+            'You now rate a group task',
+            case when v_task.status = 'AWAITING_EVALUATION'
+                 then format('"%s" is done and waiting for you to rate it.', v_task.title)
+                 else format('You will rate "%s" when its members are done.', v_task.title) end,
+            p_group_task_id::text);
+  end if;
+
+  return p_group_task_id;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.group_task_is_stage_action(p_stage_action_id uuid, p_opportunity_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -35466,6 +35561,25 @@ begin
   new.updated_at := now();
   return new;
 end $function$
+;
+CREATE OR REPLACE FUNCTION public.group_task_told_head(p_evaluator_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- Is the caller a head of this Evaluator's department? The people the last reminder goes to.
+  select exists (
+    select 1
+      from public.employees h
+      join public.employees ev on ev.id = p_evaluator_id
+     where h.id = (select public.get_employee_id())
+       and h.is_head
+       and not coalesce(h.is_deleted, false)
+       and h.department is not null
+       and h.department = ev.department
+  )
+$function$
 ;
 CREATE OR REPLACE FUNCTION public.guard_head_status_change()
  RETURNS trigger
@@ -54566,6 +54680,11 @@ AS $function$
              and h.department = c.department
         )
       )
+      or (
+        ct.status = 'AWAITING_EVALUATION'
+        and ct.evaluation_reminders_sent >= 4
+        and public.group_task_told_head(coalesce(ct.evaluator_id, ct.created_by))
+      )
       or (me.hr and ct.status in ('HR_PENDING', 'HR_VERIFIED'))
 $function$
 ;
@@ -55072,6 +55191,7 @@ CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
+CREATE TRIGGER approvals_broadcast_change_trigger AFTER UPDATE ON public.approvals FOR EACH ROW WHEN (((old.state IS DISTINCT FROM new.state) OR (old.current_step IS DISTINCT FROM new.current_step))) EXECUTE FUNCTION approvals_broadcast_change();
 CREATE TRIGGER chat_read_receipts_one_name BEFORE INSERT OR UPDATE ON public.chat_read_receipts FOR EACH ROW EXECUTE FUNCTION chat_reads_one_name();
 CREATE TRIGGER chat_user_archives_one_name BEFORE INSERT OR UPDATE ON public.chat_user_archives FOR EACH ROW EXECUTE FUNCTION chat_reads_one_name();
 CREATE TRIGGER commission_position_removed BEFORE DELETE ON public.commission_positions FOR EACH ROW EXECUTE FUNCTION _commission_log_position_removed();
