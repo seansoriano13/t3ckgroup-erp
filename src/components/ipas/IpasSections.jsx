@@ -880,6 +880,11 @@ function eventDetail(event) {
     }
     case "account_flagged":
       return "Differs from this supplier's last IPAS";
+    case "account_check_called":
+      return `Account ending ${detail.last4} · spoke to ${detail.spoke_to} on ${detail.called_on} · number from: ${detail.number_source}`;
+    case "account_check_confirmed":
+    case "account_check_rejected":
+      return `Account ending ${detail.last4}`;
     case "documents_suggested":
       return (detail.labels ?? []).join(", ") || null;
     case "document_added":
@@ -924,6 +929,10 @@ function eventDetail(event) {
     case "compliance_file_added":
     case "compliance_file_removed":
       return [detail.kind, detail.file_name].filter(Boolean).join(" · ");
+    case "expected_arrival_set":
+      return `${detail.from ? `${formatDay(detail.from)} → ` : ""}${formatDay(detail.to)}${detail.reason ? ` · “${detail.reason}”` : ""}`;
+    case "expected_arrival_skipped":
+      return detail.date ? `${formatDay(detail.date)} passed; asked again tomorrow` : "No date; asked again tomorrow";
     case "status_remark_changed":
       return detail.to ? `“${detail.to}”` : "cleared";
     case "status_date_changed":

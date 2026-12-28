@@ -1,5 +1,35 @@
 [
     {
+        "date": "2026-12-29",
+        "time": "03:30",
+        "title": "Count before you see the number, a Repairs list, and a check before leaving",
+        "version": "1.120.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "When checking a Transmittal, type your count before you see the expected number. Purchasing is told if something is short or over.",
+            "New Repairs page: items rated NA are listed until they are fixed, replaced, returned or written off. An SOR shows how many of its items are in repair.",
+            "Check before leaving: tick what goes out on your phone, even with weak signal. If something is missing, the Deal Owner and Purchasing are told."
+        ]
+    },
+    {
+        "date": "2026-12-29",
+        "time": "02:37",
+        "title": "Payment waits for a checked bank account, and orders show when they arrive",
+        "version": "1.119.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "When a supplier is new or their account number changes, payment is stopped until it is checked: Purchasing calls the supplier on a number we already had, and Finance confirms.",
+            "A new Account checks page under Purchasing lists every account that was checked or is waiting.",
+            "Printed IPAS now show only the last four digits of an account number, the filing copy too.",
+            "Every IPAS can hold the day you expect the order. It is asked when the order ships, and a change keeps the old day and the reason.",
+            "The expected day shows on the IPAS list, the Calendar and the SOR. The Warehouse hears the day before, and Purchasing is asked for a new day when it passes."
+        ]
+    },
+    {
         "date": "2026-12-28",
         "time": "23:50",
         "title": "Your move: a declined request no longer says Waiting",

@@ -26,6 +26,7 @@ export const IPAS_SUMMARY_KEYS = [
   "compliance",
   "computation_status",
   "direct_delivery",
+  "expected_on",
   "ipas_id",
   "landed_cost_mark",
   "landed_cost_total_php",
@@ -111,6 +112,7 @@ export function shapeIpasSummary(row) {
     // #1157: the IPAS Status, the day it was reached, the On-Hold flag and Direct delivery.
     status: IPAS_STATUS_LABELS[row.status] ? row.status : null,
     statusReachedOn: row.status_reached_on ?? null,
+    expectedOn: row.expected_on ?? null,
     onHold: row.on_hold === true,
     directDelivery: row.direct_delivery === true,
     // #1251: null on an IPAS that does not ask; else the answer and each kind with its done day.

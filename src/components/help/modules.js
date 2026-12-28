@@ -209,7 +209,7 @@ export const HELP_MODULES = [
     id: "ipas",
     name: "IPAS",
     icon: Ship,
-    paths: ["/purchasing/ipas"],
+    paths: ["/purchasing/ipas", "/purchasing/account-checks"],
     menu: ["purchasing.ipas"],
     bg: "#b7c7ff",
     ink: "#17151a",

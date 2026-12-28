@@ -70,7 +70,7 @@ const NARROW_HIDDEN = new Set(["Entity", "Project / SO", "Raised", "Raised by", 
 // These four also hide on a tablet (768 to 1023px), so Amount and Remaining balance stay in view.
 // On a tablet Payment status moves under the IPAS Status and the Odoo PO under the supplier (IpasRow), so the row fits
 // without scrolling sideways.
-const TABLET_HIDDEN = new Set(["Odoo PO", "Payment status", "Priority", "Withholding", "Purpose", "Costing"]);
+const TABLET_HIDDEN = new Set(["Odoo PO", "Expected", "Payment status", "Priority", "Withholding", "Purpose", "Costing"]);
 const TABLET_HIDE = "md:max-lg:hidden";
 // The sheet's money columns (#596): worked out by the IPAS figures, in each PO's currency.
 const MONEY_HEADINGS = ["Amount", "Payment scheme", "DP", "FP", "Remaining balance"];
@@ -93,6 +93,8 @@ const IPAS_SORT = {
   "remaining-balance": (r) => r.figures.remainingBalance,
   // A cancelled IPAS has no IPAS Status (its cell says Cancelled): it sorts after every status.
   status: (r) => (r.figures.status ? IPAS_STATUSES.indexOf(r.figures.status) : IPAS_STATUSES.length),
+  // No day sorts last (#2004).
+  expected: (r) => r.expected_on ?? null,
   // The open ask's priority, Very High first; an IPAS with no open ask sorts last.
   priority: (r) => (r.figures.paymentAsk ? askPriorityRank(r.figures.paymentAsk.priority) : null),
   withholding: (r) => (r.source === "local" ? (r.withholding ?? "") : null),
@@ -136,6 +138,7 @@ const LIST_HEADINGS = [
   "IPAS",
   "Odoo PO",
   "Status",
+  "Expected",
   "Payment status",
   "Priority",
   "Withholding",
@@ -153,7 +156,7 @@ const DEFAULT_HIDDEN_COLUMNS = ["raised-by", "dp", "fp"];
 // In the laptop band (ADR 0051) Purpose and Costing start hidden too, so Project / SO fits.
 const LAPTOP_HIDDEN_COLUMNS = [...DEFAULT_HIDDEN_COLUMNS, "purpose", "costing"];
 // A column's place on a phone card (Table `stackOnPhone`); a heading not listed is hidden there.
-const PHONE_ROLE = { IPAS: "title", Status: "badge", "Odoo PO": "meta", Purpose: "meta", Amount: "meta" };
+const PHONE_ROLE = { IPAS: "title", Status: "badge", Expected: "meta", "Odoo PO": "meta", Purpose: "meta", Amount: "meta" };
 
 const COLUMNS = LIST_HEADINGS.map((heading) => ({ key: slug(heading), label: heading, locked: heading === LOCKED_HEADING }));
 const KNOWN_COLUMN_KEYS = COLUMNS.map((column) => column.key);

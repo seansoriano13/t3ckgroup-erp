@@ -44,6 +44,7 @@ export type Path =
   | `/opportunities/commission-formula`
   | `/profile`
   | `/purchasing`
+  | `/purchasing/account-checks`
   | `/purchasing/accreditations`
   | `/purchasing/accreditations/:id`
   | `/purchasing/canvasses`

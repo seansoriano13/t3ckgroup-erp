@@ -154,8 +154,12 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   const location = useLocation();
   const navigate = useNavigate();
   const openedHere = location.state?.entryOpenedHere === true;
-  // An SOR date (#1400) has no panel of its own: it opens the SOR.
+  // An SOR date (#1400) has no panel of its own: it opens the SOR. An arrival (#2004) opens its IPAS.
   const open = (e) => {
+    if (e.kind === 'IPAS_ARRIVAL') {
+      navigate(`/purchasing/ipas/${e.id}`);
+      return;
+    }
     if (e.kind === 'SOR_DATE' && e.details?.opportunity_id) {
       navigate(`/sors?open=sor:${e.details.opportunity_id}`);
       return;

@@ -266,6 +266,14 @@ export const NAV_MODULES = {
         isPermitted: (ctx) =>
           ctx.isSuperAdmin || ctx.canViewPurchasing || ctx.canViewFinance || ctx.hasLogisticsFlow || ctx.isIpasSigner,
       },
+      // Account checks (#2003): supplier bank accounts checked before paying.
+      {
+        key: "purchasing.accountChecks",
+        label: "Account checks",
+        link: "/purchasing/account-checks",
+        icon: ShieldCheck,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasPurchasingFlow || ctx.hasFinanceFlow,
+      },
       // Supplier Accreditation (#1548): the invited suppliers and their papers. Purchasing,
       // Finance and Super Admins; the database returns nothing to anyone else.
       {
