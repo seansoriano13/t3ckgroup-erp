@@ -9,6 +9,7 @@ import { SelectField } from "../ui/SelectField";
 import MarketplaceBreakdown from "./MarketplaceBreakdown";
 import RetailHeadline from "./RetailHeadline";
 import OrdersByMonth from "./OrdersByMonth";
+import ProductSales from "./ProductSales";
 import IncomeChaseList from "./IncomeChaseList";
 import { emptyCopy, scopeNote } from "./retailReportCopy";
 import { retailOrdersQuery } from "../../services/retailOrderService";
@@ -26,6 +27,11 @@ import {
   summarize,
 } from "../../utils/retailReport";
 import { useIsPhone } from "@/hooks/useScreenBand";
+
+const GROUP_BY = [
+  { value: "month", label: "By month" },
+  { value: "product", label: "By product" },
+];
 
 /** Retail's time range: the header's action slot on the Retail page. */
 export function RetailRangeControl({ range, onRangeChange, custom, onCustomChange }) {
@@ -127,6 +133,8 @@ export default function RetailReport({ range, custom, filters = DEFAULT_RETAIL_F
   const summary = useMemo(() => summarize(inRange), [inRange]);
   const series = useMemo(() => monthlySeries(inRange), [inRange]);
   const groups = useMemo(() => monthMarketplaceGroups(inRange), [inRange]);
+  // The orders list groups by month, or by product.
+  const [groupBy, setGroupBy] = useState("month");
   // "This month" ignores the date range (are we up or down is not a range
   // question) but follows the filters like everything else.
   const mom = useMemo(() => monthOverMonth(applyFilters(orders, filters)), [orders, filters]);
@@ -161,7 +169,14 @@ export default function RetailReport({ range, custom, filters = DEFAULT_RETAIL_F
 
       {/* A Marketplace Order ID search sets the range aside (see `applyFilters`)
           and finds few orders: say so, and open the months holding them. */}
-      <OrdersByMonth groups={groups} empty={empty} arrivals={arrivals} searching={isSearching(filters)} />
+      <div className="space-y-3">
+        <TabGroup tabs={GROUP_BY} activeTab={groupBy} onChange={setGroupBy} label="Group orders by" />
+        {groupBy === "month" ? (
+          <OrdersByMonth groups={groups} empty={empty} arrivals={arrivals} searching={isSearching(filters)} />
+        ) : (
+          <ProductSales orders={inRange} empty={empty} />
+        )}
+      </div>
 
       <IncomeChaseList orders={inRange} allOrders={orders} />
     </div>

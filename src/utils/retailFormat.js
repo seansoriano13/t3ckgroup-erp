@@ -11,3 +11,6 @@ export const formatDateOrDash = (value) => (value ? new Date(value).toLocaleDate
 
 /** "1,234" (en-PH) for an order count. */
 export const formatCount = (count) => count.toLocaleString("en-PH");
+
+/** A product quantity: "2", "1.5", "1,200". */
+export const formatQuantity = (quantity) => Number(quantity).toLocaleString("en-PH");
