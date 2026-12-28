@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Retail starts with three months. For other dates, tap here.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.272,
       "do": [
         {
           "show": "top"
@@ -31,13 +28,13 @@
           "on": "tap",
           "look": "Custom"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.272
     },
     {
       "text": "Pick This year, for example. Or tap Custom, and set your own dates.",
-      "pause": 0.8,
-      "at": 4.422,
-      "dur": 3.904,
       "do": [
         {
           "ring": "This year",
@@ -55,13 +52,13 @@
           "on": "own",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.422,
+      "dur": 3.904
     },
     {
       "text": "Looking for one order? Copy its number from Shopee or Lazada, and paste it here.",
-      "pause": 0.8,
-      "at": 9.126,
-      "dur": 4.585,
       "do": [
         {
           "show": "searched",
@@ -73,13 +70,13 @@
           "on": "here",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.126,
+      "dur": 4.585
     },
     {
       "text": "The search looks at every date, so it finds old orders too.",
-      "pause": 0.8,
-      "at": 14.511,
-      "dur": 3.31,
       "do": [
         {
           "show": "found",
@@ -91,13 +88,14 @@
           "on": "old",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.511,
+      "dur": 3.31
     },
     {
       "text": "With Filters, you see only one salesperson, or only one shop.",
       "pause": 1,
-      "at": 18.621,
-      "dur": 3.784,
       "do": [
         {
           "show": "clear",
@@ -121,7 +119,9 @@
           "on": "salesperson",
           "pad": 6
         }
-      ]
+      ],
+      "at": 18.621,
+      "dur": 3.784
     }
   ]
 }

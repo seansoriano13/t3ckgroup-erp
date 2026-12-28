@@ -14,9 +14,13 @@
     "It's marked as typed, and Odoo's price stays under it.",
     "To go back to Odoo's price, clear the box."
   ],
+  "end": 24.6,
   "lines": [
     {
       "text": "The contract says an even amount, but the report has a few centavos more.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.398,
       "do": [
         {
           "show": "top"
@@ -30,10 +34,16 @@
     },
     {
       "text": "That's only rounding. The report takes the price before VAT, and adds the VAT itself.",
+      "pause": 0.8,
+      "at": 5.548,
+      "dur": 5.643,
       "do": []
     },
     {
       "text": "To fix it, open Summary, and type the price that's in the contract.",
+      "pause": 0.8,
+      "at": 11.991,
+      "dur": 3.84,
       "do": [
         {
           "show": "summary",
@@ -55,6 +65,9 @@
     },
     {
       "text": "It's marked as typed now, and Odoo's price is still written under it.",
+      "pause": 0.8,
+      "at": 16.631,
+      "dur": 3.535,
       "do": [
         {
           "ring": "css:.price-row",
@@ -66,6 +79,8 @@
     {
       "text": "Want Odoo's price back? Just clear the box.",
       "pause": 1,
+      "at": 20.966,
+      "dur": 2.635,
       "do": [
         {
           "ring": "css:.price-box",

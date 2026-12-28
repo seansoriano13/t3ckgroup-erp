@@ -15,6 +15,13 @@ const inTheMorning = (id) =>
     await c.query(`update public.sor_stage_visits set entered_at = $2 where opportunity_id = $1 and entered_at > ${now}`, [id, at(0, 10, 25)])
     await c.query(`update public.sor_stage_visits set left_at = $2 where opportunity_id = $1 and left_at > ${now}`, [id, at(0, 10, 25)])
   })
+/** Calls someone in to the stage an SOR is on, until it leaves that stage, as an assignment does. */
+const calledIn = (who, id) =>
+  db(async (c) => {
+    const person = (await people(c))[who]
+    await c.query("set session_replication_role = replica")
+    await c.query("insert into public.sor_stage_participants (opportunity_id, employee_id, source, opened_visit_id, until_rule) select $1, $2, 'assignment', id, 'stage_left' from public.sor_stage_visits where opportunity_id = $1 and left_at is null", [id, person])
+  })
 /** The menu of stages, which opens from the coloured button. */
 const stages = async (page) => {
   await page.getByRole("button", { name: /^Stage:/ }).click()
@@ -418,6 +425,184 @@ export default {
         await mark(worked.getByRole("radio", { name: /^Keep progress/ }), "keep")
         await mark(worked.getByRole("radio", { name: /^Remove progress/ }), "remove")
         await shot(worked, "ask")
+      },
+    },
+    "help-sor-return": {
+      number: "13.21",
+      title: "Should I pick Resume previous work, or Start fresh?",
+      level: "tricky",
+      steps: [
+        "The ERP asks this when you move an SOR to a stage it was already on before.",
+        "Resume previous work: the ticks, files, answers and tasks from last time come along, and you go on from there.",
+        "Start fresh: the open tasks from last time are cancelled, and the stage starts its work again. The old ticks and files stay in History.",
+        "Not sure? Keep Resume previous work. It doesn't cancel anything.",
+        "Press Confirm move.",
+        "Going back to an earlier stage is never blocked by something missing. Going forward still is.",
+      ],
+      lines: [
+        { text: "The client wants changes, so this sale goes back to an earlier stage.", do: [{ show: "sor" }, { tap: "css:.stage-chip", then: "ribbon", on: "back" }] },
+        { text: "Pick the stage. It was there before, so the ERP asks what to do with the old work.", do: [{ tap: "S0 Evaluation", then: "ask", how: "up", on: "Pick", look: "Move back to*" }] },
+        { text: "Resume previous work brings back the ticks, the files, and the tasks. You go on from there.", do: [{ ring: "css:.resume", on: "Resume", pad: 4 }] },
+        { text: "Start fresh cancels the old open tasks, and the stage begins again.", do: [{ ring: "css:.fresh", on: "Start", pad: 4 }] },
+        { text: "Not sure? Keep Resume, and tap Confirm move.", pause: 1, do: [{ ring: "css:.resume", on: "Keep", pad: 4 }, { tap: "Confirm move", then: "moved", on: "Confirm", look: "css:.stage-chip" }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        const page = await openSor(open, "ana", deals.clinic)
+        await chip(page)
+        await shot(page, "sor")
+        await stages(page)
+        const back = page.locator("li").filter({ hasText: /^S0 Evaluation$/ })
+        await back.evaluate((el) => (el.closest(".overflow-x-auto").scrollLeft -= 130))
+        await page.waitForTimeout(500)
+        await shot(page, "ribbon")
+        await back.click()
+        await page.getByText(/^Move back to/).waitFor()
+        await page.waitForTimeout(900)
+        await mark(page.getByRole("radio", { name: /^Resume previous work/ }), "resume")
+        await mark(page.getByRole("radio", { name: /^Start fresh/ }), "fresh")
+        await shot(page, "ask")
+        await page.getByRole("button", { name: "Confirm move" }).click()
+        await page.waitForTimeout(6500)
+        await chip(page)
+        await shot(page, "moved")
+      },
+    },
+    "help-sor-lost": {
+      number: "13.22",
+      title: "The client said no. How do I mark the SOR as Lost?",
+      level: "tricky",
+      steps: [
+        "Open the SOR, press the three dots at the top, then Mark as Lost. You can do this from any stage that isn't closed yet, even when it says Blocked.",
+        "Pick the reason. Add a note if it helps. For Other, the note is required.",
+        "Press Mark as Lost. The SOR moves to Lost, and it stays in the reports.",
+        "Did the client come back? Open the SOR, press the Stage button, then Reopen.",
+        "It returns to the stage it was on before. The reason is cleared, but Notes still shows it.",
+      ],
+      lines: [
+        { text: "The client said no. Don't delete the SOR. Mark it as Lost.", do: [{ show: "sor" }] },
+        { text: "Tap the three dots, then Mark as Lost.", do: [{ tap: "css:.dots", then: "menu", on: "dots" }, { tap: "Mark as Lost", then: "form", how: "up", on: "Mark" }] },
+        { text: "Pick the reason. Add a note if you like, then tap Mark as Lost.", do: [{ tap: "Price too high", then: "picked", on: "reason", look: "Price too high" }, { tap: "css:.confirm", then: "lost", on: "Mark", look: "css:.stage-chip" }] },
+        { text: "It's now closed, and it still counts in the reports.", do: [{ ring: "css:.stage-chip", on: "closed", pad: 6 }] },
+        { text: "The client came back? Tap the Stage button, then Reopen.", do: [{ tap: "css:.stage-chip", then: "closed", on: "Stage", look: "Reopen" }, { tap: "Reopen", then: "open", on: "Reopen", look: "css:.stage-chip" }] },
+        { text: "The sale is back on the stage it was on before.", pause: 1, do: [{ ring: "css:.stage-chip", on: "stage", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        const page = await openSor(open, "ana", deals.clinic)
+        const dots = page.getByRole("button", { name: "More actions" })
+        await mark(dots, "dots")
+        await shot(page, "sor")
+        await dots.click()
+        await page.waitForTimeout(600)
+        await shot(page, "menu")
+        await page.getByRole("menuitem", { name: /^Mark as Lost/ }).click()
+        await page.waitForTimeout(900)
+        await shot(page, "form")
+        await page.getByRole("radio", { name: "Price too high" }).click()
+        await page.getByPlaceholder("What happened?").fill("Their budget was cut.")
+        await page.waitForTimeout(400)
+        const confirm = page.getByRole("button", { name: "Mark as Lost", exact: true }).last()
+        await mark(confirm, "confirm")
+        await shot(page, "picked")
+        await confirm.click()
+        await page.waitForTimeout(6500)
+        await chip(page)
+        await shot(page, "lost")
+        await stages(page)
+        await shot(page, "closed")
+        await page.getByRole("button", { name: "Reopen", exact: true }).click()
+        await page.waitForTimeout(6500)
+        await chip(page)
+        await shot(page, "open")
+      },
+    },
+    "help-sor-called-in": {
+      number: "13.23",
+      title: "I was called in to help on one stage. What can I see?",
+      level: "tricky",
+      steps: [
+        "You're called in when someone gives you a task in the SOR, assigns you, or mentions you in its Notes.",
+        "You see the stage you were called in for: what it needs, its tasks, its files and its notes. You also see the products, but no prices.",
+        "You can't move the SOR to another stage or edit it.",
+        "Usually your access closes when the SOR leaves that stage. The Sales Flow can also keep it open longer.",
+        "After that, opening the SOR shows only the stage it's on now, and the dates of your own visits.",
+        "Do you need it again? Ask the team to mention you in its Notes.",
+      ],
+      lines: [
+        { text: "Leo was called in to help on one stage of this sale.", do: [{ person: "Leo, technical team", show: "stage" }] },
+        { text: "He sees what this stage needs, its tasks, and its notes.", do: [{ ring: "css:.needs", on: "needs", pad: 6 }] },
+        { text: "He sees the products too, but no prices.", do: [{ show: "products", how: "side", on: "products", look: "Quantity" }] },
+        { text: "When the sale moves to its next stage, Leo's part is over, and it closes for him.", do: [{ show: "closed", how: "side", on: "closes" }] },
+        { text: "Now he sees only the stage it's on, and the days he was there.", do: [{ ring: "Current Stage", on: "stage", up: 1, pad: 8 }, { ring: "Your visits", on: "days", up: 1, pad: 8 }] },
+        { text: "Does he need it again? He asks the team to mention him in the Notes.", pause: 1, do: [] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        await asks(deals.S.bid, { conditions: [["tickbox", "Site measured"]] })
+        await calledIn("leo", deals.clinic)
+        const page = await openSor(open, "leo", deals.clinic, "This stage")
+        await page.getByText(/^What this stage owes$/i).first().evaluate((el) => el.parentElement.parentElement.classList.add("needs"))
+        await shot(page, "stage")
+        await goTab(page, "Products")
+        await shot(page, "products")
+        await asks(deals.S.bid)
+        const ana = await openSor(open, "ana", deals.clinic)
+        await stages(ana)
+        await ana.locator("li").filter({ hasText: /^Awarded$/ }).click()
+        await ana.waitForTimeout(4000)
+        const closed = await open("leo", `/sors?open=sor:${deals.clinic}`, "Your visits")
+        await closed.waitForTimeout(1200)
+        await shot(closed, "closed")
+      },
+    },
+    "help-sor-no-access": {
+      number: "13.24",
+      title: "Why does it say You're not on this SOR?",
+      level: "tricky",
+      steps: [
+        "Only the people of an SOR can open it. A link alone doesn't let you in.",
+        "The page names the Deal Owner. Send them a message, and ask to be mentioned.",
+        "They open the SOR, press Notes, type @ and your name, and press Send.",
+        "Now open the same link again. You can see the stage it's on, without prices.",
+        "It closes again when the SOR moves to another stage.",
+        "Are you part of the whole sale? Ask to be put on its Deal Team instead.",
+      ],
+      lines: [
+        { text: "Someone sent you a link to a sale, but it says, you're not on this SOR.", do: [{ person: "Leo, technical team", show: "none" }, { ring: "You're not on this SOR.", on: "not", pad: 8 }] },
+        { text: "It tells you who to ask. That's the Deal Owner.", do: [{ ring: "css:.whom", on: "who", pad: 6 }] },
+        { text: "Ask them to mention you in the Notes of that sale.", do: [{ person: "Ana, Deal Owner", show: "typing", how: "up", on: "mention", look: "css:.mention" }] },
+        { text: "They type the at sign, your name, and send it.", do: [{ tap: "css:.pick", then: "written", on: "name", look: "css:.mention" }, { show: "sent", on: "send" }] },
+        { text: "Now open the link again. You're in, and you see the stage it's on.", do: [{ person: "Leo, technical team", show: "in", how: "side", on: "open" }, { ring: "css:.stage-chip", on: "stage", pad: 6 }] },
+        { text: "It closes again when the sale moves to its next stage.", pause: 1, do: [{ wide: true }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        const none = await open("leo", `/sors?open=sor:${deals.clinic}`, "You're not on this SOR.")
+        await mark(none.getByText(/^Ask Ana Demo/), "whom")
+        await shot(none, "none")
+        const page = await openSor(open, "ana", deals.clinic)
+        await inWindow(page).locator("button").filter({ hasText: /^Notes/ }).first().click()
+        await page.waitForTimeout(1500)
+        const box = inWindow(page).locator("textarea, [contenteditable=true]").last()
+        await box.click()
+        await box.pressSequentially("@Le")
+        await page.waitForTimeout(900)
+        const name = page.getByText("Leo Demo", { exact: true }).last()
+        await mark(name, "pick")
+        await mark(box, "mention")
+        await shot(page, "typing")
+        await name.click()
+        await page.keyboard.type("please check the measurements.")
+        await page.waitForTimeout(500)
+        await mark(box, "mention")
+        await shot(page, "written")
+        await page.keyboard.press("Enter")
+        await page.waitForTimeout(3000)
+        await shot(page, "sent")
+        const inside = await openSor(open, "leo", deals.clinic)
+        await chip(inside)
+        await shot(inside, "in")
       },
     },
   }),

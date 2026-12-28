@@ -1,0 +1,89 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.2",
+  "title": "How do I send a supplier their link myself?",
+  "level": "basic",
+  "steps": [
+    "In Accreditations, find the supplier and press Copy link.",
+    "Paste it into a text, a chat or your own email to the supplier.",
+    "You can also open the application and press Copy supplier link.",
+    "Send it only to that supplier. Anyone who has the link can fill in their application.",
+    "Did it go to the wrong person? Open the application, press the bar at the bottom, then Cancel invite. The link stops working at once, and you can invite the supplier again."
+  ],
+  "end": 20.49,
+  "lines": [
+    {
+      "text": "The supplier says no email came. You can send them the link yourself.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.839,
+      "do": [
+        {
+          "show": "list",
+          "look": "css:.row"
+        },
+        {
+          "ring": "css:.row",
+          "on": "send",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "Tap Copy link, under their name.",
+      "pause": 0.8,
+      "at": 4.989,
+      "dur": 1.754,
+      "do": [
+        {
+          "tap": "css:.copy",
+          "then": "copied",
+          "on": "Copy"
+        }
+      ]
+    },
+    {
+      "text": "It's copied. Now paste it into a text or a chat to them.",
+      "pause": 0.8,
+      "at": 7.543,
+      "dur": 3.237,
+      "do": [
+        {
+          "ring": "Supplier link copied",
+          "on": "copied",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "The link is inside their application, too.",
+      "pause": 0.8,
+      "at": 11.58,
+      "dur": 2.341,
+      "do": [
+        {
+          "show": "record",
+          "how": "side",
+          "on": "inside",
+          "look": "css:.link"
+        },
+        {
+          "ring": "css:.link",
+          "on": "application",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Send it only to that supplier. Anyone with the link can fill in their application.",
+      "pause": 1,
+      "at": 14.721,
+      "dur": 4.771,
+      "do": []
+    }
+  ]
+}

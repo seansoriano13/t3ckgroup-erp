@@ -1,0 +1,124 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.1",
+  "title": "How do I invite a supplier to be accredited?",
+  "level": "basic",
+  "steps": [
+    "You need Purchasing access. Open Accreditations and press Invite supplier.",
+    "Type the company name. If a list opens, press the supplier in it, so the ERP knows it's the same one as in Odoo.",
+    "Type their email and pick the kind: Supplier or Construction Supplier.",
+    "Press Create invite. The ERP emails them their own link.",
+    "The supplier is now in your list as a Draft. It changes when they send their papers."
+  ],
+  "end": 25.87,
+  "lines": [
+    {
+      "text": "To accredit a supplier, start in Accreditations. Tap Invite supplier.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.257,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "tap": "Invite supplier",
+          "then": "form",
+          "how": "up",
+          "on": "Invite"
+        }
+      ]
+    },
+    {
+      "text": "Type the company name. Are they already in Odoo? Pick them from the list.",
+      "pause": 0.8,
+      "at": 5.407,
+      "dur": 3.882,
+      "do": [
+        {
+          "show": "found",
+          "on": "Type",
+          "look": "css:.name"
+        },
+        {
+          "ring": "css:.options",
+          "on": "Pick",
+          "pad": 3
+        }
+      ]
+    },
+    {
+      "text": "Then type their email, and pick what kind of supplier they are.",
+      "pause": 0.8,
+      "at": 10.089,
+      "dur": 3.349,
+      "do": [
+        {
+          "show": "filled",
+          "on": "Then",
+          "look": "css:.email"
+        },
+        {
+          "ring": "css:.email",
+          "on": "email",
+          "pad": 4
+        },
+        {
+          "ring": "css:.kind",
+          "on": "kind",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Tap Create invite.",
+      "pause": 0.8,
+      "at": 14.238,
+      "dur": 1.226,
+      "do": [
+        {
+          "tap": "Create invite",
+          "then": "made",
+          "how": "up",
+          "on": "Create"
+        }
+      ]
+    },
+    {
+      "text": "The ERP emails them a link of their own. They don't need an account.",
+      "pause": 0.8,
+      "at": 16.264,
+      "dur": 4.309,
+      "do": [
+        {
+          "ring": "css:.said",
+          "on": "emails",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "They're now in your list, as a Draft, until they send their papers.",
+      "pause": 1,
+      "at": 21.373,
+      "dur": 3.494,
+      "do": [
+        {
+          "show": "listed",
+          "how": "down",
+          "on": "now",
+          "look": "css:.row"
+        },
+        {
+          "ring": "css:.row",
+          "on": "Draft",
+          "pad": 0
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,111 @@
+{
+  "module": "sors",
+  "number": "13.18",
+  "title": "What do Not checked and Gone from Odoo mean?",
+  "level": "tricky",
+  "steps": [
+    "To see the tag, press the pencil at the top of the SOR, and go down to Sales Reference.",
+    "In Odoo: Odoo has this S0.",
+    "Not checked: Odoo didn't answer when it was saved. The S0 is saved. Opening the SOR later checks it again.",
+    "Gone from Odoo: Odoo no longer has this number. Look in Odoo, because the quotation may have been deleted.",
+    "Is it gone for good? Press the small pencil and type the right S0. If there's a lock beside it, ask a Super Admin.",
+    "The red tag stays until the S0 is changed."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 29.63,
+  "lines": [
+    {
+      "text": "Your S0 has an orange tag. Not checked.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.874,
+      "do": [
+        {
+          "show": "unchecked",
+          "look": "css:.s0"
+        },
+        {
+          "ring": "Not checked",
+          "on": "checked",
+          "pad": 6
+        }
+      ],
+      "say": "Your S zero has an orange tag. Not checked."
+    },
+    {
+      "text": "It means Odoo didn't answer when it was saved. Your S0 is safe, so keep working.",
+      "pause": 0.8,
+      "at": 4.024,
+      "dur": 5.008,
+      "do": [],
+      "say": "It means Odoo didn't answer when it was saved. Your S zero is safe, so keep working."
+    },
+    {
+      "text": "Open the SOR again later. The ERP asks Odoo by itself, and the tag turns green.",
+      "pause": 0.8,
+      "at": 9.832,
+      "dur": 6.143,
+      "do": [
+        {
+          "show": "found",
+          "how": "side",
+          "on": "asks",
+          "look": "css:.s0"
+        },
+        {
+          "ring": "In Odoo",
+          "on": "green",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Is the tag red? Gone from Odoo means Odoo no longer has this number.",
+      "pause": 0.8,
+      "at": 16.775,
+      "dur": 4.107,
+      "do": [
+        {
+          "show": "gone",
+          "how": "side",
+          "on": "red",
+          "look": "css:.s0"
+        },
+        {
+          "ring": "Gone from Odoo",
+          "on": "Gone",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Look for the quotation in Odoo. Someone may have deleted it.",
+      "pause": 0.8,
+      "at": 21.682,
+      "dur": 3.373,
+      "do": []
+    },
+    {
+      "text": "Then tap the small pencil, and type the right number.",
+      "pause": 1,
+      "at": 25.855,
+      "dur": 2.78,
+      "do": [
+        {
+          "tap": "css:.s0-pencil",
+          "then": "typing",
+          "on": "pencil",
+          "look": "css:.new-s0"
+        },
+        {
+          "ring": "css:.new-s0",
+          "on": "number",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

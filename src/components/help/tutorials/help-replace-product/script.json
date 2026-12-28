@@ -18,20 +18,17 @@
   "lines": [
     {
       "text": "The supplier doesn't have it, but there's something just as good.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.135,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.135
     },
     {
       "text": "Open the item, and tap Replace.",
-      "pause": 0.8,
-      "at": 4.285,
-      "dur": 1.894,
       "do": [
         {
           "show": "item",
@@ -44,17 +41,18 @@
           "how": "up",
           "on": "Replace"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.285,
+      "dur": 1.894
     },
     {
       "text": "Pick the new product, and say why. Then tap Replace product.",
-      "pause": 0.8,
-      "at": 6.979,
-      "dur": 3.562,
       "do": [
         {
           "show": "filled",
-          "on": "Pick"
+          "on": "Pick",
+          "look": "css:.x-form"
         },
         {
           "tap": "Replace product",
@@ -63,26 +61,26 @@
           "on": "tap",
           "look": "css:.x-list"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.979,
+      "dur": 3.562
     },
     {
       "text": "The new one is here, under Other requests, with the same quantity.",
-      "pause": 0.8,
-      "at": 11.341,
-      "dur": 3.422,
       "do": [
         {
           "ring": "css:.x-list",
           "on": "here",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.341,
+      "dur": 3.422
     },
     {
       "text": "The old one is cancelled, with your reason beside it.",
-      "pause": 0.8,
-      "at": 15.563,
-      "dur": 2.678,
       "do": [
         {
           "show": "old",
@@ -94,20 +92,24 @@
           "on": "cancelled",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.563,
+      "dur": 2.678
     },
     {
       "text": "The S0 still lists the old product, so ask Sales to change it there.",
       "pause": 1,
-      "at": 19.041,
-      "dur": 4.15,
       "do": [
         {
           "ring": "css:.x-s0",
           "on": "still",
           "pad": 6
         }
-      ]
+      ],
+      "say": "The S zero still lists the old product, so ask Sales to change it there.",
+      "at": 19.041,
+      "dur": 4.15
     }
   ]
 }

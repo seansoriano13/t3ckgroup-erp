@@ -14,9 +14,13 @@
     "Pick one for every product. Each can have a different winner.",
     "Changed your mind? Press Un-pick, or Pick another supplier."
   ],
+  "end": 21.9,
   "lines": [
     {
       "text": "Three suppliers answered. The lowest price is marked Cheapest.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.548,
       "do": [
         {
           "show": "grid"
@@ -30,6 +34,9 @@
     },
     {
       "text": "You don't have to take the cheapest. Tap Pick under the one you want.",
+      "pause": 0.8,
+      "at": 4.698,
+      "dur": 3.445,
       "do": [
         {
           "show": "pick",
@@ -47,6 +54,9 @@
     },
     {
       "text": "Say why, in one line. A winner always needs a reason.",
+      "pause": 0.8,
+      "at": 8.943,
+      "dur": 3.495,
       "do": [
         {
           "show": "typed",
@@ -57,6 +67,9 @@
     },
     {
       "text": "Tap Pick winner. It turns green, and your reason stays below.",
+      "pause": 0.8,
+      "at": 13.238,
+      "dur": 3.693,
       "do": [
         {
           "tap": "css:.x-save",
@@ -75,6 +88,8 @@
     {
       "text": "Now do the next product. Each one can have its own winner.",
       "pause": 1,
+      "at": 17.731,
+      "dur": 3.172,
       "do": [
         {
           "show": "strip",

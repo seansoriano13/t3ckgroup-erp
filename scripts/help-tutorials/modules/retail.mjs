@@ -170,7 +170,7 @@ export default {
         { text: "Pick This year, for example. Or tap Custom, and set your own dates.", do: [{ ring: "This year", on: "year", pad: 3 }, { tap: "Custom", then: "custom", on: "Custom", look: "css:.dates" }, { ring: "css:.dates", on: "own", pad: 6 }] },
         { text: "Looking for one order? Copy its number from Shopee or Lazada, and paste it here.", do: [{ show: "searched", on: "paste", look: "css:.search" }, { ring: "css:.search", on: "here", pad: 5 }] },
         { text: "The search looks at every date, so it finds old orders too.", do: [{ show: "found", on: "every", look: "css:.found" }, { ring: "css:.found", on: "old", pad: 4 }] },
-        { text: "With Filters, you see only one salesperson, or only one shop.", pause: 1, do: [{ show: "clear", on: "With", look: "css:.filters" }, { tap: "css:.filters", then: "filters", on: "Filters", look: ["All Marketplaces", "All Storefronts"] }, { ring: ["All Marketplaces", "All Storefronts"], on: "salesperson", pad: 6 }] },
+        { text: "With Filters, you see only one salesperson, or only one shop.", pause: 1, do: [{ show: "clear", on: "With", look: "css:.filters" }, { tap: "css:.filters", then: "filters", on: "Filters", look: ["css:.f0", "css:.f3"] }, { ring: ["css:.f0", "css:.f3"], on: "salesperson", pad: 6 }] },
       ],
       async record({ open, shot }) {
         await orders()
@@ -203,6 +203,7 @@ export default {
         await shot(page, "clear")
         await page.getByRole("button", { name: "Filters" }).click()
         await page.waitForTimeout(600)
+        for (const [name, words] of [["f0", "All Marketplaces"], ["f3", "All Storefronts"]]) await mark(page.locator("button", { hasText: words }).last(), name)
         await shot(page, "filters")
       },
     },
@@ -223,7 +224,7 @@ export default {
         { text: "You write it in Odoo. Open the order there, and add a To-Do.", do: [{ ring: "css:.odoo", on: "Open", pad: 6 }] },
         { text: "Write the buyer's name, the order ID, the fee, and the order income. Each one gets its own line.", do: [{ rows: [["NAME: Sample Buyer Nena"], ["ORDER ID: 2612SAMPLE10"], ["FEE: 110"], ["ORDER INCOME: 770"]], on: "Write", says: ["name", "ID", "fee", "income"] }] },
         { text: "Copy the numbers from Shopee or Lazada, and use the same words as in this sample.", do: [{ rows: [["NAME: Sample Buyer Nena"], ["ORDER ID: 2612SAMPLE10"], ["FEE: 110"], ["ORDER INCOME: 770"]], on: "Copy", says: ["Copy", "Copy", "Copy", "Copy"] }] },
-        { text: "Save it. In about five minutes, the order says OK here, and its income counts.", pause: 1, do: [{ show: "ok", on: "five", look: "css:.order" }, { ring: "css:.badge", on: "OK", pad: 5 }] },
+        { text: "Save it. In about five minutes, the order says OK here, and its income counts.", pause: 1, do: [{ show: "missing", on: "Save", look: "css:.order" }, { show: "ok", on: "five", look: "css:.order" }, { ring: "css:.badge", on: "OK", pad: 5 }] },
       ],
       async record({ open, shot }) {
         await orders({ S91010: { order_income: null, marketplace_fee: null, marketplace_order_id: null, buyer_name: null } })
@@ -255,7 +256,7 @@ export default {
         { text: "To see all of yours, go to the bottom of Retail, and tap your name.", do: [{ show: "names", on: "bottom", look: "css:.name" }, { tap: "css:.name", then: "mine", on: "name", look: ["css:.name", "css:.first"] }] },
         { text: "Open the order in Odoo, and check its note. Is there a number after Order Income?", do: [{ ring: "css:.odoo", on: "Open", pad: 6 }] },
         { text: "Write only the number. With other words behind it, the ERP can't read it.", do: [{ rows: [["ORDER INCOME: 770", "The ERP can read this", "#2f9e44"], ["ORDER INCOME:", "The number is missing", "#c92a2f"], ["ORDER INCOME: 770 paid", "Too many words", "#c92a2f"]], on: "Write", says: ["Write", "number", "words"] }] },
-        { text: "Save the note. In about five minutes, the order says OK.", pause: 1, do: [{ show: "ok", on: "five", look: "css:.order" }, { ring: "css:.badge", on: "OK", pad: 5 }] },
+        { text: "Save the note. In about five minutes, the order says OK.", pause: 1, do: [{ show: "mine", on: "Save", look: "css:.odoo" }, { show: "ok", on: "five", look: "css:.order" }, { ring: "css:.badge", on: "OK", pad: 5 }] },
       ],
       async record({ open, shot }) {
         const missing = { order_income: null, marketplace_fee: null }

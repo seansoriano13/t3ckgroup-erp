@@ -137,6 +137,18 @@ const toTop = async (page) => {
   await page.waitForTimeout(200)
 }
 export const mark = (locator, name) => locator.evaluate((el, n) => el.classList.add(n), name)
+/** The window on top, only as tall as what is in it: on a phone it fills the screen, and a camera close by would see it blank. */
+export const snug = async (page) => {
+  await inWindow(page).evaluate((el) => {
+    const body = el.querySelector("[data-modal-shell-body]")
+    if (!body?.lastElementChild) return
+    const top = el.getBoundingClientRect().top
+    el.style.height = "auto"
+    el.style.bottom = "auto"
+    if (Math.abs(el.getBoundingClientRect().top - top) > 1) el.style.transform = "none"
+  })
+  await page.waitForTimeout(300)
+}
 /** One item of the open request: its row, its details opened or closed, its status button. */
 const named = (name) => new RegExp(`^(Asked as: )?${name}$`)
 export const row = (page, name) => inWindow(page).locator("[data-testid=requested-item]", { has: page.getByText(named(name)) }).first()
@@ -1038,7 +1050,7 @@ export default {
       lines: [
         { text: "The supplier doesn't have it, but there's something just as good.", do: [{ show: "page" }] },
         { text: "Open the item, and tap Replace.", do: [{ show: "item", on: "Open", look: "css:.x-buttons" }, { tap: "css:.x-replace", then: "form", how: "up", on: "Replace" }] },
-        { text: "Pick the new product, and say why. Then tap Replace product.", do: [{ show: "filled", on: "Pick" }, { tap: "Replace product", then: "new", how: "down", on: "tap", look: "css:.x-list" }] },
+        { text: "Pick the new product, and say why. Then tap Replace product.", do: [{ show: "filled", on: "Pick", look: "css:.x-form" }, { tap: "Replace product", then: "new", how: "down", on: "tap", look: "css:.x-list" }] },
         { text: "The new one is here, under Other requests, with the same quantity.", do: [{ ring: "css:.x-list", on: "here", pad: 2 }] },
         { text: "The old one is cancelled, with your reason beside it.", do: [{ show: "old", on: "old", look: "css:.x-old" }, { ring: "css:.x-old", on: "cancelled", pad: 2 }] },
         { text: "The S0 still lists the old product, so ask Sales to change it there.", pause: 1, do: [{ ring: "css:.x-s0", on: "still", pad: 6 }] },
@@ -1055,12 +1067,14 @@ export default {
         await shot(page, "item")
         await inWindow(page).getByRole("group", { name: "Purchasing actions for Safety helmet" }).getByRole("button", { name: "Replace" }).click()
         await page.waitForTimeout(900)
+        await snug(page)
         await shot(page, "form")
         await page.getByPlaceholder(/Search Odoo/).fill("Helmet with")
         await page.getByRole("option").first().waitFor()
         await page.getByRole("option").first().getByRole("button").dispatchEvent("mousedown")
         await inWindow(page).locator("textarea").fill("The supplier has no stock of the first one")
         await page.waitForTimeout(500)
+        await mark(inWindow(page), "x-form")
         await shot(page, "filled")
         await page.getByRole("button", { name: "Replace product" }).click()
         await page.getByText("Helmet with chin strap").first().waitFor()
@@ -1107,6 +1121,7 @@ export default {
         await attach({ itemIds: [(await itemsOf(id))["Rescue rope 50 m"]], poNumber: "P90516" })
         await officeHours()
         await db((c) => c.query("insert into sales_opportunity_items (opportunity_id, product_name, unit, quantity, unit_price, sort_order, odoo_product_id, created_at) values ($1, 'Rescue rope 50 m', 'roll', 4, 21000, 9, 801, now() + interval '1 hour')", [S.tower]))
+        await officeHours()
         const page = await openRequest(open, "ana", id)
         const line = () => inWindow(page).locator("[data-testid=requested-section-s0] [data-testid=requested-item]", { hasText: "Rescue rope" }).first()
         await line().getByText("Rescue rope 50 m").first().click()
@@ -1117,6 +1132,7 @@ export default {
         await shot(page, "page")
         await page.getByRole("button", { name: /yours\? Compare/ }).click()
         await page.waitForTimeout(900)
+        await snug(page)
         await mark(page.getByRole("button", { name: "Yes, same product" }), "x-yes")
         await mark(page.getByRole("button", { name: "No, they are different" }), "x-no")
         await shot(page, "ask")
@@ -1184,9 +1200,10 @@ export default {
         await page.waitForTimeout(6500)
         await officeHours()
         await again(page)
+        await press(page, "Stretcher")
         await mark(row(page, "Stretcher"), "x-item")
-        await mark(page.getByTestId("requested-item-ordered-early").first(), "x-why")
-        await scrollTo(row(page, "Stretcher"), 0.3)
+        await mark(page.locator("[data-testid=requested-item-ordered-early]:visible").first(), "x-why")
+        await scrollTo(row(page, "Stretcher"), 0.15)
         await page.waitForTimeout(300)
         await shot(page, "done")
         const bell = await open("ana", "/purchasing", "New Purchase Request")
@@ -1296,6 +1313,7 @@ export default {
           await item.click()
           await page.getByPlaceholder("One line, for the history").waitFor()
           await page.waitForTimeout(700)
+          await snug(page)
           await mark(inWindow(page), "x-ask")
           await shot(page, "why")
           await inWindow(page).locator("textarea").fill(reason)
@@ -1337,6 +1355,7 @@ export default {
         await inWindow(page).getByRole("button", { name: "Delete request" }).click()
         await inWindow(page).getByRole("alert").waitFor()
         await page.waitForTimeout(600)
+        await snug(page)
         await mark(inWindow(page), "x-ask")
         await mark(inWindow(page).getByRole("alert"), "x-refused")
         await shot(page, "refused")

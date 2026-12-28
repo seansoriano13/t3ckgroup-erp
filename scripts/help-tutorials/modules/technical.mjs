@@ -57,8 +57,12 @@ const another = async () => {
     await client.query("commit")
   })
 }
-/** Leo's verdict on all four products: the rope bag deviates when `deviates` is on. */
-const judged = async (matrix, { deviates = false } = {}) => {
+/**
+ * Leo's verdict on all four products. The rope bag we offer is too big: it deviates with `deviates`, he misses it with
+ * `missed`, and otherwise the right bag is offered.
+ */
+const judged = async (matrix, { deviates = false, missed = false } = {}) => {
+  if (!deviates && !missed) await put("costing_components set offer_specification = 'Bag for 50 meters' where name = 'Rope bag'")
   for (const [name] of PRODUCTS.slice(0, 3)) await judge(matrix, name, "complies")
   await judge(matrix, "Rope bag", deviates ? "deviates" : "complies", deviates ? BIGGER : null)
 }
@@ -111,7 +115,10 @@ const onPc = async (page, clip, marks) => {
   const zoom = 390 / clip.width
   const picture = (await page.screenshot({ type: "jpeg", quality: 92, clip })).toString("base64")
   const places = []
-  for (const [name, target] of Object.entries(marks)) places.push([name, await target.boundingBox()])
+  for (const [name, target] of Object.entries(marks)) {
+    const box = await target.boundingBox()
+    places.push([name, { ...box, width: Math.min(box.width, clip.x + clip.width - box.x - 12) }])
+  }
   const shown = await page.context().newPage()
   await shown.setViewportSize({ width: 390, height: 844 })
   await shown.setContent(
@@ -240,7 +247,7 @@ export default {
       lines: [
         { text: "Do many products get the same verdict? On a PC, you can do them all at once.", do: [{ show: "table" }, { person: "Leo, technical", on: "PC" }] },
         { text: "Open the deal, and tick the box of each product.", do: [{ ring: "css:.boxes", on: "box", pad: 5 }, { show: "ticked", on: "each" }] },
-        { text: "Then choose the verdict at the top. Here, all three comply.", do: [{ ring: "css:.bulk", on: "top", pad: 4 }, { tap: "css:.complies", then: "saved", on: "comply" }] },
+        { text: "Then choose the verdict at the top. Here, all three comply.", do: [{ ring: "css:.bulk", on: "top", pad: 4 }, { tap: "css:.complies", then: "saved", how: "side", on: "comply" }] },
         { text: "Now all three say Complies.", do: [{ ring: "css:.three", on: "three", pad: 4 }] },
         { text: "If you choose Deviates, you type one remark, and every ticked product gets it.", do: [{ show: "remark", how: "side", on: "Deviates" }, { ring: "css:.ask", on: "remark", pad: 5 }] },
         { text: "On a phone, there are no boxes. There you judge them one by one.", pause: 1, do: [{ show: "phone", how: "side", on: "phone" }] },
@@ -256,7 +263,7 @@ export default {
         await page.getByText(/^1\.1/).first().waitFor()
         await page.waitForTimeout(2000)
         const top = (await page.getByTestId("evaluation-bar").boundingBox()).y - 14
-        const clip = { x: 26, y: top, width: 610, height: 1080 }
+        const clip = { x: 28, y: top, width: 522, height: 1120 }
         const boxes = page.getByTestId("technical-component").getByRole("checkbox")
         /** The place that these things take up together. */
         const around = (...targets) => ({
@@ -268,20 +275,25 @@ export default {
         })
         const verdicts = page.getByTestId("technical-component").getByRole("combobox")
         const bar = page.getByTestId("bulk-verdict-bar")
+        const tick = async () => {
+          for (const i of [0, 1, 2]) await boxes.nth(i).click()
+          await page.waitForTimeout(600)
+        }
         await shot(await onPc(page, clip, { boxes: around(boxes.nth(0), boxes.nth(2)) }), "table")
-        for (const i of [0, 1, 2]) await boxes.nth(i).click()
+        await tick()
+        await shot(await onPc(page, clip, { bulk: around(bar.getByText("3 products checked"), bar.getByRole("button", { name: "Not judged" })), complies: bar.getByRole("button", { name: "Complies" }), boxes: around(boxes.nth(0), boxes.nth(2)) }), "ticked")
+        await bar.getByRole("button", { name: "Deviates" }).click()
+        await bar.getByRole("textbox").fill("Not the color the client asked for.")
         await page.waitForTimeout(600)
-        const ticked = await onPc(page, clip, { bulk: around(bar.getByText("3 products checked"), bar.getByRole("button", { name: "Not judged" })), complies: bar.getByRole("button", { name: "Complies" }) })
-        await shot(ticked, "ticked")
+        await shot(await onPc(page, clip, { ask: bar.getByRole("textbox") }), "remark")
+        await page.reload()
+        await page.getByText(/^1\.1/).first().waitFor()
+        await page.waitForTimeout(2000)
+        await tick()
         await bar.getByRole("button", { name: "Complies" }).click()
         await bar.waitFor({ state: "hidden" })
         await page.waitForTimeout(1500)
-        await shot(await onPc(page, clip, { three: around(verdicts.nth(0), verdicts.nth(2)) }), "saved")
-        await boxes.nth(3).click()
-        await bar.getByRole("button", { name: "Deviates" }).click()
-        await bar.getByRole("textbox").fill(BIGGER)
-        await page.waitForTimeout(600)
-        await shot(await onPc(page, clip, { ask: around(bar.getByRole("textbox")) }), "remark")
+        await shot(await onPc(page, { ...clip, x: 240, width: 400, height: 860 }, { three: around(verdicts.nth(0), verdicts.nth(2)) }), "saved")
       },
     },
     "help-technical-approve": {
@@ -333,13 +345,13 @@ export default {
       steps: [
         "One product that deviates is enough. The whole Technical verdict is then Deviates.",
         "You can't choose the whole verdict yourself. It follows from the products, once each one has a verdict.",
-        "In Technical Evaluation Remarks & Recommendations, type which product deviates and why. The evaluation can't be approved without it.",
+        "In the box under Technical verdict, type which product deviates and why. The evaluation can't be approved without it.",
         "The deal isn't lost because of it. The approver reads your remarks, and can still approve the evaluation.",
         "If Sales or Purchasing changes the offer, open the product and change its verdict. The whole verdict changes with it.",
       ],
       lines: [
         { text: "Three products comply, but one deviates.", do: [{ show: "products" }, { person: "Leo, technical", on: "products" }, { ring: "css:.fourth", on: "one", pad: 0 }] },
-        { text: "So the whole verdict is Deviates. One product is enough.", do: [{ show: "verdict", on: "whole", look: "css:.the-verdict" }, { ring: "first:Deviates", on: "Deviates", pad: 6 }] },
+        { text: "So the whole verdict is Deviates. One product is enough.", do: [{ show: "verdict", on: "whole", look: "css:.the-verdict" }, { ring: "Deviates", on: "Deviates", pad: 6 }] },
         { text: "You don't pick this yourself. It follows from the products.", do: [{ ring: "Follows from the products*", on: "follows", pad: 6 }] },
         { text: "Now write which product deviates, and why. Without that, nobody can approve the evaluation.", do: [{ ring: "css:.the-remarks", on: "write", pad: 5 }, { show: "written", on: "why", look: "css:.the-remarks" }, { ring: "css:.the-remarks", on: "Without", pad: 5 }] },
         { text: "The deal isn't lost. The approver reads your remarks, and can still approve it.", pause: 1, do: [{ show: "cara", how: "side", on: "approver" }, { person: "Cara, approver", on: "approver" }, { ring: "css:.the-verdict", on: "remarks", pad: 4 }] },
@@ -411,7 +423,7 @@ export default {
       ],
       async record({ open, shot }) {
         const { harbor, matrix } = await toJudge({ products: 4 })
-        await judged(matrix)
+        await judged(matrix, { missed: true })
         await rpc("cara", "costing_sign", { p_matrix_id: matrix, p_role: "evaluation_approved" })
         await yesterday()
         await shot(await sheetOf(open, "cara", harbor), "before")

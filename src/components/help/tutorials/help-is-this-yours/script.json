@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "You see this question on an item: Is this yours? Here's what it means.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.888,
       "do": [
         {
           "show": "page"
@@ -30,13 +27,13 @@
           "on": "question",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.888
     },
     {
       "text": "Someone already asked for this product, and it's ordered. Now it's on the S0 too.",
-      "pause": 0.8,
-      "at": 5.038,
-      "dur": 4.813,
       "do": [
         {
           "tap": "css:.x-yours",
@@ -44,39 +41,41 @@
           "how": "up",
           "on": "already"
         }
-      ]
+      ],
+      "say": "Someone already asked for this product, and it's ordered. Now it's on the S zero too.",
+      "pause": 0.8,
+      "at": 5.038,
+      "dur": 4.813
     },
     {
       "text": "Is it the same thing, ordered just once? Tap Yes, same product.",
-      "pause": 0.8,
-      "at": 10.651,
-      "dur": 3.905,
       "do": [
         {
           "ring": "css:.x-yes",
           "on": "Yes",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.651,
+      "dur": 3.905
     },
     {
       "text": "Do you need both? Tap No, they are different. Then both stay.",
-      "pause": 0.8,
-      "at": 15.356,
-      "dur": 3.174,
       "do": [
         {
           "ring": "css:.x-no",
           "on": "No",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.356,
+      "dur": 3.174
     },
     {
       "text": "After a yes, the P0 moves to the S0 line, so nobody buys it twice.",
       "pause": 1,
-      "at": 19.33,
-      "dur": 4.961,
       "do": [
         {
           "tap": "css:.x-yes",
@@ -90,7 +89,10 @@
           "on": "moves",
           "pad": 2
         }
-      ]
+      ],
+      "say": "After a yes, the P zero moves to the S zero line, so nobody buys it twice.",
+      "at": 19.33,
+      "dur": 4.961
     }
   ]
 }

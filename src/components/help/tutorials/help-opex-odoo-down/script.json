@@ -13,9 +13,13 @@
     "Wait a minute, then press Try again.",
     "The list of reports always shows the last saved figures, so it works without Odoo."
   ],
+  "end": 21.7,
   "lines": [
     {
       "text": "A red box says that Odoo could not be read. Nothing is lost.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.62,
       "do": [
         {
           "show": "down"
@@ -29,6 +33,9 @@
     },
     {
       "text": "The figures on top are the ones that were saved the last time, and the date is here.",
+      "pause": 0.8,
+      "at": 4.77,
+      "dur": 4.394,
       "do": [
         {
           "ring": "Odoo could not be read. The figures*",
@@ -39,6 +46,9 @@
     },
     {
       "text": "The P0 lines and the expenses don't show for now, because they come from Odoo.",
+      "pause": 0.8,
+      "at": 9.964,
+      "dur": 4.81,
       "do": [
         {
           "show": "parts",
@@ -50,6 +60,9 @@
     },
     {
       "text": "Wait a minute, then tap Try again.",
+      "pause": 0.8,
+      "at": 15.574,
+      "dur": 1.899,
       "do": [
         {
           "show": "down",
@@ -67,6 +80,8 @@
     {
       "text": "When Odoo answers, everything is fresh again.",
       "pause": 1,
+      "at": 18.273,
+      "dur": 2.424,
       "do": [
         {
           "ring": "Read from Odoo*",

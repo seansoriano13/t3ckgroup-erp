@@ -255,7 +255,7 @@ export default {
         { text: "A red box says the account changed. It's not the one from the last order.", do: [{ ring: "css:.red", on: "red", pad: 2 }] },
         { text: "Stop here. Someone may be trying to steal the payment.", do: [{ look: "css:.bank", on: "Stop" }] },
         { text: "Call the supplier, on a number you already know. Not the one on the new bill.", do: [{ rows: [["Yes", "A number you used before"], ["No", "The number on the new bill or email"]], on: "Call" }] },
-        { text: "Was it a mistake? Type the right account, and the red box goes away.", do: [{ show: "fixed", on: "right", look: "css:.bank" }, { ring: "css:.bank", on: "goes", pad: 4 }] },
+        { text: "Was it a mistake? Type the right account, and the red box goes away.", do: [{ show: "flagged", on: "Was", look: "css:.bank" }, { show: "fixed", on: "right", look: "css:.bank" }, { ring: "css:.bank", on: "goes", pad: 4 }] },
         { text: "Is the change real? The box stays, so the approver sees it too.", pause: 1, do: [{ show: "flagged", on: "real", look: "css:.bank" }, { ring: "css:.red", on: "stays", pad: 2 }] },
       ],
       async record({ open, shot }) {
@@ -389,6 +389,245 @@ export default {
         await openSection(after, 6, 0.12)
         await mark(inWindow(after).getByRole("button", { name: "Sign", exact: true }).first().locator("xpath=ancestor::li[1]"), "row")
         await shot(after, "send")
+      },
+    },
+    "help-ipas-cant-approve": {
+      number: "21.22",
+      title: "I'm an approver. Why can't I sign this one?",
+      level: "tricky",
+      action,
+      steps: [
+        "Open Your move in the IPAS and look at Approve. It says who sent it for signing.",
+        "Whoever sent it can't approve it, even if they are on the approvers list. Two people must look at every order.",
+        "Ask someone else on the list. Their names are beside Approve.",
+        "The end works the same way: whoever gave the Check can't press Approve and file.",
+        "Is nobody else on the list? A Super Admin adds someone in the IPAS settings.",
+      ],
+      lines: [
+        { text: "You're an approver, but this order has no Sign button for you.", do: [{ show: "mine", look: "css:.row" }, { person: "Ivy, approver", on: "approver" }, { ring: "css:.row", on: "button", pad: 2 }] },
+        { text: "Tap Your move, and look at Approve.", do: [{ tap: "css:.bar", then: "why", how: "up", on: "Your", look: "css:.approve" }] },
+        { text: "You sent this one for signing yourself. So someone else must approve it.", do: [{ ring: "css:.approve", on: "yourself", pad: 2 }] },
+        { text: "Here, Cara is on the list too, and has the Sign button.", do: [{ show: "other", on: "Cara", look: "css:.row" }, { person: "Cara, approver", on: "list" }, { ring: "css:.sign", on: "Sign", pad: 4 }] },
+        { text: "It's the same at the end. Whoever checks the order can't file it.", pause: 1, do: [{ rows: [["Sent it for signing", "Can't approve it"], ["Checked it", "Can't file it"]], on: "same" }] },
+      ],
+      async record({ open, shot }) {
+        const made = await orders()
+        await ready(made)
+        for (const section of [1, 3, 6]) await rpc("ivy", "ipas_sign", { p_ipas_id: made.b.id, p_section: section, p_role: "prepared", p_decline_signature: true })
+        await officeHours()
+        const show = async (who, name) => {
+          const page = await record(open, who, "P90502")
+          await openSection(page, 6, 0.12)
+          await mark(inWindow(page).locator("#ipas-signoff-approve"), "row")
+          const sign = inWindow(page).locator("#ipas-signoff-approve").getByRole("button", { name: "Sign", exact: true })
+          if (await sign.count()) await mark(sign, "sign")
+          await bar(page)
+          await shot(page, name)
+          return page
+        }
+        const page = await show("ivy", "mine")
+        await yourMove(page)
+        const item = page.getByTestId("ipas-journey-approve").last()
+        await mark(item, "approve")
+        await scrollTo(item, 0.35)
+        await shot(page, "why")
+        await show("cara", "other")
+      },
+    },
+    "help-ipas-return": {
+      number: "21.23",
+      title: "What else is cleared when I return a section?",
+      level: "tricky",
+      action,
+      steps: [
+        "Only an approver of a section can take it back, and only before the IPAS is filed. Open 6 · Sign-offs.",
+        "Return is for a section that is sent, but not approved. It clears the sending, so Purchasing fixes it and sends it again.",
+        "Undo approval is for a section that is approved. It clears only the approval, so it waits for an approver again.",
+        "If Finance already gave the Check, either one clears it too. The window names who gave it, and you tick a box to say you know.",
+        "Write the reason. The people whose sign-offs are cleared are told.",
+        "The other sections keep their approvals.",
+      ],
+      lines: [
+        { text: "An approver can still take a section back, until the order is filed.", do: [{ show: "return", look: "css:.back" }] },
+        { text: "Is it only sent? Then you can Return it, and Purchasing sends it again.", do: [{ ring: "css:.back", on: "Return", pad: 4 }] },
+        { text: "Is it approved already? Then it says Undo approval.", do: [{ show: "undo", on: "approved", look: "css:.back" }, { ring: "css:.back", on: "Undo", pad: 4 }] },
+        { text: "But be careful. It also clears the Check that came after.", do: [{ tap: "css:.back", then: "dialog", how: "up", on: "careful", look: "css:.clears" }, { ring: "css:.clears", on: "clears", pad: 2 }] },
+        { text: "So tick the box, say why, and tap Undo approval.", do: [{ show: "filled", on: "tick", look: "css:.reason" }, { ring: "css:.reason", on: "why", pad: 6 }, { tap: "css:.press", then: "after", how: "down", on: "Undo", look: "css:.six" }] },
+        { text: "Only that section waits again. The others stay approved.", pause: 1, do: [{ ring: "css:.waits", on: "waits", pad: 2 }] },
+      ],
+      async record({ open, shot }) {
+        const made = await orders()
+        await ready(made)
+        const sign = (who, role) => Promise.all([1, 3, 6].map((section) => rpc(who, "ipas_sign", { p_ipas_id: made.b.id, p_section: section, p_role: role, p_decline_signature: true })))
+        await sign("dan", "prepared")
+        await officeHours()
+        const show = async (name, button) => {
+          const page = await record(open, "cara", "P90502")
+          await openSection(page, 6, 0.12)
+          await mark(head(page, 6), "six")
+          await mark(inWindow(page).locator("#ipas-signoff-approve"), "waits")
+          const press = inWindow(page).getByRole("button", { name: button }).first()
+          await mark(press, "back")
+          if (name !== "after") await scrollTo(press, 0.5)
+          await shot(page, name)
+          return { page, press }
+        }
+        await show("return", /^Return section 1/)
+        await sign("cara", "approved")
+        await rpc("ella", "ipas_sign_check", { p_ipas_id: made.b.id, p_decline_signature: true })
+        await officeHours()
+        const { page, press } = await show("undo", /^Undo approval of section 1/)
+        await press.click()
+        await page.waitForTimeout(1000)
+        const dialog = inWindow(page)
+        await mark(dialog.getByRole("alert"), "clears")
+        await shot(page, "dialog")
+        await dialog.getByRole("checkbox").click()
+        await dialog.locator("textarea").fill("The supplier's name is wrong.")
+        await blur(page)
+        await page.waitForTimeout(400)
+        await mark(dialog.locator("textarea"), "reason")
+        const go = dialog.getByRole("button", { name: "Undo approval", exact: true })
+        await mark(go, "press")
+        await shot(page, "filled")
+        await go.click()
+        await page.waitForTimeout(6500)
+        await officeHours()
+        await show("after", /^Return section 1/)
+      },
+    },
+    "help-ipas-on-hold": {
+      number: "21.24",
+      title: "How do I put an order On-Hold?",
+      level: "tricky",
+      action,
+      steps: [
+        "Open the IPAS, press More at the top, then Put On-Hold. Purchasing and Finance can.",
+        "Write why it stopped, so others know. Then press Put On-Hold.",
+        "The Status keeps its step, with On-Hold in front of it. Order Monitoring doesn't count the order as late.",
+        "On-Hold locks nothing. People can still open and change the IPAS.",
+        "When it moves again, press More, then Clear On-Hold, and Clear On-Hold again.",
+        "Filing the IPAS also takes it off hold.",
+      ],
+      lines: [
+        { text: "Did an order stop on purpose? Put it On-Hold, so nobody chases it.", do: [{ show: "record" }] },
+        { text: "At the top, tap More, then Put On-Hold.", do: [{ tap: "css:.more", then: "menu", on: "More", look: "css:.item" }, { tap: "css:.item", then: "form", how: "up", on: "Put" }] },
+        { text: "Say why it stopped, and tap Put On-Hold.", do: [{ show: "typed", on: "why", look: "css:.note" }, { ring: "css:.note", on: "stopped", pad: 6 }, { tap: "css:.go", then: "held", how: "down", on: "Put", look: "css:.status" }] },
+        { text: "Now everyone sees it, and it doesn't count as late.", do: [{ ring: "css:.status", on: "sees", pad: 4 }, { ring: "css:.why", on: "late", pad: 6 }] },
+        { text: "Is it moving again? Tap More, then Clear On-Hold.", pause: 1, do: [{ tap: "css:.more", then: "menu2", on: "More", look: "css:.item" }, { tap: "css:.item", then: "clear", how: "up", on: "Clear" }, { tap: "css:.go", then: "record", how: "down", on: "Hold", look: "css:.status" }] },
+      ],
+      async record({ open, shot }) {
+        const { a } = await orders()
+        await rpc("dan", "ipas_set_status", { p_ipas_id: a.id, p_step: "ordered", p_reached_on: date(-2) })
+        await officeHours()
+        const start = async (name) => {
+          const page = await record(open, "dan")
+          await mark(inWindow(page).getByRole("button", { name: /Status/ }).filter({ hasText: /Status/ }).first(), "status")
+          await mark(inWindow(page).getByRole("button", { name: "More" }).first(), "more")
+          const why = page.getByTestId("ipas-record-on-hold-note")
+          if (await why.count()) await mark(why.last(), "why")
+          await scrollTo(inWindow(page).getByText("Dan Demo").first(), 0.5)
+          await shot(page, name)
+          return page
+        }
+        const step = async (page, item, menu, form) => {
+          await inWindow(page).getByRole("button", { name: "More" }).first().click()
+          await page.waitForTimeout(700)
+          const pick = page.getByRole("menuitem", { name: item }).last()
+          await mark(pick, "item")
+          await shot(page, menu)
+          await pick.click()
+          await page.waitForTimeout(1000)
+          await mark(inWindow(page).getByRole("button", { name: item, exact: true }), "go")
+          await shot(page, form)
+          return inWindow(page)
+        }
+        const page = await start("record")
+        const form = await step(page, "Put On-Hold", "menu", "form")
+        await form.locator("textarea").fill("The client is checking the sizes.")
+        await blur(page)
+        await page.waitForTimeout(400)
+        await mark(form.locator("textarea"), "note")
+        await shot(page, "typed")
+        await form.getByRole("button", { name: "Put On-Hold", exact: true }).click()
+        await page.waitForTimeout(6500)
+        await officeHours()
+        await step(await start("held"), "Clear On-Hold", "menu2", "clear")
+      },
+    },
+    "help-ipas-direct": {
+      number: "21.25",
+      title: "What if the supplier delivers straight to the client?",
+      level: "tricky",
+      action,
+      steps: [
+        "Open the IPAS, then 4 · Delivery, and press Edit section. Purchasing or Logistics can.",
+        "Tick Direct delivery to client, and press Save all.",
+        "Now the IPAS asks for no Item Location and no Transmittal, because the goods never reach our warehouse.",
+        "When the client has the goods, set the Status at the top to Delivered.",
+        "Logistics still signs, in 6 · Sign-offs.",
+      ],
+      lines: [
+        { text: "Sometimes the goods go from the supplier straight to the client.", do: [{ show: "delivery", look: "css:.four" }] },
+        { text: "Then open Delivery, and tap Edit section.", do: [{ tap: "css:.edit", then: "form", on: "Edit", look: "css:.tick" }] },
+        { text: "Tick Direct delivery to client, and tap Save all.", do: [{ tap: "css:.tick", then: "ticked", on: "Tick", look: "css:.tick" }, { tap: "css:.save", then: "saved", on: "Save", look: "css:.four" }] },
+        { text: "Now nobody asks you for an Item Location, or a Transmittal.", do: [{ ring: "css:.direct", on: "nobody", pad: 6 }] },
+        { text: "When the client has the goods, set the Status to Delivered.", do: [{ show: "top", on: "client", look: "css:.status" }, { tap: "css:.status", then: "list", on: "Status", look: "css:.pick" }, { tap: "css:.pick", then: "delivered", on: "Delivered", look: "css:.status" }] },
+        { text: "Then Logistics signs it, as always.", pause: 1, do: [{ show: "sign", how: "up", on: "Logistics", look: "css:.row" }, { ring: "css:.row", on: "signs", pad: 2 }] },
+      ],
+      async record({ open, shot }) {
+        const { a } = await orders()
+        await rpc("dan", "ipas_set_status", { p_ipas_id: a.id, p_step: "ordered", p_reached_on: date(-2) })
+        await officeHours()
+        const page = await record(open, "dan")
+        await openSection(page, 4)
+        await mark(head(page, 4), "four")
+        const edit = inWindow(page).getByRole("button", { name: "Edit section" }).last()
+        await mark(edit, "edit")
+        await scrollTo(head(page, 4), 0.2)
+        await shot(page, "delivery")
+        await edit.click()
+        await page.waitForTimeout(1500)
+        const tick = inWindow(page).getByText("Direct delivery to client", { exact: true }).last().locator("xpath=ancestor-or-self::label[1]")
+        const keep = async (name) => {
+          await mark(tick, "tick")
+          await mark(inWindow(page).getByRole("button", { name: /^Save all/ }), "save")
+          await scrollTo(tick, 0.3)
+          await shot(page, name)
+        }
+        await keep("form")
+        await tick.click()
+        await page.waitForTimeout(700)
+        await keep("ticked")
+        await inWindow(page).getByRole("button", { name: /^Save all/ }).click()
+        await page.waitForTimeout(6500)
+        await officeHours()
+        const after = await record(open, "dan")
+        await openSection(after, 4)
+        await mark(head(after, 4), "four")
+        await mark(after.getByTestId("ipas-direct-delivery-note").last(), "direct")
+        await scrollTo(head(after, 4), 0.2)
+        await shot(after, "saved")
+        const status = async (page_, name) => {
+          const pill = inWindow(page_).getByRole("button", { name: /Status/ }).filter({ hasText: /Status/ }).first()
+          await mark(pill, "status")
+          await scrollTo(inWindow(page_).getByText("Dan Demo").first(), 0.5)
+          await shot(page_, name)
+          return pill
+        }
+        await (await status(after, "top")).click()
+        await after.waitForTimeout(700)
+        const pick = after.getByText("Delivered", { exact: true }).last()
+        await mark(pick, "pick")
+        await shot(after, "list")
+        await pick.click()
+        await after.waitForTimeout(6500)
+        await officeHours()
+        await status(await record(open, "dan"), "delivered")
+        const ben = await record(open, "ben")
+        await openSection(ben, 6, 0.12)
+        await mark(inWindow(ben).locator("#ipas-signoff-logistics"), "row")
+        await shot(ben, "sign")
       },
     },
   }),

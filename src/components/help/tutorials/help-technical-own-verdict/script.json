@@ -13,6 +13,7 @@
     "You can still approve the deals where someone else is the Technical in-charge.",
     "If nobody else is on the list, ask a Super Admin to add someone in Settings, under Approvers."
   ],
+  "end": 19.61,
   "lines": [
     {
       "text": "You're on the list of approvers. But for this deal, you don't get the button to approve.",
@@ -29,7 +30,10 @@
           "on": "button",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.462
     },
     {
       "text": "That's because you're its Technical in-charge. You gave the verdict yourself.",
@@ -39,7 +43,10 @@
           "on": "Technical",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.612,
+      "dur": 3.903
     },
     {
       "text": "Nobody approves their own verdict, so someone else on the list does it.",
@@ -58,7 +65,10 @@
           "on": "list",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.315,
+      "dur": 3.768
     },
     {
       "text": "Is nobody else on the list? Ask a Super Admin to add someone.",
@@ -85,7 +95,9 @@
             "Ask"
           ]
         }
-      ]
+      ],
+      "at": 14.883,
+      "dur": 3.727
     }
   ]
 }

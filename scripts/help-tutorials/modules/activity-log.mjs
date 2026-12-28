@@ -119,16 +119,175 @@ const to = async (page, target, place = 0.1) => {
   await scrollTo(target, place)
   await page.waitForTimeout(500)
 }
-/** The Activity Log on one of its tabs. */
-const tab = async (page, name, ready) => {
-  await page.getByRole("tab", { name, exact: true }).or(page.getByRole("button", { name, exact: true })).first().click()
+/** Goes to one of the Activity Log's tabs, which are a list on a phone. `listed` runs while the list is open. */
+const tab = async (page, name, ready, listed) => {
+  await page.getByLabel("Section").first().click()
+  const pick = page.getByRole("option", { name, exact: true })
+  await pick.waitFor()
+  await page.waitForTimeout(500)
+  await mark(pick, `pick-${name.toLowerCase()}`)
+  await listed?.()
+  await pick.click()
   await page.getByText(ready).first().waitFor()
-  await page.waitForTimeout(1500)
+  await page.waitForTimeout(1800)
+}
+/** Opens a report from the list, and gives its window. */
+const openReport = async (page, words) => {
+  await page.getByText(words).first().click()
+  const sheet = page.locator("[role=dialog]").last()
+  await sheet.getByLabel("Note").waitFor()
+  await page.waitForTimeout(1200)
+  return sheet
 }
 
 export { asItStands, button, history, mark, reports, rpc, tab, to, visits, watches, EXPORT, CALENDAR, PRINT, OLD, log, bugs }
 export default {
   seed,
   tutorials: finished({
+    "help-activity-log-who": {
+      number: "28.1",
+      title: "Who changed this, and when?",
+      level: "basic",
+      action: log,
+      steps: [
+        "Open Activity Log. Super Admins see every tab, and HR sees HR Logs.",
+        "Pick the kind of log: Task Logs, Group Task Logs, SOR Logs, System Logs or HR Logs.",
+        "Type a word in the search box. You can also pick a person under Actor, or the days under Filters.",
+        "Each line says when it happened, what was done and who did it.",
+        "In Task Logs, press the bold line to open that task.",
+      ],
+      lines: [
+        { text: "Something was changed on a task. Who did it? Look in the Activity Log.", do: [{ show: "list" }] },
+        { text: "Pick the kind of log on top. Then type a word from the task in the search box.", do: [{ ring: "css:.the-tabs", on: "kind", pad: 4 }, { show: "found", on: "type", look: "css:.the-search" }, { ring: "css:.the-search", on: "search", pad: 4 }] },
+        { text: "Each line tells you what was done, when, and by whom.", do: [{ ring: "css:.the-change", on: "line", pad: 2 }] },
+        { text: "Here, Hugo changed the priority from low to high.", do: [{ ring: "Hugo Demo changed*", on: "Hugo", pad: 6 }] },
+        { text: "Tap the bold line to open the task itself.", pause: 1, do: [{ ring: "css:.the-name", on: "bold", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await history()
+        const page = await open("ivy", "/super-admin/activity-log", /changed the priority/)
+        await mark(page.getByLabel("Section").first(), "the-tabs")
+        await shot(page, "list")
+        const box = page.getByPlaceholder("Search content or task description")
+        await box.evaluate((el) => (el.parentElement.tagName === "LABEL" || el.parentElement.className.includes("relative") ? el.parentElement : el).classList.add("the-search"))
+        await box.fill("roof")
+        await page.waitForTimeout(2500)
+        const row = page.locator("tr", { hasText: "changed the priority" }).first()
+        await mark(row, "the-change")
+        await mark(row.getByRole("button").first(), "the-name")
+        await shot(page, "found")
+      },
+    },
+    "help-answer-bug": {
+      number: "28.2",
+      title: "How do I answer a bug report?",
+      level: "basic",
+      action: bugs,
+      steps: [
+        "Open Bug Reports. People with Bug Reports access and Super Admins see every report.",
+        "Press a report to read it. Its files, the page and the browser are there too.",
+        "Write a note and press Send note. The person who sent the report gets a notice.",
+        "When it's fixed, press Mark resolved.",
+        "Mark resolved sends no notice, so write that it's fixed in a note.",
+      ],
+      lines: [
+        { text: "When someone reports a bug, it waits for you under Open.", do: [{ show: "list" }, { ring: "css:.the-bug", on: "waits", pad: 2 }] },
+        { text: "Tap it to read what went wrong. It also says which page and which browser it was.", do: [{ tap: "The Export button does nothing", then: "bug", how: "side", on: "Tap" }, { ring: "css:.the-facts", on: "page", pad: 4 }] },
+        { text: "Write back, and tap Send note. Ana gets a notice.", do: [{ show: "typed", on: "Write", look: "css:.the-box" }, { tap: "Send note", then: "sent", on: "Send", look: "css:.the-note" }] },
+        { text: "Is it fixed? Then tap Mark resolved.", do: [{ tap: "Mark resolved", then: "resolved", on: "Mark" }, { ring: "Resolved", on: "resolved", pad: 6 }] },
+        { text: "That button sends no notice, so say it in a note as well.", pause: 1, do: [{ ring: "css:.the-note", on: "note", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await reports([EXPORT, CALENDAR, PRINT])
+        const page = await open("ivy", "/bug-reports", "The Export button")
+        await mark(page.locator("tr", { hasText: "The Export button" }).first(), "the-bug")
+        await shot(page, "list")
+        const sheet = await openReport(page, "The Export button")
+        await mark(sheet.locator("dl").first(), "the-facts")
+        await shot(page, "bug")
+        const box = sheet.getByLabel("Note")
+        await mark(box, "the-box")
+        const words = "Fixed, thank you. Can you try it again?"
+        await box.fill(words)
+        await shot(page, "typed")
+        await sheet.getByRole("button", { name: "Send note" }).click()
+        await sheet.locator("li", { hasText: words }).first().waitFor()
+        await page.waitForTimeout(1200)
+        await mark(sheet.locator("li", { hasText: words }).last(), "the-note")
+        await shot(page, "sent")
+        await sheet.getByRole("button", { name: "Mark resolved" }).click()
+        await sheet.getByText(/marked this resolved/).waitFor()
+        await page.waitForTimeout(1200)
+        await mark(sheet.locator("li", { hasText: words }).last(), "the-note")
+        await shot(page, "resolved")
+      },
+    },
+    "help-reopen-bug": {
+      number: "28.5",
+      title: "The bug came back. How do I reopen its report?",
+      level: "tricky",
+      action: bugs,
+      steps: [
+        "In Bug Reports, press Resolved and open the report.",
+        "Press Reopen. The report goes back under Open, with all its notes.",
+        "Reopen sends no notice, so write a note if the sender should know.",
+        "Only Super Admins and people with Bug Reports access can reopen a report.",
+        "Did you send the report yourself? Write a reply in it, and IT gets a notice.",
+      ],
+      lines: [
+        { text: "This bug was fixed, but now Dan writes that it happened again.", do: [{ show: "bug" }, { ring: "css:.dans-note", on: "Dan", pad: 6 }] },
+        { text: "A reply doesn't reopen a report. It's still under Resolved.", do: [{ show: "list", how: "down", on: "still" }, { ring: "css:.the-bug", on: "Resolved", pad: 2 }] },
+        { text: "So open it, and tap Reopen.", do: [{ tap: "The printed slip cuts off the last line", then: "bug", how: "side", on: "open" }, { tap: "Reopen", then: "again", on: "Reopen" }] },
+        { text: "Now it's open again, with everything that was written before.", do: [{ ring: "Open", on: "open", pad: 6 }] },
+        { text: "Dan gets no notice of that, so write a note too.", pause: 1, do: [{ ring: "css:.the-box", on: "write", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        await reports([EXPORT, CALENDAR, PRINT])
+        const page = await open("ivy", "/bug-reports", "The Export button")
+        await page.getByRole("tab", { name: /^Resolved/ }).or(page.getByRole("button", { name: /^Resolved/ })).first().click()
+        await page.getByText("The printed slip").first().waitFor()
+        await page.waitForTimeout(700)
+        await mark(page.locator("tr", { hasText: "The printed slip" }).first(), "the-bug")
+        await shot(page, "list")
+        const sheet = await openReport(page, "The printed slip")
+        await mark(sheet.locator("li", { hasText: "It happened again" }).last(), "dans-note")
+        await shot(page, "bug")
+        await sheet.getByRole("button", { name: "Reopen" }).click()
+        await sheet.getByText(/reopened this/).waitFor()
+        await page.waitForTimeout(1200)
+        await mark(sheet.getByLabel("Note"), "the-box")
+        await shot(page, "again")
+      },
+    },
+    "help-bug-files-gone": {
+      number: "28.7",
+      title: "Where did the files of a bug report go?",
+      level: "tricky",
+      action: bugs,
+      steps: [
+        "The files of a bug report are deleted a year after it was sent, to save space.",
+        "The report then says: Files deleted after a year.",
+        "The words, the notes and the dates stay.",
+        "They can't be brought back. If you still need a file, save it before the year is over.",
+      ],
+      lines: [
+        { text: "This old bug report had two pictures, and now they're gone.", do: [{ show: "bug" }, { ring: "Files deleted after a year.", on: "gone", pad: 6 }] },
+        { text: "That's how it should be. Files are deleted a year after the report was sent.", do: [] },
+        { text: "What was written stays: the report itself, and every note under it.", do: [{ ring: "css:.the-words", on: "report", pad: 6 }, { ring: "css:.the-note", on: "note", pad: 6 }] },
+        { text: "Deleted files can't come back. So if you still need one, save it before the year is over.", pause: 1, do: [{ show: "list", how: "down", on: "save" }, { ring: "Everything employees reported*", on: "year", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await reports([EXPORT, CALENDAR, PRINT, OLD])
+        const page = await open("ivy", "/bug-reports", "The Export button")
+        await page.getByRole("tab", { name: /^All/ }).or(page.getByRole("button", { name: /^All/ })).first().click()
+        await page.getByText("The report took a long time").first().waitFor()
+        await page.waitForTimeout(700)
+        await shot(page, "list")
+        const sheet = await openReport(page, "The report took a long time")
+        await mark(sheet.locator("ol p", { hasText: "I added two pictures" }).first(), "the-words")
+        await mark(sheet.locator("li", { hasText: "It opens much faster" }).last(), "the-note")
+        await shot(page, "bug")
+      },
+    },
   }),
 }

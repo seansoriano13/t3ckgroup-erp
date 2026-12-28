@@ -14,9 +14,13 @@
     "Read the products again, and press Approve the evaluation if you still agree.",
     "The bid can't be decided as a Go until it's approved again."
   ],
+  "end": 23.74,
   "lines": [
     {
       "text": "You approved this evaluation, and now it waits for you again.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.423,
       "do": [
         {
           "show": "before",
@@ -40,6 +44,9 @@
     },
     {
       "text": "Open the deal, and it tells you why. A verdict was changed after you approved.",
+      "pause": 0.8,
+      "at": 4.573,
+      "dur": 4.561,
       "do": [
         {
           "tap": "Rescue kit for the pier",
@@ -56,6 +63,9 @@
     },
     {
       "text": "Your approval was for the old verdict, so the ERP cleared it.",
+      "pause": 0.8,
+      "at": 9.934,
+      "dur": 3.7,
       "do": [
         {
           "ring": "css:.fourth",
@@ -66,6 +76,9 @@
     },
     {
       "text": "It's the same when the offer changes, or what the client asks for.",
+      "pause": 0.8,
+      "at": 14.434,
+      "dur": 3.62,
       "do": [
         {
           "show": "open",
@@ -82,6 +95,8 @@
     {
       "text": "Read it once more. If you still agree, tap Approve the evaluation.",
       "pause": 1,
+      "at": 18.854,
+      "dur": 3.885,
       "do": [
         {
           "show": "open",

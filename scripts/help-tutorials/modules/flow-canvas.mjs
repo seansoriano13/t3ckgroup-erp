@@ -47,6 +47,7 @@ const siteVisit = () =>
     await move(visit, await stage("S0 Evaluation"))
   })
 
+const panel = (page) => page.locator("aside").last()
 const node = (page, name) => page.locator(".react-flow__node-stage").filter({ hasText: name }).first()
 export const canvas = async (open, ready = "Tidy layout") => {
   const page = await open("ivy", "/super-admin/flow-canvas", ready)
@@ -74,19 +75,39 @@ export const view = async (page, name, { x = 60, y = 462, size = 0.8 } = {}) => 
 /** Opens a stage's panel, on one of its tabs. */
 export const stagePanel = async (page, name, tab) => {
   await node(page, name).evaluate((el) => el.click())
-  await page.locator("aside").last().getByRole("button", { name: "Close Stage panel" }).waitFor()
-  await page.locator("aside").last().evaluate((el) => (el.style.width = `${el.offsetWidth}px`)) // a recording doesn't know its limit
-  if (tab) await page.locator("aside").last().getByText(tab, { exact: true }).first().click()
+  await panel(page).getByRole("button", { name: "Close Stage panel" }).waitFor()
+  await panel(page).evaluate((el) => (el.style.width = `${el.offsetWidth}px`)) // a recording doesn't know its limit
+  if (tab) await panel(page).getByText(tab, { exact: true }).first().click()
   await page.waitForTimeout(700)
 }
 const closePanel = async (page) => {
-  await page.locator("aside").last().getByRole("button", { name: "Close Stage panel" }).click()
+  await panel(page).getByRole("button", { name: "Close Stage panel" }).click()
   await page.waitForTimeout(500)
 }
 const moveTo = async (page, name) => {
   await page.getByLabel("Add a move to another Stage").first().click()
   await page.getByRole("option", { name }).click()
   await page.waitForTimeout(1200)
+}
+/** Fills the task of an action, in the same form that staff use to log a task. */
+const taskForm = async (page, shot) => {
+  const form = inWindow(page)
+  const title = form.getByPlaceholder("Project / Campaign Title")
+  await title.fill("Confirm the delivery date: ")
+  const chip = form.getByRole("button", { name: "Project Title" }).first()
+  await mark(chip, "title")
+  await shot(page, "form")
+  await chip.click()
+  await page.waitForTimeout(400)
+  await shot(page, "named")
+  await form.getByText("Myself").first().click()
+  await page.getByText("Ana Demo", { exact: true }).last().click()
+  await page.waitForTimeout(400)
+  await form.getByText(/^Category/).first().click()
+  await page.getByText(/^S-CALL/).first().click()
+  await page.waitForTimeout(400)
+  await scrollTo(form.getByText("Require confirmation before running"), 0.35)
+  await shot(page, "who")
 }
 const mark = (target, name) => target.evaluate((el, c) => el.classList.add(c), name)
 /** A name for something with no words on it, for the video to point at. */
@@ -134,8 +155,8 @@ export default {
         { text: "Each Sale Type has its own flow. This one is Client Project.", do: [{ ring: "first:Client Project", on: "own", pad: 6 }] },
         { text: "Each box is a stage. That's a step in the sale, like Registered.", do: [{ show: "stages", on: "box", look: "css:.reg" }, { ring: "css:.reg", on: "stage", pad: 4 }] },
         { text: "An arrow is a move. A sale can only go where an arrow goes.", do: [{ show: "arrow", on: "arrow", look: "css:.arrow" }, { ring: "css:.arrow", on: "move", pad: 10 }] },
-        { text: "Under a stage, you see what must be done there, and what starts when a sale arrives.", do: [{ show: "under", on: "Under", look: "css:.under" }, { ring: "css:.under", on: "done", pad: 6 }] },
-        { text: "Tap a stage to see its settings.", pause: 1, do: [{ tap: "css:.reg", then: "panel", how: "up", on: "Tap" }] },
+        { text: "Under a stage, you see what must be done there, and what starts when a sale arrives.", do: [{ show: "under", on: "Under", look: "css:.under" }, { ring: "css:.under", on: "done", pad: 6 }, { show: "arrives", on: "starts", look: "css:.starts" }, { ring: "css:.starts", on: "arrives", pad: 6 }] },
+        { text: "Tap a stage to see its settings.", pause: 1, do: [{ show: "again", on: "Tap", look: "css:.reg" }, { tap: "css:.reg", then: "panel", how: "up", on: "see" }] },
       ],
       async record({ open, shot }) {
         await fresh({ draft: false })
@@ -158,6 +179,11 @@ export default {
         await view(page, "Registered", { x: 190 })
         await mark(page.locator(".react-flow__node-satellite").filter({ hasText: "Client asked" }).first(), "under")
         await shot(page, "under")
+        await view(page, "S0 Evaluation", { x: 20, y: 458, size: 0.5 })
+        await mark(page.locator(".react-flow__node-satellite").filter({ hasText: "Open S0 Evaluation" }).first(), "starts")
+        await shot(page, "arrives")
+        await view(page, "Registered", { x: 60 })
+        await shot(page, "again")
         await stagePanel(page, "Registered")
         await shot(page, "panel")
       },
@@ -207,16 +233,16 @@ export default {
         await shot(page, "added")
         await view(page, "Registered", { x: 40 })
         await change(({ c }) => c.query("update flow_stages set pos_x = 130, pos_y = 300 where name = 'Site Visit'"))
-        const moves = () => page.locator("aside").last().getByText("Deals can move to")
+        const moves = () => panel(page).getByText("Deals can move to")
         await stagePanel(page, "Registered")
-        await scrollTo(moves(), 0.2)
+        await scrollTo(moves(), 0.02)
         await shot(page, "before")
         await moveTo(page, "Site Visit")
         await shot(page, "moved")
         await closePanel(page)
         await stagePanel(page, "Site Visit")
         await moveTo(page, "S0 Evaluation")
-        await scrollTo(moves(), 0.2)
+        await scrollTo(moves(), 0.02)
         await shot(page, "after")
         await closePanel(page)
         await view(page, "Registered", { x: 24, y: 462, size: 0.42 })
@@ -241,7 +267,7 @@ export default {
         { text: "The button shows the next version number. Tap it.", do: [{ ring: "Publish v1.1", on: "button", pad: 5 }, { tap: "Publish v1.1", then: "window", how: "up", on: "Tap" }] },
         { text: "Check the list of changes, and write why, so others understand it.", do: [{ ring: "css:.changes", on: "list", pad: 6 }, { show: "note", on: "write", look: "css:input[placeholder^=Why]" }] },
         { text: "Tap Publish. New sales now follow this version.", do: [{ tap: "Publish", then: "offer", how: "up", on: "Tap" }] },
-        { text: "Sales already running stay as they are, unless you update them here.", do: [{ ring: "Update all SORs", on: "running", pad: 6 }, { ring: "Cancel", on: "stay", pad: 6 }] },
+        { text: "Sales already running stay as they are, unless you update them here.", do: [{ ring: "Cancel", on: "stay", pad: 6 }, { ring: "Update 5 SORs", on: "update", pad: 6 }] },
         { text: "The flow is locked again. To change it, tap Edit draft.", pause: 1, do: [{ show: "live", on: "locked", how: "down", look: "Client Project · v1.1*" }, { ring: "Edit draft", on: "Edit", pad: 5 }] },
       ],
       async record({ open, shot }) {
@@ -264,6 +290,152 @@ export default {
         await page.getByRole("button", { name: "Edit draft" }).waitFor()
         await page.waitForTimeout(800)
         await shot(page, "live")
+      },
+    },
+    "help-flow-conditions": {
+      number: "27.4",
+      title: "How do I stop a sale from leaving a stage too early?",
+      level: "everyday",
+      action,
+      steps: [
+        "On the Flow Canvas, open the draft with Edit draft, and press the stage.",
+        "Press Conditions, then Add.",
+        "Pick the Kind. Attachment asks for a file. Self-certified is a tick by a person. Deadline only warns, it never blocks.",
+        "Type what is needed in Label. Keep Blocks the way out on, or turn it off to only show it.",
+        "Press Save condition, and publish the flow.",
+        "A condition stops a sale going forward. It doesn't stop one that is moved back.",
+      ],
+      lines: [
+        { text: "A sale shouldn't move on without the signed bid form. Make that a condition.", do: [{ show: "stage", look: "css:.bid" }] },
+        { text: "Tap the stage, then Conditions, then Add.", do: [{ tap: "css:.bid", then: "panel", how: "up", on: "stage" }, { tap: "Conditions", then: "list", on: "Conditions", look: "What a deal owes*" }, { tap: "Add", then: "kinds", on: "Add", look: "Attachment" }] },
+        { text: "Pick the kind. Attachment means a file, and Self-certified means somebody ticks it.", do: [{ ring: ["first:Attachment", "A document has to be*"], on: "Attachment", pad: 8 }, { ring: ["Self-certified", "Somebody confirms it by hand*"], on: "certified", pad: 8 }] },
+        { text: "Type what you need as the label.", do: [{ show: "typed", on: "label", look: "css:input[placeholder^=e]" }, { ring: "css:input[placeholder^=e]", on: "label", up: 1, pad: 5 }] },
+        { text: "With Blocks the way out on, the sale can't move forward until it's done.", do: [{ show: "blocks", on: "Blocks", look: "Blocks the way out" }, { ring: "Blocks the way out", on: "out", up: 2, pad: 5 }] },
+        { text: "Tap Save condition. It counts after you publish.", pause: 1, do: [{ tap: "Save condition", then: "saved", how: "down", on: "Save", look: "Signed bid form" }, { ring: "Signed bid form", on: "counts", up: 3, pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        await fresh()
+        const page = await canvas(open)
+        await view(page, "Bid Submitted")
+        await mark(node(page, "Bid Submitted"), "bid")
+        await shot(page, "stage")
+        await stagePanel(page, "Bid Submitted")
+        await shot(page, "panel")
+        await stagePanel(page, "Bid Submitted", "Conditions")
+        await shot(page, "list")
+        const aside = panel(page)
+        await aside.getByRole("button", { name: "Add", exact: true }).click()
+        await aside.getByRole("button", { name: "Attachment" }).click()
+        await page.getByText("A document has to be on the record.").waitFor()
+        await page.waitForTimeout(400)
+        await shot(page, "kinds")
+        await page.getByText("A document has to be on the record.").click()
+        await aside.getByPlaceholder("e.g. Notice of Award attached").fill("Signed bid form")
+        await shot(page, "typed")
+        await scrollTo(aside.getByText("Blocks the way out"), 0.4)
+        await shot(page, "blocks")
+        await aside.getByRole("button", { name: "Save condition" }).click()
+        await aside.getByRole("button", { name: "Add", exact: true }).waitFor()
+        await page.waitForTimeout(900)
+        await shot(page, "saved")
+      },
+    },
+    "help-flow-actions": {
+      number: "27.5",
+      title: "How do I make a task start by itself at a stage?",
+      level: "everyday",
+      action,
+      steps: [
+        "On the Flow Canvas, open the draft with Edit draft, and press the stage.",
+        "Press Actions, then Add Action, and pick what should start. For example, Individual Task.",
+        "Fill in the task as usual. Press + Project Title to put each project's own name in it.",
+        "To let a person decide first, turn on Require confirmation before running.",
+        "Pick who gets it, press Log Task, and publish the flow.",
+        "From then on, each sale that arrives at the stage gets its own task.",
+      ],
+      lines: [
+        { text: "At Delivery, someone has to call the client. Let the ERP give out that task by itself.", do: [{ show: "stage", look: "css:.delivery" }] },
+        { text: "Tap the stage, then Actions, then Add Action.", do: [{ tap: "css:.delivery", then: "panel", how: "up", on: "stage" }, { tap: "Actions", then: "list", on: "Actions", look: "Nothing runs here" }, { tap: "Add Action", then: "kinds", on: "Add", look: "Group Task" }] },
+        { text: "Pick what should start. It can be a task, a purchase request, or an evaluation.", do: [{ ring: ["Group Task", "One assignee."], on: "task", pad: 8 }, { ring: "Open Purchase Request", on: "purchase", pad: 8 }] },
+        { text: "Fill in the task. Tap Project Title, and each sale puts in its own name.", do: [{ show: "form", on: "Fill", how: "up", look: "css:.title" }, { tap: "css:.title", then: "named", on: "Project", look: "css:.title" }] },
+        { text: "Say who gets it. If somebody should decide first, turn on this switch.", do: [{ show: "who", on: "who", look: "Assign to" }, { ring: "Require confirmation before running", on: "switch", up: 1, pad: 5 }] },
+        { text: "Tap Log Task, and publish. Now it starts when a sale arrives here.", pause: 1, do: [{ tap: "Log Task", then: "saved", how: "down", on: "Log", look: "css:.made" }, { ring: "css:.made", on: "starts", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        await fresh()
+        const page = await canvas(open)
+        await view(page, "Delivery")
+        await mark(node(page, "Delivery"), "delivery")
+        await shot(page, "stage")
+        await stagePanel(page, "Delivery")
+        await shot(page, "panel")
+        await stagePanel(page, "Delivery", "Actions")
+        await shot(page, "list")
+        await page.getByRole("button", { name: "Add Action" }).click()
+        await page.getByText("One assignee.").waitFor()
+        await page.waitForTimeout(400)
+        await shot(page, "kinds")
+        await page.getByText("One assignee.").click()
+        await taskForm(page, shot)
+        await page.getByRole("button", { name: "Log Task" }).click()
+        const row = panel(page).getByRole("button", { name: /Confirm the delivery date/ }).first()
+        await row.waitFor()
+        await page.waitForTimeout(900)
+        await mark(row.locator(".."), "made")
+        await shot(page, "saved")
+      },
+    },
+    "help-flow-fields": {
+      number: "27.6",
+      title: "How do I ask people for a detail at one stage?",
+      level: "everyday",
+      action,
+      steps: [
+        "On the Flow Canvas, open the draft with Edit draft, and press the stage.",
+        "Press Fields, then Add.",
+        "Type the name in Label, and a hint in Help text.",
+        "Under Source, SOR field fills in something the SOR already has. Custom makes a new box.",
+        "For Custom, pick the type, like Text, Number, Date or Choice.",
+        "Turn on Required to leave if a sale can't move forward without it.",
+        "Press Save field, and publish the flow.",
+      ],
+      lines: [
+        { text: "At the Delivery stage, everyone forgets to note who receives the items. Ask for it.", do: [{ show: "stage", look: "css:.delivery" }] },
+        { text: "Tap the stage, then Fields, then Add.", do: [{ tap: "css:.delivery", then: "panel", how: "up", on: "stage" }, { tap: "Fields", then: "list", on: "Fields", look: "This Stage asks for nothing" }, { tap: "Add", then: "empty", on: "Add", look: "New field" }] },
+        { text: "Type its name, and a short hint.", do: [{ show: "typed", on: "name", look: "New field" }] },
+        { text: "Custom makes a new box. SOR field uses a detail that the SOR already has.", do: [{ show: "source", on: "Custom", look: "Source" }, { ring: "Custom", on: "new", pad: 5 }, { ring: "css:.sorfield", on: "SOR", pad: 5 }] },
+        { text: "Turn on Required to leave, and nobody can skip it.", do: [{ show: "required", on: "Turn", look: "Required to leave" }, { ring: "Required to leave", on: "Required", up: 2, pad: 5 }] },
+        { text: "Tap Save field, and publish. People then see it in the SOR, at this stage.", pause: 1, do: [{ tap: "Save field", then: "saved", how: "down", on: "Save", look: "Received by" }, { ring: "Received by", on: "see", up: 3, pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        await fresh()
+        const page = await canvas(open)
+        await view(page, "Delivery")
+        await mark(node(page, "Delivery"), "delivery")
+        await shot(page, "stage")
+        await stagePanel(page, "Delivery")
+        await shot(page, "panel")
+        await stagePanel(page, "Delivery", "Fields")
+        await shot(page, "list")
+        const aside = panel(page)
+        await aside.getByRole("button", { name: "Add", exact: true }).click()
+        await aside.getByText("New field").waitFor()
+        await shot(page, "empty")
+        await aside.getByPlaceholder("e.g. Award amount").fill("Received by")
+        await aside.getByPlaceholder("What should the salesperson enter?").fill("Full name of the person at the site")
+        await shot(page, "typed")
+        await aside.getByRole("button", { name: "Custom", exact: true }).click()
+        await scrollTo(aside.getByText("Source", { exact: true }), 0.25)
+        await mark(aside.getByRole("button", { name: "SOR field", exact: true }), "sorfield")
+        await shot(page, "source")
+        await scrollTo(aside.getByText("Required to leave", { exact: true }), 0.3)
+        const needed = aside.getByRole("switch").first()
+        if ((await needed.getAttribute("aria-checked")) !== "true") await needed.click()
+        await shot(page, "required")
+        await aside.getByRole("button", { name: "Save field" }).click()
+        await aside.getByRole("button", { name: "Add", exact: true }).waitFor()
+        await page.waitForTimeout(900)
+        await shot(page, "saved")
       },
     },
   }),

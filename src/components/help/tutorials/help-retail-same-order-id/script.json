@@ -1,0 +1,98 @@
+{
+  "module": "retail",
+  "number": "17.6",
+  "title": "Why does it say two orders have the same Marketplace Order ID?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Retail",
+    "to": "/retail"
+  },
+  "steps": [
+    "Two orders in Odoo have the same number from Shopee or Lazada. Often, one sale was entered twice.",
+    "Both orders count, so that income may be in the total twice.",
+    "Under Missing / Suspect income, press your name. The order says which other order has the same number.",
+    "Press Open in Odoo and compare the two orders.",
+    "If it is one sale, cancel the extra order in Odoo. If they are two sales, correct the ORDER ID in the wrong note.",
+    "In about 5 minutes, both leave this list."
+  ],
+  "end": 30.15,
+  "lines": [
+    {
+      "text": "Every sale on Shopee or Lazada has its own number. But here, two orders have the same one.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.808,
+      "do": [
+        {
+          "show": "pair"
+        },
+        {
+          "ring": [
+            "css:.id0",
+            "css:.id1"
+          ],
+          "on": "same",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Maybe one sale was typed into Odoo twice. Then its income also counts twice.",
+      "pause": 0.8,
+      "at": 6.958,
+      "dur": 4.925,
+      "do": []
+    },
+    {
+      "text": "The line below tells you which other order it is.",
+      "pause": 0.8,
+      "at": 12.683,
+      "dur": 2.839,
+      "do": [
+        {
+          "ring": "css:.note",
+          "on": "line",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Open both in Odoo. If it's one sale, cancel the extra order there.",
+      "pause": 0.8,
+      "at": 16.322,
+      "dur": 4.287,
+      "do": [
+        {
+          "ring": "css:.odoo",
+          "on": "Open",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "If they're two sales, one of the notes has the wrong order ID. Correct it.",
+      "pause": 0.8,
+      "at": 21.409,
+      "dur": 4.258,
+      "do": []
+    },
+    {
+      "text": "In about five minutes, both are gone from this list.",
+      "pause": 1,
+      "at": 26.467,
+      "dur": 2.679,
+      "do": [
+        {
+          "show": "gone",
+          "on": "five",
+          "look": "css:.empty"
+        },
+        {
+          "ring": "Nothing to chase in this range",
+          "on": "gone",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

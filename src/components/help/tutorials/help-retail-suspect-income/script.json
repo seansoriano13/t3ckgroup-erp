@@ -1,0 +1,119 @@
+{
+  "module": "retail",
+  "number": "17.5",
+  "title": "Why does my order say Suspect?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Retail",
+    "to": "/retail"
+  },
+  "steps": [
+    "Suspect means the numbers in the order's note can't be right. Its income isn't in the total.",
+    "It happens when the Order Income is more than the Order Amount, or the fee is as big as the whole Order Amount.",
+    "Often there is a typing mistake, or the note belongs to another order.",
+    "Under Missing / Suspect income, press your name, then Open in Odoo.",
+    "Compare the note with the order in Shopee or Lazada, and correct that same note. In about 5 minutes, the order says OK."
+  ],
+  "end": 26.3,
+  "lines": [
+    {
+      "text": "Suspect means the numbers for this order can't be right.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.91,
+      "do": [
+        {
+          "show": "order"
+        },
+        {
+          "ring": "css:.badge",
+          "on": "Suspect",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Its income is more than the whole order, or the fee is as big as the order.",
+      "pause": 0.8,
+      "at": 4.06,
+      "dur": 4.069,
+      "do": [
+        {
+          "rows": [
+            [
+              "Order Amount: 2,100",
+              "What the order costs in Odoo"
+            ],
+            [
+              "Order Income: 18,000",
+              "More than the order itself",
+              "#c92a2f"
+            ],
+            [
+              "Fee: 2,100",
+              "As big as the order",
+              "#c92a2f"
+            ]
+          ],
+          "on": "income",
+          "says": [
+            "income",
+            "more",
+            "fee"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Maybe someone typed a number wrong, or the note is for another order.",
+      "pause": 0.8,
+      "at": 8.929,
+      "dur": 3.728,
+      "do": [
+        {
+          "show": "order",
+          "on": "someone",
+          "look": "css:.order"
+        }
+      ]
+    },
+    {
+      "text": "Open the order in Odoo, and compare its note with Shopee or Lazada.",
+      "pause": 0.8,
+      "at": 13.457,
+      "dur": 4.069,
+      "do": [
+        {
+          "ring": "css:.odoo",
+          "on": "Open",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Correct that same note. Don't add a second one.",
+      "pause": 0.8,
+      "at": 18.326,
+      "dur": 2.608,
+      "do": []
+    },
+    {
+      "text": "In about five minutes, the order says OK, and its income counts.",
+      "pause": 1,
+      "at": 21.734,
+      "dur": 3.571,
+      "do": [
+        {
+          "show": "ok",
+          "on": "five",
+          "look": "css:.order"
+        },
+        {
+          "ring": "css:.badge",
+          "on": "OK",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

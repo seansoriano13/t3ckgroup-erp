@@ -1,0 +1,134 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.3",
+  "title": "What does the supplier see when they open the link?",
+  "level": "basic",
+  "steps": [
+    "The link opens on any phone or computer. The supplier doesn't need an account.",
+    "They fill in their company and bank details, and press Save details. They can come back later with the same link.",
+    "For each paper, they press Choose file and add a PDF, JPG or PNG, up to 10 MB. Papers marked Optional can be skipped.",
+    "Some papers also ask for their expiry date.",
+    "When every required paper is in, they press Submit application. If one is missing, the page says which.",
+    "After that, the same link shows how far the application is."
+  ],
+  "end": 27.17,
+  "lines": [
+    {
+      "text": "The supplier opens the link on their own phone. No account is needed.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.016,
+      "do": [
+        {
+          "person": "Mia, the supplier",
+          "on": "supplier"
+        },
+        {
+          "show": "top"
+        }
+      ]
+    },
+    {
+      "text": "First, they type their company and bank details.",
+      "pause": 0.8,
+      "at": 5.166,
+      "dur": 2.618,
+      "do": [
+        {
+          "look": "css:.first",
+          "on": "First"
+        },
+        {
+          "ring": "css:.first",
+          "on": "company",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "They can save, and come back later with the same link.",
+      "pause": 0.8,
+      "at": 8.584,
+      "dur": 2.803,
+      "do": [
+        {
+          "show": "bank",
+          "on": "save",
+          "look": "css:.save"
+        },
+        {
+          "ring": "css:.save",
+          "on": "come",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Then they add a file for each paper. A clear picture is fine.",
+      "pause": 0.8,
+      "at": 12.187,
+      "dur": 3.413,
+      "do": [
+        {
+          "show": "papers",
+          "on": "Then",
+          "look": "css:.permit"
+        },
+        {
+          "tap": "css:.choose",
+          "then": "added",
+          "on": "file",
+          "look": "css:.permit"
+        }
+      ]
+    },
+    {
+      "text": "If the paper expires, they type the date.",
+      "pause": 0.8,
+      "at": 16.4,
+      "dur": 2.336,
+      "do": [
+        {
+          "ring": "css:.date",
+          "on": "date",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "When all the papers are in, they tap Submit application.",
+      "pause": 0.8,
+      "at": 19.536,
+      "dur": 3.144,
+      "do": [
+        {
+          "show": "ready",
+          "on": "When",
+          "look": "css:.send"
+        },
+        {
+          "tap": "css:.send",
+          "then": "sent",
+          "on": "Submit"
+        }
+      ]
+    },
+    {
+      "text": "After that, the same link shows them where it stands.",
+      "pause": 1,
+      "at": 23.48,
+      "dur": 2.691,
+      "do": [
+        {
+          "ring": "css:.steps",
+          "on": "where",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

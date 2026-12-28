@@ -220,7 +220,7 @@ export default {
           await email.fill("papers@demo.local")
           await page.evaluate(() => document.activeElement?.blur())
           await mark(email.locator("xpath=ancestor::*[.//label or self::label][1]"), "email")
-          await mark(box.getByRole("combobox").last(), "kind")
+          await mark(box.getByRole("combobox").last().locator("xpath=ancestor::*[contains(., 'Kind')][1]"), "kind")
           await page.waitForTimeout(400)
           await shot(page, "filled")
           await box.getByRole("button", { name: "Create invite" }).click()
@@ -254,7 +254,7 @@ export default {
         line("Tap Copy link, under their name.", [{ tap: "css:.copy", then: "copied", on: "Copy" }]),
         line("It's copied. Now paste it into a text or a chat to them.", [{ ring: "Supplier link copied", on: "copied", pad: 8 }]),
         line("The link is inside their application, too.", [{ show: "record", how: "side", on: "inside", look: "css:.link" }, { ring: "css:.link", on: "application", pad: 5 }]),
-        line("Send it only to that supplier. Anyone with the link can fill in their application.", [], { pause: 1 }),
+        line("Send it only to that supplier. Anyone with the link can fill in their application.", [{ ring: "css:.code", on: "Anyone", pad: 4 }], { pause: 1 }),
       ],
       async record({ open, shot }) {
         await application("sent", { name: "Clearwater Lighting" })
@@ -271,7 +271,8 @@ export default {
         await withNotice(page)
         await shot(page, "copied")
         const his = await record(open, "dan", app)
-        await mark(his.getByText("Supplier link", { exact: true }).first().locator("xpath=.."), "link")
+        await mark(inWindow(his).getByRole("heading", { name: "Supplier link" }).locator("xpath=.."), "link")
+        await mark(inWindow(his).getByRole("textbox", { name: "Supplier link" }).locator("xpath=.."), "code")
         await shot(his, "record")
       },
     },
@@ -299,8 +300,7 @@ export default {
       async record({ open, shot }) {
         const app = await application("draft")
         const page = await supplier(open, app)
-        const first = page.locator("main section").first()
-        await mark(first, "first")
+        await mark(page.locator("main section input").first().locator("xpath=.."), "first")
         await shot(page, "top")
         await save(app)
         await files(app, { only: /^DTI/ })
@@ -564,6 +564,210 @@ export default {
         await inWindow(page).getByRole("button", { name: "Close" }).last().click()
         await page.waitForTimeout(1500)
         await shot(page, "after")
+      },
+    },
+    "help-not-accredited": {
+      number: "23.8",
+      title: "The supplier isn't accredited. Can I still buy from them?",
+      level: "tricky",
+      steps: [
+        "Yes. On an IPAS, the Accreditation tag is a warning only. It doesn't stop the order, the payment or the delivery.",
+        "Accredited means the supplier's papers are approved and still good. Expired means they ran out.",
+        "To fix Not accredited, invite the supplier in Accreditations. Pick their name from the Odoo list, so the ERP knows it's the same supplier.",
+        "Already invited, but the tag still says Not accredited? The papers may not be approved yet, or the application isn't linked to Odoo.",
+        "To link it, open the application, press the bar at the bottom, then Link Odoo supplier.",
+        "An IPAS with no supplier from Odoo shows no tag.",
+      ],
+      lines: [
+        line("This IPAS says Not accredited. Can you still buy from them? Yes, you can.", [{ show: "ipas" }, { ring: "css:.pill", on: "accredited", pad: 5 }]),
+        line("It's only a warning. The ERP doesn't stop the order or the payment.", []),
+        line("But their papers should be checked. So invite them in Accreditations.", [{ show: "list", how: "side", on: "invite" }, { ring: "Invite supplier", on: "Accreditations", pad: 5 }]),
+        line("Did you invite them already? Then link the application to Odoo.", [{ show: "app", how: "side", on: "already" }, { ring: "css:.odoo", on: "link", pad: 4 }]),
+        line("Tap the bar at the bottom, then Link Odoo supplier.", [{ tap: "css:.movebar", then: "moves", how: "up", on: "bar", look: "css:.connect" }, { ring: "css:.connect", on: "Link", pad: 5 }]),
+        line("Once their papers are approved, the IPAS says Accredited.", [{ show: "good", how: "side", on: "Once" }, { ring: "css:.pill", on: "Accredited", pad: 5 }], { pause: 1 }),
+      ],
+      async record({ open, shot }) {
+        const { id, supplier: from } = await one("select id, odoo_copy->'supplier' as supplier from ipas where po_number = 'P90501'")
+        const ipas = async (state) => {
+          const page = await open("dan", `/purchasing/ipas/${id}`, "P90501")
+          const pill = page.getByText(state, { exact: true }).first()
+          await pill.waitFor()
+          await page.waitForTimeout(1500)
+          await mark(pill.locator("xpath=ancestor-or-self::*[contains(., 'Accreditation')][1]"), "pill")
+          return page
+        }
+        await shot(await ipas("Not accredited"), "ipas")
+        const app = await application("sent", { name: from.name })
+        const page = await list(open)
+        await shot(page, "list")
+        const theirs = await record(open, "dan", app)
+        await mark(theirs.getByText("New supplier", { exact: true }).locator("xpath=.."), "odoo")
+        await shot(theirs, "app")
+        await openMoves(theirs)
+        await mark(theirs.getByRole("button", { name: "Link Odoo supplier" }), "connect")
+        await shot(theirs, "moves")
+        await rpc("dan", "accreditation_set_odoo_supplier", { p_invite_id: app.invite, p_odoo_supplier_id: from.id, p_supplier_name: from.name })
+        await check(app)
+        await approve(app)
+        await shot(await ipas("Accredited"), "good")
+      },
+    },
+    "help-renew-accreditation": {
+      number: "23.9",
+      title: "An accreditation expired. How does the supplier renew it?",
+      level: "tricky",
+      steps: [
+        "An accreditation runs for one year, or until a paper that has an expiry date runs out. The ERP emails the supplier 30 days before, and again when it expires.",
+        "The supplier opens the same link as before. It asks only for the papers that ran out.",
+        "They add the new file, type its expiry date, and press Send for renewal.",
+        "Did they lose the link? Press Copy link beside them in Accreditations, and send it again.",
+        "The application goes to Under Review. Check the new file, and the approver approves it as before.",
+        "The certificate keeps its number and gets a new end date.",
+      ],
+      lines: [
+        line("An accreditation lasts one year, or less if a paper expires first.", [{ show: "expired" }, { ring: "Expired", on: "expires", pad: 5 }]),
+        line("The ERP emails the supplier thirty days before, and when it ends.", []),
+        line("They open the same link as before. It asks only for the paper that ran out.", [{ person: "Mia, the supplier", on: "They" }, { show: "theirs", how: "side", on: "They" }, { look: "css:.permit", on: "only" }, { ring: "css:.permit", on: "paper", pad: 0 }]),
+        line("They add the new one, type its date, and tap Send for renewal.", [{ show: "renewed", on: "new", look: "css:.permit" }, { ring: "css:.date", on: "date", pad: 5 }, { tap: "css:.send", then: "again", on: "Send" }]),
+        line("Then you check that paper, and the approver approves it again.", [{ person: "Dan, Purchasing", on: "you" }, { show: "back", how: "side", on: "you", look: "css:.permit" }, { ring: "css:.permit", on: "paper", pad: 0 }]),
+        line("The certificate keeps its number, with a new end date.", [{ show: "good", on: "certificate", look: "css:.number" }, { ring: "css:.number", on: "number", pad: 4 }, { ring: "css:.until", on: "end", pad: 4 }], { pause: 1 }),
+      ],
+      async record({ open, shot }) {
+        const app = await application("approved")
+        await one("update accreditations set valid_until = $2, approved_on = $3 where id = $1 returning id", [app.id, day(-1), day(-200)])
+        await one("update accreditation_paper_files f set expiry_date = $2 from accreditation_papers p where p.id = f.paper_id and p.accreditation_id = $1 and p.label like 'Mayor%' returning f.id", [app.id, day(-1)])
+        await one("select accreditation_daily()")
+        const page = await record(open, "dan", app)
+        await shot(page, "expired")
+        const theirs = await supplier(open, app)
+        await mark(paperRow(theirs, "Mayor"), "permit")
+        await shot(theirs, "theirs")
+        await files(app, { only: /^Mayor/, dates: 365 })
+        const next = await supplier(open, app)
+        const permit = paperRow(next, "Mayor")
+        await scrollTo(permit, 0.2)
+        await mark(permit, "permit")
+        await mark(permit.locator("input[type=date]").locator("xpath=ancestor::div[2]"), "date")
+        const send = next.getByRole("button", { name: "Send for renewal" })
+        await mark(send, "send")
+        await shot(next, "renewed")
+        await send.click()
+        await next.getByText(/^We have your application/).waitFor()
+        await next.waitForTimeout(900)
+        await next.locator("main").evaluate((el) => (el.scrollTop = 0))
+        await shot(next, "again")
+        const back = await record(open, "dan", app)
+        await scrollTo(paperRow(back, "Mayor"), 0.35)
+        await mark(paperRow(back, "Mayor"), "permit")
+        await shot(back, "back")
+        await check(app)
+        await approve(app)
+        const good = await record(open, "dan", app)
+        await mark(good.getByText(/^SA-/).first().locator("xpath=.."), "number")
+        await mark(good.getByText("Valid until", { exact: true }).first().locator("xpath=.."), "until")
+        await shot(good, "good")
+      },
+    },
+    "help-supplier-no-reply": {
+      number: "23.10",
+      title: "The supplier hasn't replied. What can I do?",
+      level: "tricky",
+      steps: [
+        "Look at First opened in the list. Never opened means they haven't opened the link yet.",
+        "Open the application, press the bar at the bottom, then Resend email. If it says an email is already waiting, give it a few minutes.",
+        "Still nothing? Check the email address on the application, or press Copy link and send it to them yourself.",
+        "Is the email address wrong? Press Cancel invite, and invite them again with the right one.",
+        "An application you sent back shows No reply for 60 days when the supplier hasn't sent it again by then.",
+        "Nothing closes by itself. It stays open until you act.",
+      ],
+      lines: [
+        line("Has the supplier been quiet? First, see if they opened the link.", [{ show: "list", look: "css:.row" }, { ring: "css:.opened", on: "opened", pad: 5 }]),
+        line("Never opened? Open the application, and tap the bar at the bottom.", [{ tap: "css:.name", then: "record", how: "side", on: "Open" }, { tap: "css:.movebar", then: "moves", how: "up", on: "bar", look: "css:.again" }]),
+        line("Tap Resend email.", [{ tap: "css:.again", then: "sent", on: "Resend" }]),
+        line("Or copy the link, and send it to them yourself.", [{ show: "link", how: "down", on: "copy", look: "css:.copy" }, { ring: "css:.copy", on: "link", pad: 5 }]),
+        line("Did you send their papers back? After sixty days, the ERP says there's no reply.", [{ show: "list", how: "side", on: "back" }, { look: "css:.quiet", on: "sixty" }, { ring: "css:.flag", on: "no", pad: 5 }]),
+        line("It never closes by itself. So call them, or cancel the invite.", [], { pause: 1 }),
+      ],
+      async record({ open, shot }) {
+        const quietOne = await application("checked", { name: "Clearwater Lighting", declined: /^Mayor/ })
+        await rpc("dan", "accreditation_send_back", { p_id: quietOne.id })
+        await one("update accreditations set returned_at = $2, submitted_at = $3 where id = $1 returning id", [quietOne.id, at(-62, 10), at(-66, 10)])
+        await one("update accreditation_invites set created_at = $2, first_opened_at = $3 where id = $1 returning id", [quietOne.invite, at(-70, 10), at(-68, 10)])
+        const app = await application("draft")
+        await one("update accreditation_invites set created_at = $2 where id = $1 returning id", [app.invite, at(-6, 10)])
+        await one("update accreditation_emails set status = 'sent', created_at = $2 where accreditation_id = $1 returning id", [app.id, at(-6, 10)])
+        const page = await list(open)
+        const his = row(page, HARBOR)
+        await mark(his, "row")
+        await mark(his.getByText(HARBOR), "name")
+        await mark(his.getByText("Never opened"), "opened")
+        await mark(row(page, "Clearwater"), "quiet")
+        await mark(page.getByText("No reply for 60 days").first(), "flag")
+        await shot(page, "list")
+        const mine = await record(open, "dan", app)
+        await shot(mine, "record")
+        await openMoves(mine)
+        const again = mine.getByRole("button", { name: "Resend email" })
+        await mark(again, "again")
+        await shot(mine, "moves")
+        await again.click()
+        await mine.getByText("Invite email queued").waitFor()
+        await mine.waitForTimeout(500)
+        await withNotice(mine)
+        await shot(mine, "sent")
+        await mine.waitForTimeout(6000)
+        await mine.getByRole("button", { name: /^Close (Your|Next) move/ }).click()
+        await mine.waitForTimeout(900)
+        await mark(mine.getByRole("button", { name: "Copy supplier link" }), "copy")
+        await shot(mine, "link")
+      },
+    },
+    "help-no-approver": {
+      number: "23.11",
+      title: "Every paper is approved, but nobody can approve the supplier. Why?",
+      level: "tricky",
+      steps: [
+        "Open the application and press the bar at the bottom. If it says No approver is set, nobody is on the approver list yet.",
+        "Ask a Super Admin to open Settings, then Approvers.",
+        "Under Supplier Accreditation, they press Add person and pick a name. It's saved right away.",
+        "The new approver can approve it now. Tell them, since the notice went out before they were on the list.",
+        "You don't need to send the papers again.",
+      ],
+      lines: [
+        line("All the papers are approved, but the supplier is still waiting for approval.", [{ show: "record" }, { ring: "For Approval", on: "waiting", pad: 5 }]),
+        line("Tap the bar at the bottom. It tells you why. No approver is set.", [{ tap: "css:.movebar", then: "moves", how: "up", on: "bar", look: "css:.why" }, { ring: "css:.why", on: "why", pad: 5 }]),
+        line("A Super Admin can fix this. In Settings, open Approvers.", [{ person: "Ivy, Super Admin", on: "Admin" }, { show: "lists", how: "side", on: "Admin", look: "css:.box" }, { ring: "css:.box", on: "Approvers", pad: 5 }]),
+        line("Under Supplier Accreditation, tap Add person, and pick a name.", [{ tap: "css:.add", then: "names", on: "Add", look: "css:.cara" }, { tap: "css:.cara", then: "added", on: "name", look: "css:.box" }]),
+        line("Now that person can approve the supplier. Let them know it's waiting.", [{ person: "Cara, approver", on: "person" }, { show: "hers", how: "side", on: "person", look: "css:.approve" }, { ring: "css:.approve", on: "approve", pad: 5 }], { pause: 1 }),
+      ],
+      async record({ open, shot }) {
+        await db((c) => c.query("delete from ipas_signer_lists where list_key = 'accreditation_approvers'"))
+        const app = await application("checked")
+        const page = await record(open, "dan", app)
+        await shot(page, "record")
+        await openMoves(page)
+        await mark(page.getByText(/^No approver is set/), "why")
+        await shot(page, "moves")
+        const hers = await open("ivy", "/settings?tab=approvers", "Heads and HR")
+        const box = hers.getByTestId("approver-list-accreditation_approvers")
+        await scrollTo(box, 0.3)
+        await mark(box, "box")
+        await mark(box.getByText("Add person"), "add")
+        await shot(hers, "lists")
+        await box.getByText("Add person").click()
+        await hers.waitForTimeout(700)
+        const cara = hers.getByText("Cara Demo", { exact: true }).last()
+        await mark(cara, "cara")
+        await shot(hers, "names")
+        await cara.click()
+        await hers.getByText("List saved.").waitFor()
+        await hers.waitForTimeout(6500)
+        await mark(box, "box")
+        await shot(hers, "added")
+        const approver = await record(open, "cara", app)
+        await openMoves(approver)
+        await mark(approver.getByRole("button", { name: "Approve", exact: true }).last(), "approve")
+        await shot(approver, "hers")
       },
     },
   }),
