@@ -27,11 +27,18 @@ step "everyone's access, before"
 env -u PROD_DB_URL -u STAGING_DB_URL node scripts/access-check.mjs run local --url "$LOCAL" --connections 4 --out "$T/before.json" > "$T/before.log" 2>&1 || { echo "the before run failed"; exit 1; }
 grep -E "^[0-9]+ (active people|tables with)" "$T/before.log"
 
+step "commission, before"
+{ echo "select set_config('reh.run','before',false);"; cat scripts/rehearse-commission.sql; } | db > "$T/com1.log" 2>&1 || { echo "commission before failed"; codes "$T/com1.log"; }
+
 step "apply the pending migrations"
 cp "$T"/pending/*.sql supabase/migrations/
 S=$SECONDS
 supabase db push --db-url "$LOCAL" --yes > "$T/push.log" 2>&1 || { echo "PUSH FAILED"; codes "$T/push.log"; exit 1; }
 echo "applied in $((SECONDS - S)) s; on record now: $(one "select count(*) from supabase_migrations.schema_migrations")"
+
+step "commission, after"
+{ echo "select set_config('reh.run','after',false);"; cat scripts/rehearse-commission.sql; } | db > "$T/com2.log" 2>&1 || { echo "commission after failed"; codes "$T/com2.log"; }
+db -At < scripts/rehearse-commission-compare.sql 2> "$T/com3.log" || { echo "commission compare failed"; codes "$T/com3.log"; }
 
 step "everyone's access, after"
 env -u PROD_DB_URL -u STAGING_DB_URL node scripts/access-check.mjs run local --url "$LOCAL" --connections 4 --out "$T/after.json" > "$T/after.log" 2>&1 || { echo "the after run failed"; exit 1; }
