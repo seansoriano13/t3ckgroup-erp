@@ -766,7 +766,7 @@ export default {
       lines: [
         { text: "A filed IPAS is locked. Nobody can change it.", do: [{ show: "filed", look: "css:.green" }, { ring: "css:.green", on: "locked", pad: 2 }] },
         { text: "Is something wrong? Tell a Super Admin. Only they can open it again.", do: [{ show: "admin", on: "Super", look: "css:.green" }, { person: "Ivy, Super Admin", on: "Admin" }, { ring: "css:.reopen", on: "open", pad: 4 }] },
-        { text: "They tap Reopen, write the reason, and tap Reopen again.", do: [{ tap: "css:.reopen", then: "dialog", how: "up", on: "Reopen" }, { show: "filled", on: "write", look: "css:.reason" }, { tap: "css:.press", then: "open", how: "down", on: "again" }] },
+        { text: "They tap Reopen, write the reason, and tap Reopen again.", do: [{ tap: "css:.reopen", then: "dialog", how: "up", on: "Reopen", look: "css:.reason" }, { show: "filled", on: "write", look: "css:.reason" }, { tap: "css:.press", then: "open", how: "down", on: "again" }] },
         { text: "Now Purchasing can correct it.", do: [{ show: "dan", on: "Purchasing" }, { person: "Dan, Purchasing", on: "Purchasing" }] },
         { text: "Then Finance checks it again, and it's filed again.", pause: 1, do: [{ show: "signs", how: "up", on: "Then" }, { ring: "css:.check", on: "checks", pad: 2 }, { ring: "css:.file", on: "filed", pad: 2 }] },
       ],
@@ -794,6 +794,7 @@ export default {
         await page.getByTestId("ipas-filed-notice").last().getByRole("button", { name: "Reopen" }).click()
         await page.waitForTimeout(1000)
         await snug(page)
+        await mark(inWindow(page).locator("textarea"), "reason")
         await shot(page, "dialog")
         const dialog = inWindow(page)
         await dialog.locator("textarea").fill("The supplier sent a corrected bill.")

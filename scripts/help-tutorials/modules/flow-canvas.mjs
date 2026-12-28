@@ -191,7 +191,7 @@ export default {
         { text: "Each Sale Type has its own flow. This one is Client Project.", do: [{ ring: "first:Client Project", on: "own", pad: 6 }] },
         { text: "Each box is a stage. That's a step in the sale, like Registered.", do: [{ show: "stages", on: "box", look: "css:.reg" }, { ring: "css:.reg", on: "stage", pad: 4 }] },
         { text: "An arrow is a move. A sale can only go where an arrow goes.", do: [{ show: "arrow", on: "arrow", look: "css:.arrow" }, { ring: "css:.arrow", on: "move", pad: 10 }] },
-        { text: "Under a stage, you see what must be done there, and what starts when a sale arrives.", do: [{ show: "under", on: "Under", look: "css:.under" }, { ring: "css:.under", on: "done", pad: 6 }, { show: "arrives", on: "starts", look: "css:.starts" }, { ring: "css:.starts", on: "when", pad: 6 }] },
+        { text: "Under a stage, on the left, is what must be done there. On the right is what starts by itself when a sale arrives.", do: [{ show: "under", on: "Under", look: "css:.under" }, { ring: "css:.under", on: "must", pad: 6 }, { show: "arrives", on: "right", look: "css:.starts" }, { ring: "css:.starts", on: "itself", pad: 6 }] },
         { text: "Tap a stage to see its settings.", pause: 1, do: [{ show: "again", on: "Tap", look: "css:.reg" }, { tap: "css:.reg", then: "panel", how: "up", on: "see" }] },
       ],
       async record({ open, shot }) {
@@ -215,7 +215,7 @@ export default {
         await view(page, "Registered", { x: 190 })
         await mark(page.locator(".react-flow__node-satellite").filter({ hasText: "Client asked" }).first(), "under")
         await shot(page, "under")
-        await view(page, "Awarded", { x: -110 })
+        await view(page, "Awarded", { x: -20, size: 0.5 })
         await mark(page.locator(".react-flow__node-satellite").filter({ hasText: "Prepare" }).first(), "starts")
         await shot(page, "arrives")
         await view(page, "Registered", { x: 60 })
@@ -344,7 +344,7 @@ export default {
       lines: [
         { text: "A sale shouldn't move on without the signed bid form. Make that a condition.", do: [{ show: "stage", look: "css:.bid" }] },
         { text: "Tap the stage, then Conditions, then Add.", do: [{ tap: "css:.bid", then: "panel", how: "up", on: "stage" }, { tap: "Conditions", then: "list", on: "Conditions", look: "What a deal owes*" }, { tap: "Add", then: "kinds", on: "Add", look: "Attachment" }] },
-        { text: "Pick the kind. Attachment means a file, and Self-certified means somebody ticks it.", do: [{ ring: ["first:Attachment", "A document has to be*"], on: "Attachment", pad: 8 }, { ring: ["Self-certified", "Somebody confirms it by hand*"], on: "certified", pad: 8 }] },
+        { text: "Pick the kind. Attachment means a file, and Self-certified means somebody ticks it.", do: [{ ring: ["Attachment", "A document has to be*"], on: "Attachment", pad: 8 }, { ring: ["Self-certified", "Somebody confirms it by hand*"], on: "Self-certified", pad: 8 }] },
         { text: "Type what you need as the label.", do: [{ show: "typed", on: "label", look: "css:input[placeholder^=e]" }, { ring: "css:input[placeholder^=e]", on: "label", up: 1, pad: 5 }] },
         { text: "With Blocks the way out on, the sale can't move forward until it's done.", do: [{ show: "blocks", on: "Blocks", look: "Blocks the way out" }, { ring: "Blocks the way out", on: "out", up: 2, pad: 5 }] },
         { text: "Tap Save condition. It counts after you publish.", pause: 1, do: [{ tap: "Save condition", then: "saved", how: "down", on: "Save", look: "Signed bid form" }, { ring: "Signed bid form", on: "counts", up: 3, pad: 5 }] },
@@ -432,7 +432,7 @@ export default {
         "Type the name in Label, and a hint in Help text.",
         "Under Source, SOR field fills in something the SOR already has. Custom makes a new box.",
         "For Custom, pick the type, like Text, Number, Date or Choice.",
-        "Turn on Required to leave if a sale can't move forward without it.",
+        "Keep Required to leave on if a sale can't move forward without it. Otherwise, turn it off.",
         "Press Save field, and publish the flow.",
       ],
       lines: [
@@ -440,8 +440,8 @@ export default {
         { text: "Tap the stage, then Fields, then Add.", do: [{ tap: "css:.delivery", then: "panel", how: "up", on: "stage" }, { tap: "Fields", then: "list", on: "Fields", look: "This Stage asks for nothing" }, { tap: "Add", then: "empty", on: "Add", look: "New field" }] },
         { text: "Type its name, and a short hint.", do: [{ show: "typed", on: "name", look: "New field" }] },
         { text: "Custom makes a new box. SOR field uses a detail that the SOR already has.", do: [{ show: "source", on: "Custom", look: "Source" }, { ring: "Custom", on: "new", pad: 5 }, { ring: "css:.sorfield", on: "SOR", pad: 5 }] },
-        { text: "Turn on Required to leave, and nobody can skip it.", do: [{ show: "required", on: "Turn", look: "Required to leave" }, { ring: "Required to leave", on: "Required", up: 2, pad: 5 }] },
-        { text: "Tap Save field, and publish. People then see it in the SOR, at this stage.", pause: 1, do: [{ tap: "Save field", then: "saved", how: "down", on: "Save", look: "Received by" }, { ring: "Received by", on: "see", up: 3, pad: 5 }] },
+        { text: "Required to leave is on, so nobody can skip it. Turn it off if it's only nice to know.", do: [{ show: "required", on: "Required", look: "Required to leave" }, { ring: "Required to leave", on: "nobody", up: 2, pad: 5 }] },
+        { text: "Tap Save field, and publish. People then see it in the SOR, at this stage.", pause: 1, do: [{ show: "save", on: "Tap", look: "Save field" }, { tap: "Save field", then: "saved", how: "down", on: "field", look: "Received by" }, { ring: "Received by", on: "see", up: 3, pad: 5 }] },
       ],
       async record({ open, shot }) {
         await fresh()
@@ -468,6 +468,8 @@ export default {
         const needed = aside.getByRole("switch").first()
         if ((await needed.getAttribute("aria-checked")) !== "true") await needed.click()
         await shot(page, "required")
+        await scrollTo(aside.getByRole("button", { name: "Save field" }), 0.7)
+        await shot(page, "save")
         await aside.getByRole("button", { name: "Save field" }).click()
         await aside.getByRole("button", { name: "Add", exact: true }).waitFor()
         await page.waitForTimeout(900)
@@ -533,7 +535,8 @@ export default {
       level: "everyday",
       action,
       steps: [
-        "On the Flow Canvas, open the draft with Edit draft, and press the shield button.",
+        "Do this on a computer. On a phone, the buttons cover a part of this page.",
+        "On the Flow Canvas, press Edit draft if the flow is published, then the shield button. If the Versions list is in the way, press its arrow to fold it.",
         "Under Always sees, press Add people. They can open every SOR of this Sale Type.",
         "Under Always edits, add the ones who may change them too. Put them in Always sees as well.",
         "Under Restricted Stages, untick a role to keep it out of one stage, or shut out a group.",
@@ -542,35 +545,40 @@ export default {
       ],
       lines: [
         { text: "Normally, only the Deal Team and the people a stage calls in can open a sale.", do: [{ show: "page" }] },
-        { text: "Should others see every sale of this type? Tap the shield.", do: [{ tap: "css:.shield", then: "access", on: "shield", look: "These people see every SOR*" }] },
-        { text: "Under Always sees, add a person, a group, or a whole department.", do: [{ tap: "css:.sees", then: "list", on: "add", look: "Everyone in ADMIN*" }, { show: "added", on: "whole", look: "These people see every SOR*" }] },
-        { text: "Always edits lets them change the sale too. Put them in both lists.", do: [{ ring: ["Always edits", "These people can edit*"], on: "edits", pad: 8 }] },
-        { text: "Lower down, untick a role to keep it out of one stage.", do: [{ show: "stages", on: "Lower", look: "Restricted Stages" }, { ring: "css:.roles", on: "untick", pad: 6 }] },
+        { text: "Should others see every sale of this type? On a computer, tap the shield.", do: [{ show: "bar", on: "computer", how: "side", look: "css:.shield" }, { tap: "css:.shield", then: "access", on: "shield", look: "css:.sees" }] },
+        { text: "Under Always sees, add a person, a group, or a whole department.", do: [{ tap: "css:.sees", then: "list", on: "add", look: "css:.admin" }, { show: "added", on: "whole", look: "css:.chip" }, { ring: "css:.chip", on: "department", pad: 6 }] },
+        { text: "Always edits lets them change the sale too. Put them in both lists.", do: [{ ring: "css:.edits", on: "edits", pad: 8 }] },
+        { text: "Beside it, untick a role to keep it out of one stage.", do: [{ show: "stages", on: "Beside", how: "side", look: "css:.roles" }, { ring: "css:.roles", on: "untick", pad: 6 }] },
         { text: "This counts right away. You don't have to publish it.", pause: 1, do: [{ wide: true }] },
       ],
       async record({ open, shot }) {
         await fresh()
-        const page = await canvas(open)
-        await view(page, "Registered")
-        await named(page, "Access settings", "shield")
-        await shot(page, "page")
-        await page.getByRole("button", { name: "Access settings" }).click()
-        const people = page.getByRole("button", { name: "Add people" }).first()
-        await people.waitFor()
-        await mark(people, "sees")
+        const phone = await canvas(open)
+        await view(phone, "Registered")
+        await shot(phone, "page")
+        const page = await onPc(open)
+        await page.getByRole("button", { name: "Hide version history" }).click()
+        const shield = page.getByRole("button", { name: "Access settings" })
+        const bar = await shield.boundingBox()
+        await shot(await cut(page, { x: 1700 - 400, y: 90, width: 390, height: 844 }, { shield }), "bar")
+        if (bar.x < 1300) throw new Error("the shield is outside the cut")
+        await shield.click()
+        const title = page.getByText("Always sees", { exact: true }).first()
+        await title.waitFor()
         await page.waitForTimeout(600)
-        await shot(page, "access")
+        const left = { x: (await title.boundingBox()).x - 24, y: 150, width: 390, height: 844 }
+        const people = page.getByRole("button", { name: "Add people" }).first()
+        await shot(await cut(page, left, { sees: people }), "access")
         await people.click()
-        await page.getByText("Everyone in ADMIN department").waitFor()
-        await page.waitForTimeout(300)
-        await shot(page, "list")
-        await page.getByText("Everyone in ADMIN department").click()
-        await page.getByText("Everyone in ADMIN department").waitFor()
-        await page.waitForTimeout(1200)
-        await shot(page, "added")
-        await scrollTo(page.getByText("Restricted Stages"), 0.42)
-        await mark(page.getByText("Deal Owner", { exact: true }).first().locator("xpath=ancestor::li[1]").locator("div.flex-wrap").first(), "roles")
-        await shot(page, "stages")
+        const admin = page.getByText("Everyone in ADMIN department")
+        await admin.waitFor()
+        await shot(await cut(page, left, { admin }), "list")
+        await admin.click()
+        await page.waitForTimeout(1500)
+        await shot(await cut(page, left, { chip: admin.first().locator(".."), edits: page.getByText("Always edits", { exact: true }).locator("..") }), "added")
+        const stages = await page.getByText("Restricted Stages", { exact: true }).boundingBox()
+        const roles = page.getByText("Deal Owner", { exact: true }).first().locator("xpath=ancestor::li[1]").locator("div.flex-wrap").first()
+        await shot(await cut(page, { x: stages.x - 20, y: 150, width: 560, height: 844 }, { roles }), "stages")
       },
     },
     "help-flow-follow-up": {

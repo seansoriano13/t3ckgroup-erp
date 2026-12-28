@@ -60,7 +60,7 @@
       "do": [
         {
           "ring": [
-            "first:Attachment",
+            "Attachment",
             "A document has to be*"
           ],
           "on": "Attachment",
@@ -71,7 +71,7 @@
             "Self-certified",
             "Somebody confirms it by hand*"
           ],
-          "on": "certified",
+          "on": "Self-certified",
           "pad": 8
         }
       ],

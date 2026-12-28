@@ -13,10 +13,10 @@
     "Type the name in Label, and a hint in Help text.",
     "Under Source, SOR field fills in something the SOR already has. Custom makes a new box.",
     "For Custom, pick the type, like Text, Number, Date or Choice.",
-    "Turn on Required to leave if a sale can't move forward without it.",
+    "Keep Required to leave on if a sale can't move forward without it. Otherwise, turn it off.",
     "Press Save field, and publish the flow."
   ],
-  "end": 28.83,
+  "end": 30.9,
   "lines": [
     {
       "text": "At the Delivery stage, everyone forgets to note who receives the items. Ask for it.",
@@ -93,33 +93,38 @@
       "dur": 6.309
     },
     {
-      "text": "Turn on Required to leave, and nobody can skip it.",
+      "text": "Required to leave is on, so nobody can skip it. Turn it off if it's only nice to know.",
       "do": [
         {
           "show": "required",
-          "on": "Turn",
+          "on": "Required",
           "look": "Required to leave"
         },
         {
           "ring": "Required to leave",
-          "on": "Required",
+          "on": "nobody",
           "up": 2,
           "pad": 5
         }
       ],
       "pause": 0.8,
       "at": 18.966,
-      "dur": 2.855
+      "dur": 4.924
     },
     {
       "text": "Tap Save field, and publish. People then see it in the SOR, at this stage.",
       "pause": 1,
       "do": [
         {
+          "show": "save",
+          "on": "Tap",
+          "look": "Save field"
+        },
+        {
           "tap": "Save field",
           "then": "saved",
           "how": "down",
-          "on": "Save",
+          "on": "field",
           "look": "Received by"
         },
         {
@@ -129,7 +134,7 @@
           "pad": 5
         }
       ],
-      "at": 22.621,
+      "at": 24.69,
       "dur": 5.205
     }
   ]

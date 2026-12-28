@@ -8,14 +8,15 @@
     "to": "/super-admin/flow-canvas"
   },
   "steps": [
-    "On the Flow Canvas, open the draft with Edit draft, and press the shield button.",
+    "Do this on a computer. On a phone, the buttons cover a part of this page.",
+    "On the Flow Canvas, press Edit draft if the flow is published, then the shield button. If the Versions list is in the way, press its arrow to fold it.",
     "Under Always sees, press Add people. They can open every SOR of this Sale Type.",
     "Under Always edits, add the ones who may change them too. Put them in Always sees as well.",
     "Under Restricted Stages, untick a role to keep it out of one stage, or shut out a group.",
     "It counts as soon as it's saved. It doesn't wait for Publish.",
     "The Deal Team of an SOR always sees it, so you don't need to add them."
   ],
-  "end": 26.57,
+  "end": 27.13,
   "lines": [
     {
       "text": "Normally, only the Deal Team and the people a stage calls in can open a sale.",
@@ -29,64 +30,73 @@
       ]
     },
     {
-      "text": "Should others see every sale of this type? Tap the shield.",
+      "text": "Should others see every sale of this type? On a computer, tap the shield.",
       "pause": 0.8,
       "at": 5.944,
-      "dur": 3.003,
+      "dur": 3.751,
       "do": [
+        {
+          "show": "bar",
+          "on": "computer",
+          "how": "side",
+          "look": "css:.shield"
+        },
         {
           "tap": "css:.shield",
           "then": "access",
           "on": "shield",
-          "look": "These people see every SOR*"
+          "look": "css:.sees"
         }
       ]
     },
     {
       "text": "Under Always sees, add a person, a group, or a whole department.",
       "pause": 0.8,
-      "at": 9.747,
+      "at": 10.495,
       "dur": 3.753,
       "do": [
         {
           "tap": "css:.sees",
           "then": "list",
           "on": "add",
-          "look": "Everyone in ADMIN*"
+          "look": "css:.admin"
         },
         {
           "show": "added",
           "on": "whole",
-          "look": "These people see every SOR*"
+          "look": "css:.chip"
+        },
+        {
+          "ring": "css:.chip",
+          "on": "department",
+          "pad": 6
         }
       ]
     },
     {
       "text": "Always edits lets them change the sale too. Put them in both lists.",
       "pause": 0.8,
-      "at": 14.3,
+      "at": 15.048,
       "dur": 3.783,
       "do": [
         {
-          "ring": [
-            "Always edits",
-            "These people can edit*"
-          ],
+          "ring": "css:.edits",
           "on": "edits",
           "pad": 8
         }
       ]
     },
     {
-      "text": "Lower down, untick a role to keep it out of one stage.",
+      "text": "Beside it, untick a role to keep it out of one stage.",
       "pause": 0.8,
-      "at": 18.883,
-      "dur": 3.186,
+      "at": 19.631,
+      "dur": 2.995,
       "do": [
         {
           "show": "stages",
-          "on": "Lower",
-          "look": "Restricted Stages"
+          "on": "Beside",
+          "how": "side",
+          "look": "css:.roles"
         },
         {
           "ring": "css:.roles",
@@ -98,7 +108,7 @@
     {
       "text": "This counts right away. You don't have to publish it.",
       "pause": 1,
-      "at": 22.869,
+      "at": 23.426,
       "dur": 2.701,
       "do": [
         {

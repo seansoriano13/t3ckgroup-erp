@@ -63,7 +63,8 @@
           "tap": "css:.reopen",
           "then": "dialog",
           "how": "up",
-          "on": "Reopen"
+          "on": "Reopen",
+          "look": "css:.reason"
         },
         {
           "show": "filled",
