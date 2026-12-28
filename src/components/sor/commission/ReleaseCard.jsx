@@ -17,7 +17,7 @@ import ConfirmationHistory from "./ConfirmationHistory";
 import DepartmentTotals from "./DepartmentTotals";
 import ChargeWords from "./negligence/ChargeWords";
 import { refreshCommission } from "./refreshCommission";
-import { WARRANTY_HELP } from "./warrantyView";
+import { WARRANTY_HELP, beforeAndLeft } from "./warrantyView";
 
 /** The person's answer: Received (final) or Not received with a note. */
 function Confirm({ releaseId, total }) {
@@ -115,7 +115,7 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
               {line.split && (
                 <p title={WARRANTY_HELP} className="text-xs text-muted-foreground">
                   {line.part === "warranty"
-                    ? `The part kept back for the warranty (${formatPercent(line.heldPercent)} of the contract)`
+                    ? [`The part kept back for the warranty (${formatPercent(line.heldPercent)} of the contract)`, beforeAndLeft(line.split)].filter(Boolean).join(". ")
                     : `${formatPHP(line.split.waits)} of ${formatPHP(line.split.full)} is kept back for the warranty (${formatPercent(line.heldPercent)} of the contract)`}
                 </p>
               )}

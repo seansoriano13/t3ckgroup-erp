@@ -303,6 +303,7 @@ export function waitingReasons({ waiting = [], lateFor, cycleEnd }) {
     collected_late: () => `Collected too late for ${releaseName(lateFor)} (cut-off ${formatContractDate(lateFor.collectionCutoff)})`,
     release_closed: () => `The ${releaseName(lateFor)} release was already approved, so it joins the next one`,
     held_back: () => "Held back from the draft",
+    paid_outside: () => "An earlier payment was marked paid outside the app on this draft, so this one waits for the next release",
   };
   return waiting.filter((key) => reasons[key]).map((key) => reasons[key]());
 }

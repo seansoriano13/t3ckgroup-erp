@@ -131,7 +131,7 @@ describe("the window of someone who cannot open the SOR", () => {
             expect(data.split.salesRoleShares.map((s) => [s.employee.id, s.percent])).toEqual([[ids.dealOwner, 60], [ids.support, 25], [ids.head, 15]])
 
             expect(keysOf(data.conditions)).toEqual(["conditions", "eligible", "missing", "opportunityId", "ready"])
-            expect(keysOfAll(data.conditions.conditions)).toEqual(same("at", "by", "canTick", "collectedOn", "done", "history", "key"))
+            expect(keysOfAll(data.conditions.conditions)).toEqual(same("at", "by", "canTick", "canUndo", "collectedOn", "done", "history", "key"))
             expect(data.conditions.conditions.some((c) => c.canTick)).toBe(false)
             expect(keysOfAll(data.conditions.conditions.flatMap((c) => c.history))).toEqual(same("at", "by", "collectedOn", "undoneAt", "undoneBy"))
             expect(pesosIn(data)).toEqual([])

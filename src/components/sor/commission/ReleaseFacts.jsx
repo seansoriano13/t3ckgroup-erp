@@ -2,7 +2,7 @@ import StatusBadge from "../../StatusBadge";
 import DetailGrid from "../../record/DetailGrid";
 import { NEVER_RELEASED, RELEASE_STATUS, formatContractDate, formatPercent, missingLabel, releaseName, waitingReasons } from "./commissionView";
 import { cycleName } from "./kpiView";
-import { WARRANTY_HELP, warrantyBadge } from "./warrantyView";
+import { WARRANTY_HELP, stillWithClient, warrantyBadge } from "./warrantyView";
 
 const NOT_YET = <span className="text-muted-foreground">Not yet</span>;
 
@@ -33,10 +33,11 @@ export function ReleaseDatesList({ view, withCycle = false, className }) {
   if (withCycle && start) facts.push({ label: "Commission Cycle", help: `Contract Dates from ${formatContractDate(start)} to ${formatContractDate(end)}.`, value: cycleName({ start, end }) });
   const hold = view.conditions?.warrantyHold;
   if (hold) {
+    const waits = stillWithClient(hold);
     facts.push({
       label: "Warranty Hold",
-      help: `${WARRANTY_HELP} It is ${formatPercent(hold.percent)} of the contract.`,
-      value: hold.state === "returned" ? <ReleaseName schedule={hold.schedule} expected /> : `${formatPercent(hold.percent)}, ${warrantyBadge(hold).label.toLowerCase()}`,
+      help: `${WARRANTY_HELP} It is ${formatPercent(hold.percent)} of the contract.${waits && ` ${waits}.`}`,
+      value: hold.state === "returned" || hold.schedule?.release ? <ReleaseName schedule={hold.schedule} expected /> : `${formatPercent(hold.percent)}, ${warrantyBadge(hold).label.toLowerCase()}`,
     });
   }
   return <DetailGrid items={facts} min="8.5rem" className={className} />;
