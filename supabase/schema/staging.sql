@@ -2550,7 +2550,8 @@ create table if not exists public."sales_opportunities" (
   "sales_reference_odoo_state" text,
   "sales_reference_checked_at" timestamp with time zone,
   "archived_at" timestamp with time zone,
-  "archived_by" uuid
+  "archived_by" uuid,
+  "try_again_on" date
 );
 
 create table if not exists public."sales_opportunity_items" (
@@ -4702,6 +4703,7 @@ CREATE INDEX sales_opportunities_reg_date_idx ON public.sales_opportunities USIN
 CREATE INDEX sales_opportunities_registered_by_idx ON public.sales_opportunities USING btree (registered_by);
 CREATE INDEX sales_opportunities_sales_reference_idx ON public.sales_opportunities USING btree (sales_reference);
 CREATE INDEX sales_opportunities_status_idx ON public.sales_opportunities USING btree (status);
+CREATE INDEX sales_opportunities_try_again_idx ON public.sales_opportunities USING btree (try_again_on) WHERE (try_again_on IS NOT NULL);
 CREATE UNIQUE INDEX sales_opportunity_items_odoo_line_uidx ON public.sales_opportunity_items USING btree (opportunity_id, odoo_line_id) WHERE (odoo_line_id IS NOT NULL);
 CREATE INDEX sales_opportunity_items_opp_idx ON public.sales_opportunity_items USING btree (opportunity_id, sort_order);
 CREATE INDEX sales_opportunity_logs_created_at_idx ON public.sales_opportunity_logs USING btree (created_at);
@@ -6946,6 +6948,11 @@ create policy "sor_read" on public."sales_opportunities"
   for select
   to authenticated
   using ((( SELECT is_super_admin() AS is_super_admin) OR ((((((( SELECT get_employee_id() AS get_employee_id) = registered_by) OR (( SELECT get_employee_id() AS get_employee_id) = deal_owner_id)) OR (( SELECT get_employee_id() AS get_employee_id) = closing_sales_id)) OR (( SELECT get_employee_id() AS get_employee_id) = support_sales_1_id)) OR (( SELECT get_employee_id() AS get_employee_id) = support_sales_2_id)) OR (( SELECT get_employee_id() AS get_employee_id) = sales_director_id)) OR (sale_type_id IN ( SELECT my_always_seen_sale_type_ids() AS my_always_seen_sale_type_ids))));
+create policy "sor_read_orphaned_lost" on public."sales_opportunities"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT sor_i_am_sales_head() AS sor_i_am_sales_head) AND sor_is_orphaned_lost(sales_opportunities.*)));
 create policy "sor_update" on public."sales_opportunities"
   as permissive
   for update
@@ -23871,6 +23878,11 @@ AS $function$
           or public.sor_always_sees(o, p_employee_id)
         )
     ) then 'full'
+    -- #1985: a lost SOR whose Deal Owner has left is the head of Sales' to try again.
+    when exists (
+      select 1 from public.sales_opportunities o
+      where o.id = p_opportunity_id and public.sor_is_orphaned_lost(o)
+    ) and public._sor_is_sales_head(p_employee_id) then 'full'
     -- #545: the Final Acquire list or the Evaluation list, on an SOR that has a Costing Matrix.
     -- Independent of stage, mention and Stage Participants. Null = not worked out yet: work it out here,
     -- only when this arm is reached (as before).
@@ -24043,6 +24055,38 @@ AS $function$
   ) s
   order by s.ord, s.name
   limit 1
+$function$
+;
+CREATE OR REPLACE FUNCTION public._sor_is_sales_head(p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  with heads as (
+    select e.id, nullif(btrim(e.sub_department), '') as team
+      from public.employees e
+     where e.is_head and e.is_deleted is not true and upper(btrim(e.department)) = 'SALES'
+  )
+  select exists (
+    select 1 from heads h
+     where h.id = p_employee_id
+       and (h.team is null or not exists (select 1 from heads x where x.team is null)));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._sor_may_try_again(p_sor sales_opportunities, p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select p_employee_id is not null
+     and public.sor_access_level(p_sor.id) = 'full'
+     and not (coalesce(p_sor.lost_from_flow_stage_id, p_sor.flow_stage_id) is not null
+              and public.sor_is_stage_shut_out(p_sor, p_employee_id,
+                    coalesce(p_sor.lost_from_flow_stage_id, p_sor.flow_stage_id)));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._sor_purchasing_closed_reason(p_opp sales_opportunities)
@@ -24357,6 +24401,61 @@ AS $function$
     )
     else false
   end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._sor_write_try_again(p_opportunity_id uuid, p_day date)
+ RETURNS sales_opportunities
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated; the check is below for the callers.
+declare
+  v_actor uuid := public.get_employee_id();
+  v_opp public.sales_opportunities;
+  v_old date;
+  v_text text;
+  v_meta jsonb;
+begin
+  select * into v_opp from public.sales_opportunities
+    where id = p_opportunity_id and coalesce(is_deleted, false) = false
+    for update;
+  if v_opp.id is null then
+    raise exception 'That SOR could not be found.' using errcode = 'P0002';
+  end if;
+  if not public._sor_may_try_again(v_opp, v_actor) then
+    raise exception 'You do not have access to set when to try this SOR again.' using errcode = '42501';
+  end if;
+  if not public._commission_is_lost(v_opp) then
+    raise exception 'Only a Lost SOR can be tried again.' using errcode = 'P0001';
+  end if;
+
+  v_old := v_opp.try_again_on;
+  if v_old is not distinct from p_day then
+    return v_opp;
+  end if;
+
+  perform set_config('app.sor_try_again', 'on', true);
+  update public.sales_opportunities set try_again_on = p_day
+    where id = v_opp.id returning * into v_opp;
+  perform set_config('app.sor_try_again', 'off', true);
+
+  v_text := case
+    when p_day is null then 'Closed for good: the SOR stays Lost and will not come back (was set for '
+                            || to_char(v_old, 'Mon FMDD, YYYY') || ').'
+    when v_old is null then 'Try again on ' || to_char(p_day, 'Mon FMDD, YYYY') || '.'
+    else 'Try again day changed from ' || to_char(v_old, 'Mon FMDD, YYYY') || ' to ' || to_char(p_day, 'Mon FMDD, YYYY') || '.'
+  end;
+  v_meta := jsonb_build_object(
+    'event', case when p_day is null then 'TRY_AGAIN_CLOSED' when v_old is null then 'TRY_AGAIN_SET' else 'TRY_AGAIN_CHANGED' end,
+    'from', v_old, 'to', p_day, 'employeeId', v_actor);
+  insert into public.sales_opportunity_logs (opportunity_id, author_id, type, content, metadata)
+  values (v_opp.id, v_actor, 'SYSTEM', v_text, v_meta);
+  insert into public.system_audit_logs (author_id, entity_type, entity_id, content, type, metadata)
+  values (v_actor, 'OPPORTUNITY', v_opp.id::text, v_text, 'SYSTEM', v_meta);
+
+  return v_opp;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._transmittal_actor_on_list(p_actor uuid, p_list_key text)
@@ -46288,6 +46387,19 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.mark_opportunity_lost_try_again(p_opportunity_id uuid, p_reason_code text, p_note text, p_lost_stage_id uuid, p_try_again_on date)
+ RETURNS sales_opportunities
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  -- Both calls check the caller (get_employee_id) themselves.
+  perform public.mark_opportunity_lost(p_opportunity_id, p_reason_code, p_note, p_lost_stage_id);
+  return public.sor_set_try_again(p_opportunity_id, p_try_again_on);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.meeting_request_days_broadcast_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -53536,6 +53648,18 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.sor_close_for_good(p_opportunity_id uuid)
+ RETURNS sales_opportunities
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  -- _sor_write_try_again checks who the caller is (_sor_may_try_again).
+  return public._sor_write_try_again(p_opportunity_id, null);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sor_create_stage_action_task(p_run_id uuid, p_task_description text, p_project_title text DEFAULT NULL::text, p_category_id text DEFAULT NULL::text, p_logged_by uuid DEFAULT NULL::uuid, p_priority text DEFAULT 'MEDIUM'::text, p_checklist jsonb DEFAULT NULL::jsonb, p_end_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_reported_to uuid DEFAULT NULL::uuid)
  RETURNS tasks
  LANGUAGE plpgsql
@@ -54047,6 +54171,11 @@ begin
   -- Mark as Lost and Reopen write the reason and the Stage it came from (SA3).
   if coalesce(current_setting('app.sor_lost_move', true), '') = 'on' then
     v_skip := v_skip || array['lost_reason_code', 'lost_reason', 'lost_from_flow_stage_id', 'lost_from_status'];
+  end if;
+
+  -- #1985: the day to try again is written by its own functions, which check who may.
+  if coalesce(current_setting('app.sor_try_again', true), '') = 'on' then
+    v_skip := v_skip || array['try_again_on'];
   end if;
 
   if (to_jsonb(NEW) - v_skip) is distinct from (to_jsonb(OLD) - v_skip) then
@@ -54764,6 +54893,16 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.sor_i_am_sales_head()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- Answers about the caller only.
+  select public._sor_is_sales_head(public.get_employee_id());
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sor_inclusions_touch()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -54785,6 +54924,21 @@ AS $function$
     or p_opp.support_sales_1_id = p_employee_id
     or p_opp.support_sales_2_id = p_employee_id
     or p_opp.sales_director_id = p_employee_id
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_is_orphaned_lost(p_sor sales_opportunities)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: it says nothing the passed row and the directory do not.
+  select case
+    when coalesce(p_sor.is_deleted, false) then false
+    when exists (select 1 from public.employees e
+                  where e.id = p_sor.deal_owner_id and e.is_deleted is not true) then false
+    else public._commission_is_lost(p_sor)
+  end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_is_put_away(p_opportunity_id uuid)
@@ -54837,6 +54991,50 @@ AS $function$
         where exists (select 1 from public.employee_group_member_ids(gid) m where m = p_employee_id)
       )
     )
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_keep_try_again()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_person boolean := auth.uid() is not null and coalesce(auth.role(), '') <> 'service_role';
+  v_actor uuid;
+  v_text text;
+  v_meta jsonb;
+begin
+  if coalesce(current_setting('app.sor_try_again', true), '') = 'on' then
+    return NEW;
+  end if;
+
+  if TG_OP = 'INSERT' then
+    if v_person and NEW.try_again_on is not null then
+      raise exception 'Set the day to try again from the SOR itself.' using errcode = '42501';
+    end if;
+    return NEW;
+  end if;
+
+  if v_person and NEW.try_again_on is distinct from OLD.try_again_on then
+    raise exception 'Set the day to try again from the SOR itself.' using errcode = '42501';
+  end if;
+
+  if OLD.try_again_on is not null
+     and (NEW.flow_stage_id is distinct from OLD.flow_stage_id or NEW.status is distinct from OLD.status)
+     and not public._commission_is_lost(NEW) then
+    NEW.try_again_on := null;
+    v_actor := public.get_employee_id();
+    v_text := 'Try again day removed (was ' || to_char(OLD.try_again_on, 'Mon FMDD, YYYY') || '): the SOR is no longer Lost.';
+    v_meta := jsonb_build_object('event', 'TRY_AGAIN_CLEARED', 'from', OLD.try_again_on, 'to', null, 'employeeId', v_actor);
+    insert into public.sales_opportunity_logs (opportunity_id, author_id, type, content, metadata)
+    values (NEW.id, v_actor, 'SYSTEM', v_text, v_meta);
+    insert into public.system_audit_logs (author_id, entity_type, entity_id, content, type, metadata)
+    values (v_actor, 'OPPORTUNITY', NEW.id::text, v_text, 'SYSTEM', v_meta);
+  end if;
+
+  return NEW;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_link_id(p commission_computations)
@@ -57007,6 +57205,21 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.sor_set_try_again(p_opportunity_id uuid, p_day date)
+ RETURNS sales_opportunities
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  -- _sor_write_try_again checks who the caller is (_sor_may_try_again).
+  if p_day is null or p_day <= (now() at time zone 'Asia/Manila')::date then
+    raise exception 'Pick a day after today.' using errcode = 'P0001';
+  end if;
+  return public._sor_write_try_again(p_opportunity_id, p_day);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sor_start_fresh_stage_work(p_opportunity_id uuid)
  RETURNS sor_stage_visits
  LANGUAGE plpgsql
@@ -57078,6 +57291,71 @@ AS $function$
      and t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
    where coalesce((select public.is_head()), false)
      and me.id in (select p from public._approval_task_grade_people(t.id) p);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_try_again_card(p_opportunity_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_opp public.sales_opportunities;
+begin
+  if v_me is null or public.sor_access_level(p_opportunity_id) is distinct from 'full' then
+    return null;
+  end if;
+  select * into v_opp from public.sales_opportunities where id = p_opportunity_id and is_deleted is not true;
+  if v_opp.id is null or not public._commission_is_lost(v_opp) then
+    return null;
+  end if;
+  return jsonb_build_object(
+    'tryAgainOn', v_opp.try_again_on,
+    'reasonCode', v_opp.lost_reason_code,
+    'note', v_opp.lost_reason,
+    'canWrite', public._sor_may_try_again(v_opp, v_me),
+    'stages', coalesce((
+      select jsonb_agg(jsonb_build_object('name', s.name, 'enteredAt', v.entered_at) order by v.sequence)
+        from public.sor_stage_visits v
+        join public.flow_stages s on s.id = v.flow_stage_id
+       where v.opportunity_id = v_opp.id
+         and v.undone_at is null
+         and v.flow_stage_id is distinct from v_opp.flow_stage_id
+         and not public.sor_is_stage_shut_out(v_opp, v_me, v.flow_stage_id)), '[]'::jsonb),
+    'tasksDone',
+      (select count(*) from public.tasks t where t.opportunity_id = v_opp.id and t.status = 'COMPLETED')
+      + (select count(*) from public.committee_tasks c
+          where c.opportunity_id = v_opp.id and c.status in ('HR_PENDING', 'HR_VERIFIED')));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_try_again_due()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- Answers for the caller only (get_employee_id).
+  with me as materialized (
+    select public.get_employee_id() as id, public.sor_i_am_sales_head() as heads_sales
+  )
+  select o.id
+    from me
+    join public.sales_opportunities o on o.try_again_on <= (now() at time zone 'Asia/Manila')::date
+   where me.id is not null
+     and o.is_deleted is not true
+     and o.archived_at is null
+     and o.is_scratch is not true
+     and o.is_retail is not true
+     and public._commission_is_lost(o)
+     and case
+           when exists (select 1 from public.employees e
+                         where e.id = o.deal_owner_id and e.is_deleted is not true)
+           then o.deal_owner_id = me.id
+           else me.heads_sales
+         end
+   order by o.try_again_on, o.id;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_visible_visit_ids(p_opportunity_id uuid)
@@ -61107,6 +61385,7 @@ CREATE TRIGGER trg_sales_opportunities_guard BEFORE UPDATE ON public.sales_oppor
 CREATE TRIGGER trg_sales_opportunities_require_sales_ref BEFORE INSERT OR UPDATE ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sales_opportunities_require_sales_ref();
 CREATE TRIGGER trg_sales_opportunities_s0_guard BEFORE INSERT OR UPDATE OF sales_reference, sales_reference_odoo_state, sales_reference_checked_at, is_deleted ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_guard_sales_reference();
 CREATE TRIGGER trg_sor_require_live_sale_type BEFORE INSERT OR UPDATE OF sale_type_id ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_require_live_sale_type();
+CREATE TRIGGER zz_sor_keep_try_again BEFORE INSERT OR UPDATE ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_keep_try_again();
 CREATE TRIGGER trg_sales_opportunity_items_touch BEFORE UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION sales_opportunity_items_touch();
 CREATE TRIGGER trg_sor_items_recalc AFTER INSERT OR DELETE OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION sor_recalc_expected_value();
 CREATE TRIGGER trg_sor_line_sync_request_item AFTER INSERT OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION trg_sor_line_sync_request_item();
