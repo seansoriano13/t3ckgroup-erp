@@ -32,6 +32,11 @@ export const purchasingDashboardService = {
     );
   },
 
+  /** Total needed (#2006): one row per Requested Item still to buy. No prices. */
+  async totalNeeded() {
+    return fetchAllRows(() => supabase.rpc("total_needed_rows").order("item_id", { ascending: true }));
+  },
+
   /** Names for the Buyer and Canvasser filters, keyed by employee id. */
   async names(ids) {
     const unique = [...new Set(ids.filter(Boolean))];
