@@ -549,7 +549,7 @@ export default {
         { text: "Under Always sees, add a person, a group, or a whole department.", do: [{ tap: "css:.sees", then: "list", on: "add", look: "css:.admin" }, { show: "added", on: "whole", look: "css:.chip" }, { ring: "css:.chip", on: "department", pad: 6 }] },
         { text: "Always edits lets them change the sale too. Put them in both lists.", do: [{ ring: "css:.edits", on: "edits", pad: 8 }] },
         { text: "Beside it, untick a role to keep it out of one stage.", do: [{ show: "stages", on: "Beside", how: "side", look: "css:.roles" }, { ring: "css:.roles", on: "untick", pad: 6 }] },
-        { text: "This counts right away. You don't have to publish it.", pause: 1, do: [{ wide: true }] },
+        { text: "This counts right away. You don't have to publish it.", pause: 1, do: [{ show: "added", on: "counts", how: "side", look: "css:.chip" }, { ring: "css:.chip", on: "away", pad: 6 }] },
       ],
       async record({ open, shot }) {
         await fresh()
@@ -635,7 +635,7 @@ export default {
       steps: [
         "On the Flow Canvas, press the eye button, View as.",
         "Pick a person, a group, or a role such as Deal Owner.",
-        "Stages where they have no access turn gray. Stages that call them in get an orange edge.",
+        "Stages where they have no access turn gray. Stages that call them in get a yellow edge.",
         "Each stage also says it in words at the bottom.",
         "It checks only the rules of the flow. On one SOR, the person can still be in the Deal Team.",
         "Press Clear to see the flow as usual. View as changes nothing.",
@@ -644,7 +644,7 @@ export default {
         { text: "Can Ben see this sale at every stage? You can check it before you publish.", do: [{ show: "page" }] },
         { text: "Tap the eye, and pick a person, a group, or a role.", do: [{ tap: "css:.eye", then: "empty", on: "eye", look: "View as" }, { tap: "Pick a role, group, or person", then: "list", on: "pick", look: "View as" }] },
         { text: "Gray stages are closed to Ben.", do: [{ show: "gray", on: "Gray", look: "css:.bid" }, { ring: "No access for Ben Demo", on: "closed", pad: 6 }] },
-        { text: "The orange edge means this stage calls Ben in, because Ben has a task there.", do: [{ show: "called", on: "orange", look: "css:.won" }, { ring: "css:.won", on: "calls", pad: 6 }] },
+        { text: "The yellow edge means this stage calls Ben in, because Ben has a task there.", do: [{ show: "called", on: "yellow", look: "css:.won" }, { ring: "css:.won", on: "calls", pad: 6 }] },
         { text: "It only looks at the flow. Ben may still be in the Deal Team of one sale.", do: [] },
         { text: "Tap the eye again, then Clear, to see everything as usual.", pause: 1, do: [{ tap: "css:.eye", then: "chosen", on: "eye", look: "View as" }, { tap: "Clear", then: "clear", on: "Clear" }] },
       ],
@@ -690,17 +690,17 @@ export default {
       level: "everyday",
       action,
       steps: [
-        "On the Flow Canvas, press the yellow label with the version and the number of changes.",
+        "On the Flow Canvas, press the orange label with the version and the number of changes. Use a computer, because a phone cuts off part of the list.",
         "Added is new in your draft. Removed is gone from it. Changed is still there, but different.",
         "Press Publish to see the same list once more before it counts.",
-        "On a computer, the Versions list on the left can also compare your draft with an older version.",
+        "The Versions list on the left can also compare your draft with an older version.",
       ],
       lines: [
         { text: "You worked on a flow last week. What did you change since the live version?", do: [{ show: "page" }] },
-        { text: "Tap the yellow label. It already counts the changes for you.", do: [{ tap: "Client Project · v1.2*", then: "list", on: "yellow", look: "Unpublished changes" }] },
-        { text: "Added means it's new in your draft.", do: [{ ring: "Added: Site Visit", on: "new", pad: 6 }] },
-        { text: "Removed means it won't be there once you publish.", do: [{ ring: "Removed: Registered*", on: "Removed", pad: 6 }] },
-        { text: "On a computer, open Versions to compare your draft with an older version, too.", pause: 1, do: [{ show: "versions", on: "computer", how: "side", look: "css:.compare" }, { ring: "css:.compare", on: "compare", pad: 6 }] },
+        { text: "On a computer, tap the orange label. It already counts the changes for you.", do: [{ show: "label", on: "computer", how: "side", look: "css:.label" }, { tap: "css:.label", then: "list", on: "orange", look: "css:.list" }] },
+        { text: "Added means it's new in your draft.", do: [{ ring: "css:.added", on: "new", pad: 5 }] },
+        { text: "Removed means it won't be there once you publish.", do: [{ ring: "css:.removed", on: "Removed", pad: 5 }] },
+        { text: "Under Versions, on the left, you can compare your draft with an older version, too.", pause: 1, do: [{ show: "versions", on: "Versions", how: "side", look: "css:.compare" }, { ring: "css:.compare", on: "compare", pad: 6 }] },
       ],
       async record({ open, shot }) {
         await fresh({ versions: ["Bid papers come before the bid"] })
@@ -709,11 +709,17 @@ export default {
         const page = await canvas(open)
         await view(page, "Registered", { x: 24, size: 0.42 })
         await shot(page, "page")
-        await page.getByText(/^Client Project · v1.2/).click()
-        await page.getByText("Unpublished changes").waitFor()
-        await page.waitForTimeout(400)
-        await shot(page, "list")
         const pc = await onPc(open)
+        const label = pc.getByText(/^Client Project · v1.2/)
+        const bar = { x: (await label.boundingBox()).x - 24, y: 90, width: 390, height: 844 }
+        await shot(await cut(pc, bar, { label }), "label")
+        await label.click()
+        const title = pc.getByText("Unpublished changes")
+        await title.waitFor()
+        await pc.waitForTimeout(400)
+        const listBar = { ...bar, x: (await title.boundingBox()).x - 24 }
+        await shot(await cut(pc, listBar, { list: title, added: pc.getByText("Added: Site Visit", { exact: true }), removed: pc.getByText(/^Removed: Registered/) }), "list")
+        await pc.keyboard.press("Escape")
         await shot(await cut(pc, RAIL, { compare: pc.getByRole("button", { name: "Compare v1.0 with draft" }) }), "versions")
       },
     },

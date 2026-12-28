@@ -20,20 +20,17 @@
   "lines": [
     {
       "text": "Normally, only the Deal Team and the people a stage calls in can open a sale.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.794,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.794
     },
     {
       "text": "Should others see every sale of this type? On a computer, tap the shield.",
-      "pause": 0.8,
-      "at": 5.944,
-      "dur": 3.751,
       "do": [
         {
           "show": "bar",
@@ -47,13 +44,13 @@
           "on": "shield",
           "look": "css:.sees"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.944,
+      "dur": 3.751
     },
     {
       "text": "Under Always sees, add a person, a group, or a whole department.",
-      "pause": 0.8,
-      "at": 10.495,
-      "dur": 3.753,
       "do": [
         {
           "tap": "css:.sees",
@@ -71,26 +68,26 @@
           "on": "department",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.495,
+      "dur": 3.753
     },
     {
       "text": "Always edits lets them change the sale too. Put them in both lists.",
-      "pause": 0.8,
-      "at": 15.048,
-      "dur": 3.783,
       "do": [
         {
           "ring": "css:.edits",
           "on": "edits",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.048,
+      "dur": 3.783
     },
     {
       "text": "Beside it, untick a role to keep it out of one stage.",
-      "pause": 0.8,
-      "at": 19.631,
-      "dur": 2.995,
       "do": [
         {
           "show": "stages",
@@ -103,18 +100,29 @@
           "on": "untick",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 19.631,
+      "dur": 2.995
     },
     {
       "text": "This counts right away. You don't have to publish it.",
       "pause": 1,
-      "at": 23.426,
-      "dur": 2.701,
       "do": [
         {
-          "wide": true
+          "show": "added",
+          "on": "counts",
+          "how": "side",
+          "look": "css:.chip"
+        },
+        {
+          "ring": "css:.chip",
+          "on": "away",
+          "pad": 6
         }
-      ]
+      ],
+      "at": 23.426,
+      "dur": 2.701
     }
   ]
 }

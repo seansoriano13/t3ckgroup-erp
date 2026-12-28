@@ -10,12 +10,12 @@
   "steps": [
     "On the Flow Canvas, press the eye button, View as.",
     "Pick a person, a group, or a role such as Deal Owner.",
-    "Stages where they have no access turn gray. Stages that call them in get an orange edge.",
+    "Stages where they have no access turn gray. Stages that call them in get a yellow edge.",
     "Each stage also says it in words at the bottom.",
     "It checks only the rules of the flow. On one SOR, the person can still be in the Deal Team.",
     "Press Clear to see the flow as usual. View as changes nothing."
   ],
-  "end": 26.11,
+  "end": 26.03,
   "lines": [
     {
       "text": "Can Ben see this sale at every stage? You can check it before you publish.",
@@ -67,14 +67,14 @@
       ]
     },
     {
-      "text": "The orange edge means this stage calls Ben in, because Ben has a task there.",
+      "text": "The yellow edge means this stage calls Ben in, because Ben has a task there.",
       "pause": 0.8,
       "at": 11.693,
-      "dur": 4.47,
+      "dur": 4.39,
       "do": [
         {
           "show": "called",
-          "on": "orange",
+          "on": "yellow",
           "look": "css:.won"
         },
         {
@@ -87,14 +87,14 @@
     {
       "text": "It only looks at the flow. Ben may still be in the Deal Team of one sale.",
       "pause": 0.8,
-      "at": 16.963,
+      "at": 16.883,
       "dur": 4.018,
       "do": []
     },
     {
       "text": "Tap the eye again, then Clear, to see everything as usual.",
       "pause": 1,
-      "at": 21.781,
+      "at": 21.701,
       "dur": 3.327,
       "do": [
         {

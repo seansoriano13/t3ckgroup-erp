@@ -8,12 +8,12 @@
     "to": "/super-admin/flow-canvas"
   },
   "steps": [
-    "On the Flow Canvas, press the yellow label with the version and the number of changes.",
+    "On the Flow Canvas, press the orange label with the version and the number of changes. Use a computer, because a phone cuts off part of the list.",
     "Added is new in your draft. Removed is gone from it. Changed is still there, but different.",
     "Press Publish to see the same list once more before it counts.",
-    "On a computer, the Versions list on the left can also compare your draft with an older version."
+    "The Versions list on the left can also compare your draft with an older version."
   ],
-  "end": 20.41,
+  "end": 21.22,
   "lines": [
     {
       "text": "You worked on a flow last week. What did you change since the live version?",
@@ -27,54 +27,60 @@
       ]
     },
     {
-      "text": "Tap the yellow label. It already counts the changes for you.",
+      "text": "On a computer, tap the orange label. It already counts the changes for you.",
       "pause": 0.8,
       "at": 4.919,
-      "dur": 3.322,
+      "dur": 4.218,
       "do": [
         {
-          "tap": "Client Project · v1.2*",
+          "show": "label",
+          "on": "computer",
+          "how": "side",
+          "look": "css:.label"
+        },
+        {
+          "tap": "css:.label",
           "then": "list",
-          "on": "yellow",
-          "look": "Unpublished changes"
+          "on": "orange",
+          "look": "css:.list"
         }
       ]
     },
     {
       "text": "Added means it's new in your draft.",
       "pause": 0.8,
-      "at": 9.041,
+      "at": 9.937,
       "dur": 1.677,
       "do": [
         {
-          "ring": "Added: Site Visit",
+          "ring": "css:.added",
           "on": "new",
-          "pad": 6
+          "pad": 5
         }
       ]
     },
     {
       "text": "Removed means it won't be there once you publish.",
       "pause": 0.8,
-      "at": 11.518,
+      "at": 12.414,
       "dur": 2.559,
       "do": [
         {
-          "ring": "Removed: Registered*",
+          "ring": "css:.removed",
           "on": "Removed",
-          "pad": 6
+          "pad": 5
         }
       ]
     },
     {
-      "text": "On a computer, open Versions to compare your draft with an older version, too.",
+      "text": "Under Versions, on the left, you can compare your draft with an older version, too.",
       "pause": 1,
-      "at": 14.877,
-      "dur": 4.529,
+      "at": 15.773,
+      "dur": 4.45,
       "do": [
         {
           "show": "versions",
-          "on": "computer",
+          "on": "Versions",
           "how": "side",
           "look": "css:.compare"
         },

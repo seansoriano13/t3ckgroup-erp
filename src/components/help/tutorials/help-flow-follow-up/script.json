@@ -20,21 +20,18 @@
   "lines": [
     {
       "text": "You sent a bid, and then nobody asked the client about it. Set a reminder.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.172,
       "do": [
         {
           "show": "stage",
           "look": "css:.bid"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.172
     },
     {
       "text": "Open the stage, and go down to Follow-up Cadence. Turn it on.",
-      "pause": 0.8,
-      "at": 5.322,
-      "dur": 3.834,
       "do": [
         {
           "tap": "css:.bid",
@@ -52,13 +49,13 @@
           "on": "Turn",
           "look": "Follow-up Cadence"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.322,
+      "dur": 3.834
     },
     {
       "text": "Type how many days may pass. This one reminds them every three days.",
-      "pause": 0.8,
-      "at": 9.956,
-      "dur": 4.008,
       "do": [
         {
           "show": "days",
@@ -70,13 +67,13 @@
           "up": 1,
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.956,
+      "dur": 4.008
     },
     {
       "text": "Proof required means they attach a file each time, like a screenshot.",
-      "pause": 0.8,
-      "at": 14.764,
-      "dur": 4.016,
       "do": [
         {
           "ring": "Proof required",
@@ -84,13 +81,13 @@
           "up": 1,
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.764,
+      "dur": 4.016
     },
     {
       "text": "The Deal Owner gets the reminder. You can add other people, too.",
-      "pause": 0.8,
-      "at": 19.58,
-      "dur": 3.541,
       "do": [
         {
           "ring": "Recipients",
@@ -98,13 +95,14 @@
           "up": 1,
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 19.58,
+      "dur": 3.541
     },
     {
       "text": "Now publish the flow. The days start again each time someone logs a follow-up.",
       "pause": 1,
-      "at": 23.921,
-      "dur": 4.743,
       "do": [
         {
           "show": "end",
@@ -117,7 +115,9 @@
           "on": "flow",
           "pad": 5
         }
-      ]
+      ],
+      "at": 23.921,
+      "dur": 4.743
     }
   ]
 }

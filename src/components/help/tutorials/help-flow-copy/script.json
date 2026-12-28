@@ -19,32 +19,29 @@
   "lines": [
     {
       "text": "You need a flow that's almost the same as this one. Don't build it again.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.671,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.671
     },
     {
       "text": "Tap the copy button. You get a new Sale Type.",
-      "pause": 0.8,
-      "at": 4.821,
-      "dur": 2.586,
       "do": [
         {
           "tap": "css:.copy",
           "on": "copy"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.821,
+      "dur": 2.586
     },
     {
       "text": "Tap the name on top, and pick the copy.",
-      "pause": 0.8,
-      "at": 8.207,
-      "dur": 2.308,
       "do": [
         {
           "tap": "css:.name",
@@ -57,13 +54,13 @@
           "then": "copy",
           "on": "pick"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.207,
+      "dur": 2.308
     },
     {
       "text": "The stages, conditions, and actions are there. The fields, the forms, and the access are not.",
-      "pause": 0.8,
-      "at": 11.315,
-      "dur": 5.652,
       "do": [
         {
           "look": "css:.reg",
@@ -79,26 +76,27 @@
           "on": "access",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.315,
+      "dur": 5.652
     },
     {
       "text": "Set those again, and publish. Only then can Sales use it.",
-      "pause": 0.8,
-      "at": 17.767,
-      "dur": 3.52,
       "do": [
         {
           "ring": "Publish v1.0",
           "on": "publish",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.767,
+      "dur": 3.52
     },
     {
       "text": "The arrow down saves a flow as a file. The arrow up makes a new flow from it.",
       "pause": 1,
-      "at": 22.087,
-      "dur": 4.406,
       "do": [
         {
           "ring": "css:.down",
@@ -110,7 +108,9 @@
           "on": "up",
           "pad": 5
         }
-      ]
+      ],
+      "at": 22.087,
+      "dur": 4.406
     }
   ]
 }
