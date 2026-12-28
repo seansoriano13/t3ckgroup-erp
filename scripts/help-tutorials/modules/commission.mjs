@@ -69,7 +69,7 @@ export const makeRelease = async (to = "draft", kind = "november", year = 2026) 
   return id
 }
 /** The client of SOR-202 paid after the cut-off of November, so it goes to the release after. */
-const paidLate = async (deals) => {
+export const paidLate = async (deals) => {
   await tick(deals.clinic, { paid: "2026-12-10", on: "2027-01-12" })
   await put("commission_release_conditions set collected_on = '2027-01-08' where opportunity_id = $1 and condition = 'full_collection' and undone_at is null", [deals.clinic])
 }
@@ -78,12 +78,13 @@ export const mark = (target, name) => target.evaluate((el, as) => el.classList.a
 /** The percents that `commission()` and these tutorials invent, and what they come to on a screen. */
 const INVENTED = new Set(["12", "2", "10", "25", "40", "30", "50", "100", "60", "20", "12.5", "7.5", "5", "15", "0", "80", "6", "8"])
 /** Keeps a screen with its amounts covered, its windows at a phone's height, and only the invented percents on it. */
-const shown = async (page, name, shot) => {
-  // The Formula tab's sections that no video is about stay out of the recording
+export const shown = async (page, name, shot) => {
+  // The Formula tab's sections that this video is not about (`keep-at` marks the one it is) stay out of the recording
   await page.evaluate(() => {
     const out = [...document.querySelectorAll("h3")]
       .filter((h) => /^(What each grade is worth|KPI table|Negligence rates|Sales target)/.test(h.textContent))
       .map((h) => h.closest("section"))
+      .filter((section) => !section.classList.contains("keep-at"))
       .map((section) => [section, document.createComment("")])
     for (const [section, place] of out) section.replaceWith(place)
     window.sectionsBack = () => out.forEach(([section, place]) => place.replaceWith(section))
@@ -117,7 +118,11 @@ const shown = async (page, name, shot) => {
         hidden = hidden.slice(length)
       }
     }
-    for (const box of document.querySelectorAll("input[inputmode=decimal]")) set(box, "value", box.value.replace(/\d/g, "•"))
+    for (const box of document.querySelectorAll("input[inputmode=decimal]")) {
+      const { value } = box
+      if (value && box.type === "number") set(box, "type", "text")
+      if (value) set(box, "value", value.replace(/\d/g, "•"))
+    }
     for (const el of document.querySelectorAll("[title]")) set(el, "title", dots(el.title))
     for (const el of document.querySelectorAll("[class*='vh']")) {
       const { maxHeight } = getComputedStyle(el)
@@ -142,22 +147,22 @@ const shown = async (page, name, shot) => {
     window.sectionsBack()
   })
 }
-const finished = (tutorials) =>
+export const finished = (tutorials) =>
   Object.fromEntries(Object.entries(tutorials).map(([key, { record, ...rest }]) => [key, { ...rest, record: ({ shot, ...tools }) => record({ ...tools, shot: (page, name) => shown(page, name, shot) }) }]))
 
 /** Brings something to `place` of the way down, and lets the page settle. */
-const see = async (page, target, place = 0.3) => {
+export const see = async (page, target, place = 0.3) => {
   await scrollTo(target, place)
   await page.waitForTimeout(350)
 }
 /** The Releases tab, or one release or one SOR's conditions on it. */
-const openReleases = async (open, who, ready, more = "") => {
+export const openReleases = async (open, who, ready, more = "") => {
   const page = await open(who, `/sors/commission?tab=releases${more}`, ready)
   await page.waitForTimeout(1500)
   return page
 }
 /** The page again, once what was just done has its day. */
-const again = async (page, ready) => {
+export const again = async (page, ready) => {
   await page.reload()
   await page.getByText(ready).first().waitFor()
   await page.waitForTimeout(1800)
@@ -170,16 +175,16 @@ const openLine = async (page, client) => {
   await page.waitForTimeout(1500)
   await see(page, line, 0.04)
 }
-const press = async (page, name, wait = 900) => {
+export const press = async (page, name, wait = 900) => {
   await page.getByRole("button", { name, exact: true }).last().click()
   await page.waitForTimeout(wait)
 }
 /** A department on the Formula tab, by its name. The sections further down name the departments too. */
 const departmentRow = (page, name) => page.locator("section").filter({ has: page.locator("h3", { hasText: /^Departments$/ }) }).last().getByText(name, { exact: true }).last()
 /** One Release Condition in the window. */
-const condition = (page, label) => inWindow(page).locator(`li[aria-label="${label}"]`)
+export const condition = (page, label) => inWindow(page).locator(`li[aria-label="${label}"]`)
 /** The part of a person's page called `name`: "Releases", "Commission Shares". */
-const part = (page, name) => page.locator(`section[aria-label="${name}"]`)
+export const part = (page, name) => page.locator(`section[aria-label="${name}"]`)
 
 export default {
   async seed() {

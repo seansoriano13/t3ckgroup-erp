@@ -1,0 +1,124 @@
+{
+  "module": "commission",
+  "number": "16.19",
+  "title": "What is the sales target, and what if we miss it?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Commission",
+    "to": "/sors/commission?tab=projects"
+  },
+  "steps": [
+    "Open Commission. The line at the top says how far the company is from its yearly sales target. You see it if you are in Sales.",
+    "The year runs from April 1 to March 31. Every project with a PO date in it counts, with its contract value. Retail, lost and deleted ones don't.",
+    "Did the company reach the target? Then nothing is taken off.",
+    "Did it miss? Then a part comes off every Sales share, once, on the May release. Shares of other departments stay as they are.",
+    "A Super Admin types the target and the deduction table on the Formula tab.",
+    "People in Sales see the percentage only. People who see every amount also see the pesos.",
+    "The first year is April 2027 to March 2028, so the first release it can lower is May 2028. The numbers in this video are samples."
+  ],
+  "end": 30.87,
+  "lines": [
+    {
+      "text": "How close is the company to its sales target? If you're in Sales, it's on top of the Commission page.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.761,
+      "do": [
+        {
+          "person": "Ana, sales"
+        },
+        {
+          "show": "line"
+        },
+        {
+          "ring": "css:.target-at",
+          "on": "top",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Every project with a PO date from April to March counts, with its contract value.",
+      "pause": 0.8,
+      "at": 6.911,
+      "dur": 5.278,
+      "do": [
+        {
+          "ring": "css:.dates-at",
+          "on": "date",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "If we reach it, nothing is taken off. If we miss it, a part comes off every Sales share, once, on the May release. Other departments keep theirs.",
+      "pause": 0.8,
+      "at": 12.989,
+      "dur": 8.656,
+      "do": [
+        {
+          "rows": [
+            [
+              "Target reached",
+              "Nothing is taken off"
+            ],
+            [
+              "Target missed",
+              "A part comes off every Sales share, on the May release"
+            ],
+            [
+              "Other departments",
+              "Their shares stay the same"
+            ]
+          ],
+          "on": "reach",
+          "says": [
+            "reach",
+            "miss",
+            "Other"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "A Super Admin types the target, on the Formula tab.",
+      "pause": 0.8,
+      "at": 22.445,
+      "dur": 3.128,
+      "do": [
+        {
+          "person": "Ivy, Super Admin"
+        },
+        {
+          "show": "formula",
+          "how": "side",
+          "on": "types",
+          "look": "css:.keep-at"
+        },
+        {
+          "tap": "css:.edit-at",
+          "then": "typed",
+          "how": "up",
+          "on": "target"
+        }
+      ]
+    },
+    {
+      "text": "The first release this can lower is May 2028.",
+      "pause": 1,
+      "at": 26.373,
+      "dur": 3.496,
+      "do": [
+        {
+          "show": "formula",
+          "look": "css:.keep-at"
+        },
+        {
+          "ring": "css:.year-at",
+          "on": "release",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}
