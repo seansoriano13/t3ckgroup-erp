@@ -4,6 +4,7 @@ import { CAPTION_BASE } from "@/lib/captionStyle";
 import { RequiredMark } from "@/components/ui/RequiredMark";
 
 const CAPTION = `flex items-center gap-1.5 ${CAPTION_BASE} text-muted-foreground tracking-widest`;
+const PLAIN = "flex items-baseline gap-1.5 text-sm font-semibold text-foreground";
 
 /**
  * The form-field Primitive: a caption label, optionally with its control.
@@ -16,7 +17,8 @@ const CAPTION = `flex items-center gap-1.5 ${CAPTION_BASE} text-muted-foreground
  *
  * With children, the label is associated with a lone child element (id
  * injected unless the child has one, or `htmlFor` says otherwise).
- * `required` adds the red asterisk after the label.
+ * `required` adds the red asterisk after the label, `hint` a few quiet words ("optional", "VAT included").
+ * `plain` writes the label in normal letters at 14px, for a form read from top to bottom, not a record.
  * `className` is for layout (margins, width), not typography.
  */
 export const FieldBox = ({
@@ -27,10 +29,20 @@ export const FieldBox = ({
   inline = false,
   htmlFor,
   required = false,
+  plain = false,
+  hint,
   className,
   children,
 }) => {
   const generatedId = useId();
+  const caption = plain ? PLAIN : CAPTION;
+  const words = (
+    <>
+      {label}
+      {required && <RequiredMark />}
+      {hint && <span className="font-normal text-muted-foreground">{hint}</span>}
+    </>
+  );
 
   if (inline) {
     return (
@@ -42,9 +54,8 @@ export const FieldBox = ({
 
   if (children === undefined || children === null || children === false) {
     return (
-      <label htmlFor={htmlFor} className={cn(CAPTION, className)}>
-        {label}
-        {required && <RequiredMark />}
+      <label htmlFor={htmlFor} className={cn(caption, className)}>
+        {words}
       </label>
     );
   }
@@ -57,9 +68,8 @@ export const FieldBox = ({
 
   return (
     <div className={cn("flex flex-col gap-1.5 w-full", className)}>
-      <label htmlFor={labelFor} className={cn(CAPTION, "pl-1")}>
-        {label}
-        {required && <RequiredMark />}
+      <label htmlFor={labelFor} className={cn(caption, !plain && "pl-1")}>
+        {words}
       </label>
       {bare ? (
         content

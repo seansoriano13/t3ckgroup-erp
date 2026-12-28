@@ -4,7 +4,6 @@ import toast from "react-hot-toast";
 import { ChevronDown, Copy, Plus, Printer, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../../../context/AuthContext";
-import { formatPHP } from "../../../constants/sor";
 import { useEmployees } from "../../../hooks/useEmployees";
 import { openComputationPrintWindow, printComputation } from "../../../lib/pdf/commissionComputationPrinter";
 import { commissionComputationService } from "../../../services/commissionComputationService";
@@ -19,40 +18,49 @@ import { Input } from "../../ui/input";
 import { SelectField } from "../../ui/SelectField";
 import WarningLine from "../../ui/WarningLine";
 import ComputationHistory from "./ComputationHistory";
-import { duplicateOf, fillFromSor, formatAmount, isSameDraft, parseAmount, valuesOf, whyNotSaved, withProjectType } from "./computationDraft";
+import { duplicateOf, fillFromSor, formatAmount, isSameDraft, parseAmount, saveProblems, valuesOf, withProjectType } from "./computationDraft";
 import { computationState, formatPercent, projectTypeInfo } from "./commissionView";
-import DialBoard from "./dial/DialBoard";
-import { computationDial } from "./dial/dialModel";
+import ComputationResult from "./ComputationResult";
+import { computationSplit } from "./poolSplit";
+import { computationZoom } from "./zoom/splitZoom";
 import PartNames from "./PartNames";
 import { ProjectTypeSwitch } from "./parts";
-import StepsRail from "./StepsRail";
 
-/** Fills the form from an SOR that is already in the app. */
+/** Fills the form from an SOR that is already in the app. First in the form, so it keeps its place while the SORs load. */
 function FromSor({ onPick }) {
-  const { data } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["commissionDashboard", "REALIZED", "ALL"],
     queryFn: () => commissionService.getCommissionDashboardData({ scope: "REALIZED", dateFilter: null }),
   });
   const ledger = data?.dealLedger ?? [];
-  if (ledger.length === 0) return null;
+  if (!isLoading && ledger.length === 0) return null;
   return (
-    <FieldBox label="Fill from an SOR" bare>
+    <FieldBox plain bare label="Fill from an SOR">
       <SelectField
         value=""
         onChange={(id) => onPick(ledger.find((d) => d.id === id))}
         placeholder="Choose an SOR"
+        disabled={isLoading}
         options={ledger.map((d) => ({ value: d.id, label: `${d.sorCode || d.opportunityNo || "—"} · ${d.clientName}` }))}
-        className="w-full data-[size=default]:h-10"
+        className="w-full data-[size=default]:h-11"
       />
     </FieldBox>
   );
 }
 
 const RATE_FIELDS = [
-  { key: "vatPercent", label: "VAT %", className: "lg:col-span-1" },
+  { key: "vatPercent", label: "VAT %" },
   { key: "withholdingPercent", label: "Withholding %" },
   { key: "poolPercent", label: "Pool %" },
 ];
+
+/** What is wrong with the field above it. */
+const Problem = ({ id, children }) =>
+  children ? (
+    <p id={id} role="alert" className="text-xs font-semibold text-destructive">
+      {children}
+    </p>
+  ) : null;
 
 /** Print, in one of the two styles of the Commission Computation Sheet. */
 function PrintMenu({ label, disabled, onPrint }) {
@@ -73,9 +81,11 @@ function PrintMenu({ label, disabled, onPrint }) {
   return (
     <Dropdown
       disabled={disabled}
-      placement="bottom-end"
+      placement="bottom-start"
+      usePortal
+      matchTriggerWidth={false}
       trigger={() => (
-        <Button type="button" variant="outline" size="sm" disabled={disabled}>
+        <Button type="button" variant="outline" size="lg" disabled={disabled} className="max-lg:h-11">
           <Printer /> {label} <ChevronDown />
         </Button>
       )}
@@ -91,25 +101,29 @@ function PrintMenu({ label, disabled, onPrint }) {
 }
 
 /**
- * One Commission Computation, new or saved: what is typed along the top, then the dial with every
- * department's and person's share, and the steps to the pool under it. A saved one keeps the rates and shares it was
- * saved with, so changing the Formula tab later does not move it.
+ * One Commission Computation, new or saved: one column of fields, with what it comes to beside it
+ * (ComputationResult). Its own width decides: with no room for both, the fields go first and Save stays at
+ * the bottom of the screen. A saved one keeps the rates and shares it was saved with, so changing the
+ * Formula tab later does not move it.
  */
 export default function ComputationForm({ record, start, unsavedCopy, saved, splits, onDirty, onSaved, onNew, onDuplicate, onDeleted }) {
   const { user } = useAuth();
-  const contractId = useId();
+  const id = useId();
   const queryClient = useQueryClient();
   const { data: employees = [] } = useEmployees();
   // Held from the first render: a refetch of the list must not move the form under the person typing.
   const [initial] = useState(start);
   const [draft, setDraft] = useState(start);
   const [deleting, setDeleting] = useState(false);
-  const [more, setMore] = useState(false);
+  const [changingRates, setChangingRates] = useState(false);
+  // Problems show once someone tried to save, and go as each field is filled in.
+  const [tried, setTried] = useState(false);
   const patch = (change) => setDraft((d) => ({ ...d, ...change }));
 
   const values = useMemo(() => valuesOf(draft), [draft]);
   const result = useMemo(() => computeCommission(values), [values]);
-  const dial = useMemo(() => computationDial(result), [result]);
+  const split = useMemo(() => computationSplit(result), [result]);
+  const zoom = useMemo(() => computationZoom(split, result, { ...values, released: !!values.releasedOn }), [split, result, values]);
   const dirty = unsavedCopy || !isSameDraft(draft, initial);
   useEffect(() => onDirty(dirty), [dirty, onDirty]);
 
@@ -131,10 +145,15 @@ export default function ComputationForm({ record, start, unsavedCopy, saved, spl
     onError: (err) => toast.error(err.message),
   });
 
+  const problems = saveProblems(values);
+  const shown = tried ? problems : {};
   const ready = () => {
-    const why = whyNotSaved(values);
-    if (why) toast.error(why);
-    return !why;
+    const [first] = Object.keys(problems);
+    if (!first) return true;
+    setTried(true);
+    if (problems.rates) setChangingRates(true);
+    document.getElementById(`${id}-${first}`)?.focus();
+    return false;
   };
   const saveNow = async () => {
     if (!ready()) return;
@@ -154,8 +173,8 @@ export default function ComputationForm({ record, start, unsavedCopy, saved, spl
       return;
     }
     try {
-      const id = dirty || !record ? await save.mutateAsync() : record.id;
-      await printComputation(id, { printWindow, style, printedBy: user?.name ?? null });
+      const printed = dirty || !record ? await save.mutateAsync() : record.id;
+      await printComputation(printed, { printWindow, style, printedBy: user?.name ?? null });
     } catch (err) {
       printWindow.close();
       toast.error(err.message);
@@ -169,112 +188,135 @@ export default function ComputationForm({ record, start, unsavedCopy, saved, spl
       departments: d.departments.map((x, i) => (i === department ? { ...x, parts: x.parts.map((p, j) => (j === part ? { ...p, names } : p)) } : x)),
     }));
 
+  const namesOf = (part, department, roomy) => {
+    const at = draft.departments.findIndex((d) => d.key === department.key);
+    const typed = draft.departments[at]?.parts[part.index];
+    return typed && <PartNames part={typed} people={part.people} roomy={roomy} onChange={(names) => setNames(at, part.index, names)} />;
+  };
+  const field = (key, name) => ({
+    id: `${id}-${key}`,
+    value: draft[name ?? key],
+    onChange: (e) => patch({ [name ?? key]: e.target.value }),
+    className: "h-11 sm:text-[15px] max-sm:text-base",
+  });
+  const wrong = (key) => (shown[key] ? { error: true, "aria-invalid": true, "aria-describedby": `${id}-${key}-problem` } : {});
+
   return (
-    <section aria-label="Commission Computation" className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="flex items-center gap-2 text-sm font-semibold text-foreground">
+    <section aria-label="Commission Computation" className="@container/form space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+        <h2 className="flex min-h-8 items-center gap-2 text-lg font-bold tracking-tight text-foreground">
           {record ? computationNumber(record.number) : "New computation"}
           {record && <StatusBadge {...computationState(record)} />}
-          {dirty && <span className="text-xs font-normal text-muted-foreground">Not saved yet</span>}
+          {dirty && <span className="text-xs font-normal tracking-normal text-muted-foreground">Not saved yet</span>}
         </h2>
-        <div className="flex flex-wrap items-center gap-2">
-          {record && (
-            <>
-              <Button type="button" variant="ghost" size="sm" onClick={onNew}>
-                <Plus /> New
-              </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => onDuplicate(duplicateOf(draft))}>
-                <Copy /> Duplicate
-              </Button>
-              <Button type="button" variant="ghost" size="sm" onClick={() => setDeleting(true)}>
-                <Trash2 /> Delete
-              </Button>
-            </>
-          )}
-          <PrintMenu label={dirty || !record ? "Save and print" : "Print"} disabled={save.isPending} onPrint={print} />
-          <Button type="button" size="sm" disabled={save.isPending || (!!record && !dirty)} onClick={saveNow}>
-            {record ? "Save changes" : "Save"}
-          </Button>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-6 gap-x-4 gap-y-3 rounded-2xl border border-border bg-card p-4 lg:grid-cols-12">
-        <FieldBox label="Contract value" htmlFor={contractId} bare className="col-span-6 lg:col-span-3 lg:row-span-2">
-          <div className="flex h-14 items-center rounded-xl border border-border bg-background px-4 focus-within:border-mauve-8 focus-within:ring-2 focus-within:ring-mauve-5 lg:h-auto lg:flex-1">
-            <span className="text-2xl font-normal text-muted-foreground">₱</span>
-            <Input
-              id={contractId}
-              inputMode="decimal"
-              placeholder="0.00"
-              value={draft.contractValue}
-              onChange={(e) => patch({ contractValue: e.target.value })}
-              onBlur={() => patch({ contractValue: formatAmount(parseAmount(draft.contractValue)) })}
-              className="h-14 border-0 bg-transparent px-2 text-2xl font-bold tabular-nums text-foreground outline-none focus-visible:border-transparent focus-visible:ring-0 lg:text-[28px]"
-            />
-            <span className="shrink-0 text-xs font-medium text-muted-foreground">VAT incl.</span>
-          </div>
-        </FieldBox>
-        <div className="col-span-6 lg:col-span-3" title={projectTypeInfo(draft.projectType)?.blurb}>
-          <FieldBox label="Project Type" className="mb-1.5 pl-1" />
-          <ProjectTypeSwitch value={draft.projectType} onChange={(type) => setDraft((d) => withProjectType(d, type, splits))} />
-        </div>
-        <FieldBox label="Client" bare required className="col-span-6 sm:col-span-3">
-          <Input value={draft.clientName} onChange={(e) => patch({ clientName: e.target.value })} />
-        </FieldBox>
-        <FieldBox label="Project" bare className="col-span-6 sm:col-span-3">
-          <Input value={draft.projectTitle} onChange={(e) => patch({ projectTitle: e.target.value })} />
-        </FieldBox>
-        {/* On a phone the rest waits behind one button, so the dial is near the amount. */}
-        <Button type="button" variant="ghost" aria-expanded={more} onClick={() => setMore((m) => !m)} className="col-span-6 h-auto justify-between px-1 py-1 text-left sm:hidden">
-          <span>
-            <span className="block text-sm font-semibold text-foreground">Dates, rates and note</span>
-            <span className="block text-xs font-normal text-muted-foreground">
-              VAT {formatPercent(values.vatPercent)}, withholding {formatPercent(values.withholdingPercent)}, pool {formatPercent(values.poolPercent)}
-            </span>
-          </span>
-          <ChevronDown className={cn("transition-transform", more && "rotate-180")} />
-        </Button>
-        <div className={cn("col-span-6 grid grid-cols-6 items-end gap-x-4 gap-y-3 lg:col-span-9 lg:grid-cols-9", !more && "max-sm:hidden")}>
-          <FieldBox label="Date collected" bare className="col-span-3 lg:col-span-2">
-            <Input type="date" value={draft.collectedOn} onChange={(e) => patch({ collectedOn: e.target.value })} />
-          </FieldBox>
-          <FieldBox label="Date released" bare className="col-span-3 lg:col-span-2">
-            <Input type="date" value={draft.releasedOn} onChange={(e) => patch({ releasedOn: e.target.value })} />
-          </FieldBox>
-          {RATE_FIELDS.map(({ key, label, className }) => (
-            <FieldBox key={key} label={label} bare className={cn("col-span-2", className)}>
-              <Input type="number" step="0.001" min={0} max={100} value={draft[key]} onChange={(e) => patch({ [key]: e.target.value })} className="tabular-nums" />
-            </FieldBox>
-          ))}
-        </div>
-        <div className={cn("col-span-6 grid items-start gap-x-4 gap-y-3 sm:grid-cols-2 lg:col-span-12", !more && "max-sm:hidden")}>
-          <FieldBox label="Note" bare className={record ? "sm:col-span-2" : ""}>
-            <Input value={draft.note} onChange={(e) => patch({ note: e.target.value })} />
-          </FieldBox>
-          {!record && <FromSor onPick={(deal) => deal && setDraft((d) => fillFromSor(d, deal, splits))} />}
-        </div>
-        {twins.length > 0 && (
-          <div className="col-span-6 lg:col-span-12">
-            <WarningLine>
-              {`${computationNumber(twins[0].number)} is for the same client and project (${computationState(twins[0]).label.toLowerCase()}). Check it before you release this one.`}
-            </WarningLine>
+        {record && (
+          <div className="-mx-2.5 flex flex-wrap items-center">
+            <Button type="button" variant="ghost" onClick={onNew}>
+              <Plus /> New
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => onDuplicate(duplicateOf(draft))}>
+              <Copy /> Duplicate
+            </Button>
+            <Button type="button" variant="ghost" onClick={() => setDeleting(true)}>
+              <Trash2 /> Delete
+            </Button>
           </div>
         )}
       </div>
 
-      <DialBoard
-        dial={dial}
-        label="Commission Pool"
-        note={`${formatPercent(values.poolPercent)} of ${formatPHP(result.commissionable)}`}
-        empty="Type a contract value to see who gets what."
-        partBody={(part) => {
-          const at = draft.departments.findIndex((d) => d.key === part.department.key);
-          const typed = draft.departments[at]?.parts[part.index];
-          return typed && <PartNames part={typed} people={part.people} onChange={(names) => setNames(at, part.index, names)} />;
-        }}
-      >
-        <StepsRail values={values} result={result} />
-      </DialBoard>
+      {/* A column of flex and not of grid until both fit: a sticky child of a grid stays inside its own row. */}
+      <div className="flex flex-col gap-6 @[960px]/form:grid @[960px]/form:grid-cols-[300px_minmax(0,1fr)] @[1040px]/form:grid-cols-[340px_minmax(0,1fr)] @[960px]/form:grid-rows-[auto_1fr] @[960px]/form:gap-x-5 @[1040px]/form:gap-x-8">
+        <div className="grid items-start gap-x-8 gap-y-[18px] @[640px]/form:grid-cols-2 @[960px]/form:grid-cols-1">
+          <div className="grid gap-[18px]">
+            {!record && <FromSor onPick={(deal) => deal && setDraft((d) => fillFromSor(d, deal, splits))} />}
+            <div className="space-y-1.5">
+              <FieldBox plain required label="Contract value" hint="VAT included" htmlFor={`${id}-contractValue`} />
+              <div className={cn("flex h-14 items-center rounded-xl border border-border bg-background px-3.5 focus-within:border-mauve-8 focus-within:ring-2 focus-within:ring-mauve-5", shown.contractValue && "border-destructive")}>
+                <span className="text-2xl font-normal text-muted-foreground">₱</span>
+                <Input
+                  {...wrong("contractValue")}
+                  {...field("contractValue")}
+                  inputMode="decimal"
+                  autoComplete="off"
+                  placeholder="0.00"
+                  onBlur={() => patch({ contractValue: formatAmount(parseAmount(draft.contractValue)) })}
+                  className="h-13 border-0 bg-transparent px-2 text-[26px] font-bold tracking-tight tabular-nums outline-none focus-visible:border-transparent focus-visible:ring-0"
+                />
+              </div>
+              <Problem id={`${id}-contractValue-problem`}>{shown.contractValue}</Problem>
+            </div>
+            <div className="space-y-1.5">
+              <FieldBox plain required label="Client" htmlFor={`${id}-clientName`} />
+              <Input {...wrong("clientName")} {...field("clientName")} />
+              <Problem id={`${id}-clientName-problem`}>{shown.clientName}</Problem>
+            </div>
+            <div className="space-y-1.5">
+              <FieldBox plain label="Project" hint="optional" htmlFor={`${id}-projectTitle`} />
+              <Input {...field("projectTitle")} />
+              {twins.length > 0 && (
+                <WarningLine>
+                  {`${computationNumber(twins[0].number)} is for the same client and project (${computationState(twins[0]).label.toLowerCase()}). Check it before you release this one.`}
+                </WarningLine>
+              )}
+            </div>
+          </div>
+
+          <div className="grid gap-[18px]">
+            <div className="space-y-1.5">
+              <p className="text-sm font-semibold text-foreground">Project type</p>
+              <ProjectTypeSwitch large value={draft.projectType} onChange={(type) => setDraft((d) => withProjectType(d, type, splits))} />
+              <p className="text-xs text-muted-foreground">{projectTypeInfo(draft.projectType)?.blurb}</p>
+            </div>
+            <div className="border-y border-border py-2.5">
+              <div className="flex items-center justify-between gap-3">
+                <div>
+                  <p className="text-sm font-semibold text-foreground">Rates</p>
+                  <p className="text-xs text-muted-foreground">
+                    VAT {formatPercent(values.vatPercent)}, withholding {formatPercent(values.withholdingPercent)}, pool {formatPercent(values.poolPercent)}
+                  </p>
+                </div>
+                <Button type="button" variant="outline" aria-expanded={changingRates} aria-label={changingRates ? "Done with the rates" : "Change the rates"} onClick={() => setChangingRates((on) => !on)} className="max-sm:h-11 max-sm:px-4">
+                  {changingRates ? "Done" : "Change"}
+                </Button>
+              </div>
+              {changingRates && (
+                <div id={`${id}-rates`} tabIndex={-1} className="mt-3 grid grid-cols-3 gap-3 pb-1 outline-none">
+                  {RATE_FIELDS.map(({ key, label }) => (
+                    <FieldBox key={key} plain bare label={label} className="[&_label]:text-[13px]">
+                      <Input type="number" step="0.001" min={0} max={100} {...field(key)} className="h-11 text-[15px] tabular-nums" />
+                    </FieldBox>
+                  ))}
+                  <div className="col-span-3 empty:hidden">
+                    <Problem>{shown.rates}</Problem>
+                  </div>
+                </div>
+              )}
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <FieldBox plain bare label="Date collected">
+                <Input type="date" {...field("collectedOn")} />
+              </FieldBox>
+              <FieldBox plain bare label="Date released">
+                <Input type="date" {...field("releasedOn")} />
+              </FieldBox>
+            </div>
+            <FieldBox plain bare label="Note" hint="optional">
+              <Input {...field("note")} />
+            </FieldBox>
+          </div>
+        </div>
+
+        <div className="z-20 flex gap-2 max-md:-mx-4 max-md:px-4 @max-[960px]/form:sticky @max-[960px]/form:bottom-0 @max-[960px]/form:order-last @max-[960px]/form:border-t @max-[960px]/form:border-border @max-[960px]/form:bg-background @max-[960px]/form:py-3">
+          <Button type="button" size="lg" disabled={save.isPending || (!!record && !dirty)} onClick={saveNow} className="flex-1 max-lg:h-11 @[640px]/form:flex-none @[640px]/form:px-10 @[960px]/form:flex-1 @[960px]/form:px-2.5">
+            {record ? "Save changes" : "Save"}
+          </Button>
+          <PrintMenu label={dirty || !record ? "Save and print" : "Print"} disabled={save.isPending} onPrint={print} />
+        </div>
+
+        <div className="@[960px]/form:col-start-2 @[960px]/form:row-span-2 @[960px]/form:row-start-1">
+          <ComputationResult values={values} result={result} split={split} model={zoom} namesOf={namesOf} />
+        </div>
+      </div>
       <datalist id="commission-people">
         {employees.map((e) => (
           <option key={e.id} value={e.name} />
