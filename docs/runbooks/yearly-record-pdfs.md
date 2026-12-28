@@ -49,8 +49,8 @@ The job's log shows totals only, because the repository is public. Nothing about
 
 ## How long a full year takes
 
-Fill this in after the first full year on staging.
+Add a line for each full year. The first line is staging, run from a computer.
 
 | Date | Year | PDFs | Could not be made | Time |
 |---|---|---|---|---|
-| | | | | |
+| 2026-12-28 | 2026 (staging) | 60 | 0 | 23 seconds for the Excel files, 1 minute 46 seconds for the PDFs |
