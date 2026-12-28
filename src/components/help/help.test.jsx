@@ -37,7 +37,7 @@ vi.mock("@/components/ProtectedRoute.jsx", () => ({
   default: ({ children }) => children,
 }));
 
-const superAdmin = { id: "ivy", isSuperAdmin: true };
+const superAdmin = { id: "ivy", isSuperAdmin: true, accessRights: { super_admin: "full" } };
 drawInJsdom();
 beforeEach(() => {
   signedIn.user = superAdmin;

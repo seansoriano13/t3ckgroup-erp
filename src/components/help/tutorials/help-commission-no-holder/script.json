@@ -20,9 +20,6 @@
   "lines": [
     {
       "text": "A position has nobody in it. So who gets its share?",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.927,
       "do": [
         {
           "show": "department"
@@ -32,13 +29,13 @@
           "on": "nobody",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.927
     },
     {
       "text": "Nobody does. It isn't given to the others. On a release, it's counted as Not assigned.",
-      "pause": 0.8,
-      "at": 4.077,
-      "dur": 5.05,
       "do": [
         {
           "show": "line",
@@ -51,13 +48,13 @@
           "on": "Not",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.077,
+      "dur": 5.05
     },
     {
       "text": "To fill it, open the Formula tab, and open the department. Then tap Holders.",
-      "pause": 0.8,
-      "at": 9.927,
-      "dur": 4.74,
       "do": [
         {
           "show": "department",
@@ -71,13 +68,13 @@
           "on": "Holders",
           "look": "Office Assistant"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.927,
+      "dur": 4.74
     },
     {
       "text": "Add the person, then tap Save holders.",
-      "pause": 0.8,
-      "at": 15.467,
-      "dur": 2.321,
       "do": [
         {
           "show": "added",
@@ -89,20 +86,23 @@
           "on": "Save",
           "look": "Office Assistant"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.467,
+      "dur": 2.321
     },
     {
       "text": "It counts from now on, for every sale that isn't approved on a release yet.",
       "pause": 1,
-      "at": 18.588,
-      "dur": 4.07,
       "do": [
         {
           "ring": "Gina Demo",
           "on": "counts",
           "pad": 8
         }
-      ]
+      ],
+      "at": 18.588,
+      "dur": 4.07
     }
   ]
 }

@@ -400,8 +400,10 @@ export default {
         const { harbor } = await sheet({ change: ["update costing_component_costs set acquire_unit = null, final_acquire_unit = null where component_id in (select c.id from costing_components c join costing_tender_lines l on l.id = c.tender_line_id where l.matrix_id = $1)", "update costing_components set source = null where tender_line_id in (select id from costing_tender_lines where matrix_id = $1)"] })
         const page = await openSheet(open, "dan", harbor)
         const costs = step(page, "Costs")
-        await mark(costs, "step-costs")
         await step(page, "Offers").click()
+        // marked after the page has moved: drawing the step again would take the mark away
+        await page.waitForTimeout(800)
+        await mark(costs, "step-costs")
         await scrollTo(costs, 0.3)
         await shot(page, "top")
         await costs.click()

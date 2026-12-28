@@ -57,7 +57,7 @@ export const makeRelease = async (to = "draft", kind = "november", year = 2026) 
 
 export const mark = (target, name) => target.evaluate((el, as) => el.classList.add(as), name)
 /** The percents that `commission()` and these tutorials invent, and what they come to on a screen. */
-const INVENTED = new Set(["12", "2", "10", "25", "40", "30", "50", "100", "60", "20", "12.5", "7.5", "5", "15", "0", "80"])
+const INVENTED = new Set(["12", "2", "10", "25", "40", "30", "50", "100", "60", "20", "12.5", "7.5", "5", "15", "0", "80", "6", "8"])
 /** Keeps a screen with its amounts covered, its windows at a phone's height, and only the invented percents on it. */
 const shown = async (page, name, shot) => {
   const strange = await page.evaluate(() => {

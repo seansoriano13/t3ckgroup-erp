@@ -74,7 +74,7 @@ export function checkReel(reel, folder, { longest = 75 } = {}) {
     // a box may hold the ERP's own example link, or a made-up one typed on film: neither can be followed
     expect(
       html
-        .replaceAll(/http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink)/g, "")
+        .replaceAll(/http:\/\/www\.w3\.org\/(2000\/svg|1999\/xlink|1999\/xhtml)/g, "")
         .replaceAll(/placeholder="[^"]*"/g, "")
         .replaceAll(/value="https:\/\/meet\.sample\.demo\/[\w-]*"/g, ""),
     ).not.toMatch(/https?:\/\/\w/);

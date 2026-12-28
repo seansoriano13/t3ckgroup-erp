@@ -295,7 +295,7 @@ export const DEPTS = [
   [
     "operations",
     "Operations",
-    25,
+    20,
     [
       ["Operations Manager", 40, "cara"],
       ["Warehouse", 30, "ben"],
@@ -305,7 +305,7 @@ export const DEPTS = [
   [
     "administration",
     "Administration",
-    25,
+    30,
     [
       ["Administrator", 50, "finn"],
       ["Office Assistant", 50, "gina"],

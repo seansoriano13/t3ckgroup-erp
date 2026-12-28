@@ -20,20 +20,17 @@
   "lines": [
     {
       "text": "The rates, the shares, and who holds each position. They're all on the Formula tab.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.525,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.525
     },
     {
       "text": "For a new rate, tap Add rate. Type the percent, and pick the day it starts.",
-      "pause": 0.8,
-      "at": 5.675,
-      "dur": 4.183,
       "do": [
         {
           "tap": "Add rate",
@@ -51,13 +48,13 @@
           "on": "day",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.675,
+      "dur": 4.183
     },
     {
       "text": "Older sales don't change. Each one keeps the rates of its Contract Date.",
-      "pause": 0.8,
-      "at": 10.658,
-      "dur": 4.22,
       "do": [
         {
           "show": "page",
@@ -68,13 +65,13 @@
           "on": "keeps",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.658,
+      "dur": 4.22
     },
     {
       "text": "Tap Edit allocations to change what each department gets. The total must be one hundred.",
-      "pause": 0.8,
-      "at": 15.678,
-      "dur": 5.638,
       "do": [
         {
           "tap": "Edit allocations",
@@ -87,13 +84,13 @@
           "on": "total",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.678,
+      "dur": 5.638
     },
     {
       "text": "Open a department to see its positions. Tap Holders to choose who holds one.",
-      "pause": 0.8,
-      "at": 22.116,
-      "dur": 4.607,
       "do": [
         {
           "show": "positions",
@@ -105,13 +102,14 @@
           "on": "Holders",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 22.116,
+      "dur": 4.607
     },
     {
       "text": "A Super Admin changes all of these. A Sales Director can change the split rules only. The percentages here are samples.",
       "pause": 1,
-      "at": 27.523,
-      "dur": 7.76,
       "do": [
         {
           "show": "positions",
@@ -126,7 +124,9 @@
           "wide": true,
           "on": "percentages"
         }
-      ]
+      ],
+      "at": 27.523,
+      "dur": 7.76
     }
   ]
 }

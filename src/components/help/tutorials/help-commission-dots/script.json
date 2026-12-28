@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "You open Commission, and some amounts are only dots. Nothing is broken.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.309,
       "do": [
         {
           "show": "pool"
@@ -31,26 +28,26 @@
           "on": "dots",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.309
     },
     {
       "text": "The page tells you why. You see your own amounts only.",
-      "pause": 0.8,
-      "at": 5.459,
-      "dur": 2.965,
       "do": [
         {
           "ring": "You see your own amounts only.",
           "on": "why",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.459,
+      "dur": 2.965
     },
     {
       "text": "Open a sale, and it's the same. The contract value and the pool are hidden.",
-      "pause": 0.8,
-      "at": 9.224,
-      "dur": 4.324,
       "do": [
         {
           "show": "receipt",
@@ -63,13 +60,13 @@
           "on": "contract",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.224,
+      "dur": 4.324
     },
     {
       "text": "You see everyone's percentage, but only your own amount. We covered yours here, just for this video.",
-      "pause": 0.8,
-      "at": 14.348,
-      "dur": 5.934,
       "do": [
         {
           "show": "people",
@@ -81,13 +78,14 @@
           "on": "own",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.348,
+      "dur": 5.934
     },
     {
       "text": "Who sees everything? Super Admins, Finance, and the Commission Management list.",
       "pause": 1,
-      "at": 21.082,
-      "dur": 4.75,
       "do": [
         {
           "rows": [
@@ -116,7 +114,9 @@
             "list"
           ]
         }
-      ]
+      ],
+      "at": 21.082,
+      "dur": 4.75
     }
   ]
 }

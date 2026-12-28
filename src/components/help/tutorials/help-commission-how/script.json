@@ -20,20 +20,17 @@
   "lines": [
     {
       "text": "How does a client's contract turn into your share? The ERP shows you every step.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.859,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.859
     },
     {
       "text": "Tap All commissions. Then tap one of your sales.",
-      "pause": 0.8,
-      "at": 6.009,
-      "dur": 2.75,
       "do": [
         {
           "tap": "All commissions",
@@ -47,13 +44,13 @@
           "how": "up",
           "on": "sales"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.009,
+      "dur": 2.75
     },
     {
       "text": "It starts with the contract value. The VAT and the withholding tax come off first.",
-      "pause": 0.8,
-      "at": 9.559,
-      "dur": 4.794,
       "do": [
         {
           "show": "steps",
@@ -68,13 +65,13 @@
           "on": "VAT",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.559,
+      "dur": 4.794
     },
     {
       "text": "The pool rate takes a part of what's left. That's the Commission Pool.",
-      "pause": 0.8,
-      "at": 15.153,
-      "dur": 3.541,
       "do": [
         {
           "ring": "Pool rate",
@@ -86,13 +83,13 @@
           "on": "Commission",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.153,
+      "dur": 3.541
     },
     {
       "text": "The departments share the pool. The Sales part goes to the people on the sale, by their role.",
-      "pause": 0.8,
-      "at": 19.494,
-      "dur": 5.123,
       "do": [
         {
           "show": "people",
@@ -104,18 +101,21 @@
           "on": "people",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 19.494,
+      "dur": 5.123
     },
     {
       "text": "The percentages here are only samples. Open yours to see the real ones.",
       "pause": 1,
-      "at": 25.417,
-      "dur": 4.415,
       "do": [
         {
           "wide": true
         }
-      ]
+      ],
+      "at": 25.417,
+      "dur": 4.415
     }
   ]
 }
