@@ -11,9 +11,9 @@
     "Open Commission, then Releases. Press Ready to find an SOR with all its ticks, then press it.",
     "Press Undo beside the tick. Whoever may tick it may also undo it.",
     "Type why, then press Undo tick. Everyone who can open that SOR can read your reason.",
-    "It says Waiting again. If the SOR was on a draft release, it leaves the draft.",
+    "It says Waiting again. If the SOR was on a draft release, it leaves the draft, and a Final Approver who had approved that draft is asked again.",
     "Tick it again later, and the SOR goes back on the draft.",
-    "Once that release is approved, the tick can no longer be undone."
+    "Once both Final Approvers have approved that release, the tick can no longer be undone."
   ],
   "end": 27.3,
   "lines": [

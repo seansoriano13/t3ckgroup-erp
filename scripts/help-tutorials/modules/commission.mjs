@@ -174,6 +174,8 @@ const press = async (page, name, wait = 900) => {
   await page.getByRole("button", { name, exact: true }).last().click()
   await page.waitForTimeout(wait)
 }
+/** A department on the Formula tab, by its name. The sections further down name the departments too. */
+const departmentRow = (page, name) => page.locator("section").filter({ has: page.locator("h3", { hasText: /^Departments$/ }) }).last().getByText(name, { exact: true }).last()
 /** One Release Condition in the window. */
 const condition = (page, label) => inWindow(page).locator(`li[aria-label="${label}"]`)
 /** The part of a person's page called `name`: "Releases", "Commission Shares". */
@@ -696,10 +698,10 @@ export default {
         await press(page, "Edit allocations")
         await shot(page, "shares")
         await press(page, "Cancel")
-        await page.getByText("Operations", { exact: true }).last().click()
+        await departmentRow(page, "Operations").click()
         await page.getByText("Warehouse").waitFor()
         await page.waitForTimeout(1200)
-        await see(page, page.getByText("Operations", { exact: true }).last(), 0.15)
+        await see(page, departmentRow(page, "Operations"), 0.15)
         await mark(page.getByRole("button", { name: "Edit Warehouse holders" }), "holders-at")
         await shot(page, "positions")
         await page.getByRole("button", { name: "Edit Warehouse holders" }).click()
@@ -802,18 +804,20 @@ export default {
       steps: [
         "Nobody gets it. It is not given to the others: the release shows it as Not assigned.",
         "On the Formula tab, open the department. A position with nobody says: No holder: unattributed.",
-        "A Super Admin presses Holders, adds the person, then presses Save holders.",
+        "A Super Admin presses Holders, adds the person and the day they started, then presses Save holders. Leave Start day empty if they held it from the beginning.",
+        "Did someone leave the position? Type their End day and keep them on the list: sales won on their days still count for them.",
+        "Each SOR goes to whoever held the position on its PO date.",
         "Two people on one position share it evenly, unless you type a percent for each.",
-        "It counts on every SOR whose line is not approved yet. An approved line keeps its figures.",
-        "Is it only for one SOR? Open that SOR, then Commission, and press Change beside the position.",
+        "A change counts on every SOR whose line is not approved yet. An approved line keeps its figures.",
+        "Is it only for one SOR? Open that SOR, then Commission. Press Change positions on this SOR, then Change beside the position.",
         "The percentages in this video are samples.",
       ],
       lines: [
         { text: "A position has nobody in it. So who gets its share?", do: [{ show: "department" }, { ring: "No holder: unattributed", on: "nobody", pad: 6 }] },
         { text: "Nobody does. It isn't given to the others. On a release, it's counted as Not assigned.", do: [{ show: "line", how: "side", on: "release", look: "css:.not-at" }, { ring: "css:.not-at", on: "Not", pad: 6 }] },
         { text: "To fill it, open the Formula tab, and open the department. Then tap Holders.", do: [{ show: "department", how: "side", on: "Formula", look: "Administration" }, { tap: "css:.holders-at", then: "adding", on: "Holders", look: "Office Assistant" }] },
-        { text: "Add the person, then tap Save holders.", do: [{ show: "added", on: "Add" }, { tap: "Save holders", then: "saved", on: "Save", look: "Office Assistant" }] },
-        { text: "It counts from now on, for every sale that isn't approved on a release yet.", pause: 1, do: [{ ring: "Gina Demo", on: "counts", pad: 8 }] },
+        { text: "Add the person, and the day they started. Then tap Save holders.", do: [{ show: "added", on: "Add", look: "css:.start-at" }, { ring: "css:.start-at", on: "day", pad: 5 }, { tap: "Save holders", then: "saved", on: "Save", look: "Office Assistant" }] },
+        { text: "Each sale goes to whoever held the position on its PO date. So only sales from that day on count for them.", pause: 1, do: [{ ring: "Gina Demo", on: "held", up: 1, pad: 6 }] },
       ],
       async record({ open, shot }) {
         const deals = await fresh()
@@ -826,10 +830,10 @@ export default {
           await shot(page, "line")
           const formula = await open("ivy", "/sors/commission?tab=formula", "Split rules")
           await formula.waitForTimeout(1500)
-          await formula.getByText("Administration", { exact: true }).last().click()
+          await departmentRow(formula, "Administration").click()
           await formula.getByText("No holder: unattributed").waitFor()
           await formula.waitForTimeout(1000)
-          const top = () => see(formula, formula.getByText("Administration", { exact: true }).last(), 0.12)
+          const top = () => see(formula, departmentRow(formula, "Administration"), 0.12)
           await top()
           await mark(formula.getByRole("button", { name: "Edit Office Assistant holders" }), "holders-at")
           await shot(formula, "department")
@@ -842,6 +846,10 @@ export default {
           await formula.waitForTimeout(500)
           await formula.keyboard.press("Escape")
           await formula.waitForTimeout(500)
+          const start = formula.locator('input[aria-label="Gina Demo start day as Office Assistant"]')
+          await start.fill("2026-07-01")
+          await start.blur()
+          await mark(start, "start-at")
           await shot(formula, "added")
           await formula.getByRole("button", { name: "Save holders" }).click()
           await formula.waitForTimeout(7000)
@@ -862,6 +870,7 @@ export default {
         "Finance and HR are told. Your card says In dispute.",
         "Finance opens the release, presses Answer beside your name, and writes back.",
         "You get a notice. Check again, then press Received or Not received.",
+        "Is your share smaller than you thought? Your card says what was taken off, and why.",
       ],
       lines: [
         { text: "It says released, but the money isn't there? Then don't tap Received.", do: [{ person: "Ana, sales" }, { show: "card", look: "css:.card-at" }, { look: "css:.card-at", on: "don't" }] },
@@ -910,34 +919,34 @@ export default {
       number: "16.13",
       title: "The client paid late. Do we lose the commission?",
       level: "tricky",
-      action: releases,
+      action: { label: "Open Commission", to: "/sors/commission?tab=projects" },
       steps: [
-        "No. The SOR joins the next release by itself.",
-        "The November release covers sales fully paid by September 30. The May release covers those paid by March 31.",
-        "Finance picks the date the client finished paying when they tick Full Collection. That date decides it.",
-        "All four Release Conditions must be done too, with a Contract Date and a contract value.",
-        "A sale missed by one release waits. Nobody has to add it to the next one.",
+        "No. The SOR moves to the next release by itself. Nobody has to add it.",
+        "The PO date decides which release a sale is for. Then the client has to finish paying by the cut-off of that release.",
+        "The November release is for PO dates from April 1 to September 30, paid by October 31. The May release is for PO dates from October 1 to March 31, paid by April 30.",
+        "For 2026 there is also a catch-up: it takes every ready SOR paid by December 31, 2026, whatever its PO date.",
+        "On the Projects tab, Release shows where a sale goes, and why it is not an earlier one.",
+        "Finance picks the day the client finished paying when they tick Full Collection.",
+        "All four Release Conditions must be done too, with a Contract Date and a contract value. The cut-off can move while a release is a Draft.",
       ],
       lines: [
-        { text: "The client finished paying after the release closed. Is that commission lost? No, it isn't.", do: [{ show: "late", look: "css:.paid-at" }, { ring: "css:.paid-at", on: "paying", pad: 5 }] },
-        { text: "The November release takes sales that are fully paid by the end of September. May takes them until the end of March.", do: [{ rows: [["November release", "Fully paid by September 30"], ["May release", "Fully paid by March 31"]], on: "November", says: ["November", "May"] }] },
-        { text: "This client finished in October. So it missed November.", do: [{ show: "late", on: "This", look: "css:.paid-at" }, { ring: "css:.paid-at", on: "October", pad: 5 }] },
-        { text: "It just joins the next one. Here's the draft for May, and there it is.", do: [{ show: "may", how: "side", on: "Here's" }, { ring: ["Sample Clinic", "SOR-202*"], on: "there", pad: 8 }] },
+        { text: "The client paid long after the sale. Is that commission lost? No, it isn't.", do: [{ show: "projects", look: "css:.clinic-at" }] },
+        { text: "Two dates decide it. The PO date picks the release, and the client must pay by its cut-off.", do: [{ ring: "css:.po-at", on: "PO", pad: 5 }, { ring: "css:.paid-at", on: "pay", pad: 5 }] },
+        { text: "November takes PO dates from April to September, paid by the end of October. May takes October to March, paid by the end of April.", do: [{ rows: [["November release", "PO date April 1 to September 30. Paid by October 31"], ["May release", "PO date October 1 to March 31. Paid by April 30"]], on: "November", says: ["November", "May"] }] },
+        { text: "This client paid in January. That's too late for November, so it moves to May.", do: [{ show: "projects", on: "This", look: "css:.clinic-at" }, { ring: "css:.paid-at", on: "January", pad: 5 }, { ring: "css:.why-at", on: "late", pad: 5 }] },
         { text: "Nobody has to add it. It only needs its four ticks.", pause: 1, do: [{ wide: true }] },
       ],
       async record({ open, shot }) {
         const deals = await fresh()
         for (const deal of ["tower", "school"]) await tick(deals[deal])
         await makeRelease("released")
-        await tick(deals.clinic, { paid: "2026-10-16", on: "2026-10-20" })
-        const page = await openReleases(open, "ella", "Release Conditions", `&conditions=${deals.clinic}`)
-        await inWindow(page).getByText("Full Collection").waitFor()
-        await mark(condition(page, "Full Collection").getByText(/paid 16 Oct|paid Oct 16/), "paid-at")
-        await shot(page, "late")
-        const may = await makeRelease("draft", "may", 2027)
-        await db((c) => c.query("select 1"))
-        const next = await openReleases(open, "ivy", "To be released", `&release=${may}`)
-        await shot(next, "may")
+        await paidLate(deals)
+        const page = await open("ana", "/sors/commission?tab=projects", "Won projects")
+        await page.waitForTimeout(1500)
+        const clinic = page.locator('section[aria-label="Won projects"] tbody tr').filter({ hasText: "Sample Clinic" })
+        await mark(clinic, "clinic-at")
+        for (const [n, name] of [[2, "po-at"], [3, "paid-at"], [4, "why-at"]]) await mark(clinic.locator("td").nth(n), name)
+        await shot(page, "projects")
       },
     },
     "help-condition-undo": {
@@ -949,9 +958,9 @@ export default {
         "Open Commission, then Releases. Press Ready to find an SOR with all its ticks, then press it.",
         "Press Undo beside the tick. Whoever may tick it may also undo it.",
         "Type why, then press Undo tick. Everyone who can open that SOR can read your reason.",
-        "It says Waiting again. If the SOR was on a draft release, it leaves the draft.",
+        "It says Waiting again. If the SOR was on a draft release, it leaves the draft, and a Final Approver who had approved that draft is asked again.",
         "Tick it again later, and the SOR goes back on the draft.",
-        "Once that release is approved, the tick can no longer be undone.",
+        "Once both Final Approvers have approved that release, the tick can no longer be undone.",
       ],
       lines: [
         { text: "Did you tick the wrong sale? You can take it back.", do: [{ show: "list" }] },
@@ -1000,17 +1009,17 @@ export default {
       steps: [
         "This is for a Super Admin or the Commission Management list, while the release is a Draft.",
         "One person: open the line and press Adjust beside the name. Type the percent taken off and why, then press Save adjustment.",
-        "The company keeps that part. The person sees the percent on their release card.",
+        "The company keeps that part. The person sees the percent and your reason on their release card.",
         "The whole SOR: press Hold back at the bottom of the line, and say why. It joins the next draft.",
         "Was it paid some other way? Press Paid outside the app. It then never joins any release.",
-        "Is the line approved already? Press Take approval back first.",
+        "Is the line approved already? Press Take approval back first. Once both Final Approvers have approved the release, nothing on it can change.",
         "The percentages in this video are samples.",
       ],
       lines: [
         { text: "On a draft release, you can lower one person's share, or hold back a whole sale.", do: [{ show: "draft" }] },
         { text: "Open the sale. Beside the person, tap Adjust.", do: [{ tap: "Sample Tower", then: "line", on: "Open", look: "Sample Tower" }, { show: "people", on: "person", look: "Ana Demo" }, { tap: "css:.adjust-at", then: "ask", how: "up", on: "Adjust" }] },
         { text: "Type the percent to take off, and why. The company keeps that part.", do: [{ show: "typed", on: "Type" }, { ring: "css:.percent-at", on: "percent", pad: 5 }, { ring: "css:.why-at", on: "why", pad: 5 }, { tap: "Save adjustment", then: "adjusted", on: "company", look: "Ana Demo" }] },
-        { text: "It stays on record, and the person sees the percent on their card.", do: [{ ring: "css:.off-at", on: "record", pad: 5 }] },
+        { text: "It stays on record, and the person sees the percent, and your reason, on their card.", do: [{ ring: "css:.off-at", on: "record", pad: 5 }] },
         { text: "To hold back the whole sale, tap Hold back, and say why.", do: [{ show: "bottom", on: "hold", look: "Hold back" }, { tap: "Hold back", then: "hold", how: "up", on: "Hold", look: "css:.hold-at" }] },
         { text: "It leaves this release, and joins the next draft.", pause: 1, do: [{ show: "held", on: "leaves" }, { ring: "Held back (1)", on: "leaves", pad: 5 }] },
       ],

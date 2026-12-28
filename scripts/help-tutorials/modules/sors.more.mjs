@@ -587,6 +587,7 @@ export default {
         "Now open the same link again. You can see the stage it's on, without prices.",
         "It closes again when the SOR moves to another stage.",
         "Are you part of the whole sale? Ask to be put on its Deal Team instead.",
+        "Is the sale won? Then everyone can open its commission part, even without this.",
       ],
       lines: [
         { text: "Someone sent you a link to a sale, but it says, you're not on this SOR.", do: [{ person: "Leo, technical team", show: "none" }, { ring: "You're not on this SOR.", on: "not", pad: 8 }] },

@@ -22,20 +22,17 @@
   "lines": [
     {
       "text": "The rates, the shares, and who holds each position are all on the Formula tab.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.479,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.479
     },
     {
       "text": "For a new rate, tap Add rate. Type the percent, and pick the day it starts.",
-      "pause": 0.8,
-      "at": 5.629,
-      "dur": 4.183,
       "do": [
         {
           "tap": "Add rate",
@@ -53,13 +50,13 @@
           "on": "day",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.629,
+      "dur": 4.183
     },
     {
       "text": "Older sales don't change. Each one keeps the rates of its Contract Date.",
-      "pause": 0.8,
-      "at": 10.612,
-      "dur": 4.22,
       "do": [
         {
           "show": "page",
@@ -70,13 +67,13 @@
           "on": "keeps",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.612,
+      "dur": 4.22
     },
     {
       "text": "Tap Edit allocations to change what each department gets. The total must be one hundred.",
-      "pause": 0.8,
-      "at": 15.632,
-      "dur": 5.638,
       "do": [
         {
           "tap": "Edit allocations",
@@ -89,13 +86,13 @@
           "on": "total",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.632,
+      "dur": 5.638
     },
     {
       "text": "Open a department, and tap Holders. Each person can have a start day and an end day.",
-      "pause": 0.8,
-      "at": 22.07,
-      "dur": 4.929,
       "do": [
         {
           "show": "positions",
@@ -113,13 +110,14 @@
           "on": "start",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 22.07,
+      "dur": 4.929
     },
     {
       "text": "A Super Admin changes all of these. The percentages here are samples.",
       "pause": 1,
-      "at": 27.799,
-      "dur": 4.324,
       "do": [
         {
           "show": "page",
@@ -129,7 +127,9 @@
           "wide": true,
           "on": "percentages"
         }
-      ]
+      ],
+      "at": 27.799,
+      "dur": 4.324
     }
   ]
 }

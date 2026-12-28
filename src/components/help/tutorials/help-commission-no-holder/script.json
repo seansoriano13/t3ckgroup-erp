@@ -10,13 +10,15 @@
   "steps": [
     "Nobody gets it. It is not given to the others: the release shows it as Not assigned.",
     "On the Formula tab, open the department. A position with nobody says: No holder: unattributed.",
-    "A Super Admin presses Holders, adds the person, then presses Save holders.",
+    "A Super Admin presses Holders, adds the person and the day they started, then presses Save holders. Leave Start day empty if they held it from the beginning.",
+    "Did someone leave the position? Type their End day and keep them on the list: sales won on their days still count for them.",
+    "Each SOR goes to whoever held the position on its PO date.",
     "Two people on one position share it evenly, unless you type a percent for each.",
-    "It counts on every SOR whose line is not approved yet. An approved line keeps its figures.",
-    "Is it only for one SOR? Open that SOR, then Commission, and press Change beside the position.",
+    "A change counts on every SOR whose line is not approved yet. An approved line keeps its figures.",
+    "Is it only for one SOR? Open that SOR, then Commission. Press Change positions on this SOR, then Change beside the position.",
     "The percentages in this video are samples."
   ],
-  "end": 23.66,
+  "end": 27.83,
   "lines": [
     {
       "text": "A position has nobody in it. So who gets its share?",
@@ -74,11 +76,17 @@
       "dur": 4.74
     },
     {
-      "text": "Add the person, then tap Save holders.",
+      "text": "Add the person, and the day they started. Then tap Save holders.",
       "do": [
         {
           "show": "added",
-          "on": "Add"
+          "on": "Add",
+          "look": "css:.start-at"
+        },
+        {
+          "ring": "css:.start-at",
+          "on": "day",
+          "pad": 5
         },
         {
           "tap": "Save holders",
@@ -89,20 +97,21 @@
       ],
       "pause": 0.8,
       "at": 15.467,
-      "dur": 2.321
+      "dur": 3.686
     },
     {
-      "text": "It counts from now on, for every sale that isn't approved on a release yet.",
+      "text": "Each sale goes to whoever held the position on its PO date. So only sales from that day on count for them.",
       "pause": 1,
       "do": [
         {
           "ring": "Gina Demo",
-          "on": "counts",
-          "pad": 8
+          "on": "held",
+          "up": 1,
+          "pad": 6
         }
       ],
-      "at": 18.588,
-      "dur": 4.07
+      "at": 19.953,
+      "dur": 6.876
     }
   ]
 }

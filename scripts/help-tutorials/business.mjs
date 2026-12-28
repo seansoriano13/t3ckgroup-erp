@@ -321,6 +321,20 @@ export const commission = async () => {
     await c.query("begin")
     await c.query("set local session_replication_role = replica")
     for (const t of [
+      "commission_negligence_charges",
+      "commission_negligence_case_events",
+      "commission_negligence_case_files",
+      "commission_negligence_case_people",
+      "commission_negligence_cases",
+      "commission_kpi_events",
+      "commission_kpi_reviews",
+      "commission_kpi_records",
+      "commission_kpi_cycles",
+      "commission_kpi_bands",
+      "commission_grade_points",
+      "commission_negligence_rates",
+      "commission_sales_target_bands",
+      "commission_sales_targets",
       "commission_release_confirmations",
       "commission_release_events",
       "commission_release_adjustments",
@@ -338,7 +352,10 @@ export const commission = async () => {
       "commission_sor_departments",
     ])
       await c.query("delete from " + t)
-    await c.query("delete from approvals where type_key='commission_line'")
+    await c.query("delete from approval_answers where approval_id in (select id from approvals where type_key in ('commission_line','commission_release'))")
+    await c.query("delete from approvals where type_key in ('commission_line','commission_release')")
+    // Only Regular people are paid from a release
+    await q("update employees set employment_status='Regular' where email like '%@demo.local'")
     for (const [t, p] of [
       ["VAT", 12],
       ["WITHHOLDING", 2],
@@ -371,8 +388,10 @@ export const commission = async () => {
     for (const [k, d, s] of W)
       await q("update sales_opportunities set status='WON', contract_date=$2, flow_stage_id=$3, date_of_award=$2 where id=$1", [S[k], date(d), S.stage[s]])
     await c.query("commit")
-    await q("delete from ipas_signer_lists where list_key='commission_management'")
+    await q("delete from ipas_signer_lists where list_key in ('commission_management','commission_final_approvers')")
     await q("insert into ipas_signer_lists (list_key,employee_id) values ('commission_management',$1)", [P.ivy])
+    // The two who both approve every release
+    await q("insert into ipas_signer_lists (list_key,employee_id,place) values ('commission_final_approvers',$1,1),('commission_final_approvers',$2,2)", [P.hugo, P.cara])
   })
   return S
 }

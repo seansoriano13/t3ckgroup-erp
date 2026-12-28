@@ -9,7 +9,8 @@
     "They open the SOR, press Notes, type @ and your name, and press Send.",
     "Now open the same link again. You can see the stage it's on, without prices.",
     "It closes again when the SOR moves to another stage.",
-    "Are you part of the whole sale? Ask to be put on its Deal Team instead."
+    "Are you part of the whole sale? Ask to be put on its Deal Team instead.",
+    "Is the sale won? Then everyone can open its commission part, even without this."
   ],
   "action": {
     "label": "Open SORS",
@@ -19,9 +20,6 @@
   "lines": [
     {
       "text": "Someone sent you a link to a sale, but it says, you're not on this SOR.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.181,
       "do": [
         {
           "person": "Leo, technical team",
@@ -32,26 +30,26 @@
           "on": "not",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.181
     },
     {
       "text": "It tells you who to ask. That's the Deal Owner.",
-      "pause": 0.8,
-      "at": 5.331,
-      "dur": 2.499,
       "do": [
         {
           "ring": "css:.whom",
           "on": "who",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.331,
+      "dur": 2.499
     },
     {
       "text": "Ask them to mention you in the Notes of that sale.",
-      "pause": 0.8,
-      "at": 8.63,
-      "dur": 2.625,
       "do": [
         {
           "person": "Ana, Deal Owner",
@@ -60,13 +58,13 @@
           "on": "mention",
           "look": "css:.mention"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.63,
+      "dur": 2.625
     },
     {
       "text": "They type the at sign, your name, and a few words. Then they send it.",
-      "pause": 0.8,
-      "at": 12.055,
-      "dur": 3.711,
       "do": [
         {
           "tap": "css:.pick",
@@ -84,13 +82,13 @@
           "on": "send",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.055,
+      "dur": 3.711
     },
     {
       "text": "Now open the link again. You're in, and you see the stage it's on.",
-      "pause": 0.8,
-      "at": 16.566,
-      "dur": 3.637,
       "do": [
         {
           "person": "Leo, technical team",
@@ -103,20 +101,23 @@
           "on": "stage",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.566,
+      "dur": 3.637
     },
     {
       "text": "It closes again when the sale moves to its next stage.",
       "pause": 1,
-      "at": 21.003,
-      "dur": 3.087,
       "do": [
         {
           "ring": "css:.until",
           "on": "closes",
           "pad": 6
         }
-      ]
+      ],
+      "at": 21.003,
+      "dur": 3.087
     }
   ]
 }
