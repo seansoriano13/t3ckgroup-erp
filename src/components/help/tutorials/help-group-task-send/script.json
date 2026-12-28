@@ -8,12 +8,12 @@
     "to": "/group-tasks"
   },
   "steps": [
-    "Yes. Heads, HR and Super Admins can: open the Group Task and press the name of that member.",
-    "Press the trash can beside the name, then Confirm Deletion.",
-    "If everyone who is left is done, the task goes to its Evaluator by itself.",
-    "The ratings can be submitted only when every member who is left is done."
+    "Yes. The person who made the task, its Evaluator, a head or a Super Admin can open it and press Send to evaluation.",
+    "It goes to the Evaluator right away, even when a member is not done.",
+    "Before the ratings are submitted, the ERP says how many members did not finish. The Evaluator can press Submit anyway.",
+    "Should that member not be rated at all? Heads, HR and Super Admins can take the member out first: press the name, the trash can, then Confirm Deletion."
   ],
-  "end": 19.68,
+  "end": 19.14,
   "lines": [
     {
       "text": "Ana is done, but Ben's part isn't needed anymore.",
@@ -31,60 +31,42 @@
       ]
     },
     {
-      "text": "If Ben stays on the list, the task keeps waiting.",
+      "text": "If nobody does anything, the task keeps waiting for Ben.",
       "pause": 0.8,
       "at": 3.959,
-      "dur": 2.761,
+      "dur": 3.216,
       "do": [
         {
           "ring": "Members*",
-          "on": "stays",
+          "on": "waiting",
           "up": 2,
           "pad": 4
         }
       ]
     },
     {
-      "text": "So take Ben out. Tap the name, and then the trash can beside it.",
+      "text": "The person who made it, or a head, can move it on. Tap Send to evaluation.",
       "pause": 0.8,
-      "at": 7.52,
-      "dur": 3.675,
+      "at": 7.975,
+      "dur": 4.611,
       "do": [
         {
-          "show": "ben",
-          "on": "name"
-        },
-        {
-          "tap": "css:button.remove-member",
-          "then": "sure",
-          "on": "trash",
-          "look": "Confirm Deletion"
-        }
-      ]
-    },
-    {
-      "text": "Tap Confirm Deletion.",
-      "pause": 0.8,
-      "at": 11.995,
-      "dur": 1.414,
-      "do": [
-        {
-          "tap": "Confirm Deletion",
+          "tap": "Send to evaluation",
           "then": "sent",
           "how": "down",
-          "on": "Confirm"
+          "on": "Tap"
         }
       ]
     },
     {
-      "text": "Only finished parts are left, so the task goes to its Evaluator by itself.",
+      "text": "Now it waits for its Evaluator. They can rate it, even with one part not done.",
       "pause": 1,
-      "at": 14.209,
-      "dur": 4.475,
+      "at": 13.386,
+      "dur": 4.758,
       "do": [
         {
           "ring": "Awaiting Evaluation",
-          "on": "Evaluator",
+          "on": "waits",
           "pad": 5
         }
       ]
