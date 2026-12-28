@@ -219,7 +219,7 @@ export default function S0Card({ opportunityId, onSaved }) {
 
   // Inline in the SOR window's identity line (beside the SOR number and stage), not a box of its own.
   return (
-    <span data-testid="s0-card" className="inline-flex items-center gap-1.5">
+    <span data-testid="s0-card" className="inline-flex max-w-full flex-wrap items-center gap-1.5">
       <span aria-hidden className="mr-1 h-3.5 w-px bg-border" />
       {card.sales_reference ? (
         <Tooltip content={facts || "Odoo sale order"}>

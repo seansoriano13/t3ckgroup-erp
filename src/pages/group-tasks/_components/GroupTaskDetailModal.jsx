@@ -1025,6 +1025,7 @@ export default function GroupTaskDetailModal({
                   held={task.status === TASK_STATUS.ON_HOLD}
                   heldAt={task.held_at}
                   cancelReason={task.cancel_reason}
+                  canReopen={canReopen}
                 />
               )}
 

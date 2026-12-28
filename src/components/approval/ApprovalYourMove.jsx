@@ -7,6 +7,14 @@ import { formatDate } from "@/utils/formatDate.js";
 
 const DEFAULT_ANSWER_WORD = { approved: "Done", returned: "Returned" };
 
+/** The approvals that stand on a step, and how many it needs: a step of two people is done at the second. */
+function countOf(step, approval) {
+  const given = (approval.answers || []).filter((a) => a.step === step.key && !a.cleared_at && a.answer === "approved").length;
+  const needed = step.people_needed ?? 1;
+  const waiting = approval.state === "waiting" && given < needed;
+  return { given: waiting ? given : Math.min(given, needed), needed, done: given > 0 && !waiting };
+}
+
 /** A step's one-line summary: who answered, when, and why. */
 function summary(step, approval, { answerWord, detailOf }) {
   const answer = (approval.answers || []).filter((a) => a.step === step.key && !a.cleared_at).at(-1);
@@ -47,14 +55,15 @@ export default function ApprovalYourMove({ type, recordId, enabled = true, busy,
     : lines.waiting[current?.key] ?? lines.waiting.default;
 
   const steps = approval.steps.map((step, i) => {
-    const answered = (approval.answers || []).some((a) => a.step === step.key && !a.cleared_at && a.answer === "approved");
+    const { given, needed, done } = countOf(step, approval);
     const isCurrent = approval.state === "waiting" && i + 1 === approval.current_step;
     const mine = asked && isCurrent && moves.length > 0;
     return {
       key: step.key,
       title: step.word,
       summary: summary(step, approval, { answerWord, detailOf }),
-      state: answered ? STATE.DONE : isCurrent ? STATE.CURRENT : STATE.WAITING,
+      state: done ? STATE.DONE : isCurrent ? STATE.CURRENT : STATE.WAITING,
+      signatures: { given, needed },
       needsMe: mine,
       body: mine ? (bodyAt?.(step.key) ?? null) : null,
       moves: mine ? (

@@ -393,6 +393,7 @@ export default function SorModal({
 
   const invalidate = useCallback(() => {
     queryClient.invalidateQueries({ queryKey: ["opportunities"] });
+    queryClient.invalidateQueries({ queryKey: ["mySors"] });
     queryClient.invalidateQueries({ queryKey: ["globalOpportunity", id] });
     // #406 — the register page (src/pages/sors/index.jsx) falls back to a
     // query keyed `["opportunity", id]` for a selected SOR its list query
@@ -548,6 +549,8 @@ export default function SorModal({
     mutationFn: (targetId) => opportunityService.deleteOpportunity(targetId ?? id, user?.id),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ["opportunities"] });
+      // My work lists the same SOR from its own read.
+      queryClient.invalidateQueries({ queryKey: ["mySors"] });
       // The Deleted list is kept for 15 minutes like any read; without this the
       // SOR just deleted was missing from it until then (SA6).
       queryClient.invalidateQueries({ queryKey: ["deletedOpportunities"] });
@@ -563,6 +566,7 @@ export default function SorModal({
     mutationFn: (archived) => opportunityService.setArchived(id, archived),
     onSuccess: (_data, archived) => {
       queryClient.invalidateQueries({ queryKey: ["opportunities"] });
+      queryClient.invalidateQueries({ queryKey: ["mySors"] });
       queryClient.invalidateQueries({ queryKey: ["archivedOpportunities"] });
       toast.success(archived ? "SOR archived." : "SOR un-archived.");
     },
@@ -901,6 +905,7 @@ export default function SorModal({
 
   const tabCtx = {
     reloadEditItems,
+    isFlowDeal,
     opportunity,
     id,
     accessLevel,

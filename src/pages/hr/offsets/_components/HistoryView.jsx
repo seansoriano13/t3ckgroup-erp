@@ -44,20 +44,21 @@ export default function HistoryView({ rows, loading, onOpen }) {
                       aria-label={`Open ${r.employee?.name}'s ${TYPE_META[r.type].label} decision`}
                       onClick={() => onOpen(r, sorted)}
                       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), onOpen(r, sorted))}
-                      className="group flex cursor-pointer items-center gap-4 px-6 py-4 outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/40"
+                      className="group flex cursor-pointer items-center gap-4 px-6 py-4 max-sm:flex-wrap max-sm:gap-x-3 max-sm:gap-y-2 max-sm:px-4 outline-none transition-colors hover:bg-muted/40 focus-visible:bg-muted/40"
                     >
                       {r.status === 'REJECTED'
                         ? <XCircle size={20} className="shrink-0 text-red-9" />
                         : <CheckCircle2 size={20} className="shrink-0 text-green-9" />}
                       <Avatar name={r.employee?.name} src={r.employee?.avatar_path} size="sm" />
-                      <div className="min-w-0 flex-1">
+                      {/* On a phone the name takes the line, and the answer goes under it. */}
+                      <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-6rem)]">
                         <p className="truncate text-sm font-bold text-foreground">{r.employee?.name}</p>
-                        <p className="truncate text-xs font-medium text-muted-foreground">
+                        <p className="truncate text-xs font-medium text-muted-foreground max-sm:whitespace-normal">
                           {h.changed ? <><s>{h.requested}</s> {h.granted}</> : h.granted} hrs {TYPE_META[r.type].label} · {fmtRange(r, true)}
                         </p>
                       </div>
                       <StatusPill record={r} />
-                      <ChevronRight size={16} className="text-muted-foreground opacity-0 transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
+                      <ChevronRight size={16} className="text-muted-foreground opacity-0 max-sm:hidden transition-opacity group-hover:opacity-100 group-focus-visible:opacity-100" />
                     </div>
                   </li>
                 );

@@ -175,7 +175,8 @@ export default function TabGroup({
   // The box the page lays out; `className` lands here. It holds the arrows
   // outside the scroller, so the fade does not mask them.
   const frameCls = cn(
-    "relative flex min-w-0 max-w-full shrink-0",
+    // `isolate` keeps the tabs' own layers inside, so they never slide over a pinned header.
+    "relative isolate flex min-w-0 max-w-full shrink-0",
     variant === "pill" && "w-fit",
     fullWidth && "w-full",
     className,

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import { salesFlowService } from "./salesFlowService"
 import { stageConditionService } from "./stageConditionService"
 import { stageActionService } from "./stageActionService"
+import { http, HttpResponse } from "msw"
+import { server } from "@/test/msw/server"
 import { waitForNetworkIdle } from "@/test/network"
 import {
   makeEmployee,
@@ -14,6 +16,8 @@ import {
 import { stubLockSalesFlowRpc } from "@/test/stubs/lockFlowRpc"
 import { stubRestoreFlowSnapshotRpc } from "@/test/stubs/restoreFlowSnapshotRpc"
 import { db } from "@/test/db/store"
+
+const BASE_URL = import.meta.env.VITE_SUPABASE_URL
 
 /**
  * The Flow Canvas's persistence layer (issue #36, ADR 0006). Tested against
@@ -206,6 +210,34 @@ describe("salesFlowService", () => {
       const after = await salesFlowService.getFlow(flow.sale_type_id)
       expect(after.stages.map((s) => s.name)).toEqual(["Lead"])
       expect(after.edges).toEqual([])
+    })
+
+    it("leaves the flow as it was when an SOR is still on the Stage, and says so", async () => {
+      const flow = makeSalesFlow()
+      const lead = await salesFlowService.addStage(flow.id, "Lead", admin.id)
+      const qualified = await salesFlowService.addStage(flow.id, "Qualified", admin.id)
+      await salesFlowService.addEdge(flow.id, lead.id, qualified.id, admin.id)
+      server.use(
+        http.delete(`${BASE_URL}/rest/v1/flow_stages`, () =>
+          HttpResponse.json(
+            {
+              code: "23503",
+              message:
+                'update or delete on table "flow_stages" violates foreign key constraint "sales_opportunities_flow_stage_id_fkey" on table "sales_opportunities"',
+              details: null,
+              hint: null,
+            },
+            { status: 409 },
+          ),
+        ),
+      )
+
+      await expect(salesFlowService.deleteStage(qualified.id, admin.id)).rejects.toThrow(
+        '"Qualified" still has an SOR on it. Move the SOR to another Stage first, then delete this one.',
+      )
+
+      const after = await salesFlowService.getFlow(flow.sale_type_id)
+      expect(after.edges).toHaveLength(1)
     })
 
     it("getFlowGraphForStage returns the Stages and Edges of whichever flow a Stage belongs to (#294)", async () => {

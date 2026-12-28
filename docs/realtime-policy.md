@@ -71,6 +71,14 @@ stored values announces nothing). The Retail screen subscribes through
 [["retailOrders"]], debounceMs: 800 })` and also names the orders that arrived
 after the first load so the screen can highlight them.
 
+`approvals` broadcasts for concurrency: a head could answer a request its owner had just
+withdrawn, or one a co-approver had answered. `20270204110000_approvals_leave_open_lists.sql`
+announces the approval's id when it closes or moves to its next step, never what it is about, and
+nothing for a new one. An open approvals list subscribes with `useApprovalListRealtime()`
+(`src/hooks/useApprovalListRealtime.js`), which gathers for 800ms and reads the list again only when
+an announced id is on it, because everyone with a list open hears every announcement. The Time Off
+tables themselves stay out of realtime.
+
 `access_stamps` (#1836, `20270125100000_1836_access_page.sql`) is one row per
 person, touched by the database when their Access Groups or those groups' rights
 change. It uses `postgres_changes` with own-row row-level security: there is

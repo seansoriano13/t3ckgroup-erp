@@ -3,7 +3,7 @@ import { groupTaskService } from "./groupTaskService"
 import { db } from "@/test/db/store"
 import { waitForNetworkIdle } from "@/test/network"
 import { makeEmployee, makeHead, makeHrEmployee, makeOpportunity, makeStageVisit, makeSuperAdmin } from "@/test/factories"
-import { stubEdgeFunction } from "@/test/msw/server"
+import { stubEdgeFunction, stubRpc } from "@/test/msw/server"
 import { stubGroupTaskRateRpc } from "@/test/stubs/groupTaskRateRpc"
 
 /**
@@ -407,6 +407,22 @@ describe("groupTaskService", () => {
       expect(waiting.status).toBe("AWAITING_EVALUATION")
     })
 
+    it("stays with the evaluator when another member finishes, or is removed, after it was sent by hand", async () => {
+      const task = await createTask()
+      const [first, second] = await membersOf(task.id)
+      await groupTaskService.addMemberToTask(task.id, { employeeId: dana.id, taskDescription: "Count aisle C" }, creator.id)
+      await groupTaskService.sendToEvaluation(task.id, creator.id)
+
+      await groupTaskService.updateMemberStatus(first.id, "DONE", first.employee_id)
+      expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("AWAITING_EVALUATION")
+      await groupTaskService.removeMemberFromTask(second.id, task.id, creator.id)
+      expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("AWAITING_EVALUATION")
+
+      // Taking a finished part back still reopens it.
+      await groupTaskService.updateMemberStatus(first.id, "PENDING", first.employee_id)
+      expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("ACTIVE")
+    })
+
     it("refuses to send a task that is not active", async () => {
       const task = await createTask()
       await finishAll(task.id)
@@ -794,12 +810,22 @@ describe("groupTaskService", () => {
   })
 
   describe("changing who evaluates", () => {
+    // The function's own rules (who may, the history line, the notice) are proven in the policy tier.
+    const calls = []
+    beforeEach(() => {
+      calls.length = 0
+      stubRpc("group_task_change_evaluator", (args) => {
+        calls.push(args)
+        return args.p_group_task_id
+      })
+    })
+
     it("sets the evaluator on a task that never had one", async () => {
       const task = await createTask()
 
       await groupTaskService.changeEvaluator(task.id, bob.id, creator.id)
 
-      expect((await groupTaskService.getGroupTaskById(task.id)).evaluator_id).toBe(bob.id)
+      expect(calls).toEqual([{ p_group_task_id: task.id, p_evaluator_id: bob.id }])
     })
 
     it("refuses to clear the evaluator", async () => {
@@ -815,7 +841,7 @@ describe("groupTaskService", () => {
 
       await groupTaskService.changeEvaluator(task.id, creator.id, creator.id)
 
-      expect((await groupTaskService.getGroupTaskById(task.id)).evaluator_id).toBeNull()
+      expect(calls).toEqual([])
     })
 
     it("calls the new evaluator into the SOR a task belongs to", async () => {

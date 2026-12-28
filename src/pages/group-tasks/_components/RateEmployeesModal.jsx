@@ -3,7 +3,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { X, Star } from "lucide-react";
 import GradeSelector from "../../../components/GradeSelector";
-import { confirmDeleteToast } from "../../../components/ui/CustomToast";
+import { confirmActionToast } from "../../../components/ui/CustomToast";
 import { parseChecklist } from "@/utils/checklist";
 import ChecklistTaskRenderer from "../../../components/ChecklistTaskRenderer";
 
@@ -45,38 +45,35 @@ export default function RateEmployeesModal({
     );
   };
 
-  const allMembersDone =
-    ratings.length > 0 && ratings.every((r) => r.status !== "PENDING");
+  const notDone = ratings.filter((r) => r.status === "PENDING").length;
+  // Someone may have sent the task here by hand, because part of it will never be finished.
+  const canSubmit = ratings.length > 0 && (notDone === 0 || task?.status === "AWAITING_EVALUATION");
 
-  const handleSubmit = () => {
-    if (!allMembersDone) return;
-
-    // Validate all have grades
-    const unrated = ratings.filter((r) => r.grade === 0);
-    if (unrated.length > 0) {
-      confirmDeleteToast(
-        "Missing Grades",
-        `Warning: ${unrated.length} members have no grade (0). Submit anyway?`,
-        () => {
-          onSubmit(
-            ratings.map((r) => ({
-              memberId: r.memberId,
-              grade: r.grade,
-              gradeRemarks: r.gradeRemarks,
-            })),
-          );
-        },
-      );
-      return;
-    }
-
-    // Pass only the needed data
+  const submit = () =>
     onSubmit(
       ratings.map((r) => ({
         memberId: r.memberId,
         grade: r.grade,
         gradeRemarks: r.gradeRemarks,
       })),
+    );
+
+  const handleSubmit = () => {
+    if (!canSubmit) return;
+
+    const unrated = ratings.filter((r) => r.grade === 0).length;
+    const people = (n) => `${n} ${n === 1 ? "member" : "members"}`;
+    const missing = [
+      notDone > 0 && `${people(notDone)} did not finish.`,
+      unrated > 0 && `${people(unrated)} ${unrated === 1 ? "has" : "have"} no grade.`,
+    ].filter(Boolean);
+    if (missing.length === 0) return submit();
+    confirmActionToast(
+      notDone > 0 ? "Not everyone is done" : "Missing Grades",
+      `${missing.join(" ")} Submit the ratings anyway?`,
+      "Submit anyway",
+      "submit",
+      submit,
     );
   };
 
@@ -245,7 +242,7 @@ export default function RateEmployeesModal({
               </kbd>
               <span>to close</span>
             </div>
-            {!allMembersDone && (
+            {ratings.length > 0 && !canSubmit && (
               <span className="text-destructive font-bold bg-destructive/10 px-2 py-0.5 rounded border border-red-500/20">
                 Cannot submit: Not all members are DONE
               </span>
@@ -261,7 +258,7 @@ export default function RateEmployeesModal({
             </Button>
             <Button
               onClick={handleSubmit}
-              disabled={isSubmitting || !allMembersDone}
+              disabled={isSubmitting || !canSubmit}
               className="gap-2"
             >
               <Star size={14} fill="currentColor" />

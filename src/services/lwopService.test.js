@@ -1,4 +1,5 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
+import { supabase } from "@/lib/supabase"
 import { lwopService } from "./lwopService"
 import { db, insertRow } from "@/test/db/store"
 import { makeEmployee, makeHrEmployee, makeHead, makeLwopLeave, makeOffsetLeave } from "@/test/factories"
@@ -141,7 +142,32 @@ describe("lwopService", () => {
     })
   })
 
+  it("signs HR's name, not the employee's, on the line for a leave HR files", async () => {
+    // The database refuses a line written in someone else's name, and it was lost without a word.
+    const spy = vi.spyOn(supabase.auth, "getSession").mockResolvedValue({ data: { session: { user: { email: hr.email } } } })
+    await lwopService.applyLwopLeave({
+      employeeId: employee.id,
+      date: "2026-03-10",
+      startTime: "09:00",
+      endTime: "17:00",
+      reason: "Absent",
+      employeeName: "Ana Reyes",
+    })
+    await waitForNetworkIdle()
+    spy.mockRestore()
+
+    const audit = db.rows("system_audit_logs").find((e) => e.metadata?.event === "LWOP_LEAVE_APPLIED")
+    expect(audit).toMatchObject({ author_id: hr.id, metadata: { employeeId: employee.id } })
+  })
+
   describe("recording as approved (#620)", () => {
+    it("files with the recorded mark, so nobody is asked to approve it", async () => {
+      const day = { employeeId: employee.id, reason: "Absent", recorded: true }
+      const one = await lwopService.applyLwopLeave({ ...day, date: "2026-03-10", startTime: "09:00", endTime: "17:00" })
+      const [range] = await lwopService.applyLwopLeaveRange({ ...day, days: [{ date: "2026-03-11", hours: 8 }] })
+      expect([one.recorded_by_hr, range.recorded_by_hr]).toEqual([true, true])
+    })
+
     it("approves the group, notifies the employee, audits it and leaves balances alone", async () => {
       const leave = makeLwopLeave({ employee_id: employee.id })
 

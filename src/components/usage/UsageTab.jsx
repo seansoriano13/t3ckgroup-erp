@@ -405,7 +405,7 @@ function PeopleSection({ overview, range }) {
         <TableHeader>
           <TableRow>
             <SortHead id="person" phone="title" sortKey="person" sort={sort} onSort={toggle}>Person</SortHead>
-            <SortHead id="department" phone="meta" sortKey="department" sort={sort} onSort={toggle}>Department</SortHead>
+            <SortHead id="department" phone="hide" sortKey="department" sort={sort} onSort={toggle}>Department</SortHead>
             <SortHead id="days" phone="meta" sortKey="days" sort={sort} onSort={toggle} className={NUM}>Days active</SortHead>
             <SortHead id="visits" phone="meta" sortKey="visits" sort={sort} onSort={toggle} className={NUM}>Visits in range</SortHead>
             <SortHead id="last" phone="meta" sortKey="last" sort={sort} onSort={toggle}>Last online</SortHead>
@@ -416,7 +416,11 @@ function PeopleSection({ overview, range }) {
             const days = Number(p.days) || 0;
             return (
               <TableRow key={p.id}>
-                <TableCell className="text-sm font-semibold">{p.name || "Unnamed"}</TableCell>
+                <TableCell className="text-sm font-semibold">
+                  {p.name || "Unnamed"}
+                  {/* A phone card holds three lines under the name, so the department sits beside it there. */}
+                  <span className="text-xs font-normal text-muted-foreground md:hidden"> · {p.department || "No department"}</span>
+                </TableCell>
                 <TableCell className="text-xs text-muted-foreground">{p.department || "None"}</TableCell>
                 <TableCell className={`${NUM} text-sm`}>
                   <span className="inline-flex items-center justify-end gap-2">

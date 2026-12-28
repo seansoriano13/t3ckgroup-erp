@@ -9,6 +9,7 @@ import { NoAccess } from "../../../components/ProtectedRoute";
 import { refreshAfterAnswer } from "../../../components/approval/afterAnswer";
 import { isAskedOfMe, useApprovalWaiting } from "../../../components/approval/useApprovalEngine";
 import { refusal } from "../../../components/purchase-request/requestHooks";
+import { useApprovalListRealtime } from "../../../hooks/useApprovalListRealtime";
 import { useRecordParam } from "../../../hooks/useRecordParam";
 import { approvalService } from "../../../services/approvalService";
 import { getPermissionContext } from "../../../utils/permissions";
@@ -41,6 +42,7 @@ export function EngineQueue({ typeKey = null, typeKeys = null }) {
   const queryClient = useQueryClient();
   const { user } = useAuth();
   const { mine, rows, query, isLoading } = useApprovalWaiting(user);
+  useApprovalListRealtime(user?.id);
   const [view, setView] = useState("ALL");
   const [askedOnly, setAskedOnly] = useState(true);
   const [search, setSearch] = useState("");
