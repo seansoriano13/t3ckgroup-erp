@@ -278,6 +278,10 @@ export default function TaskDetails({
     formData.projectTitle?.trim() ||
     (task?.categoryId ? categoryLabel : "Task Details")
 
+  // What the next record's Back calls this window: its own words, not the header's "Task Details".
+  const ownWords = formData.projectTitle?.trim() || activeTask?.taskDescription?.trim()
+  const backName = ownWords ? `Task: ${ownWords}` : "Task"
+
   const isComplete = task.status === TASK_STATUS.COMPLETE
 
   const isNotApproved = task.status === TASK_STATUS.NOT_APPROVED
@@ -555,7 +559,7 @@ export default function TaskDetails({
         layer="record"
         className="flex flex-col"
       >
-        {isOpen && <RecordOnScreen name={taskTitle ? `Task: ${taskTitle}` : "Task"} />}
+        {isOpen && <RecordOnScreen name={backName} />}
         {/* CONTENT WRAPPER */}
         <div
           className={cn(
