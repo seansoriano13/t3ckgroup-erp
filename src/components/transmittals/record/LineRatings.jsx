@@ -12,6 +12,8 @@ import { TRANSMITTAL_STAGE as STAGE } from "@/constants/transmittals";
 import { transmittalService } from "@/services/transmittalService";
 import { RequiredMark } from "@/components/ipas/record/FormFields";
 import { ipasErrorMessage } from "@/utils/ipas";
+import { isCount } from "@/utils/transmittals";
+import CountCell from "./CountCell";
 
 const caption = "text-label font-bold uppercase tracking-wider text-muted-foreground";
 
@@ -155,6 +157,35 @@ export default function LineRatings({ ctx }) {
     }
   };
 
+  // Blind count (#2010): what has been typed but not saved, by line.
+  const [drafts, setDrafts] = useState({});
+  const [counting, setCounting] = useState(false);
+  const toCount = t.lines.filter((l) => l.quantityHidden);
+  const typed = toCount.filter((l) => isCount(drafts[l.id]));
+
+  const saveCounts = async (lines) => {
+    setCounting(true);
+    try {
+      const { results } = await transmittalService.saveCounts(
+        t.id,
+        lines.map((l) => ({ lineId: l.id, count: drafts[l.id] })),
+      );
+      setDrafts((prev) => {
+        const next = { ...prev };
+        for (const l of lines) delete next[l.id];
+        return next;
+      });
+      const again = results.filter((r) => r.result === "again").length;
+      if (again > 0) toast.error(again === 1 ? "Your count is different. Please count again." : `${again} counts are different. Please count them again.`);
+      else toast.success(lines.length === 1 ? "Count saved." : `${lines.length} counts saved.`);
+      ctx.refresh();
+    } catch (error) {
+      toast.error(ipasErrorMessage(error, "The count could not be saved."));
+    } finally {
+      setCounting(false);
+    }
+  };
+
   if (t.lines.length === 0) return <p className="text-[13px] text-muted-foreground">No lines.</p>;
   return (
     <div className="space-y-3">
@@ -178,6 +209,14 @@ export default function LineRatings({ ctx }) {
           </Button>
         </div>
       )}
+      {toCount.length > 1 && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-muted/50 px-4 py-2.5">
+          <span className="text-[13px] text-foreground">{toCount.length} lines to count</span>
+          <Button type="button" size="sm" variant="outline" disabled={counting || typed.length === 0} onClick={() => saveCounts(typed)}>
+            Save all counts{typed.length > 0 ? ` (${typed.length})` : ""}
+          </Button>
+        </div>
+      )}
       <LinerList
         label="Lines"
         rows={t.lines.map((line) => {
@@ -191,10 +230,19 @@ export default function LineRatings({ ctx }) {
             key: line.id,
             main: line.description,
             sub: [line.poNumber ?? "Typed", line.sor?.salesReference].filter(Boolean).join(" · "),
-            quantity: `${line.quantity} ${line.unit ?? ""}`.trim(),
+            quantity: line.quantityHidden ? "Not counted" : `${line.quantity} ${line.unit ?? ""}`.trim(),
             badge,
+            // A line waiting for its count shows its box straight away.
+            defaultOpen: line.quantityHidden,
             children: (
               <div className="space-y-4">
+                <CountCell
+                  line={line}
+                  value={drafts[line.id] ?? ""}
+                  onChange={(value) => setDrafts((prev) => ({ ...prev, [line.id]: value }))}
+                  onSave={() => saveCounts([line])}
+                  busy={counting}
+                />
                 <DetailGrid
                   hideEmpty
                   items={[

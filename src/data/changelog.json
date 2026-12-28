@@ -1,6 +1,35 @@
 [
     {
         "date": "2026-12-29",
+        "time": "04:30",
+        "title": "Paid but not here, Total needed, and suppliers check their papers",
+        "version": "1.121.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Purchasing Dashboard has a new Paid but not here view: paid orders that haven't fully arrived, how long they've waited and what is missing.",
+            "Purchasing Dashboard has a new Total needed view: how much of each product is still to buy, for which projects, with a ready message to ask a supplier for a price.",
+            "Purchasing can send a supplier a link to check names, quantities and paper numbers before anything ships. The supplier only sees Matches or Different.",
+            "When two amounts don't match on an IPAS, the ERP now says the likely mistake, such as two swapped digits, a missing zero or VAT."
+        ]
+    },
+    {
+        "date": "2026-12-29",
+        "time": "03:30",
+        "title": "Count before you see the number, a Repairs list, and a check before leaving",
+        "version": "1.120.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "When checking a Transmittal, type your count before you see the expected number. Purchasing is told if something is short or over.",
+            "New Repairs page: items rated NA are listed until they are fixed, replaced, returned or written off. An SOR shows how many of its items are in repair.",
+            "Check before leaving: tick what goes out on your phone, even with weak signal. If something is missing, the Deal Owner and Purchasing are told."
+        ]
+    },
+    {
+        "date": "2026-12-29",
         "time": "02:37",
         "title": "Payment waits for a checked bank account, and orders show when they arrive",
         "version": "1.119.0",

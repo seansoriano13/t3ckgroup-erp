@@ -193,6 +193,17 @@ export const SEED_TABLES = [
   "transmittal_messages",
   "pms_handoff_events",
   "pms_evidence",
+  // The counts typed on a Transmittal (#2010).
+  "transmittal_line_counts",
+  // The Repair list (#2011): fed by transmittal_lines; photo rows hold storage paths, never the files.
+  "repairs",
+  "repair_events",
+  "repair_photos",
+  // Delivery checks (#2012): photo rows hold storage paths, never the files.
+  "delivery_checks",
+  "delivery_check_lines",
+  "delivery_check_photos",
+  "delivery_check_events",
   // Packing List files on a slip (#1535): rows hold storage paths, never the files (same as pms_evidence).
   "transmittal_packing_files",
   // Packing Lists (retired in #1539): the saved rows stay, so the restore still carries them.
@@ -422,6 +433,8 @@ export const SEED_EXCLUDED_TABLES = {
     "Supplier paper check answers (#2007): belongs to ipas_paper_checks, which the seed leaves out.",
   ipas_paper_check_limits:
     "The paper check's brake (#2007): visitors' addresses, kept only to slow down misuse. Nothing to copy.",
+  transmittal_settings:
+    "The blind count switch (#2010): one row the migration inserts itself, like ipas_file_rules.",
   ipas_file_rules:
     "The two file switches on IPAS (#959): one row the migration inserts itself, so a seed would only replace it with whatever the remote held.",
   sor_action_runs:

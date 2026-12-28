@@ -30,8 +30,9 @@ import {
   Megaphone,
   FolderOpen,
   SprayCan,
+  Wrench,
 } from "lucide-react";
-import { canManageGroupTasks, getPermissionContext, isNavEntryVisible } from "@/utils/permissions";
+import { canManageGroupTasks, canReadRepairs, getPermissionContext, isNavEntryVisible } from "@/utils/permissions";
 import { fileableActivityTypes, newActivityLabel } from "@/utils/activityFiling";
 
 /** The Beta tag's hover on a screen that has nothing to do with purchasing (the same words as BetaTag's). */
@@ -299,6 +300,14 @@ export const NAV_MODULES = {
           ctx.isIpasSigner ||
           ctx.isIpasApprover ||
           ctx.isTransmittalStaff,
+      },
+      // The Repair list (#2011): items rated NA until they are fixed. Its own readers; the database refuses the rest.
+      {
+        key: "purchasing.repairs",
+        label: "Repairs",
+        link: "/repairs",
+        icon: Wrench,
+        isPermitted: (ctx) => canReadRepairs(ctx),
       },
     ],
   },

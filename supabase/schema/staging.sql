@@ -1200,6 +1200,62 @@ create table if not exists public."currency_rates" (
   "replaced_php_per_unit" numeric
 );
 
+create table if not exists public."delivery_check_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "check_id" uuid not null,
+  "actor_id" uuid,
+  "kind" text not null,
+  "detail" jsonb not null default '{}'::jsonb,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."delivery_check_lines" (
+  "id" uuid not null default gen_random_uuid(),
+  "check_id" uuid not null,
+  "parent_line_id" uuid,
+  "kind" text not null,
+  "source_id" uuid,
+  "parent_label" text,
+  "description" text not null,
+  "unit" text,
+  "promised" numeric not null,
+  "sent_before" numeric not null default 0,
+  "going" numeric not null,
+  "counted" numeric,
+  "ticked" boolean not null default false,
+  "missing" boolean not null default false,
+  "note" text,
+  "checked_by" uuid,
+  "checked_at" timestamp with time zone,
+  "changed_by" uuid,
+  "changed_at" timestamp with time zone,
+  "sort_order" integer not null default 0
+);
+
+create table if not exists public."delivery_check_photos" (
+  "id" uuid not null,
+  "check_id" uuid not null,
+  "line_id" uuid not null,
+  "storage_path" text not null,
+  "file_name" text not null,
+  "mime_type" text,
+  "size_bytes" bigint not null,
+  "uploaded_by" uuid,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."delivery_checks" (
+  "id" uuid not null default gen_random_uuid(),
+  "opportunity_id" uuid not null,
+  "trip" integer not null,
+  "state" text not null default 'open'::text,
+  "started_by" uuid,
+  "started_at" timestamp with time zone not null default now(),
+  "saved_by" uuid,
+  "saved_at" timestamp with time zone,
+  "missing_note" text
+);
+
 create table if not exists public."employee_group_members" (
   "id" uuid not null default gen_random_uuid(),
   "group_id" uuid not null,
@@ -1692,6 +1748,44 @@ create table if not exists public."ipas_options" (
   "updated_at" timestamp with time zone not null default now(),
   "required_before" smallint,
   "system_key" text
+);
+
+create table if not exists public."ipas_paper_check_answers" (
+  "id" uuid not null default gen_random_uuid(),
+  "check_id" uuid not null,
+  "ipas_id" uuid not null,
+  "try_no" integer not null,
+  "fact_key" text not null,
+  "their_value" text not null,
+  "result" text not null,
+  "correct_by" text,
+  "note" text,
+  "set_by" uuid,
+  "set_at" timestamp with time zone,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."ipas_paper_check_limits" (
+  "ip_address" text not null,
+  "window_start" timestamp with time zone not null default now(),
+  "request_count" integer not null default 0,
+  "wrong_count" integer not null default 0
+);
+
+create table if not exists public."ipas_paper_checks" (
+  "id" uuid not null default gen_random_uuid(),
+  "ipas_id" uuid not null,
+  "version" integer not null,
+  "token_hash" text not null,
+  "facts" jsonb not null,
+  "state" text not null default 'sent'::text,
+  "tries_used" integer not null default 0,
+  "expires_at" timestamp with time zone not null default (now() + '14 days'::interval),
+  "created_by" uuid,
+  "created_at" timestamp with time zone not null default now(),
+  "answered_at" timestamp with time zone,
+  "cancelled_by" uuid,
+  "cancelled_at" timestamp with time zone
 );
 
 create table if not exists public."ipas_payment_asks" (
@@ -2392,6 +2486,52 @@ create table if not exists public."release_reel_views" (
   "opened_page" boolean not null default false
 );
 
+create table if not exists public."repair_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "repair_id" uuid not null,
+  "transmittal_id" uuid,
+  "actor_id" uuid,
+  "kind" text not null,
+  "detail" jsonb not null default '{}'::jsonb,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."repair_photos" (
+  "id" uuid not null default gen_random_uuid(),
+  "repair_id" uuid not null,
+  "transmittal_id" uuid,
+  "storage_path" text not null,
+  "file_name" text not null,
+  "mime_type" text,
+  "size_bytes" bigint not null,
+  "uploaded_by" uuid,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."repairs" (
+  "id" uuid not null default gen_random_uuid(),
+  "transmittal_line_id" uuid,
+  "transmittal_id" uuid,
+  "ipas_id" uuid,
+  "opportunity_id" uuid,
+  "product" text not null,
+  "quantity" numeric not null default 1,
+  "unit" text,
+  "fault" text not null,
+  "holder_id" uuid,
+  "next_step" text,
+  "next_date" date,
+  "state" text not null default 'open'::text,
+  "closing_note" text,
+  "closed_by" uuid,
+  "closed_at" timestamp with time zone,
+  "rated_good_at" timestamp with time zone,
+  "since" timestamp with time zone not null default now(),
+  "added_by" uuid,
+  "created_at" timestamp with time zone not null default now(),
+  "updated_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."request_canvass_line_unlocks" (
   "id" uuid not null default gen_random_uuid(),
   "item_id" uuid not null,
@@ -2942,6 +3082,17 @@ create table if not exists public."transmittal_ipas" (
   "created_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."transmittal_line_counts" (
+  "id" uuid not null default gen_random_uuid(),
+  "transmittal_id" uuid not null,
+  "line_id" uuid not null,
+  "attempt" smallint not null,
+  "counted" numeric not null,
+  "is_final" boolean not null,
+  "counted_by" uuid not null,
+  "counted_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."transmittal_lines" (
   "id" uuid not null default gen_random_uuid(),
   "transmittal_id" uuid not null,
@@ -3012,6 +3163,13 @@ create table if not exists public."transmittal_references" (
   "transmittal_id" uuid not null,
   "option_id" uuid not null,
   "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."transmittal_settings" (
+  "id" boolean not null default true,
+  "blind_count" boolean not null default true,
+  "updated_by" uuid,
+  "updated_at" timestamp with time zone not null default now()
 );
 
 create table if not exists public."transmittal_sors" (
@@ -3275,6 +3433,10 @@ alter table crm_lead_sources add constraint "crm_lead_sources_pkey" PRIMARY KEY 
 alter table crm_pipeline_stages add constraint "crm_pipeline_stages_pkey" PRIMARY KEY (code);
 alter table currency_rate_currencies add constraint "currency_rate_currencies_pkey" PRIMARY KEY (currency);
 alter table currency_rates add constraint "currency_rates_pkey" PRIMARY KEY (id);
+alter table delivery_check_events add constraint "delivery_check_events_pkey" PRIMARY KEY (id);
+alter table delivery_check_lines add constraint "delivery_check_lines_pkey" PRIMARY KEY (id);
+alter table delivery_check_photos add constraint "delivery_check_photos_pkey" PRIMARY KEY (id);
+alter table delivery_checks add constraint "delivery_checks_pkey" PRIMARY KEY (id);
 alter table employee_group_members add constraint "employee_group_members_pkey" PRIMARY KEY (id);
 alter table employee_group_teams add constraint "employee_group_teams_pkey" PRIMARY KEY (id);
 alter table employee_groups add constraint "employee_groups_pkey" PRIMARY KEY (id);
@@ -3314,6 +3476,9 @@ alter table ipas_expected_arrivals add constraint "ipas_expected_arrivals_pkey" 
 alter table ipas_file_rules add constraint "ipas_file_rules_pkey" PRIMARY KEY (id);
 alter table ipas_messages add constraint "ipas_messages_pkey" PRIMARY KEY (id);
 alter table ipas_options add constraint "ipas_options_pkey" PRIMARY KEY (id);
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_pkey" PRIMARY KEY (id);
+alter table ipas_paper_check_limits add constraint "ipas_paper_check_limits_pkey" PRIMARY KEY (ip_address);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_pkey" PRIMARY KEY (id);
 alter table ipas_payment_asks add constraint "ipas_payment_asks_pkey" PRIMARY KEY (id);
 alter table ipas_payment_files add constraint "ipas_payment_files_pkey" PRIMARY KEY (id);
 alter table ipas_payments add constraint "ipas_payments_pkey" PRIMARY KEY (id);
@@ -3365,6 +3530,9 @@ alter table release_reel_offers add constraint "release_reel_offers_pkey" PRIMAR
 alter table release_reel_saves add constraint "release_reel_saves_pkey" PRIMARY KEY (employee_id, reel_id);
 alter table release_reel_shares add constraint "release_reel_shares_pkey" PRIMARY KEY (id);
 alter table release_reel_views add constraint "release_reel_views_pkey" PRIMARY KEY (id);
+alter table repair_events add constraint "repair_events_pkey" PRIMARY KEY (id);
+alter table repair_photos add constraint "repair_photos_pkey" PRIMARY KEY (id);
+alter table repairs add constraint "repairs_pkey" PRIMARY KEY (id);
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_pkey" PRIMARY KEY (id);
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_pkey" PRIMARY KEY (canvass_id);
 alter table request_canvass_quote_prices add constraint "request_canvass_quote_prices_pkey" PRIMARY KEY (quote_id);
@@ -3404,12 +3572,14 @@ alter table task_tags add constraint "task_tags_pkey" PRIMARY KEY (id);
 alter table tasks add constraint "tasks_pkey" PRIMARY KEY (id);
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_pkey" PRIMARY KEY (id);
 alter table transmittal_ipas add constraint "transmittal_ipas_pkey" PRIMARY KEY (id);
+alter table transmittal_line_counts add constraint "transmittal_line_counts_pkey" PRIMARY KEY (id);
 alter table transmittal_lines add constraint "transmittal_lines_pkey" PRIMARY KEY (id);
 alter table transmittal_messages add constraint "transmittal_messages_pkey" PRIMARY KEY (id);
 alter table transmittal_packing_files add constraint "transmittal_packing_files_pkey" PRIMARY KEY (id);
 alter table transmittal_pending_notices add constraint "transmittal_pending_notices_pkey" PRIMARY KEY (id);
 alter table transmittal_products add constraint "transmittal_products_pkey" PRIMARY KEY (id);
 alter table transmittal_references add constraint "transmittal_references_pkey" PRIMARY KEY (id);
+alter table transmittal_settings add constraint "transmittal_settings_pkey" PRIMARY KEY (id);
 alter table transmittal_sors add constraint "transmittal_sors_pkey" PRIMARY KEY (id);
 alter table transmittal_stages add constraint "transmittal_stages_pkey" PRIMARY KEY (id);
 alter table transmittals add constraint "transmittals_pkey" PRIMARY KEY (id);
@@ -3442,6 +3612,8 @@ alter table company_forms add constraint "company_forms_print_key_key" UNIQUE (p
 alter table costing_matrices add constraint "costing_matrices_opportunity_key" UNIQUE (opportunity_id);
 alter table costing_signer_lists add constraint "costing_signer_lists_unique" UNIQUE (list_key, employee_id);
 alter table currency_rates add constraint "currency_rates_currency_day_key" UNIQUE (currency, rate_date);
+alter table delivery_check_photos add constraint "delivery_check_photos_storage_path_key" UNIQUE (storage_path);
+alter table delivery_checks add constraint "delivery_checks_opportunity_id_trip_key" UNIQUE (opportunity_id, trip);
 alter table employee_group_members add constraint "employee_group_members_group_employee_key" UNIQUE (group_id, employee_id);
 alter table employee_group_teams add constraint "employee_group_teams_group_team_key" UNIQUE (group_id, team);
 alter table flow_edges add constraint "flow_edges_unique" UNIQUE (flow_id, from_stage_id, to_stage_id);
@@ -3450,6 +3622,9 @@ alter table flow_snapshots add constraint "flow_snapshots_version_unique" UNIQUE
 alter table flow_stages add constraint "flow_stages_flow_scoped_key" UNIQUE (flow_id, id);
 alter table ipas add constraint "ipas_number_key" UNIQUE (number);
 alter table ipas_compliance_requirements add constraint "ipas_compliance_requirements_ipas_kind_key" UNIQUE (ipas_id, kind_id);
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_check_id_try_no_fact_key_key" UNIQUE (check_id, try_no, fact_key);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_ipas_id_version_key" UNIQUE (ipas_id, version);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_token_hash_key" UNIQUE (token_hash);
 alter table ipas_signer_lists add constraint "ipas_signer_lists_key_employee_key" UNIQUE (list_key, employee_id);
 alter table ipas_sors add constraint "ipas_sors_ipas_opportunity_key" UNIQUE (ipas_id, opportunity_id);
 alter table lwop_leaves add constraint "lwop_leaves_verification_token_key" UNIQUE (verification_token);
@@ -3465,6 +3640,8 @@ alter table packing_lists add constraint "packing_lists_number_key" UNIQUE (numb
 alter table pms_evidence add constraint "pms_evidence_path_key" UNIQUE (storage_path);
 alter table purchase_request_members add constraint "purchase_request_members_request_employee_key" UNIQUE (request_id, employee_id);
 alter table push_subscriptions add constraint "push_subscriptions_employee_endpoint_key" UNIQUE (employee_id, endpoint);
+alter table repair_photos add constraint "repair_photos_storage_path_key" UNIQUE (storage_path);
+alter table repairs add constraint "repairs_transmittal_line_id_key" UNIQUE (transmittal_line_id);
 alter table request_canvass_quotes add constraint "request_canvass_quotes_one_per_line" UNIQUE (supplier_id, item_id);
 alter table request_canvass_suppliers add constraint "request_canvass_suppliers_id_canvass_key" UNIQUE (id, canvass_id);
 alter table request_canvasses add constraint "request_canvasses_number_key" UNIQUE (number);
@@ -3483,6 +3660,7 @@ alter table sor_purchase_order_links add constraint "sor_purchase_order_links_un
 alter table sor_stage_field_values add constraint "sor_stage_field_values_unique" UNIQUE (stage_visit_id, field_id);
 alter table sor_stage_visits add constraint "sor_stage_visits_unique_sequence" UNIQUE (opportunity_id, sequence);
 alter table transmittal_ipas add constraint "transmittal_ipas_key" UNIQUE (transmittal_id, ipas_id);
+alter table transmittal_line_counts add constraint "transmittal_line_counts_line_attempt_key" UNIQUE (line_id, attempt);
 alter table transmittal_lines add constraint "transmittal_lines_position_key" UNIQUE (transmittal_id, "position");
 alter table transmittal_packing_files add constraint "transmittal_packing_files_path_key" UNIQUE (storage_path);
 alter table transmittal_products add constraint "transmittal_products_key" UNIQUE (transmittal_id, option_id);
@@ -3688,6 +3866,18 @@ alter table costing_tender_lines add constraint "costing_tender_lines_source_chk
 alter table currency_rate_currencies add constraint "currency_rate_currencies_currency_check" CHECK (((currency ~ '^[A-Z]{3}$'::text) AND (currency <> 'PHP'::text)));
 alter table currency_rate_currencies add constraint "currency_rate_currencies_divergence_pct_check" CHECK ((divergence_pct > (0)::numeric));
 alter table currency_rates add constraint "currency_rates_php_per_unit_check" CHECK ((php_per_unit > (0)::numeric));
+alter table delivery_check_events add constraint "delivery_check_events_detail_check" CHECK ((jsonb_typeof(detail) = 'object'::text));
+alter table delivery_check_events add constraint "delivery_check_events_kind_check" CHECK ((length(btrim(kind)) > 0));
+alter table delivery_check_lines add constraint "delivery_check_lines_counted_check" CHECK ((counted >= (0)::numeric));
+alter table delivery_check_lines add constraint "delivery_check_lines_description_check" CHECK ((length(btrim(description)) > 0));
+alter table delivery_check_lines add constraint "delivery_check_lines_going_check" CHECK ((going >= (0)::numeric));
+alter table delivery_check_lines add constraint "delivery_check_lines_going_chk" CHECK (((kind = 'extra'::text) OR (going <= GREATEST((promised - sent_before), (0)::numeric))));
+alter table delivery_check_lines add constraint "delivery_check_lines_kind_check" CHECK ((kind = ANY (ARRAY['product'::text, 'inclusion'::text, 'extra'::text])));
+alter table delivery_check_lines add constraint "delivery_check_lines_promised_check" CHECK ((promised >= (0)::numeric));
+alter table delivery_check_lines add constraint "delivery_check_lines_sent_before_check" CHECK ((sent_before >= (0)::numeric));
+alter table delivery_checks add constraint "delivery_checks_saved_chk" CHECK (((state = 'open'::text) = (saved_at IS NULL)));
+alter table delivery_checks add constraint "delivery_checks_state_check" CHECK ((state = ANY (ARRAY['open'::text, 'all_set'::text, 'missing'::text])));
+alter table delivery_checks add constraint "delivery_checks_trip_check" CHECK ((trip > 0));
 alter table employees add constraint "employees_call_sign_chk" CHECK (((call_sign IS NULL) OR ((length(btrim(call_sign)) > 0) AND (call_sign = btrim(call_sign)))));
 alter table employees add constraint "employees_dashboard_quote_length" CHECK (((dashboard_quote IS NULL) OR (char_length(dashboard_quote) <= 100)));
 alter table facility_area_days add constraint "facility_area_days_status_check" CHECK ((status = ANY (ARRAY['clean'::text, 'skipped'::text])));
@@ -3767,6 +3957,9 @@ alter table ipas_options add constraint "ipas_options_list_chk" CHECK ((list = A
 alter table ipas_options add constraint "ipas_options_required_before_chk" CHECK (((required_before IS NULL) OR ((list = 'document_kind'::text) AND (required_before = ANY (ARRAY[1, 3, 6])))));
 alter table ipas_options add constraint "ipas_options_system_key_list_chk" CHECK (((system_key IS NULL) OR (list = 'document_kind'::text)));
 alter table ipas_options add constraint "ipas_options_used_for_chk" CHECK (((used_for IS NULL) OR (used_for = ANY (ARRAY['documentation'::text, 'filing'::text, 'both'::text]))));
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_correct_by_check" CHECK ((correct_by = ANY (ARRAY['us'::text, 'supplier'::text])));
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_result_check" CHECK ((result = ANY (ARRAY['match'::text, 'different'::text])));
+alter table ipas_paper_checks add constraint "ipas_paper_checks_state_check" CHECK ((state = ANY (ARRAY['sent'::text, 'answered'::text, 'cancelled'::text])));
 alter table ipas_payment_asks add constraint "ipas_payment_asks_amount_chk" CHECK ((amount > (0)::numeric));
 alter table ipas_payment_asks add constraint "ipas_payment_asks_charge_chk" CHECK ((((purpose = 'charge'::text) AND (charge_kind_id IS NOT NULL) AND (currency IS NOT NULL)) OR ((purpose <> 'charge'::text) AND (charge_kind_id IS NULL) AND ((currency IS NULL) OR (currency = 'PHP'::text)))));
 alter table ipas_payment_asks add constraint "ipas_payment_asks_closed_chk" CHECK (((closed_at IS NULL) = (closed_reason IS NULL)));
@@ -3895,6 +4088,13 @@ alter table release_reel_views add constraint "release_reel_views_parts_check" C
 alter table release_reel_views add constraint "release_reel_views_reel_id_check" CHECK ((reel_id ~ '^[a-z0-9-]{1,60}$'::text));
 alter table release_reel_views add constraint "release_reel_views_seconds_check" CHECK ((seconds >= 0));
 alter table release_reel_views add constraint "release_reel_views_source_check" CHECK ((source = ANY (ARRAY['whats_new'::text, 'dashboard'::text, 'release_notes'::text, 'next'::text, 'notification'::text, 'link'::text, 'help'::text, 'page_help'::text])));
+alter table repair_events add constraint "repair_events_detail_check" CHECK ((jsonb_typeof(detail) = 'object'::text));
+alter table repair_events add constraint "repair_events_kind_check" CHECK ((length(btrim(kind)) > 0));
+alter table repairs add constraint "repairs_closing_chk" CHECK (((state = 'open'::text) OR (length(btrim(COALESCE(closing_note, ''::text))) > 0)));
+alter table repairs add constraint "repairs_fault_check" CHECK ((length(btrim(fault)) > 0));
+alter table repairs add constraint "repairs_product_check" CHECK ((length(btrim(product)) > 0));
+alter table repairs add constraint "repairs_quantity_check" CHECK ((quantity > (0)::numeric));
+alter table repairs add constraint "repairs_state_check" CHECK ((state = ANY (ARRAY['open'::text, 'fixed'::text, 'replaced'::text, 'returned'::text, 'written_off'::text])));
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table request_canvass_quote_prices add constraint "request_canvass_quote_prices_price_chk" CHECK (((unit_price IS NULL) OR (unit_price >= (0)::numeric)));
@@ -3933,6 +4133,8 @@ alter table transmittal_cleared_signatures add constraint "transmittal_cleared_s
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_reason_chk" CHECK ((length(btrim(cleared_reason)) > 0));
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_slot_chk" CHECK ((((kind = 'check_by'::text) = (slot IS NOT NULL)) AND ((slot IS NULL) OR (slot = ANY (ARRAY[1, 2])))));
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_stage_chk" CHECK ((((kind = 'stage'::text) = (stage IS NOT NULL)) AND ((stage IS NULL) OR (stage = ANY (ARRAY['warehouse_checking'::text, 'warehouse_releasing'::text, 'technical_inspection'::text])))));
+alter table transmittal_line_counts add constraint "transmittal_line_counts_attempt_check" CHECK ((attempt = ANY (ARRAY[1, 2])));
+alter table transmittal_line_counts add constraint "transmittal_line_counts_counted_check" CHECK ((counted >= (0)::numeric));
 alter table transmittal_lines add constraint "transmittal_lines_description_chk" CHECK ((length(btrim(description)) > 0));
 alter table transmittal_lines add constraint "transmittal_lines_kind_chk" CHECK ((kind = ANY (ARRAY['po_line'::text, 'typed'::text])));
 alter table transmittal_lines add constraint "transmittal_lines_po_chk" CHECK ((((kind = 'po_line'::text) AND (ipas_id IS NOT NULL) AND (odoo_po_line_id IS NOT NULL)) OR ((kind = 'typed'::text) AND (ipas_id IS NULL) AND (odoo_po_line_id IS NULL))));
@@ -3945,6 +4147,7 @@ alter table transmittal_lines add constraint "transmittal_lines_wh_rating_chk" C
 alter table transmittal_packing_files add constraint "transmittal_packing_files_mime_chk" CHECK ((mime_type = ANY (ARRAY['application/pdf'::text, 'image/jpeg'::text, 'image/png'::text])));
 alter table transmittal_packing_files add constraint "transmittal_packing_files_name_chk" CHECK ((length(btrim(file_name)) > 0));
 alter table transmittal_packing_files add constraint "transmittal_packing_files_size_chk" CHECK (((size_bytes > 0) AND (size_bytes <= 52428800)));
+alter table transmittal_settings add constraint "transmittal_settings_one_row_chk" CHECK ((id = true));
 alter table transmittal_stages add constraint "transmittal_stages_completed_chk" CHECK (((completed_at IS NULL) OR (completed_by IS NOT NULL)));
 alter table transmittal_stages add constraint "transmittal_stages_stage_chk" CHECK ((stage = ANY (ARRAY['warehouse_checking'::text, 'warehouse_releasing'::text, 'technical_inspection'::text])));
 alter table transmittals add constraint "transmittals_cancelled_chk" CHECK (((state <> 'cancelled'::text) OR ((cancelled_at IS NOT NULL) AND (cancel_reason IS NOT NULL) AND (length(btrim(cancel_reason)) > 0))));
@@ -4134,6 +4337,18 @@ alter table costing_tender_lines add constraint "costing_tender_lines_matrix_id_
 alter table costing_tender_lines add constraint "costing_tender_lines_sor_item_id_fkey" FOREIGN KEY (sor_item_id) REFERENCES sales_opportunity_items(id) ON DELETE SET NULL;
 alter table currency_rates add constraint "currency_rates_currency_fkey" FOREIGN KEY (currency) REFERENCES currency_rate_currencies(currency) ON UPDATE CASCADE;
 alter table currency_rates add constraint "currency_rates_overridden_by_fkey" FOREIGN KEY (overridden_by) REFERENCES employees(id);
+alter table delivery_check_events add constraint "delivery_check_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id);
+alter table delivery_check_events add constraint "delivery_check_events_check_id_fkey" FOREIGN KEY (check_id) REFERENCES delivery_checks(id) ON DELETE CASCADE;
+alter table delivery_check_lines add constraint "delivery_check_lines_changed_by_fkey" FOREIGN KEY (changed_by) REFERENCES employees(id);
+alter table delivery_check_lines add constraint "delivery_check_lines_check_id_fkey" FOREIGN KEY (check_id) REFERENCES delivery_checks(id) ON DELETE CASCADE;
+alter table delivery_check_lines add constraint "delivery_check_lines_checked_by_fkey" FOREIGN KEY (checked_by) REFERENCES employees(id);
+alter table delivery_check_lines add constraint "delivery_check_lines_parent_line_id_fkey" FOREIGN KEY (parent_line_id) REFERENCES delivery_check_lines(id) ON DELETE CASCADE;
+alter table delivery_check_photos add constraint "delivery_check_photos_check_id_fkey" FOREIGN KEY (check_id) REFERENCES delivery_checks(id) ON DELETE CASCADE;
+alter table delivery_check_photos add constraint "delivery_check_photos_line_id_fkey" FOREIGN KEY (line_id) REFERENCES delivery_check_lines(id) ON DELETE CASCADE;
+alter table delivery_check_photos add constraint "delivery_check_photos_uploaded_by_fkey" FOREIGN KEY (uploaded_by) REFERENCES employees(id);
+alter table delivery_checks add constraint "delivery_checks_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
+alter table delivery_checks add constraint "delivery_checks_saved_by_fkey" FOREIGN KEY (saved_by) REFERENCES employees(id);
+alter table delivery_checks add constraint "delivery_checks_started_by_fkey" FOREIGN KEY (started_by) REFERENCES employees(id);
 alter table employee_group_members add constraint "employee_group_members_added_by_fkey" FOREIGN KEY (added_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table employee_group_members add constraint "employee_group_members_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table employee_group_members add constraint "employee_group_members_group_id_fkey" FOREIGN KEY (group_id) REFERENCES employee_groups(id) ON DELETE CASCADE;
@@ -4196,6 +4411,12 @@ alter table ipas_expected_arrivals add constraint "ipas_expected_arrivals_change
 alter table ipas_expected_arrivals add constraint "ipas_expected_arrivals_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_messages add constraint "ipas_messages_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
 alter table ipas_messages add constraint "ipas_messages_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_check_id_fkey" FOREIGN KEY (check_id) REFERENCES ipas_paper_checks(id) ON DELETE CASCADE;
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_set_by_fkey" FOREIGN KEY (set_by) REFERENCES employees(id);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_cancelled_by_fkey" FOREIGN KEY (cancelled_by) REFERENCES employees(id);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_payment_asks add constraint "ipas_payment_asks_asked_by_fkey" FOREIGN KEY (asked_by) REFERENCES employees(id);
 alter table ipas_payment_asks add constraint "ipas_payment_asks_charge_kind_id_fkey" FOREIGN KEY (charge_kind_id) REFERENCES ipas_options(id);
 alter table ipas_payment_asks add constraint "ipas_payment_asks_closed_by_fkey" FOREIGN KEY (closed_by) REFERENCES employees(id);
@@ -4319,6 +4540,16 @@ alter table release_reel_saves add constraint "release_reel_saves_employee_id_fk
 alter table release_reel_shares add constraint "release_reel_shares_recipient_id_fkey" FOREIGN KEY (recipient_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table release_reel_shares add constraint "release_reel_shares_sender_id_fkey" FOREIGN KEY (sender_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table release_reel_views add constraint "release_reel_views_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table repair_events add constraint "repair_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id);
+alter table repair_events add constraint "repair_events_repair_id_fkey" FOREIGN KEY (repair_id) REFERENCES repairs(id) ON DELETE CASCADE;
+alter table repair_photos add constraint "repair_photos_repair_id_fkey" FOREIGN KEY (repair_id) REFERENCES repairs(id) ON DELETE CASCADE;
+alter table repair_photos add constraint "repair_photos_uploaded_by_fkey" FOREIGN KEY (uploaded_by) REFERENCES employees(id);
+alter table repairs add constraint "repairs_added_by_fkey" FOREIGN KEY (added_by) REFERENCES employees(id);
+alter table repairs add constraint "repairs_closed_by_fkey" FOREIGN KEY (closed_by) REFERENCES employees(id);
+alter table repairs add constraint "repairs_holder_id_fkey" FOREIGN KEY (holder_id) REFERENCES employees(id);
+alter table repairs add constraint "repairs_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE SET NULL;
+alter table repairs add constraint "repairs_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE SET NULL;
+alter table repairs add constraint "repairs_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_item_id_fkey" FOREIGN KEY (item_id) REFERENCES purchase_request_items(id) ON DELETE CASCADE;
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
@@ -4450,6 +4681,8 @@ alter table transmittal_cleared_signatures add constraint "transmittal_cleared_s
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
 alter table transmittal_ipas add constraint "transmittal_ipas_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE RESTRICT;
 alter table transmittal_ipas add constraint "transmittal_ipas_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
+alter table transmittal_line_counts add constraint "transmittal_line_counts_counted_by_fkey" FOREIGN KEY (counted_by) REFERENCES employees(id);
+alter table transmittal_line_counts add constraint "transmittal_line_counts_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
 alter table transmittal_lines add constraint "transmittal_lines_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE RESTRICT;
 alter table transmittal_lines add constraint "transmittal_lines_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE RESTRICT;
 alter table transmittal_lines add constraint "transmittal_lines_tech_in_charge_id_fkey" FOREIGN KEY (tech_in_charge_id) REFERENCES employees(id);
@@ -4466,6 +4699,7 @@ alter table transmittal_products add constraint "transmittal_products_option_id_
 alter table transmittal_products add constraint "transmittal_products_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
 alter table transmittal_references add constraint "transmittal_references_option_id_fkey" FOREIGN KEY (option_id) REFERENCES ipas_options(id) ON DELETE RESTRICT;
 alter table transmittal_references add constraint "transmittal_references_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
+alter table transmittal_settings add constraint "transmittal_settings_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table transmittal_sors add constraint "transmittal_sors_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE RESTRICT;
 alter table transmittal_sors add constraint "transmittal_sors_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
 alter table transmittal_stages add constraint "transmittal_stages_completed_by_fkey" FOREIGN KEY (completed_by) REFERENCES employees(id);
@@ -4582,6 +4816,10 @@ CREATE UNIQUE INDEX crm_pipeline_stages_one_itb_gate ON public.crm_pipeline_stag
 CREATE UNIQUE INDEX crm_pipeline_stages_one_lost ON public.crm_pipeline_stages USING btree ((true)) WHERE is_lost;
 CREATE UNIQUE INDEX crm_pipeline_stages_one_won ON public.crm_pipeline_stages USING btree ((true)) WHERE is_won;
 CREATE UNIQUE INDEX crm_pipeline_stages_sort_order_key ON public.crm_pipeline_stages USING btree (sort_order);
+CREATE INDEX delivery_check_events_check_idx ON public.delivery_check_events USING btree (check_id, created_at);
+CREATE INDEX delivery_check_lines_check_idx ON public.delivery_check_lines USING btree (check_id, sort_order);
+CREATE INDEX delivery_check_photos_check_idx ON public.delivery_check_photos USING btree (check_id);
+CREATE UNIQUE INDEX delivery_checks_one_open_idx ON public.delivery_checks USING btree (opportunity_id) WHERE (state = 'open'::text);
 CREATE INDEX employee_group_members_employee_idx ON public.employee_group_members USING btree (employee_id);
 CREATE UNIQUE INDEX employee_groups_active_name_key ON public.employee_groups USING btree (lower(TRIM(BOTH FROM name))) WHERE (archived_at IS NULL);
 CREATE UNIQUE INDEX employees_call_sign_key ON public.employees USING btree (call_sign) WHERE (call_sign IS NOT NULL);
@@ -4638,6 +4876,8 @@ CREATE INDEX ipas_messages_ipas_id_idx ON public.ipas_messages USING btree (ipas
 CREATE UNIQUE INDEX ipas_options_list_label_key ON public.ipas_options USING btree (list, lower(btrim(label)));
 CREATE INDEX ipas_options_list_sort_idx ON public.ipas_options USING btree (list, sort);
 CREATE UNIQUE INDEX ipas_options_system_key_key ON public.ipas_options USING btree (system_key) WHERE (system_key IS NOT NULL);
+CREATE INDEX ipas_paper_check_answers_ipas ON public.ipas_paper_check_answers USING btree (ipas_id);
+CREATE UNIQUE INDEX ipas_paper_checks_one_open ON public.ipas_paper_checks USING btree (ipas_id) WHERE (state = 'sent'::text);
 CREATE INDEX ipas_payment_asks_asked_by_idx ON public.ipas_payment_asks USING btree (asked_by);
 CREATE INDEX ipas_payment_asks_charge_kind_id_idx ON public.ipas_payment_asks USING btree (charge_kind_id);
 CREATE INDEX ipas_payment_asks_closed_by_idx ON public.ipas_payment_asks USING btree (closed_by);
@@ -4734,6 +4974,10 @@ CREATE INDEX release_reel_shares_reel_idx ON public.release_reel_shares USING bt
 CREATE INDEX release_reel_shares_sender_idx ON public.release_reel_shares USING btree (sender_id);
 CREATE INDEX release_reel_views_person_idx ON public.release_reel_views USING btree (employee_id, reel_id);
 CREATE INDEX release_reel_views_started_idx ON public.release_reel_views USING btree (started_at);
+CREATE INDEX repair_events_repair_idx ON public.repair_events USING btree (repair_id, created_at);
+CREATE INDEX repair_photos_repair_idx ON public.repair_photos USING btree (repair_id);
+CREATE INDEX repairs_opportunity_idx ON public.repairs USING btree (opportunity_id) WHERE (state = 'open'::text);
+CREATE INDEX repairs_transmittal_idx ON public.repairs USING btree (transmittal_id);
 CREATE INDEX request_canvass_line_unlocks_item_idx ON public.request_canvass_line_unlocks USING btree (item_id, created_at DESC);
 CREATE INDEX request_canvass_quotes_canvass_idx ON public.request_canvass_quotes USING btree (canvass_id);
 CREATE INDEX request_canvass_quotes_item_idx ON public.request_canvass_quotes USING btree (item_id);
@@ -4798,6 +5042,8 @@ CREATE INDEX transmittal_cleared_signatures_other_signer_idx ON public.transmitt
 CREATE INDEX transmittal_cleared_signatures_signer_idx ON public.transmittal_cleared_signatures USING btree (signer_id);
 CREATE INDEX transmittal_cleared_signatures_transmittal_idx ON public.transmittal_cleared_signatures USING btree (transmittal_id, cleared_at);
 CREATE INDEX transmittal_ipas_ipas_id_idx ON public.transmittal_ipas USING btree (ipas_id);
+CREATE INDEX transmittal_line_counts_counted_by_idx ON public.transmittal_line_counts USING btree (counted_by);
+CREATE INDEX transmittal_line_counts_transmittal_id_idx ON public.transmittal_line_counts USING btree (transmittal_id);
 CREATE INDEX transmittal_lines_ipas_id_idx ON public.transmittal_lines USING btree (ipas_id);
 CREATE INDEX transmittal_lines_opportunity_id_idx ON public.transmittal_lines USING btree (opportunity_id);
 CREATE INDEX transmittal_lines_transmittal_id_idx ON public.transmittal_lines USING btree (transmittal_id);
@@ -4929,6 +5175,10 @@ alter table public."crm_lead_sources" enable row level security;
 alter table public."crm_pipeline_stages" enable row level security;
 alter table public."currency_rate_currencies" enable row level security;
 alter table public."currency_rates" enable row level security;
+alter table public."delivery_check_events" enable row level security;
+alter table public."delivery_check_lines" enable row level security;
+alter table public."delivery_check_photos" enable row level security;
+alter table public."delivery_checks" enable row level security;
 alter table public."employee_group_members" enable row level security;
 alter table public."employee_group_teams" enable row level security;
 alter table public."employee_groups" enable row level security;
@@ -4968,6 +5218,9 @@ alter table public."ipas_expected_arrivals" enable row level security;
 alter table public."ipas_file_rules" enable row level security;
 alter table public."ipas_messages" enable row level security;
 alter table public."ipas_options" enable row level security;
+alter table public."ipas_paper_check_answers" enable row level security;
+alter table public."ipas_paper_check_limits" enable row level security;
+alter table public."ipas_paper_checks" enable row level security;
 alter table public."ipas_payment_asks" enable row level security;
 alter table public."ipas_payment_files" enable row level security;
 alter table public."ipas_payments" enable row level security;
@@ -5019,6 +5272,9 @@ alter table public."release_reel_offers" enable row level security;
 alter table public."release_reel_saves" enable row level security;
 alter table public."release_reel_shares" enable row level security;
 alter table public."release_reel_views" enable row level security;
+alter table public."repair_events" enable row level security;
+alter table public."repair_photos" enable row level security;
+alter table public."repairs" enable row level security;
 alter table public."request_canvass_line_unlocks" enable row level security;
 alter table public."request_canvass_no_other_supplier" enable row level security;
 alter table public."request_canvass_quote_prices" enable row level security;
@@ -5058,12 +5314,14 @@ alter table public."task_tags" enable row level security;
 alter table public."tasks" enable row level security;
 alter table public."transmittal_cleared_signatures" enable row level security;
 alter table public."transmittal_ipas" enable row level security;
+alter table public."transmittal_line_counts" enable row level security;
 alter table public."transmittal_lines" enable row level security;
 alter table public."transmittal_messages" enable row level security;
 alter table public."transmittal_packing_files" enable row level security;
 alter table public."transmittal_pending_notices" enable row level security;
 alter table public."transmittal_products" enable row level security;
 alter table public."transmittal_references" enable row level security;
+alter table public."transmittal_settings" enable row level security;
 alter table public."transmittal_sors" enable row level security;
 alter table public."transmittal_stages" enable row level security;
 alter table public."transmittals" enable row level security;
@@ -5844,6 +6102,32 @@ create policy "currency_rates_read" on public."currency_rates"
   for select
   to authenticated
   using (true);
+create policy "delivery_check_events_read" on public."delivery_check_events"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM delivery_checks c
+  WHERE (c.id = delivery_check_events.check_id))));
+create policy "delivery_check_lines_read" on public."delivery_check_lines"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM delivery_checks c
+  WHERE (c.id = delivery_check_lines.check_id))));
+create policy "delivery_check_photos_read" on public."delivery_check_photos"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM delivery_checks c
+  WHERE (c.id = delivery_check_photos.check_id))));
+create policy "delivery_checks_read" on public."delivery_checks"
+  as permissive
+  for select
+  to authenticated
+  using (delivery_can_read(opportunity_id));
 create policy "Employees can read employee group members" on public."employee_group_members"
   as permissive
   for select
@@ -6238,6 +6522,16 @@ create policy "ipas_options_update" on public."ipas_options"
   to authenticated
   using ((has_purchasing_access() OR COALESCE(is_super_admin(), false)))
   with check ((has_purchasing_access() OR COALESCE(is_super_admin(), false)));
+create policy "ipas_paper_check_answers_read" on public."ipas_paper_check_answers"
+  as permissive
+  for select
+  to authenticated
+  using (ipas_can_read());
+create policy "ipas_paper_checks_read" on public."ipas_paper_checks"
+  as permissive
+  for select
+  to authenticated
+  using (ipas_can_read());
 create policy "ipas_payment_asks_read" on public."ipas_payment_asks"
   as permissive
   for select
@@ -6690,7 +6984,7 @@ create policy "pms_handoff_events_read" on public."pms_handoff_events"
   as permissive
   for select
   to authenticated
-  using (((record_type = 'transmittal'::text) AND transmittal_can_read(record_id)));
+  using (((record_type = 'transmittal'::text) AND transmittal_can_read(record_id) AND ((kind <> 'edited'::text) OR (NOT (record_id IN ( SELECT transmittal_blind_slip_ids() AS transmittal_blind_slip_ids))))));
 create policy "purchase_request_item_prices_read" on public."purchase_request_item_prices"
   as permissive
   for select
@@ -6767,6 +7061,21 @@ create policy "release_reel_comments_read" on public."release_reel_comments"
   using ((EXISTS ( SELECT 1
    FROM employees e
   WHERE ((e.id = ( SELECT get_employee_id() AS get_employee_id)) AND (e.is_deleted IS NOT TRUE)))));
+create policy "repair_events_read" on public."repair_events"
+  as permissive
+  for select
+  to authenticated
+  using ((repair_can_read() AND ((kind <> 'line_changed'::text) OR (transmittal_id IS NULL) OR (NOT (transmittal_id IN ( SELECT transmittal_blind_slip_ids() AS transmittal_blind_slip_ids))))));
+create policy "repair_photos_read" on public."repair_photos"
+  as permissive
+  for select
+  to authenticated
+  using (repair_can_read());
+create policy "repairs_read" on public."repairs"
+  as permissive
+  for select
+  to authenticated
+  using ((repair_can_read() AND ((transmittal_line_id IS NULL) OR (NOT (transmittal_line_id IN ( SELECT transmittal_blind_line_ids() AS transmittal_blind_line_ids))))));
 create policy "request_canvass_line_unlocks_read" on public."request_canvass_line_unlocks"
   as permissive
   for select
@@ -7326,11 +7635,16 @@ create policy "transmittal_ipas_read" on public."transmittal_ipas"
   for select
   to authenticated
   using (transmittal_can_read(transmittal_id));
-create policy "transmittal_lines_read" on public."transmittal_lines"
+create policy "transmittal_line_counts_read" on public."transmittal_line_counts"
   as permissive
   for select
   to authenticated
   using (transmittal_can_read(transmittal_id));
+create policy "transmittal_lines_read" on public."transmittal_lines"
+  as permissive
+  for select
+  to authenticated
+  using ((transmittal_can_read(transmittal_id) AND (NOT (id IN ( SELECT transmittal_blind_line_ids() AS transmittal_blind_line_ids)))));
 create policy "transmittal_messages_insert" on public."transmittal_messages"
   as permissive
   for insert
@@ -7340,7 +7654,7 @@ create policy "transmittal_messages_read" on public."transmittal_messages"
   as permissive
   for select
   to authenticated
-  using (transmittal_can_read(transmittal_id));
+  using ((transmittal_can_read(transmittal_id) AND ((COALESCE((metadata ->> 'event'::text), ''::text) <> 'edited'::text) OR (NOT (transmittal_id IN ( SELECT transmittal_blind_slip_ids() AS transmittal_blind_slip_ids))))));
 create policy "transmittal_packing_files_read" on public."transmittal_packing_files"
   as permissive
   for select
@@ -7356,6 +7670,11 @@ create policy "transmittal_references_read" on public."transmittal_references"
   for select
   to authenticated
   using (transmittal_can_read(transmittal_id));
+create policy "transmittal_settings_read" on public."transmittal_settings"
+  as permissive
+  for select
+  to authenticated
+  using ((get_employee_id() IS NOT NULL));
 create policy "transmittal_sors_read" on public."transmittal_sors"
   as permissive
   for select
@@ -18995,6 +19314,95 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._delivery_employee_can_write(p_employee uuid, p_opportunity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select exists (select 1 from public.employees e where e.id = p_employee and not coalesce(e.is_deleted, false))
+    and exists (
+      select 1 from public.sales_opportunities o
+       where o.id = p_opportunity_id and not o.is_deleted
+         and (
+           exists (select 1 from public._access_held h
+                    where h.employee_id = p_employee and h.level = 'full'
+                      and h.right_key in ('logistics', 'purchasing', 'super_admin'))
+           or public._transmittal_actor_on_list(p_employee, 'transmittal_warehouse')
+           or public._transmittal_actor_on_list(p_employee, 'transmittal_technical')
+           or public.sor_is_deal_team(o, p_employee)
+           or exists (select 1 from public.sor_stage_participants p
+                       where p.opportunity_id = o.id and p.employee_id = p_employee and p.closed_at is null)
+         )
+    );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._delivery_event(p_check uuid, p_actor uuid, p_kind text, p_detail jsonb DEFAULT '{}'::jsonb)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the write functions).
+  insert into public.delivery_check_events (check_id, actor_id, kind, detail)
+  values (p_check, p_actor, p_kind, coalesce(p_detail, '{}'::jsonb));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._delivery_qty(p_n numeric)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select regexp_replace(regexp_replace(p_n::text, '(\.\d*?)0+$', '\1'), '\.$', '');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._delivery_ready(p_opportunity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = delivery_check_get).
+  select exists (
+    select 1
+      from public.sales_opportunities o
+      left join public.flow_stages s on s.id = o.flow_stage_id
+     where o.id = p_opportunity_id and not o.is_deleted
+       and s.terminal_outcome is distinct from 'lost'
+       and (
+         s.terminal_outcome = 'won'
+         or exists (select 1 from public.ipas_sors x join public.ipas i on i.id = x.ipas_id
+                     where x.opportunity_id = o.id and i.state <> 'cancelled')
+         or exists (select 1 from public.transmittal_lines l join public.transmittals t on t.id = l.transmittal_id
+                     where l.opportunity_id = o.id and t.state not in ('draft', 'cancelled'))
+         or exists (select 1 from public.sor_stage_visits v join public.stage_conditions c on c.stage_id = v.flow_stage_id
+                     where v.opportunity_id = o.id and v.left_at is not null and v.undone_at is null
+                       and c.kind in ('goods_checked', 'orders_filed') and c.archived_at is null)
+       )
+  );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._delivery_writer(p_fn text, p_opportunity_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if v_actor is null then
+    raise exception '%: not signed in', p_fn using errcode = '42501';
+  end if;
+  if not public.delivery_can_write(p_opportunity_id) then
+    raise exception '%: only the people who work this delivery can change its check', p_fn using errcode = '42501';
+  end if;
+  return v_actor;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._employee_has_access(p_employee uuid, p_right text, p_level text DEFAULT 'full'::text)
  RETURNS boolean
  LANGUAGE plpgsql
@@ -21695,6 +22103,112 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._ipas_paper_fact_label(p_key text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case
+    when p_key = 'consignee_name' then 'Consignee name'
+    when p_key = 'consignee_address' then 'Consignee address'
+    when p_key ~ '^product:[1-9][0-9]{0,2}$' then 'Product ' || split_part(p_key, ':', 2)
+    when p_key ~ '^quantity:[1-9][0-9]{0,2}$' then 'Quantity of product ' || split_part(p_key, ':', 2)
+    when p_key = 'weight' then 'Total weight (kg)'
+    when p_key = 'invoice_no' then 'Invoice number'
+    when p_key = 'packing_list_no' then 'Packing list number'
+    when p_key = 'waybill_no' then 'Bill of lading or waybill number'
+  end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_paper_gate(p_token text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = supplier_paper_check_open and _submit).
+declare
+  v_ip text := public._accreditation_client_ip();
+  v_limit public.ipas_paper_check_limits;
+  v_check public.ipas_paper_checks;
+begin
+  insert into ipas_paper_check_limits (ip_address) values (v_ip) on conflict (ip_address) do nothing;
+  select * into v_limit from ipas_paper_check_limits where ip_address = v_ip for update;
+  if v_limit.window_start < now() - interval '1 minute' then
+    v_limit.window_start := now();
+    v_limit.request_count := 0;
+    v_limit.wrong_count := 0;
+  end if;
+  if v_limit.request_count >= 60 or v_limit.wrong_count >= 10 then
+    return jsonb_build_object('ok', false, 'reason', 'rate_limited');
+  end if;
+
+  select * into v_check from ipas_paper_checks
+   where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex')
+     for update;
+
+  update ipas_paper_check_limits
+     set window_start = v_limit.window_start,
+         request_count = v_limit.request_count + 1,
+         wrong_count = v_limit.wrong_count + case when v_check.id is null then 1 else 0 end
+   where ip_address = v_ip;
+
+  if v_check.id is null or v_check.state <> 'sent' or v_check.expires_at <= now()
+     or not exists (select 1 from ipas where id = v_check.ipas_id and state = 'open') then
+    return jsonb_build_object('ok', false, 'reason', 'closed');
+  end if;
+  return jsonb_build_object('ok', true, 'check_id', v_check.id);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_paper_norm(p_key text, p_value text)
+ RETURNS text
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v text := regexp_replace(lower(btrim(coalesce(p_value, ''))), '([0-9]),(?=[0-9]{3}([^0-9]|$))', '\1', 'g');
+  v_number text;
+begin
+  if p_key = 'weight' or p_key like 'quantity:%' then
+    v_number := regexp_replace(v, '\s', '', 'g');
+    v_number := regexp_replace(
+      v_number,
+      case when p_key = 'weight' then '(kgs?|kilos?|kilograms?)\.?$' else '(pcs?|pieces?|units?|sets?|ea)\.?$' end,
+      '');
+    if v_number ~ '^([0-9]+(\.[0-9]*)?|\.[0-9]+)$' then
+      return trim_scale(v_number::numeric)::text;
+    end if;
+  end if;
+  -- A trailing ".0" is formatting.
+  v := regexp_replace(v, '([0-9])\.0+(?![0-9])', '\1', 'g');
+  -- A dot stays only between two digits.
+  v := regexp_replace(v, '\.(?![0-9])', '', 'g');
+  v := regexp_replace(v, '(^|[^0-9])\.', '\1', 'g');
+  return regexp_replace(v, '[^[:alnum:].]+', '', 'g');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_paper_public_facts(p_check_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = supplier_paper_check_open and _submit).
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'key', f.fact ->> 'key',
+           'label', public._ipas_paper_fact_label(f.fact ->> 'key'),
+           'result', a.result) order by f.ord), '[]'::jsonb)
+    from ipas_paper_checks c
+    cross join lateral jsonb_array_elements(c.facts) with ordinality as f(fact, ord)
+    left join ipas_paper_check_answers a
+      on a.check_id = c.id and a.try_no = c.tries_used and a.fact_key = f.fact ->> 'key'
+   where c.id = p_check_id;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._ipas_payers_notify_ask()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -24240,6 +24754,102 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._repair_check_holder(p_fn text, p_holder uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the repair functions).
+begin
+  if p_holder is not null and not public._repair_employee_can_read(p_holder) then
+    raise exception '%: that person can''t open the Repair list', p_fn using errcode = '22023';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._repair_employee_can_read(p_employee uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select exists (select 1 from public.employees e where e.id = p_employee and not coalesce(e.is_deleted, false))
+    and (
+      exists (select 1 from public._access_held h
+               where h.employee_id = p_employee
+                 and (h.right_key in ('purchasing', 'finance')
+                      or (h.right_key in ('logistics', 'super_admin') and h.level = 'full')))
+      or public._transmittal_actor_on_list(p_employee, 'transmittal_warehouse')
+      or public._transmittal_actor_on_list(p_employee, 'transmittal_technical')
+    );
+$function$
+;
+CREATE OR REPLACE FUNCTION public._repair_event(p_repair repairs, p_actor uuid, p_kind text, p_detail jsonb DEFAULT '{}'::jsonb)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  insert into public.repair_events (repair_id, transmittal_id, actor_id, kind, detail)
+  values (p_repair.id, p_repair.transmittal_id, p_actor, p_kind, coalesce(p_detail, '{}'::jsonb));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._repair_fault(p_line transmittal_lines)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select nullif(concat_ws(' · ',
+    case when p_line.wh_rating = 'na' then 'Warehouse: ' || btrim(p_line.wh_remark) end,
+    case when p_line.tech_rating = 'na' then 'Technical: ' || btrim(p_line.tech_remark) end), '');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._repair_hand_over(p_repair repairs, p_actor uuid)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select p_repair.holder_id, p_actor, 'REPAIR_HANDED_OVER', 'A repair item is with you',
+         left(p_repair.product || ': ' || coalesce(nullif(btrim(p_repair.next_step), ''), p_repair.fault), 280),
+         p_repair.id::text
+   where p_repair.holder_id is not null and p_repair.holder_id is distinct from p_actor;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._repair_photo_open(p_name text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- Says only whether an item is open; the storage policies check the caller with repair_can_write().
+  select exists (select 1 from public.repairs r where r.id::text = split_part(p_name, '/', 1) and r.state = 'open');
+$function$
+;
+CREATE OR REPLACE FUNCTION public._repair_writer(p_fn text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+begin
+  if v_actor is null then
+    raise exception '%: not signed in', p_fn using errcode = '42501';
+  end if;
+  if not public.repair_can_write() then
+    raise exception '%: only Purchasing, Logistics, the Warehouse list or the Technical list changes the Repair list', p_fn
+      using errcode = '42501';
+  end if;
+  return v_actor;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._seed_request_approvers()
  RETURNS integer
  LANGUAGE plpgsql
@@ -24783,6 +25393,26 @@ AS $function$
   );
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._transmittal_blind_line_ids(p_employee uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (callers = definers below).
+  select l.id
+    from public.transmittals t
+    join public.transmittal_lines l on l.transmittal_id = t.id
+   where t.state in ('warehouse_checking', 'technical_inspection')
+     and (select coalesce((select s.blind_count from public.transmittal_settings s where s.id), true))
+     and t.prepared_by is distinct from p_employee
+     and ((t.state = 'warehouse_checking' and t.check_warehouse
+             and (select public._transmittal_actor_on_list(p_employee, 'transmittal_warehouse')))
+       or (t.state = 'technical_inspection' and not t.check_warehouse
+             and (select public._transmittal_actor_on_list(p_employee, 'transmittal_technical'))))
+     and not exists (select 1 from public.transmittal_line_counts c where c.line_id = l.id and c.is_final);
+$function$
+;
 CREATE OR REPLACE FUNCTION public._transmittal_changes(p_old jsonb, p_new jsonb)
  RETURNS text
  LANGUAGE sql
@@ -25302,10 +25932,24 @@ declare
   v_author text;
   v_mentioned uuid[] := '{}';
   v_others uuid[] := '{}';
+  v_blind uuid[] := '{}';
 begin
   select * into v_slip from public.transmittals where id = new.transmittal_id;
   if v_slip.id is null then
     return null;
+  end if;
+  -- Saved counts (#2010) tell Purchasing themselves, only when something differs.
+  if new.metadata->>'event' = 'counted' and new.content like E'Counted:\n%' then
+    return null;
+  end if;
+  -- The note of an edit spells out quantities: whoever is still counting gets no copy of it.
+  if new.metadata->>'event' = 'edited' then
+    select coalesce(array_agg(e.id), '{}') into v_blind
+      from public.employees e
+     where exists (select 1 from public.transmittal_lines l
+                    where l.transmittal_id = v_slip.id and l.id in (select public._transmittal_blind_line_ids(e.id)))
+       and e.id in (select l.employee_id from public.ipas_signer_lists l
+                     where l.list_key in ('transmittal_warehouse', 'transmittal_technical'));
   end if;
   select name into v_author from public.employees where id = new.author_id;
 
@@ -25320,7 +25964,7 @@ begin
     insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
     select r, new.author_id, 'TRANSMITTAL_MENTION',
            coalesce(v_author, 'Someone') || ' mentioned you',
-           left(v_slip.number || ': ' || new.content, 280),
+           left(v_slip.number || ': ' || case when r = any (v_blind) then 'The slip was edited.' else new.content end, 280),
            v_slip.id::text
     from unnest(v_mentioned) r;
   end if;
@@ -25339,7 +25983,7 @@ begin
   insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
   select r, new.author_id, 'TRANSMITTAL_MESSAGE',
          'New message from ' || coalesce(v_author, 'someone'),
-         left(v_slip.number || ': ' || new.content, 280),
+         left(v_slip.number || ': ' || case when r = any (v_blind) then 'The slip was edited.' else new.content end, 280),
          v_slip.id::text
   from unnest(v_others) r;
 
@@ -38340,6 +38984,391 @@ BEGIN
 END;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.delivery_can_read(p_opportunity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(public.sor_access_level(p_opportunity_id) = 'full', false)
+      or public.delivery_can_write(p_opportunity_id);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_can_write(p_opportunity_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(public._delivery_employee_can_write(public.get_employee_id(), p_opportunity_id), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_add_photo(p_photo_id uuid, p_line_id uuid, p_path text, p_file_name text, p_mime text, p_size bigint)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_line public.delivery_check_lines;
+  v_check public.delivery_checks;
+  v_actor uuid;
+  v_name text := coalesce(nullif(btrim(coalesce(p_file_name, '')), ''), 'photo');
+begin
+  select * into v_line from public.delivery_check_lines where id = p_line_id;
+  select * into v_check from public.delivery_checks where id = v_line.check_id for update;
+  v_actor := public._delivery_writer('delivery_check_add_photo', v_check.opportunity_id);
+
+  if exists (select 1 from public.delivery_check_photos where id = p_photo_id) then
+    return;
+  end if;
+  if v_check.state <> 'open' then
+    raise exception 'delivery_check_add_photo: this check was already saved' using errcode = '22023';
+  end if;
+  if p_size is null or p_size <= 0 or p_size > 20971520 then
+    raise exception 'delivery_check_add_photo: a photo is 20 MB or less' using errcode = '22023';
+  end if;
+  if p_path is null or split_part(p_path, '/', 1) <> v_check.id::text or split_part(p_path, '/', 2) <> p_line_id::text
+     or not exists (select 1 from storage.objects o where o.bucket_id = 'delivery-photos' and o.name = p_path) then
+    raise exception 'delivery_check_add_photo: that file isn''t stored for this line' using errcode = '22023';
+  end if;
+
+  insert into public.delivery_check_photos (id, check_id, line_id, storage_path, file_name, mime_type, size_bytes, uploaded_by)
+  values (p_photo_id, v_check.id, p_line_id, p_path, v_name, p_mime, p_size, v_actor);
+  perform public._delivery_event(v_check.id, v_actor, 'photo_added',
+    jsonb_build_object('item', v_line.description, 'file', v_name));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_events_append_only()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- Only the cascade from a deleted check removes history.
+  if tg_op = 'DELETE' and not exists (select 1 from public.delivery_checks c where c.id = old.check_id) then
+    return old;
+  end if;
+  raise exception 'delivery_check_events is append-only: history can''t be changed (% refused)', tg_op using errcode = '42501';
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_get(p_opportunity_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_opp public.sales_opportunities;
+begin
+  if public.get_employee_id() is null or not public.delivery_can_read(p_opportunity_id) then
+    return null;
+  end if;
+  select * into v_opp from public.sales_opportunities where id = p_opportunity_id and not is_deleted;
+  if not found then
+    return null;
+  end if;
+
+  return jsonb_build_object(
+    'can_write', public.delivery_can_write(p_opportunity_id),
+    'ready', public._delivery_ready(p_opportunity_id),
+    'sor', jsonb_build_object('id', v_opp.id, 'code', v_opp.sor_code, 'reference', v_opp.sales_reference,
+                              'title', v_opp.project_title),
+    'checks', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', c.id, 'trip', c.trip, 'state', c.state,
+               'started_by_name', sb.name, 'started_at', c.started_at,
+               'saved_by_name', vb.name, 'saved_at', c.saved_at, 'missing_note', c.missing_note,
+               'lines', coalesce((
+                 select jsonb_agg(jsonb_build_object(
+                          'id', l.id, 'parent_line_id', l.parent_line_id, 'kind', l.kind, 'parent_label', l.parent_label,
+                          'description', l.description, 'unit', l.unit, 'promised', l.promised,
+                          'sent_before', l.sent_before, 'going', l.going, 'counted', l.counted, 'ticked', l.ticked,
+                          'missing', l.missing, 'note', l.note, 'changed_at', l.changed_at,
+                          'photos', coalesce((
+                            select jsonb_agg(jsonb_build_object('id', p.id, 'storage_path', p.storage_path,
+                                                                'file_name', p.file_name) order by p.created_at, p.id)
+                              from public.delivery_check_photos p where p.line_id = l.id), '[]'::jsonb))
+                        order by l.sort_order, l.id)
+                   from public.delivery_check_lines l where l.check_id = c.id), '[]'::jsonb),
+               'events', coalesce((
+                 select jsonb_agg(jsonb_build_object('id', e.id, 'kind', e.kind, 'detail', e.detail,
+                                                     'actor_name', a.name, 'created_at', e.created_at)
+                                  order by e.created_at, e.id)
+                   from public.delivery_check_events e
+                   left join public.employees a on a.id = e.actor_id
+                  where e.check_id = c.id), '[]'::jsonb))
+             order by c.trip)
+        from public.delivery_checks c
+        left join public.employees sb on sb.id = c.started_by
+        left join public.employees vb on vb.id = c.saved_by
+       where c.opportunity_id = p_opportunity_id), '[]'::jsonb),
+    -- Open repairs of this SOR, and stock items (no SOR) with the name of something on a check.
+    'repairs', coalesce((
+      select jsonb_agg(jsonb_build_object('product', r.product, 'fault', r.fault) order by r.since, r.id)
+        from public.repairs r
+       where r.state = 'open'
+         and (r.opportunity_id = p_opportunity_id
+              or (r.opportunity_id is null and exists (
+                    select 1 from public.delivery_check_lines l join public.delivery_checks c on c.id = l.check_id
+                     where c.opportunity_id = p_opportunity_id and c.state = 'open'
+                       and lower(regexp_replace(btrim(l.description), '\s+', ' ', 'g'))
+                           = lower(regexp_replace(btrim(r.product), '\s+', ' ', 'g')))))), '[]'::jsonb)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_put_line(p_check_id uuid, p_line_id uuid, p_at timestamp with time zone, p_ticked boolean, p_counted numeric, p_going numeric, p_note text, p_description text DEFAULT NULL::text, p_unit text DEFAULT NULL::text)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_check public.delivery_checks;
+  v_actor uuid;
+  v_old public.delivery_check_lines;
+  v_new public.delivery_check_lines;
+  v_at timestamptz := least(coalesce(p_at, clock_timestamp()), clock_timestamp());
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_exists boolean;
+begin
+  select * into v_check from public.delivery_checks where id = p_check_id for update;
+  v_actor := public._delivery_writer('delivery_check_put_line', v_check.opportunity_id);
+
+  select * into v_old from public.delivery_check_lines where id = p_line_id for update;
+  v_exists := found;
+  if v_exists and v_old.check_id <> p_check_id then
+    raise exception 'delivery_check_put_line: that line is on another check' using errcode = '22023';
+  end if;
+  if v_exists and v_old.changed_at >= v_at then
+    return 'stale';
+  end if;
+  if v_check.state <> 'open' then
+    raise exception 'delivery_check_put_line: this check was already saved' using errcode = '22023';
+  end if;
+  if p_going is null or p_going < 0 or p_counted < 0 then
+    raise exception 'delivery_check_put_line: a quantity is zero or more' using errcode = '22023';
+  end if;
+
+  if not v_exists then
+    if nullif(btrim(coalesce(p_description, '')), '') is null then
+      raise exception 'delivery_check_put_line: say what the extra item is' using errcode = '22023';
+    end if;
+    insert into public.delivery_check_lines
+      (id, check_id, kind, description, unit, promised, going, counted, ticked, note, checked_by, checked_at,
+       changed_by, changed_at, sort_order)
+    values (p_line_id, p_check_id, 'extra', btrim(p_description), nullif(btrim(coalesce(p_unit, '')), ''), p_going, p_going,
+            p_counted, coalesce(p_ticked, false), v_note,
+            case when p_ticked then v_actor end, case when p_ticked then v_at end, v_actor, v_at,
+            (select coalesce(max(sort_order), 0) + 1 from public.delivery_check_lines where check_id = p_check_id
+              and sort_order >= 1000000) + 1000000)
+    returning * into v_new;
+    perform public._delivery_event(p_check_id, v_actor, 'line_added',
+      jsonb_build_object('item', v_new.description, 'going', v_new.going));
+    return 'saved';
+  end if;
+
+  if v_old.kind <> 'extra' and p_going > greatest(v_old.promised - v_old.sent_before, 0) then
+    raise exception 'delivery_check_put_line: no more than % is still to send',
+      public._delivery_qty(greatest(v_old.promised - v_old.sent_before, 0)) using errcode = '22023';
+  end if;
+
+  update public.delivery_check_lines
+     set ticked = coalesce(p_ticked, false), counted = p_counted, going = p_going, note = v_note,
+         promised = case when kind = 'extra' then p_going else promised end,
+         checked_by = case when not coalesce(p_ticked, false) then null when v_old.ticked then v_old.checked_by else v_actor end,
+         checked_at = case when not coalesce(p_ticked, false) then null when v_old.ticked then v_old.checked_at else v_at end,
+         changed_by = v_actor, changed_at = v_at
+   where id = p_line_id
+  returning * into v_new;
+
+  if (v_old.ticked, v_old.counted, v_old.going, v_old.note) is distinct from (v_new.ticked, v_new.counted, v_new.going, v_new.note) then
+    perform public._delivery_event(p_check_id, v_actor, 'line_changed', jsonb_build_object(
+      'item', v_new.description,
+      'from', jsonb_build_object('ticked', v_old.ticked, 'counted', v_old.counted, 'going', v_old.going, 'note', v_old.note),
+      'to', jsonb_build_object('ticked', v_new.ticked, 'counted', v_new.counted, 'going', v_new.going, 'note', v_new.note)));
+  end if;
+  return 'saved';
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_save(p_check_id uuid, p_outcome text, p_note text DEFAULT NULL::text, p_missing_line_ids uuid[] DEFAULT '{}'::uuid[], p_at timestamp with time zone DEFAULT NULL::timestamp with time zone)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_check public.delivery_checks;
+  v_actor uuid;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+  v_ids uuid[] := coalesce(p_missing_line_ids, '{}');
+  v_what text;
+  v_said text;
+  v_opp public.sales_opportunities;
+  v_name text;
+begin
+  select * into v_check from public.delivery_checks where id = p_check_id for update;
+  v_actor := public._delivery_writer('delivery_check_save', v_check.opportunity_id);
+
+  if p_outcome is null or p_outcome not in ('all_set', 'missing') then
+    raise exception 'delivery_check_save: say all set or something is missing' using errcode = '22023';
+  end if;
+  if v_check.state = p_outcome and v_check.saved_by = v_actor then
+    return;
+  end if;
+  if v_check.state <> 'open' then
+    raise exception 'delivery_check_save: this check was already saved' using errcode = '22023';
+  end if;
+  if p_outcome = 'missing' then
+    if exists (select 1 from unnest(v_ids) x where not exists (
+                 select 1 from public.delivery_check_lines l where l.id = x and l.check_id = p_check_id)) then
+      raise exception 'delivery_check_save: that line isn''t on this check' using errcode = '22023';
+    end if;
+    if cardinality(v_ids) = 0 and v_note is null then
+      raise exception 'delivery_check_save: say what is missing' using errcode = '22023';
+    end if;
+    update public.delivery_check_lines set missing = true where check_id = p_check_id and id = any (v_ids);
+  else
+    v_note := null;
+  end if;
+
+  update public.delivery_checks
+     set state = p_outcome, saved_by = v_actor, saved_at = least(coalesce(p_at, now()), now()), missing_note = v_note
+   where id = p_check_id;
+
+  select string_agg(l.description || case
+           when l.counted is not null and l.counted < l.going
+             then ' (' || public._delivery_qty(l.counted) || ' of ' || public._delivery_qty(l.going) || ' here)'
+           else '' end, ', ' order by l.sort_order, l.id)
+    into v_what
+    from public.delivery_check_lines l where l.check_id = p_check_id and l.missing;
+  v_said := concat_ws('. ', 'Missing: ' || v_what, 'Note: ' || v_note);
+
+  perform public._delivery_event(p_check_id, v_actor, p_outcome,
+    jsonb_strip_nulls(jsonb_build_object('missing', v_what, 'note', v_note)));
+
+  select * into v_opp from public.sales_opportunities where id = v_check.opportunity_id;
+  select name into v_name from public.employees where id = v_actor;
+
+  insert into public.sales_opportunity_logs (opportunity_id, author_id, type, content)
+  values (v_check.opportunity_id, v_actor, 'SYSTEM',
+          'Delivery check ' || v_check.trip || ': ' ||
+          case when p_outcome = 'all_set' then 'all set.' else 'something is missing. ' || v_said end);
+
+  if p_outcome = 'missing' then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select e.id, v_actor, 'DELIVERY_CHECK_MISSING',
+           'Something is missing for ' || coalesce(v_opp.sales_reference, v_opp.sor_code),
+           left(coalesce(v_name || ' checked before leaving. ', '') || v_said, 500),
+           v_check.opportunity_id::text
+      from public.employees e
+     where not coalesce(e.is_deleted, false)
+       and e.id <> v_actor
+       and (e.id = v_opp.deal_owner_id
+            or exists (select 1 from public._access_held h
+                        where h.employee_id = e.id and h.level = 'full' and h.right_key = 'purchasing'));
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_check_start(p_opportunity_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._delivery_writer('delivery_check_start', p_opportunity_id);
+  v_check uuid;
+  v_trip integer;
+begin
+  perform 1 from public.sales_opportunities where id = p_opportunity_id for update;
+
+  select id into v_check from public.delivery_checks where opportunity_id = p_opportunity_id and state = 'open';
+  if v_check is not null then
+    return v_check;
+  end if;
+
+  select coalesce(max(trip), 0) + 1 into v_trip from public.delivery_checks where opportunity_id = p_opportunity_id;
+  insert into public.delivery_checks (opportunity_id, trip, started_by)
+  values (p_opportunity_id, v_trip, v_actor)
+  returning id into v_check;
+
+  -- What earlier checks sent. Where something was missing, only what was ticked went; a flagged line, what was counted.
+  with sent as (
+    select l.kind, l.source_id,
+           sum(case
+                 when c.state = 'all_set' then l.going
+                 when l.ticked and not l.missing then l.going
+                 else least(coalesce(l.counted, 0), l.going)
+               end) as qty
+      from public.delivery_check_lines l
+      join public.delivery_checks c on c.id = l.check_id
+     where c.opportunity_id = p_opportunity_id and c.state <> 'open' and l.source_id is not null
+     group by l.kind, l.source_id
+  ),
+  products as (
+    select i.id, i.product_name, i.unit, i.quantity, i.sort_order, i.created_at,
+           coalesce(s.qty, 0) as sent_before
+      from public.sales_opportunity_items i
+      left join sent s on s.kind = 'product' and s.source_id = i.id
+     where i.opportunity_id = p_opportunity_id and not i.removed_from_s0 and length(btrim(i.product_name)) > 0
+  ),
+  added_products as (
+    insert into public.delivery_check_lines
+      (check_id, kind, source_id, description, unit, promised, sent_before, going, sort_order)
+    select v_check, 'product', p.id, p.product_name, p.unit, p.quantity, p.sent_before, p.quantity - p.sent_before,
+           (row_number() over (order by p.sort_order, p.created_at, p.id))::integer * 1000
+      from products p
+     where p.quantity > p.sent_before
+    returning id, source_id, sort_order
+  ),
+  inclusions as (
+    select n.id, n.description, n.unit, n.quantity * k.quantity as quantity, t.sor_item_id,
+           coalesce(i.product_name, nullif(btrim(k.name), ''), nullif(btrim(t.tender_specification), '')) as parent_label,
+           coalesce(s.qty, 0) as sent_before,
+           (row_number() over (order by t.position, k.position, n.position, n.id))::integer as ord
+      from public.costing_matrices m
+      join public.costing_tender_lines t on t.matrix_id = m.id
+      join public.costing_components k on k.tender_line_id = t.id and k.is_bundle
+      join public.costing_inclusions n on n.component_id = k.id
+      left join public.sales_opportunity_items i on i.id = t.sor_item_id
+      left join sent s on s.kind = 'inclusion' and s.source_id = n.id
+     where m.opportunity_id = p_opportunity_id
+       and n.completeness <> 'NOT_REQUIRED'
+       and length(btrim(n.description)) > 0
+       and not coalesce(i.removed_from_s0, false)
+  )
+  insert into public.delivery_check_lines
+    (check_id, parent_line_id, kind, source_id, parent_label, description, unit, promised, sent_before, going, sort_order)
+  select v_check, a.id, 'inclusion', n.id, n.parent_label, n.description, n.unit, n.quantity, n.sent_before,
+         n.quantity - n.sent_before, coalesce(a.sort_order, 900000) + least(n.ord, 999)
+    from inclusions n
+    left join added_products a on a.source_id = n.sor_item_id
+   where n.quantity > n.sent_before;
+
+  perform public._delivery_event(v_check, v_actor, 'started', jsonb_build_object('trip', v_trip));
+  return v_check;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.delivery_photo_allowed(p_name text, p_add boolean)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public.get_employee_id() is not null and exists (
+    select 1 from public.delivery_checks c
+     where c.id::text = split_part(p_name, '/', 1)
+       and case when p_add then c.state = 'open' and public.delivery_can_write(c.opportunity_id)
+                else public.delivery_can_read(c.opportunity_id) end);
+$function$
+;
 CREATE OR REPLACE FUNCTION public.direct_requests_for_sor(p_opportunity_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -42094,6 +43123,7 @@ $function$
 CREATE OR REPLACE FUNCTION public.ipas_actual_checking_hand_guard()
  RETURNS trigger
  LANGUAGE plpgsql
+ SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
 begin
@@ -43595,6 +44625,130 @@ begin
   ));
 
   return v_row;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_paper_check_cancel(p_check_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_purchasing_writer('ipas_paper_check_cancel');
+  v_row public.ipas_paper_checks;
+begin
+  select * into v_row from ipas_paper_checks where id = p_check_id;
+  if v_row.id is null then
+    raise exception 'ipas_paper_check_cancel: no such link' using errcode = 'P0002';
+  end if;
+  perform public._ipas_lock_open('ipas_paper_check_cancel', v_row.ipas_id);
+  update ipas_paper_checks set state = 'cancelled', cancelled_by = v_actor, cancelled_at = now()
+   where id = p_check_id and state = 'sent' and expires_at > now();
+  if not found then
+    raise exception 'ipas_paper_check_cancel: this link is already closed' using errcode = '22023';
+  end if;
+  perform public._ipas_write_event(v_row.ipas_id, v_actor, 'paper_check_cancelled',
+    jsonb_build_object('version', v_row.version));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_paper_check_create(p_ipas_id uuid, p_facts jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_purchasing_writer('ipas_paper_check_create');
+  v_ipas public.ipas := public._ipas_lock_open('ipas_paper_check_create', p_ipas_id);
+  v_facts jsonb;
+  v_token text := encode(extensions.gen_random_bytes(32), 'hex');
+  v_row public.ipas_paper_checks;
+  v_old public.ipas_paper_checks;
+begin
+  if jsonb_typeof(p_facts) is distinct from 'array' or jsonb_array_length(p_facts) = 0 then
+    raise exception 'ipas_paper_check_create: pick at least one thing to ask' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_facts) > 100 then
+    raise exception 'ipas_paper_check_create: ask 100 things at most' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_facts) f
+     where public._ipas_paper_fact_label(f ->> 'key') is null
+        or public._ipas_paper_norm(f ->> 'key', f ->> 'expected') = ''
+        or length(f ->> 'expected') > 500
+  ) then
+    raise exception 'ipas_paper_check_create: type our value for every thing you ask' using errcode = '22023';
+  end if;
+  if (select count(distinct f ->> 'key') from jsonb_array_elements(p_facts) f) <> jsonb_array_length(p_facts) then
+    raise exception 'ipas_paper_check_create: the same thing is asked twice' using errcode = '22023';
+  end if;
+  select jsonb_agg(jsonb_build_object('key', f.fact ->> 'key', 'expected', btrim(f.fact ->> 'expected')) order by f.ord)
+    into v_facts
+    from jsonb_array_elements(p_facts) with ordinality as f(fact, ord);
+
+  update ipas_paper_checks set state = 'cancelled', cancelled_by = v_actor, cancelled_at = now()
+   where ipas_id = p_ipas_id and state = 'sent'
+   returning * into v_old;
+  if v_old.id is not null and v_old.expires_at > now() then
+    perform public._ipas_write_event(p_ipas_id, v_actor, 'paper_check_cancelled',
+      jsonb_build_object('version', v_old.version, 'replaced', true));
+  end if;
+
+  insert into ipas_paper_checks (ipas_id, version, token_hash, facts, created_by)
+  values (
+    p_ipas_id,
+    (select coalesce(max(version), 0) + 1 from ipas_paper_checks where ipas_id = p_ipas_id),
+    encode(sha256(convert_to(v_token, 'UTF8')), 'hex'),
+    v_facts,
+    v_actor)
+  returning * into v_row;
+
+  perform public._ipas_write_event(p_ipas_id, v_actor, 'paper_check_sent', jsonb_build_object(
+    'version', v_row.version,
+    'facts', (select jsonb_agg(public._ipas_paper_fact_label(f ->> 'key')) from jsonb_array_elements(v_facts) f)));
+
+  return jsonb_build_object('check_id', v_row.id, 'token', v_token, 'expires_at', v_row.expires_at);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_paper_check_set_correction(p_answer_id uuid, p_correct_by text, p_note text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_purchasing_writer('ipas_paper_check_set_correction');
+  v_row public.ipas_paper_check_answers;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  select * into v_row from ipas_paper_check_answers where id = p_answer_id;
+  if v_row.id is null then
+    raise exception 'ipas_paper_check_set_correction: no such answer' using errcode = 'P0002';
+  end if;
+  perform public._ipas_lock_open('ipas_paper_check_set_correction', v_row.ipas_id);
+  if p_correct_by is not null and p_correct_by not in ('us', 'supplier') then
+    raise exception 'ipas_paper_check_set_correction: pick Us or The supplier' using errcode = '22023';
+  end if;
+  if length(v_note) > 500 then
+    raise exception 'ipas_paper_check_set_correction: keep the note under 500 characters' using errcode = '22023';
+  end if;
+  if v_row.result <> 'different'
+     or v_row.try_no <> (select tries_used from ipas_paper_checks where id = v_row.check_id) then
+    raise exception 'ipas_paper_check_set_correction: only a Different answer of the latest try needs correcting' using errcode = '22023';
+  end if;
+  if v_row.correct_by is not distinct from p_correct_by and v_row.note is not distinct from v_note then
+    return;
+  end if;
+  update ipas_paper_check_answers
+     set correct_by = p_correct_by, note = v_note, set_by = v_actor, set_at = now()
+   where id = p_answer_id;
+  perform public._ipas_write_event(v_row.ipas_id, v_actor, 'paper_check_correction_set', jsonb_build_object(
+    'label', public._ipas_paper_fact_label(v_row.fact_key),
+    'from', v_row.correct_by, 'to', p_correct_by,
+    'note_from', v_row.note, 'note', v_note));
 end;
 $function$
 ;
@@ -48288,6 +49442,112 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.paid_not_here_rows()
+ RETURNS TABLE(ipas_id uuid, ipas_number text, po_number text, supplier text, sors jsonb, first_paid_on date, days_waited integer, expected_on date, status text, on_hold boolean, missing jsonb, paid_amount numeric, order_amount numeric, currency text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The same readers as the Purchasing Dashboard; amounts only to those who can open an IPAS.
+  with gate as (
+    select (
+      coalesce(public.can_view_purchasing(), false)
+      or coalesce(public.can_view_finance(), false)
+      or coalesce(public.is_super_admin(), false)
+    ) as ok,
+    coalesce(public.ipas_can_read(), false) as money
+  ),
+  paid as (
+    select p.ipas_id, min(p.paid_on) as first_on, sum(p.amount) as total
+      from public.ipas_payments p
+     group by p.ipas_id
+  ),
+  orders as (
+    select i.*, paid.first_on, paid.total as paid_total, gate.money,
+           case when jsonb_typeof(i.odoo_copy -> 'lines') = 'array' then i.odoo_copy -> 'lines' else '[]'::jsonb end as po_lines
+      from public.ipas i
+      join paid on paid.ipas_id = i.id
+      cross join gate
+     where gate.ok
+       and i.state = 'open'
+       -- Delivered or Done counts as here. A Direct delivery never passes our Warehouse, so only its Status says so.
+       and not public._ipas_has_arrived(i.status, i.status_before_payment, i.delivered_on)
+  ),
+  -- What submitted, uncancelled Transmittals have brought in, per PO line. A typed quantity received
+  -- counts at once; else the quantity counts when the slip's checking stage is complete. NA does not.
+  received as (
+    select tl.ipas_id, tl.odoo_po_line_id as line_id,
+           sum(coalesce(
+             tl.quantity_received,
+             case when exists (
+               select 1 from public.transmittal_stages s
+                where s.transmittal_id = t.id
+                  and s.stage = case when t.check_technical then 'technical_inspection' else 'warehouse_checking' end
+                  and s.completed_at is not null
+             ) then tl.quantity end,
+             0
+           )) as quantity
+      from public.transmittal_lines tl
+      join public.transmittals t on t.id = tl.transmittal_id
+     where tl.ipas_id in (select o.id from orders o)
+       and t.state not in ('draft', 'cancelled')
+       and coalesce(tl.tech_rating, tl.wh_rating) is distinct from 'na'
+     group by tl.ipas_id, tl.odoo_po_line_id
+  ),
+  -- The PO lines with goods on them. The stored P0 copy does not say which lines are services, so
+  -- every line with a quantity counts.
+  po_lines as (
+    select o.id as ipas_id, l.position, (l.line ->> 'line_id')::integer as line_id,
+           l.line ->> 'name' as name, l.line ->> 'unit' as unit,
+           nullif(l.line ->> 'quantity', '')::numeric as ordered
+      from orders o
+      cross join lateral jsonb_array_elements(o.po_lines) with ordinality as l(line, position)
+  ),
+  goods as (
+    select p.ipas_id,
+           count(*) as line_count,
+           jsonb_agg(
+             jsonb_build_object(
+               'line_id', p.line_id, 'name', p.name, 'unit', p.unit, 'ordered', p.ordered,
+               'received', coalesce(r.quantity, 0), 'missing', p.ordered - coalesce(r.quantity, 0))
+             order by p.position
+           ) filter (where p.ordered > coalesce(r.quantity, 0)) as missing
+      from po_lines p
+      left join received r on r.ipas_id = p.ipas_id and r.line_id = p.line_id
+     where p.ordered > 0
+     group by p.ipas_id
+  )
+  select o.id, o.number, o.po_number,
+         o.odoo_copy -> 'supplier' ->> 'name',
+         coalesce((
+           select jsonb_agg(jsonb_build_object('id', s.opportunity_id, 'reference', coalesce(so.sales_reference, so.sor_code))
+                            order by so.sales_reference nulls last, so.sor_code)
+             from public.ipas_sors s
+             join public.sales_opportunities so on so.id = s.opportunity_id
+            where s.ipas_id = o.id
+         ), '[]'::jsonb),
+         o.first_on,
+         greatest(0, (now() at time zone 'Asia/Manila')::date - o.first_on),
+         o.expected_on,
+         o.status,
+         coalesce(o.on_hold, false),
+         coalesce(g.missing, '[]'::jsonb),
+         case when o.money then o.paid_total end,
+         -- The order amount as the IPAS shows it (ipasFigures): P.I/QT Amount, else the P0 total,
+         -- else its line subtotals.
+         case when o.money then coalesce(
+           o.pi_qt_amount,
+           nullif(o.odoo_copy -> 'po' ->> 'amount_total', '')::numeric,
+           (select sum(nullif(l ->> 'price_subtotal', '')::numeric) from jsonb_array_elements(o.po_lines) as l)
+         ) end,
+         case when o.money then o.odoo_copy -> 'po' ->> 'currency' end
+    from orders o
+    left join goods g on g.ipas_id = o.id
+   -- Off the list once every line is here. With no lines on the copy, nothing says it is.
+   where g.ipas_id is null or g.missing is not null
+   order by 7 desc, o.number
+$function$
+;
 CREATE OR REPLACE FUNCTION public.pms_evidence_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -51810,6 +53070,299 @@ BEGIN
     UPDATE hr_leave_categories SET sort_order = item.sort_order, updated_at = now() WHERE id = item.id;
   END LOOP;
 END;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_add(p_product text, p_fault text, p_quantity numeric DEFAULT 1, p_unit text DEFAULT NULL::text, p_opportunity_id uuid DEFAULT NULL::uuid, p_holder_id uuid DEFAULT NULL::uuid, p_next_step text DEFAULT NULL::text, p_next_date date DEFAULT NULL::date)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._repair_writer('repair_add');
+  v_row public.repairs;
+begin
+  if nullif(btrim(coalesce(p_product, '')), '') is null then
+    raise exception 'repair_add: say what the item is' using errcode = '22023';
+  end if;
+  if nullif(btrim(coalesce(p_fault, '')), '') is null then
+    raise exception 'repair_add: say what is wrong' using errcode = '22023';
+  end if;
+  if p_quantity is null or p_quantity <= 0 then
+    raise exception 'repair_add: the quantity is more than zero' using errcode = '22023';
+  end if;
+  perform public._repair_check_holder('repair_add', p_holder_id);
+
+  insert into public.repairs (product, fault, quantity, unit, opportunity_id, holder_id, next_step, next_date, added_by)
+  values (btrim(p_product), btrim(p_fault), p_quantity, nullif(btrim(coalesce(p_unit, '')), ''), p_opportunity_id,
+          p_holder_id, nullif(btrim(coalesce(p_next_step, '')), ''), p_next_date, v_actor)
+  returning * into v_row;
+
+  perform public._repair_event(v_row, v_actor, 'added', jsonb_build_object(
+    'fault', v_row.fault, 'by_hand', true,
+    'holder', (select name from public.employees where id = v_row.holder_id),
+    'next_step', v_row.next_step, 'next_date', v_row.next_date));
+  perform public._repair_hand_over(v_row, v_actor);
+  return v_row.id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_add_photo(p_id uuid, p_path text, p_file_name text, p_mime text, p_size bigint)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._repair_writer('repair_add_photo');
+  v_row public.repairs;
+  v_id uuid;
+  v_name text := coalesce(nullif(btrim(coalesce(p_file_name, '')), ''), 'photo');
+begin
+  select * into v_row from public.repairs r where r.id = p_id for update;
+  if not found or v_row.state <> 'open' then
+    raise exception 'repair_add_photo: photos go on an open item' using errcode = '22023';
+  end if;
+  if p_size is null or p_size <= 0 or p_size > 20971520 then
+    raise exception 'repair_add_photo: a photo is 20 MB or less' using errcode = '22023';
+  end if;
+  if p_path is null or split_part(p_path, '/', 1) <> p_id::text
+     or not exists (select 1 from storage.objects o where o.bucket_id = 'repair-photos' and o.name = p_path) then
+    raise exception 'repair_add_photo: that file isn''t stored for this item' using errcode = '22023';
+  end if;
+
+  insert into public.repair_photos (repair_id, transmittal_id, storage_path, file_name, mime_type, size_bytes, uploaded_by)
+  values (p_id, v_row.transmittal_id, p_path, v_name, p_mime, p_size, v_actor)
+  returning id into v_id;
+  perform public._repair_event(v_row, v_actor, 'photo_added', jsonb_build_object('file', v_name));
+  return v_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_can_read()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public._repair_employee_can_read(public.get_employee_id()) or coalesce(public.is_super_admin(), false);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_can_write()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(public.has_purchasing_access(), false)
+    or coalesce(public.has_logistics_access(), false)
+    or coalesce(public.is_super_admin(), false)
+    or public.transmittal_on_list('transmittal_warehouse')
+    or public.transmittal_on_list('transmittal_technical');
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_close(p_id uuid, p_state text, p_note text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._repair_writer('repair_close');
+  v_row public.repairs;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  select * into v_row from public.repairs r where r.id = p_id for update;
+  if not found then
+    raise exception 'repair_close: that item doesn''t exist' using errcode = '22023';
+  end if;
+  if v_row.state <> 'open' then
+    raise exception 'repair_close: that item is already closed' using errcode = '22023';
+  end if;
+  if p_state is null or p_state not in ('fixed', 'replaced', 'returned', 'written_off') then
+    raise exception 'repair_close: close it as fixed, replaced, returned to supplier or written off' using errcode = '22023';
+  end if;
+  if v_note is null then
+    raise exception 'repair_close: closing needs one line on what was done' using errcode = '22023';
+  end if;
+
+  update public.repairs set state = p_state, closing_note = v_note, closed_by = v_actor, closed_at = now(), updated_at = now()
+   where id = p_id returning * into v_row;
+  perform public._repair_event(v_row, v_actor, 'closed', jsonb_build_object('state', p_state, 'note', v_note));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_events_append_only()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  raise exception 'repair_events is append-only: history can''t be changed (% refused)', tg_op using errcode = '42501';
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_list()
+ RETURNS TABLE(id uuid, transmittal_id uuid, transmittal_number text, ipas_id uuid, ipas_number text, po_number text, opportunity_id uuid, sor_reference text, sor_project text, product text, quantity numeric, unit text, fault text, holder_id uuid, holder_name text, next_step text, next_date date, state text, closing_note text, closed_by_name text, closed_at timestamp with time zone, rated_good_at timestamp with time zone, since timestamp with time zone, added_by_name text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller is checked by repair_can_read() below.
+  select r.id, r.transmittal_id, t.number, r.ipas_id, i.number, i.po_number,
+         r.opportunity_id, o.sales_reference, o.project_title, r.product,
+         case when r.transmittal_line_id is null or r.transmittal_line_id not in (select public.transmittal_blind_line_ids()) then r.quantity end,
+         r.unit, r.fault,
+         r.holder_id, h.name, r.next_step, r.next_date, r.state, r.closing_note,
+         c.name, r.closed_at, r.rated_good_at, r.since, a.name
+    from public.repairs r
+    left join public.transmittals t on t.id = r.transmittal_id
+    left join public.ipas i on i.id = r.ipas_id
+    left join public.sales_opportunities o on o.id = r.opportunity_id
+    left join public.employees h on h.id = r.holder_id
+    left join public.employees c on c.id = r.closed_by
+    left join public.employees a on a.id = r.added_by
+   where public.repair_can_read()
+   order by r.since, r.id;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_people()
+ RETURNS TABLE(id uuid, name text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller is checked by repair_can_write() below.
+  select e.id, e.name from public.employees e
+   where public.repair_can_write() and public._repair_employee_can_read(e.id)
+   order by e.name;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_remove_photo(p_photo_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._repair_writer('repair_remove_photo');
+  v_photo public.repair_photos;
+  v_row public.repairs;
+begin
+  select * into v_photo from public.repair_photos p where p.id = p_photo_id for update;
+  if not found then
+    raise exception 'repair_remove_photo: that photo doesn''t exist' using errcode = '22023';
+  end if;
+  if v_photo.uploaded_by is distinct from v_actor then
+    raise exception 'repair_remove_photo: only the person who added a photo removes it' using errcode = '42501';
+  end if;
+  select * into v_row from public.repairs r where r.id = v_photo.repair_id;
+  if v_row.state <> 'open' then
+    raise exception 'repair_remove_photo: that item is closed' using errcode = '22023';
+  end if;
+  delete from public.repair_photos where id = p_photo_id;
+  perform public._repair_event(v_row, v_actor, 'photo_removed', jsonb_build_object('file', v_photo.file_name));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_reopen(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._repair_writer('repair_reopen');
+  v_old public.repairs;
+  v_row public.repairs;
+begin
+  select * into v_old from public.repairs r where r.id = p_id for update;
+  if not found then
+    raise exception 'repair_reopen: that item doesn''t exist' using errcode = '22023';
+  end if;
+  if v_old.state = 'open' then
+    raise exception 'repair_reopen: that item is already open' using errcode = '22023';
+  end if;
+
+  update public.repairs set state = 'open', closing_note = null, closed_by = null, closed_at = null, updated_at = now()
+   where id = p_id returning * into v_row;
+  perform public._repair_event(v_row, v_actor, 'reopened', jsonb_build_object('was', v_old.state, 'note', v_old.closing_note));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_set_next(p_id uuid, p_holder_id uuid, p_next_step text, p_next_date date)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._repair_writer('repair_set_next');
+  v_old public.repairs;
+  v_row public.repairs;
+  v_step text := nullif(btrim(coalesce(p_next_step, '')), '');
+begin
+  select * into v_old from public.repairs r where r.id = p_id for update;
+  if not found then
+    raise exception 'repair_set_next: that item doesn''t exist' using errcode = '22023';
+  end if;
+  if v_old.state <> 'open' then
+    raise exception 'repair_set_next: that item is closed; reopen it first' using errcode = '22023';
+  end if;
+  if (v_old.holder_id, v_old.next_step, v_old.next_date) is not distinct from (p_holder_id, v_step, p_next_date) then
+    return;
+  end if;
+  if v_old.holder_id is distinct from p_holder_id then
+    perform public._repair_check_holder('repair_set_next', p_holder_id);
+  end if;
+
+  update public.repairs set holder_id = p_holder_id, next_step = v_step, next_date = p_next_date, updated_at = now()
+   where id = p_id returning * into v_row;
+
+  perform public._repair_event(v_row, v_actor, 'next_set', jsonb_build_object(
+    'holder_from', (select name from public.employees where id = v_old.holder_id),
+    'holder_to', (select name from public.employees where id = v_row.holder_id),
+    'next_step_from', v_old.next_step, 'next_step_to', v_row.next_step,
+    'next_date_from', v_old.next_date, 'next_date_to', v_row.next_date));
+  if v_old.holder_id is distinct from v_row.holder_id then
+    perform public._repair_hand_over(v_row, v_actor);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repair_sor_search(p_term text)
+ RETURNS TABLE(id uuid, sales_reference text, project_title text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller is checked by repair_can_write() below.
+  select o.id, o.sales_reference, o.project_title
+    from public.sales_opportunities o
+   where public.repair_can_write()
+     and length(btrim(coalesce(p_term, ''))) >= 2
+     and (strpos(lower(coalesce(o.sales_reference, '')), lower(btrim(p_term))) > 0
+          or strpos(lower(coalesce(o.project_title, '')), lower(btrim(p_term))) > 0)
+   order by o.sales_reference nulls last
+   limit 20;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.repairs_for_sor(p_opportunity_id uuid, p_products text[] DEFAULT NULL::text[])
+ RETURNS TABLE(id uuid, product text, fault text, state text, since timestamp with time zone)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select r.id, r.product, r.fault, r.state, r.since
+    from public.repairs r
+   where public.sor_access_level(p_opportunity_id) = 'full'
+     and r.state = 'open'
+     and (r.opportunity_id = p_opportunity_id
+          or (r.opportunity_id is null and exists (
+                select 1 from unnest(p_products) as x
+                 where lower(regexp_replace(btrim(x), '\s+', ' ', 'g'))
+                       = lower(regexp_replace(btrim(r.product), '\s+', ' ', 'g')))))
+   order by r.since, r.id;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.request_canvass_no_other_supplier_guard()
@@ -58033,6 +59586,96 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.supplier_paper_check_open(p_token text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._ipas_paper_gate(p_token);
+  v_id uuid := (v_gate ->> 'check_id')::uuid;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  return (
+    select jsonb_build_object(
+             'ok', true,
+             'company', coalesce(nullif(btrim(i.entity_override), ''), public._ipas_odoo_value(i.odoo_copy, 'entity'), 'T3CKGROUP'),
+             'po_number', i.po_number,
+             'tries_left', 3 - c.tries_used,
+             'facts', public._ipas_paper_public_facts(c.id))
+      from ipas_paper_checks c
+      join ipas i on i.id = c.ipas_id
+     where c.id = v_id);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.supplier_paper_check_submit(p_token text, p_answers jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._ipas_paper_gate(p_token);
+  v_check public.ipas_paper_checks;
+  v_ipas public.ipas;
+  v_try integer;
+  v_total integer;
+  v_different integer;
+  v_done boolean;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  select * into v_check from ipas_paper_checks where id = (v_gate ->> 'check_id')::uuid;
+
+  -- A blank or oversized box uses up no try.
+  if jsonb_typeof(p_answers) is distinct from 'object' or exists (
+    select 1 from jsonb_array_elements(v_check.facts) f
+     where btrim(coalesce(p_answers ->> (f ->> 'key'), '')) = ''
+        or length(p_answers ->> (f ->> 'key')) > 500
+  ) then
+    return jsonb_build_object('ok', false, 'reason', 'incomplete');
+  end if;
+
+  v_try := v_check.tries_used + 1;
+  insert into ipas_paper_check_answers (check_id, ipas_id, try_no, fact_key, their_value, result)
+  select v_check.id, v_check.ipas_id, v_try, f ->> 'key', btrim(p_answers ->> (f ->> 'key')),
+         case when public._ipas_paper_norm(f ->> 'key', p_answers ->> (f ->> 'key'))
+                 = public._ipas_paper_norm(f ->> 'key', f ->> 'expected')
+              then 'match' else 'different' end
+    from jsonb_array_elements(v_check.facts) f;
+
+  select count(*), count(*) filter (where result = 'different') into v_total, v_different
+    from ipas_paper_check_answers where check_id = v_check.id and try_no = v_try;
+  v_done := v_different = 0 or v_try >= 3;
+
+  update ipas_paper_checks
+     set tries_used = v_try, answered_at = now(), state = case when v_done then 'answered' else 'sent' end
+   where id = v_check.id;
+
+  perform public._ipas_write_event(v_check.ipas_id, null, 'paper_check_answered',
+    jsonb_build_object('version', v_check.version, 'try', v_try, 'total', v_total, 'different', v_different));
+
+  select * into v_ipas from ipas where id = v_check.ipas_id;
+  perform public._ipas_account_notify(
+    v_ipas, array[v_check.created_by], null, 'IPAS_PAPERS_ANSWERED', 'The supplier checked the papers',
+    case when v_different = 0 then 'everything matches.'
+         else v_different || ' of ' || v_total || case when v_different = 1 then ' is different.' else ' are different.' end end);
+
+  return jsonb_build_object(
+    'ok', true,
+    'done', v_done,
+    'tries_left', case when v_done then 0 else 3 - v_try end,
+    'facts', public._ipas_paper_public_facts(v_check.id));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.task_activity_visible(p_activity_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -58443,6 +60086,66 @@ BEGIN
 END;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.total_needed_rows()
+ RETURNS TABLE(item_id uuid, product_id integer, product_name text, unit text, quantity numeric, status text, request_id uuid, request_number text, request_title text, sor_reference text, project_title text, needed_on date, date_kind text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The same readers as the Purchasing Dashboard.
+  with gate as (
+    select (
+      coalesce(public.can_view_purchasing(), false)
+      or coalesce(public.can_view_finance(), false)
+      or coalesce(public.is_super_admin(), false)
+    ) as ok
+  ),
+  items as (
+    select i.id, i.odoo_product_id, i.name, nullif(btrim(i.unit), '') as unit, i.status,
+           r.id as request_id, r.pr_number, r.title,
+           -- A Direct request may name the SOR it is for.
+           coalesce(r.opportunity_id, r.for_opportunity_id) as sor_id,
+           r.opportunity_id as own_sor_id,
+           -- Less what is already on a confirmed P0 or has arrived. These figures belong to the
+           -- attached P0: undoing Purchased clears the P0 number and leaves them behind.
+           i.quantity - case when nullif(btrim(i.po_number), '') is null then 0 else greatest(
+             case when i.po_state = 'confirmed' then coalesce(i.po_ordered, 0) else 0 end,
+             coalesce(i.po_received, 0),
+             coalesce(i.odoo_received_qty, 0),
+             0
+           ) end as still
+      from public.purchase_request_items i
+      join public.purchase_requests r on r.id = i.request_id
+      cross join gate
+     where gate.ok
+       and i.status in ('to_purchase', 'still_canvassing')
+       and r.deleted_at is null
+       and r.approval_state is distinct from 'declined'
+  ),
+  sors as (
+    select o.id, o.sales_reference, o.sor_code, o.project_title, o.date_of_delivery
+      from public.sales_opportunities o
+     where o.id in (select sor_id from items)
+       and not o.is_deleted and not o.is_scratch
+  ),
+  deadlines as (
+    select d.opportunity_id, (d.due_at at time zone 'Asia/Manila')::date as due_on
+      from public.sor_delivery_deadlines((select array_agg(id) from sors)) d
+  )
+  select i.id, i.odoo_product_id, i.name, i.unit, i.still, i.status,
+         i.request_id, i.pr_number, i.title,
+         coalesce(s.sales_reference, s.sor_code), s.project_title,
+         coalesce(s.date_of_delivery, d.due_on),
+         case when s.date_of_delivery is not null then 'needed_by'
+              when d.due_on is not null then 'deadline' end
+    from items i
+    left join sors s on s.id = i.sor_id
+    left join deadlines d on d.opportunity_id = s.id
+   -- A project request whose SOR is deleted or a test copy is not bought for.
+   where i.still > 0
+     and (i.own_sor_id is null or s.id is not null)
+$function$
+;
 CREATE OR REPLACE FUNCTION public.transmittal_attach_evidence(p_stage_id uuid, p_kind text, p_path text, p_file_name text, p_mime text, p_size bigint)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -58543,6 +60246,58 @@ begin
     jsonb_build_object('file_name', p_file_name));
 
   return jsonb_build_object('id', v_id, 'transmittal_id', p_transmittal_id);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_blind_line_ids()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public._transmittal_blind_line_ids(public.get_employee_id());
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_blind_slip_ids()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select distinct l.transmittal_id from public.transmittal_lines l
+   where l.id in (select public._transmittal_blind_line_ids(public.get_employee_id()));
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_blind_view(p_transmittal_ids uuid[] DEFAULT NULL::uuid[])
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if public.get_employee_id() is null then
+    raise exception 'transmittal_blind_view: not signed in' using errcode = '42501';
+  end if;
+  return jsonb_build_object(
+    'lines', coalesce((
+      select jsonb_agg(
+               (to_jsonb(l) - 'quantity' - 'quantity_received' - 'over_claim_remark' - 'box_quantity')
+               || jsonb_build_object(
+                    'quantity_hidden', true,
+                    'wh_in_charge', (select jsonb_build_object('id', e.id, 'name', e.name) from public.employees e where e.id = l.wh_in_charge_id),
+                    'tech_in_charge', (select jsonb_build_object('id', e.id, 'name', e.name) from public.employees e where e.id = l.tech_in_charge_id))
+               order by l.transmittal_id, l.position)
+        from public.transmittal_lines l
+       where l.id in (select public.transmittal_blind_line_ids())
+         and (p_transmittal_ids is null or l.transmittal_id = any(p_transmittal_ids))), '[]'::jsonb),
+    'counts', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'line_id', c.line_id, 'attempt', c.attempt, 'counted', c.counted, 'is_final', c.is_final,
+               'counted_by', e.name, 'counted_at', c.counted_at) order by c.line_id, c.attempt)
+        from public.transmittal_line_counts c
+        join public.employees e on e.id = c.counted_by
+       where c.transmittal_id = any(p_transmittal_ids)
+         and public.transmittal_can_read(c.transmittal_id)), '[]'::jsonb));
 end;
 $function$
 ;
@@ -59178,6 +60933,94 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.transmittal_lines_repair()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_row public.repairs;
+  v_old public.repairs;
+  v_fault text := public._repair_fault(new);
+  -- transmittal_update_draft writes the lines again and then puts their ratings back: that is not a new rating.
+  v_editing boolean := coalesce(current_setting('app.transmittal_edit', true), '') = 'on';
+  v_rated_again boolean;
+begin
+  select * into v_row from public.repairs r where r.transmittal_line_id = new.id for update;
+
+  if not found then
+    if v_fault is not null and not v_editing then
+      insert into public.repairs (
+        transmittal_line_id, transmittal_id, ipas_id, opportunity_id, product, quantity, unit, fault, added_by
+      ) values (
+        new.id, new.transmittal_id, new.ipas_id, new.opportunity_id, new.description, new.quantity, new.unit, v_fault, v_actor
+      )
+      on conflict (transmittal_line_id) do nothing
+      returning * into v_row;
+      if v_row.id is not null then
+        perform public._repair_event(v_row, v_actor, 'added', jsonb_build_object('fault', v_fault));
+      end if;
+    end if;
+    return null;
+  end if;
+
+  -- The slip was edited: the open item follows its line.
+  if v_row.state = 'open'
+     and (v_row.product, v_row.quantity, v_row.unit, v_row.opportunity_id, v_row.ipas_id)
+         is distinct from (new.description, new.quantity, new.unit, new.opportunity_id, new.ipas_id) then
+    v_old := v_row;
+    update public.repairs
+       set product = new.description, quantity = new.quantity, unit = new.unit,
+           opportunity_id = new.opportunity_id, ipas_id = new.ipas_id, updated_at = now()
+     where id = v_row.id
+    returning * into v_row;
+    perform public._repair_event(v_row, v_actor, 'line_changed', jsonb_build_object(
+      'product_from', v_old.product, 'product_to', v_row.product,
+      'quantity_from', v_old.quantity, 'quantity_to', v_row.quantity));
+  end if;
+
+  if v_editing or tg_op <> 'UPDATE' then
+    return null;
+  end if;
+
+  v_rated_again :=
+    (new.wh_rating = 'na' and (old.wh_rating is distinct from 'na' or old.wh_remark is distinct from new.wh_remark))
+    or (new.tech_rating = 'na' and (old.tech_rating is distinct from 'na' or old.tech_remark is distinct from new.tech_remark));
+
+  if v_row.state <> 'open' then
+    if v_rated_again then
+      v_old := v_row;
+      update public.repairs
+         set state = 'open', closing_note = null, closed_by = null, closed_at = null, rated_good_at = null,
+             fault = v_fault, since = now(), updated_at = now(),
+             product = new.description, quantity = new.quantity, unit = new.unit,
+             opportunity_id = new.opportunity_id, ipas_id = new.ipas_id
+       where id = v_row.id
+      returning * into v_row;
+      perform public._repair_event(v_row, v_actor, 'reopened', jsonb_build_object(
+        'rated_again', true, 'was', v_old.state, 'fault', v_fault));
+    end if;
+    return null;
+  end if;
+
+  if v_fault is null then
+    if public._repair_fault(old) is not null and v_row.rated_good_at is null then
+      update public.repairs set rated_good_at = now(), updated_at = now() where id = v_row.id returning * into v_row;
+      perform public._repair_event(v_row, v_actor, 'rated_good');
+    end if;
+  elsif v_rated_again or public._repair_fault(old) is distinct from v_fault then
+    if v_row.fault is distinct from v_fault or v_row.rated_good_at is not null then
+      v_old := v_row;
+      update public.repairs set fault = v_fault, rated_good_at = null, updated_at = now() where id = v_row.id returning * into v_row;
+      perform public._repair_event(v_row, v_actor, 'reason_changed', jsonb_build_object('from', v_old.fault, 'to', v_fault));
+    end if;
+  end if;
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.transmittal_lines_sync_links()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -59401,6 +61244,8 @@ declare
   v_received numeric;
   v_count int := 0;
   v_tech boolean;
+  v_blind uuid[];
+  v_keep boolean;
 begin
   if v_actor is null then
     raise exception 'transmittal_rate: not signed in' using errcode = '42501';
@@ -59436,6 +61281,8 @@ begin
     raise exception 'transmittal_rate: Warehouse checking is not open on %', v_row.number using errcode = '42501';
   end if;
 
+  v_blind := array(select public._transmittal_blind_line_ids(v_actor));
+
   for v_item in select value from jsonb_array_elements(p_line_ratings) loop
     select * into v_line from public.transmittal_lines l
      where l.id = nullif(v_item->>'line_id', '')::uuid and l.transmittal_id = p_transmittal_id;
@@ -59469,8 +61316,18 @@ begin
     if v_received is not null and v_received < 0 then
       raise exception 'transmittal_rate: a quantity received is zero or more' using errcode = '22023';
     end if;
+    -- Blind count (#2010): no quantity received until the line is counted. Refused whatever the number is.
+    if v_received is not null and v_line.id = any(v_blind) then
+      raise exception 'transmittal_rate: count line % first', v_line.position using errcode = '42501';
+    end if;
+    -- A rating on its own leaves a counted result alone.
+    v_keep := v_received is null and (v_line.id = any(v_blind)
+      or exists (select 1 from public.transmittal_line_counts c where c.line_id = v_line.id and c.is_final));
     if v_received = v_line.quantity then
       v_received := null;
+    end if;
+    if v_keep then
+      v_received := v_line.quantity_received;
     end if;
 
     if v_tech then
@@ -59614,6 +61471,154 @@ begin
     jsonb_build_object('file_name', v_file.file_name));
 
   return jsonb_build_object('id', p_file_id, 'storage_path', v_file.storage_path);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_save_counts(p_transmittal_id uuid, p_counts jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_row public.transmittals;
+  v_blind uuid[];
+  v_seen uuid[] := '{}';
+  v_item jsonb;
+  v_line public.transmittal_lines;
+  v_counted numeric;
+  v_attempt int;
+  v_final boolean;
+  v_results jsonb := '[]'::jsonb;
+  v_history text[] := '{}';
+  v_diffs text[] := '{}';
+  v_diff_ipas uuid[] := '{}';
+  v_name text;
+  v_unit text;
+  v_gap text;
+begin
+  if v_actor is null then
+    raise exception 'transmittal_save_counts: not signed in' using errcode = '42501';
+  end if;
+  select * into v_row from public.transmittals t where t.id = p_transmittal_id for update;
+  if not found then
+    raise exception 'transmittal_save_counts: that Transmittal doesn''t exist' using errcode = '22023';
+  end if;
+  if not ((v_row.state = 'warehouse_checking' and public.transmittal_on_list('transmittal_warehouse'))
+       or (v_row.state = 'technical_inspection' and not v_row.check_warehouse
+             and public.transmittal_on_list('transmittal_technical'))) then
+    raise exception 'transmittal_save_counts: only the list checking % counts its lines, while it is being checked', v_row.number
+      using errcode = '42501';
+  end if;
+  if jsonb_typeof(p_counts) is distinct from 'array' or jsonb_array_length(p_counts) = 0 then
+    raise exception 'transmittal_save_counts: the counts are a list' using errcode = '22023';
+  end if;
+
+  v_blind := array(select public._transmittal_blind_line_ids(v_actor));
+
+  for v_item in select value from jsonb_array_elements(p_counts) loop
+    select * into v_line from public.transmittal_lines l
+     where l.id = nullif(v_item->>'line_id', '')::uuid and l.transmittal_id = p_transmittal_id;
+    if not found then
+      raise exception 'transmittal_save_counts: that line isn''t on %', v_row.number using errcode = '22023';
+    end if;
+    if v_line.id = any(v_seen) or not (v_line.id = any(v_blind)) then
+      raise exception 'transmittal_save_counts: line % isn''t waiting for your count', v_line.position using errcode = '42501';
+    end if;
+    v_seen := v_seen || v_line.id;
+
+    v_counted := nullif(v_item->>'count', '')::numeric;
+    -- NaN sorts above Infinity, so this refuses both.
+    if v_counted is null or v_counted < 0 or v_counted >= 'Infinity'::numeric then
+      raise exception 'transmittal_save_counts: a count is zero or more' using errcode = '22023';
+    end if;
+
+    select count(*) + 1 into v_attempt from public.transmittal_line_counts c where c.line_id = v_line.id;
+    v_final := v_attempt >= 2 or v_counted = v_line.quantity;
+
+    insert into public.transmittal_line_counts (transmittal_id, line_id, attempt, counted, is_final, counted_by)
+    values (p_transmittal_id, v_line.id, v_attempt, v_counted, v_final, v_actor);
+
+    v_name := format('Line %s (%s)', v_line.position, v_line.description);
+    v_unit := case when v_line.unit is null then '' else ' ' || v_line.unit end;
+
+    if not v_final then
+      -- Says nothing of the expected number, not even which way it differs.
+      v_history := v_history || format('%s: counted %s%s. Count again.', v_name, trim_scale(v_counted), v_unit);
+      v_results := v_results || jsonb_build_object('line_id', v_line.id, 'result', 'again');
+    else
+      update public.transmittal_lines
+         set quantity_received = nullif(v_counted, v_line.quantity)
+       where id = v_line.id;
+      if v_counted = v_line.quantity then
+        v_history := v_history || format('%s: counted %s%s, which matches.', v_name, trim_scale(v_counted), v_unit);
+        v_results := v_results || jsonb_build_object('line_id', v_line.id, 'result', 'matched');
+      else
+        v_gap := trim_scale(abs(v_counted - v_line.quantity)) || case when v_counted < v_line.quantity then ' short' else ' over' end;
+        v_history := v_history || format('%s: counted %s%s, expected %s, %s.',
+          v_name, trim_scale(v_counted), v_unit, trim_scale(v_line.quantity), v_gap);
+        v_diffs := v_diffs || format('%s: %s (counted %s, expected %s)',
+          v_line.description, v_gap, trim_scale(v_counted), trim_scale(v_line.quantity));
+        if v_line.ipas_id is not null then
+          v_diff_ipas := v_diff_ipas || v_line.ipas_id;
+        end if;
+        v_results := v_results || jsonb_build_object('line_id', v_line.id,
+          'result', case when v_counted < v_line.quantity then 'short' else 'over' end);
+      end if;
+    end if;
+  end loop;
+
+  perform public._transmittal_event(p_transmittal_id, v_actor, 'counted',
+    jsonb_build_object('number', v_row.number, 'changes', array_to_string(v_history, E'\n')));
+  insert into public.transmittal_messages (transmittal_id, author_id, content, metadata)
+  values (p_transmittal_id, v_actor, E'Counted:\n' || array_to_string(v_history, E'\n'), jsonb_build_object('event', 'counted'));
+
+  if cardinality(v_diffs) > 0 then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select e.id, v_actor, 'TRANSMITTAL_COUNT_DIFFERENCE',
+           v_row.number || ': the count is different',
+           left(array_to_string(v_diffs, '; '), 500),
+           p_transmittal_id::text
+      from public.employees e
+     where e.id is distinct from v_actor
+       and not coalesce(e.is_deleted, false)
+       and (e.id = v_row.prepared_by
+            or (e.id in (select i.created_by from public.ipas i where i.id = any(v_diff_ipas))
+                and exists (select 1 from public._access_held h
+                             where h.employee_id = e.id and h.level = 'full' and h.right_key = 'purchasing')));
+  end if;
+
+  return jsonb_build_object('id', p_transmittal_id, 'number', v_row.number, 'results', v_results);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.transmittal_set_blind_count(p_on boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_was boolean;
+begin
+  if v_actor is null or not coalesce(public.is_super_admin(), false) then
+    raise exception 'transmittal_set_blind_count: only a Super Admin turns blind count on or off' using errcode = '42501';
+  end if;
+  if p_on is null then
+    raise exception 'transmittal_set_blind_count: say on or off' using errcode = '22023';
+  end if;
+  select blind_count into v_was from public.transmittal_settings where id for update;
+  if v_was is distinct from p_on then
+    update public.transmittal_settings set blind_count = p_on, updated_by = v_actor, updated_at = now() where id;
+    insert into public.system_audit_logs (author_id, entity_type, entity_id, content, type, metadata)
+    values (v_actor, 'TRANSMITTAL_SETTINGS', 'blind_count',
+            'Blind count turned ' || case when p_on then 'on' else 'off' end
+              || ' (was ' || case when v_was then 'on' else 'off' end || ')',
+            'SYSTEM', jsonb_build_object('from', v_was, 'to', p_on));
+  end if;
+  return jsonb_build_object('blind_count', p_on);
 end;
 $function$
 ;
@@ -59823,6 +61828,13 @@ begin
     raise exception 'transmittal_update_draft: % needs at least one line', v_row.number using errcode = '22023';
   end if;
 
+  -- An edit shows and sets every quantity, so someone still counting the slip can't make one (#2010).
+  if exists (select 1 from public.transmittal_lines l
+              where l.transmittal_id = p_transmittal_id
+                and l.id in (select public._transmittal_blind_line_ids(v_actor))) then
+    raise exception 'transmittal_update_draft: count the lines of % before you edit it', v_row.number using errcode = '42501';
+  end if;
+
   v_header := public._transmittal_clean_header(coalesce(p_fields, '{}'::jsonb));
   if v_row.state <> 'draft' then
     -- The ticks decided which stages exist.
@@ -59864,6 +61876,23 @@ begin
       join jsonb_populate_recordset(null::public.transmittal_lines, v_old_lines) o
         on o.id = nullif(s.v->>'id', '')::uuid
      where l.transmittal_id = p_transmittal_id and l.position = s.n;
+
+    -- Counts start over on a line whose expected quantity (or what it counts) changed, or that is gone.
+    with stale as (
+      select distinct c.line_id from public.transmittal_line_counts c
+       where c.transmittal_id = p_transmittal_id
+         and not exists (
+           select 1 from public.transmittal_lines l
+             join jsonb_populate_recordset(null::public.transmittal_lines, v_old_lines) o on o.id = l.id
+            where l.id = c.line_id
+              and (l.quantity, l.unit, l.kind, l.ipas_id, l.odoo_po_line_id)
+                  is not distinct from (o.quantity, o.unit, o.kind, o.ipas_id, o.odoo_po_line_id)
+              and (l.kind = 'po_line' or l.description = o.description))
+    ), cleared as (
+      update public.transmittal_lines l set quantity_received = null
+       where l.transmittal_id = p_transmittal_id and l.id in (select line_id from stale)
+    )
+    delete from public.transmittal_line_counts c where c.line_id in (select line_id from stale);
     perform set_config('app.transmittal_edit', '', true);
 
     v_changes := public._transmittal_changes(v_before, public._transmittal_snapshot(p_transmittal_id));
@@ -61665,6 +63694,7 @@ CREATE TRIGGER costing_tender_line_product_guard BEFORE UPDATE OF odoo_product_i
 CREATE TRIGGER costing_tender_line_removal_guard BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_removal_guard();
 CREATE TRIGGER costing_tender_lines_bid_approval_observe AFTER INSERT OR DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_lines_cleanup();
+CREATE TRIGGER delivery_check_events_no_change BEFORE DELETE OR UPDATE ON public.delivery_check_events FOR EACH ROW EXECUTE FUNCTION delivery_check_events_append_only();
 CREATE TRIGGER access_employee_deleted_super_admin_left AFTER UPDATE ON public.employees FOR EACH ROW WHEN (((new.is_deleted IS TRUE) AND (old.is_deleted IS NOT TRUE))) EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF is_deleted ON public.employees FOR EACH ROW WHEN ((old.is_deleted IS DISTINCT FROM new.is_deleted)) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
@@ -61806,6 +63836,7 @@ CREATE TRIGGER trg_purchase_requests_assign_number BEFORE INSERT ON public.purch
 CREATE TRIGGER trg_purchase_requests_keep_number BEFORE UPDATE ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION purchase_requests_keep_number();
 CREATE TRIGGER trg_purchase_requests_sync_items AFTER INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_sync_items();
 CREATE TRIGGER push_subscriptions_one_owner AFTER INSERT OR UPDATE OF endpoint, employee_id ON public.push_subscriptions FOR EACH ROW EXECUTE FUNCTION push_subscriptions_one_owner();
+CREATE TRIGGER repair_events_no_change BEFORE DELETE OR UPDATE ON public.repair_events FOR EACH ROW EXECUTE FUNCTION repair_events_append_only();
 CREATE TRIGGER trg_request_canvass_no_other_supplier_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_guard();
 CREATE TRIGGER trg_request_canvass_no_other_supplier_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_stamp();
 CREATE TRIGGER trg_request_canvass_quote_prices_guard_locked BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_guard_locked();
@@ -61875,6 +63906,7 @@ CREATE TRIGGER tasks_guard_facility_date BEFORE INSERT OR UPDATE ON public.tasks
 CREATE TRIGGER trg_tasks_guard_review BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_review();
 CREATE TRIGGER transmittal_cleared_signatures_no_change BEFORE DELETE OR UPDATE ON public.transmittal_cleared_signatures FOR EACH ROW EXECUTE FUNCTION transmittal_cleared_signatures_append_only();
 CREATE TRIGGER transmittal_lines_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_guard();
+CREATE TRIGGER transmittal_lines_repair AFTER INSERT OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_repair();
 CREATE TRIGGER transmittal_lines_sync_links AFTER INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_sync_links();
 CREATE TRIGGER transmittal_messages_broadcast_change_trigger AFTER INSERT ON public.transmittal_messages FOR EACH ROW EXECUTE FUNCTION transmittal_messages_broadcast_change();
 CREATE TRIGGER transmittal_messages_notify AFTER INSERT ON public.transmittal_messages FOR EACH ROW EXECUTE FUNCTION _transmittal_message_notify();

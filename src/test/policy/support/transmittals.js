@@ -37,6 +37,12 @@ export async function purgeFixtureTransmittals(emailLike) {
         }
         await client.query(`delete from public.transmittals where id = any($1::uuid[])`, [slipIds])
 
+        // Repair list items added by hand hang off no slip (#2011).
+        const fixtureIds = `(select id from public.employees where email like $1)`
+        await client.query(`delete from public.repair_events where actor_id in ${fixtureIds}`, [emailLike])
+        await client.query(`delete from public.repair_photos where uploaded_by in ${fixtureIds}`, [emailLike])
+        await client.query(`delete from public.repairs where added_by in ${fixtureIds} or holder_id in ${fixtureIds}`, [emailLike])
+
         // The event trails the fixture's employees acted in, and evidence they uploaded.
         await client.query(
             `delete from public.pms_handoff_events where actor_id in (select id from public.employees where email like $1)`,

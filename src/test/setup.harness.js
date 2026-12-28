@@ -71,6 +71,10 @@ afterEach(async () => {
   globalThis.localStorage?.clear()
 })
 
+// Blind count (#2010): the fake database hides no line, so by default nobody is counting one.
+// A test that needs a hidden line stubs this again.
+beforeEach(() => stubRpc("transmittal_blind_view", () => ({ lines: [], counts: [] })))
+
 // Issue #204 Part 2 — sor_action_runs' RPCs (sor_begin_action_run,
 // sor_finish_action_run, sor_decide_action_run) live in Postgres, which the
 // fake database does not execute. Registered globally before every test so

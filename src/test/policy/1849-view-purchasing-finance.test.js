@@ -398,6 +398,8 @@ function writeArgs() {
         transmittal_rate: { p_transmittal_id: slip, p_line_ratings: [] },
         transmittal_received_in_odoo: { p_transmittal_id: slip, p_ref: "WH/IN/1" },
         transmittal_remove_evidence: { p_evidence_id: fx.evidence },
+        transmittal_save_counts: { p_transmittal_id: slip, p_counts: [{ line_id: slip, count: 1 }] },
+        transmittal_set_blind_count: { p_on: false },
         transmittal_remove_packing_file: { p_file_id: fx.packingFile },
         transmittal_set_first_number: { p_number: 999999 },
         transmittal_submit: { p_transmittal_id: slip },
