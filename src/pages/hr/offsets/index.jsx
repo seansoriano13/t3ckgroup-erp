@@ -374,6 +374,7 @@ export default function HrLeavesManagerPage() {
           <CanvassReasonDialog
             open
             onOpenChange={(open) => !open && setDeclining(null)}
+            badge={<CalendarDays size={11} />}
             crumbs={['Time Off & Overtime', 'Decline']}
             title={`Decline ${declining.employee?.name || 'this employee'}'s ${TYPE_META[declining.type].label} of ${declining.hours} hrs`}
             intro="The employee is told, with this reason."

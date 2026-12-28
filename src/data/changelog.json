@@ -8,7 +8,7 @@
             "HR Logs now show undertime to HR: who filed it, and who approved, declined or undid it.",
             "Time Off & Overtime: Decline now asks for the reason and works right there, for every kind of request. The employee reads the reason.",
             "After HR approves, declines or undoes a request, its Your move card is right at once, without opening the request again.",
-            "Flow Canvas: a long Sale Type name no longer makes the toolbar cover the Versions list or the Access page."
+            "Flow Canvas: a long Sale Type name no longer makes the toolbar cover the Versions list, and the Versions list no longer covers the Access page."
         ],
         "link": "/hr/offsets"
     },
