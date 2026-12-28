@@ -17,7 +17,7 @@ import { randomUUID } from "node:crypto"
 import { readFileSync } from "node:fs"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
-import { makeSor } from "./support/rows.js"
+import { makeSor as insertSor } from "./support/rows.js"
 import { purgeFixtureTransmittals } from "./support/transmittals.js"
 
 const svc = () => serviceClient()
@@ -28,6 +28,12 @@ const ok = async (promise, label = "call") => {
     return data
 }
 const query = async (text, values) => (await sql().query(text, values)).rows
+const sors = []
+const makeSor = async (fields) => {
+    const id = await insertSor(fields)
+    sors.push(id)
+    return id
+}
 
 const MIGRATION = readFileSync("supabase/migrations/20270205210000_2011_repair_list.sql", "utf8")
 const HEADER = { origin: "purchasing", check_warehouse: true, check_technical: true, priority: "high", entity: "T3ck Trading" }
@@ -81,6 +87,7 @@ afterAll(async () => {
     await query("delete from public.notifications where type = 'REPAIR_HANDED_OVER'")
     await svc().from("ipas_signer_lists").delete().in("list_key", ["transmittal_warehouse", "transmittal_technical"]).in("employee_id", [ids.warehouse, ids.technical])
     await purgeFixtureTransmittals("%@policy.fixture")
+    await query("delete from public.sales_opportunities where id = any($1::uuid[])", [sors])
     await query("delete from public.access_groups where id = $1", [viewGroup])
     const [logistics] = await query("select id from public.access_groups where key = 'logistics'")
     await rpc("superAdmin", "access_remove_member", { p_employee: ids.checkByTwo, p_group: logistics.id })
