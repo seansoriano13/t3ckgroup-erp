@@ -69,6 +69,8 @@ import { useIsPhone } from "../../hooks/useScreenBand";
 import ColumnsMenu from "../../components/purchasing/list/ColumnsMenu";
 import HighlightText from "../../components/HighlightText";
 import { sorCodeOf, matchesSorSearch } from "../../utils/sorCode";
+import { TRY_AGAIN_FILTERS, TRY_AGAIN_PARAM, formatTryAgain } from "../../utils/tryAgain";
+import { manilaToday } from "../../lib/manilaDate";
 import { cellsInOrder, shownColumns } from "../../utils/columnOrder";
 import { Building2, Users, Layers, Tag } from "lucide-react";
 import EmptyState from "../../components/ui/EmptyState";
@@ -158,6 +160,7 @@ const REGISTER_COLUMN_KEYS = REGISTER_COLUMNS.map((c) => c.key);
 const NARROW_HIDDEN_COLUMNS = ["lead_source", "project_type"];
 const NARROW_QUERY = "(max-width: 1439.98px)";
 const LOST_REASON_WIDTH = 220;
+const TRY_AGAIN_WIDTH = 110;
 
 // The view a person last used, kept across visits so Sales staff who live in
 // the List are not sent back to My work every time. Storage can be missing or
@@ -248,6 +251,10 @@ export default function OpportunitiesPage() {
   const [employeeFilter, setEmployeeFilter] = useState(
     () => searchParams.get("employee") || "ALL",
   );
+  // #1985: `?tryAgain=due` is where the Dashboard's "Lost SORs to try again" lands.
+  const [tryAgainFilter, setTryAgainFilter] = useState(
+    () => searchParams.get(TRY_AGAIN_PARAM) || "ALL",
+  );
   const narrowScreen = useMediaQuery(NARROW_QUERY);
   const columns = useHiddenColumns(`erp_sor_register_columns_${user?.id ?? "anon"}`, {
     defaults: narrowScreen ? NARROW_HIDDEN_COLUMNS : [],
@@ -261,7 +268,7 @@ export default function OpportunitiesPage() {
   const canRegister = canRegisterSor(access);
   const [chosenView, setView] = useState(() => {
     if (searchParams.get(SCOPE_PARAM) === "mine" || isLegacyMineLink(searchParams)) return "mine";
-    if (searchParams.get("employee")) return "list";
+    if (searchParams.get("employee") || searchParams.get(TRY_AGAIN_PARAM)) return "list";
     const saved = readSavedView();
     // "retailQueue" and "retail" moved to /retail. A saved view that still
     // names one of them would otherwise restore a tab that no longer exists,
@@ -313,6 +320,7 @@ export default function OpportunitiesPage() {
   const employeeParam = searchParams.get("employee");
   const statusParam = searchParams.get("status");
   const scopeParam = searchParams.get(SCOPE_PARAM);
+  const tryAgainParam = searchParams.get(TRY_AGAIN_PARAM);
   useEffect(() => {
     if (employeeParam) {
       // The address is the external system this effect follows.
@@ -328,7 +336,11 @@ export default function OpportunitiesPage() {
       setView("mine");
     }
     if (statusParam) setStageFilter(statusParam);
-  }, [employeeParam, statusParam, scopeParam]);
+    if (tryAgainParam) {
+      setTryAgainFilter(tryAgainParam);
+      setView("list");
+    }
+  }, [employeeParam, statusParam, scopeParam, tryAgainParam]);
 
   // Archived and Deleted run their own queries, so their search is their own, kept here so the
   // box sits in the toolbar slot like List's and is cleared when the view changes.
@@ -343,6 +355,12 @@ export default function OpportunitiesPage() {
     queryKey: ["opportunities"],
     queryFn: () => opportunityService.getOpportunities(),
     enabled: hasRegister,
+  });
+
+  const { data: tryAgainDue = [] } = useQuery({
+    queryKey: ["navTryAgain", user?.id],
+    queryFn: () => opportunityService.getTryAgainDue(),
+    enabled: tryAgainFilter === "due" && !!user?.id,
   });
 
   // Someone else moving or editing an SOR redraws the Board and the list here
@@ -506,7 +524,12 @@ export default function OpportunitiesPage() {
       // kinds of deal (a flow deal's status never changes, so a status Stage
       // filter cannot be trusted to leave it out). Only the Lost filter brings
       // them back; the Board keeps them, since Lost is one of its columns.
-      if (stageFilter === "LOST") {
+      if (tryAgainFilter !== "ALL") {
+        // #1985: only Lost SORs are tried again, so this filter brings them back.
+        if (!isLostOpportunity(o, stageContext)) return false;
+        if (tryAgainFilter === "due" && !tryAgainDue.includes(o.id)) return false;
+        if (tryAgainFilter === "month" && o.try_again_on?.slice(0, 7) !== manilaToday().slice(0, 7)) return false;
+      } else if (stageFilter === "LOST") {
         if (!isLostOpportunity(o, stageContext)) return false;
       } else if (view !== "board" && isLostOpportunity(o, stageContext)) {
         return false;
@@ -565,6 +588,8 @@ export default function OpportunitiesPage() {
     stageContext,
     flowStagesIndex,
     pipelineStages,
+    tryAgainFilter,
+    tryAgainDue,
   ]);
 
   // ── Register sorting ────────────────────────────────────────────────────
@@ -667,14 +692,14 @@ export default function OpportunitiesPage() {
     // column, so counting `filtered` gave two numbers for the same filters.
     // One count for both views: Lost SORs are not counted (and say so) unless
     // the Lost filter is on.
-    const lost = stageFilter === "LOST" ? [] : filtered.filter((o) => isLostOpportunity(o, stageContext));
+    const lost = stageFilter === "LOST" || tryAgainFilter !== "ALL" ? [] : filtered.filter((o) => isLostOpportunity(o, stageContext));
     return {
       count: filtered.length - lost.length,
       leftOut: lost.length,
       openValue: open.reduce((sum, o) => sum + Number(o.expected_value || 0), 0),
       wonValue: won.reduce((sum, o) => sum + Number(o.expected_value || 0), 0),
     };
-  }, [filtered, stageContext, pipelineStages, stageFilter]);
+  }, [filtered, stageContext, pipelineStages, stageFilter, tryAgainFilter]);
 
   const stageOptions = [
     { value: "ALL", label: "All Stages" },
@@ -683,10 +708,12 @@ export default function OpportunitiesPage() {
     ...pipelineStages.map((s) => ({ value: s.code, label: s.label })),
   ];
 
-  const showLostReason = stageFilter === "LOST";
+  const showTryAgain = tryAgainFilter !== "ALL";
+  const showLostReason = stageFilter === "LOST" || showTryAgain;
   const tableMinWidth =
     visibleColumns.reduce((sum, c) => sum + c.w, 0) +
-    (showLostReason ? LOST_REASON_WIDTH : 0);
+    (showLostReason ? LOST_REASON_WIDTH : 0) +
+    (showTryAgain ? TRY_AGAIN_WIDTH : 0);
 
   const leadSourceOptions = [
     { value: "ALL", label: "All Lead Sources" },
@@ -727,6 +754,7 @@ export default function OpportunitiesPage() {
   const hasActiveFilters =
     search !== "" ||
     stageFilter !== "ALL" ||
+    tryAgainFilter !== "ALL" ||
     leadSourceFilter !== "ALL" ||
     projectTypeFilter !== "ALL" ||
     (view !== "board" && saleTypeFilter !== "ALL") ||
@@ -749,6 +777,7 @@ export default function OpportunitiesPage() {
   // merely because someone was typing.
   const activeFilterCount = [
     stageFilter !== "ALL",
+    tryAgainFilter !== "ALL",
     leadSourceFilter !== "ALL",
     projectTypeFilter !== "ALL",
     view !== "board" && saleTypeFilter !== "ALL",
@@ -763,6 +792,7 @@ export default function OpportunitiesPage() {
   const handleClearAll = () => {
     setSearch("");
     setStageFilter("ALL");
+    setTryAgainFilter("ALL");
     setLeadSourceFilter("ALL");
     setProjectTypeFilter("ALL");
     // On the Board this is the Sales Flow picker, not a filter, so Clear all leaves it.
@@ -846,6 +876,14 @@ export default function OpportunitiesPage() {
               options={stageOptions}
               value={stageFilter}
               onChange={setStageFilter}
+              className={FIELD}
+            />
+            <FilterSelect
+              icon={Clock}
+              label="Try again: any"
+              options={TRY_AGAIN_FILTERS}
+              value={tryAgainFilter}
+              onChange={setTryAgainFilter}
               className={FIELD}
             />
             <FilterSelect
@@ -1070,6 +1108,7 @@ export default function OpportunitiesPage() {
                       </SortableTh>
                     ))}
                     {showLostReason && <TableHead className="w-[220px] px-2.5 py-2.5">Reason</TableHead>}
+                    {showTryAgain && <TableHead className="w-[110px] px-2.5 py-2.5">Try again</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1230,6 +1269,11 @@ export default function OpportunitiesPage() {
                         {showLostReason && (
                           <TableCell className="px-2.5 py-2.5 text-xs truncate whitespace-nowrap" title={formatLostReason(o)}>
                             {formatLostReason(o) || <span className="text-muted-foreground/50">—</span>}
+                          </TableCell>
+                        )}
+                        {showTryAgain && (
+                          <TableCell className="px-2.5 py-2.5 text-xs whitespace-nowrap tabular-nums">
+                            {formatTryAgain(o.try_again_on) || <span className="text-muted-foreground/50">—</span>}
                           </TableCell>
                         )}
                       </TableRow>

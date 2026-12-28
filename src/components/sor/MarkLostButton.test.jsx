@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
@@ -36,7 +36,7 @@ describe("Mark as Lost picker", () => {
     it("lists the reasons in order and keeps Confirm off until one is picked", async () => {
         renderButton()
         await openPicker()
-        const reasons = screen.getAllByRole("radio").map((r) => r.textContent)
+        const reasons = within(screen.getByRole("radiogroup", { name: /reason/i })).getAllByRole("radio").map((r) => r.textContent)
         expect(reasons).toEqual([
             "No response from client",
             "Price too high",

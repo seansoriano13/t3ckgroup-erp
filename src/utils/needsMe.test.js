@@ -43,4 +43,10 @@ describe("selectNeedsMe", () => {
   it("is empty when nothing waits", () => {
     expect(selectNeedsMe(groups, {})).toEqual([])
   })
+
+  it("adds a count that has no sidebar link, opening its own page", () => {
+    expect(selectNeedsMe(groups, { sorsToTryAgain: 2 })).toEqual([
+      { key: "sorsToTryAgain", badgeKey: "sorsToTryAgain", group: "sales", label: "Lost SORs to try again", count: 2, href: "/sors?tryAgain=due" },
+    ])
+  })
 })

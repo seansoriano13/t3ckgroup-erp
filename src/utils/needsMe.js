@@ -14,6 +14,11 @@ const WHAT_WAITS = {
   allApprovals: "Approvals waiting on you",
 };
 
+/** Counts with no sidebar link of their own: listed after the sidebar's, each with its own page. */
+const OWN_PAGES = {
+  sorsToTryAgain: { group: "sales", label: "Lost SORs to try again", href: "/sors?tryAgain=due" },
+};
+
 /**
  * The sidebar's counts as one list of what waits on this person, in sidebar
  * order. Built from the sidebar's own entries and permission rules, so the
@@ -37,6 +42,10 @@ export function selectNeedsMe(groups, badges) {
         href: link.badgeLink || link.link,
       });
     }
+  }
+  for (const [badgeKey, page] of Object.entries(OWN_PAGES)) {
+    const count = badges?.[badgeKey] || 0;
+    if (count) items.push({ key: badgeKey, badgeKey, count, ...page });
   }
   const hasApprovalPage = items.some((i) => i.group === "approvals" && i.badgeKey !== "allApprovals");
   return hasApprovalPage ? items.filter((i) => i.badgeKey !== "allApprovals") : items;

@@ -1250,18 +1250,7 @@ create table if not exists public."employees" (
   "hidden_nav_keys" text[] not null default '{}'::text[],
   "company_id" uuid,
   "is_issued_password" boolean not null default false,
-  "call_sign" text,
-  "has_sales_flow" boolean default false,
-  "has_retail_access" boolean default false,
-  "has_bug_report_access" boolean default false,
-  "has_purchasing_flow" boolean default false,
-  "has_finance_flow" boolean default false,
-  "has_logistics_flow" boolean default false,
-  "has_task_flow" boolean default true,
-  "can_manage_leaves" boolean default false,
-  "can_edit_sales_flows" boolean default false,
-  "is_hr" boolean default false,
-  "is_super_admin" boolean default false
+  "call_sign" text
 );
 
 create table if not exists public."facility_area_days" (
@@ -2450,17 +2439,6 @@ create table if not exists public."request_units" (
   "updated_at" timestamp with time zone not null default now()
 );
 
-create table if not exists public."retail_order_lines" (
-  "id" uuid not null default gen_random_uuid(),
-  "created_at" timestamp with time zone not null default now(),
-  "retail_order_id" uuid not null,
-  "odoo_line_id" integer not null,
-  "odoo_product_id" integer not null,
-  "product_name" text not null,
-  "quantity" numeric not null,
-  "unit_price" numeric not null default 0
-);
-
 create table if not exists public."retail_orders" (
   "id" uuid not null default gen_random_uuid(),
   "created_at" timestamp with time zone not null default now(),
@@ -2479,9 +2457,7 @@ create table if not exists public."retail_orders" (
   "source" text not null default 'sync'::text,
   "marketplace_order_id" text,
   "marketplace_fee" numeric,
-  "order_income" numeric,
-  "lines_tried_on" date,
-  "lines_due_on" date default ((now() AT TIME ZONE 'Asia/Manila'::text))::date
+  "order_income" numeric
 );
 
 create table if not exists public."revenue_activity_logs" (
@@ -2574,7 +2550,8 @@ create table if not exists public."sales_opportunities" (
   "sales_reference_odoo_state" text,
   "sales_reference_checked_at" timestamp with time zone,
   "archived_at" timestamp with time zone,
-  "archived_by" uuid
+  "archived_by" uuid,
+  "try_again_on" date
 );
 
 create table if not exists public."sales_opportunity_items" (
@@ -3357,7 +3334,6 @@ alter table request_canvass_suppliers add constraint "request_canvass_suppliers_
 alter table request_canvass_winners add constraint "request_canvass_winners_pkey" PRIMARY KEY (item_id);
 alter table request_canvasses add constraint "request_canvasses_pkey" PRIMARY KEY (id);
 alter table request_units add constraint "request_units_pkey" PRIMARY KEY (id);
-alter table retail_order_lines add constraint "retail_order_lines_pkey" PRIMARY KEY (id);
 alter table retail_orders add constraint "retail_orders_pkey" PRIMARY KEY (id);
 alter table revenue_activity_logs add constraint "revenue_activity_logs_pkey" PRIMARY KEY (id);
 alter table sale_types add constraint "sale_types_pkey" PRIMARY KEY (id);
@@ -4310,7 +4286,6 @@ alter table request_canvass_winners add constraint "request_canvass_winners_quot
 alter table request_canvasses add constraint "request_canvasses_canvasser_id_fkey" FOREIGN KEY (canvasser_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table request_canvasses add constraint "request_canvasses_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table request_canvasses add constraint "request_canvasses_request_id_fkey" FOREIGN KEY (request_id) REFERENCES purchase_requests(id) ON DELETE CASCADE;
-alter table retail_order_lines add constraint "retail_order_lines_retail_order_id_fkey" FOREIGN KEY (retail_order_id) REFERENCES retail_orders(id) ON DELETE CASCADE;
 alter table revenue_activity_logs add constraint "revenue_activity_logs_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
 alter table sale_types add constraint "sale_types_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table sales_custom_templates add constraint "sales_custom_templates_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
@@ -4713,8 +4688,6 @@ CREATE INDEX request_canvass_suppliers_canvass_idx ON public.request_canvass_sup
 CREATE UNIQUE INDEX request_canvass_suppliers_name_key ON public.request_canvass_suppliers USING btree (canvass_id, lower(btrim(supplier_name)));
 CREATE UNIQUE INDEX request_units_label_key ON public.request_units USING btree (lower(btrim(label)));
 CREATE INDEX request_units_sort_idx ON public.request_units USING btree (sort);
-CREATE UNIQUE INDEX retail_order_lines_order_line_key ON public.retail_order_lines USING btree (retail_order_id, odoo_line_id);
-CREATE INDEX retail_orders_lines_due_idx ON public.retail_orders USING btree (lines_due_on) WHERE (lines_due_on IS NOT NULL);
 CREATE UNIQUE INDEX retail_orders_odoo_so_id_key ON public.retail_orders USING btree (odoo_so_id);
 CREATE INDEX retail_orders_ordered_at_idx ON public.retail_orders USING btree (ordered_at DESC);
 CREATE UNIQUE INDEX sale_types_live_name_key ON public.sale_types USING btree (lower(btrim(name))) WHERE (archived_at IS NULL);
@@ -4730,6 +4703,7 @@ CREATE INDEX sales_opportunities_reg_date_idx ON public.sales_opportunities USIN
 CREATE INDEX sales_opportunities_registered_by_idx ON public.sales_opportunities USING btree (registered_by);
 CREATE INDEX sales_opportunities_sales_reference_idx ON public.sales_opportunities USING btree (sales_reference);
 CREATE INDEX sales_opportunities_status_idx ON public.sales_opportunities USING btree (status);
+CREATE INDEX sales_opportunities_try_again_idx ON public.sales_opportunities USING btree (try_again_on) WHERE (try_again_on IS NOT NULL);
 CREATE UNIQUE INDEX sales_opportunity_items_odoo_line_uidx ON public.sales_opportunity_items USING btree (opportunity_id, odoo_line_id) WHERE (odoo_line_id IS NOT NULL);
 CREATE INDEX sales_opportunity_items_opp_idx ON public.sales_opportunity_items USING btree (opportunity_id, sort_order);
 CREATE INDEX sales_opportunity_logs_created_at_idx ON public.sales_opportunity_logs USING btree (created_at);
@@ -4999,7 +4973,6 @@ alter table public."request_canvass_suppliers" enable row level security;
 alter table public."request_canvass_winners" enable row level security;
 alter table public."request_canvasses" enable row level security;
 alter table public."request_units" enable row level security;
-alter table public."retail_order_lines" enable row level security;
 alter table public."retail_orders" enable row level security;
 alter table public."revenue_activity_logs" enable row level security;
 alter table public."sale_types" enable row level security;
@@ -6892,13 +6865,6 @@ create policy "request_units_update" on public."request_units"
   to authenticated
   using ((has_purchasing_access() OR COALESCE(is_super_admin(), false)))
   with check ((has_purchasing_access() OR COALESCE(is_super_admin(), false)));
-create policy "Retail order readers can view its lines" on public."retail_order_lines"
-  as permissive
-  for select
-  to authenticated
-  using ((EXISTS ( SELECT 1
-   FROM retail_orders o
-  WHERE (o.id = retail_order_lines.retail_order_id))));
 create policy "Retail handlers can view retail orders" on public."retail_orders"
   as permissive
   for select
@@ -6982,6 +6948,11 @@ create policy "sor_read" on public."sales_opportunities"
   for select
   to authenticated
   using ((( SELECT is_super_admin() AS is_super_admin) OR ((((((( SELECT get_employee_id() AS get_employee_id) = registered_by) OR (( SELECT get_employee_id() AS get_employee_id) = deal_owner_id)) OR (( SELECT get_employee_id() AS get_employee_id) = closing_sales_id)) OR (( SELECT get_employee_id() AS get_employee_id) = support_sales_1_id)) OR (( SELECT get_employee_id() AS get_employee_id) = support_sales_2_id)) OR (( SELECT get_employee_id() AS get_employee_id) = sales_director_id)) OR (sale_type_id IN ( SELECT my_always_seen_sale_type_ids() AS my_always_seen_sale_type_ids))));
+create policy "sor_read_orphaned_lost" on public."sales_opportunities"
+  as permissive
+  for select
+  to authenticated
+  using ((( SELECT sor_i_am_sales_head() AS sor_i_am_sales_head) AND sor_is_orphaned_lost(sales_opportunities.*)));
 create policy "sor_update" on public."sales_opportunities"
   as permissive
   for update
@@ -23907,6 +23878,11 @@ AS $function$
           or public.sor_always_sees(o, p_employee_id)
         )
     ) then 'full'
+    -- #1985: a lost SOR whose Deal Owner has left is the head of Sales' to try again.
+    when exists (
+      select 1 from public.sales_opportunities o
+      where o.id = p_opportunity_id and public.sor_is_orphaned_lost(o)
+    ) and public._sor_is_sales_head(p_employee_id) then 'full'
     -- #545: the Final Acquire list or the Evaluation list, on an SOR that has a Costing Matrix.
     -- Independent of stage, mention and Stage Participants. Null = not worked out yet: work it out here,
     -- only when this arm is reached (as before).
@@ -24079,6 +24055,38 @@ AS $function$
   ) s
   order by s.ord, s.name
   limit 1
+$function$
+;
+CREATE OR REPLACE FUNCTION public._sor_is_sales_head(p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  with heads as (
+    select e.id, nullif(btrim(e.sub_department), '') as team
+      from public.employees e
+     where e.is_head and e.is_deleted is not true and upper(btrim(e.department)) = 'SALES'
+  )
+  select exists (
+    select 1 from heads h
+     where h.id = p_employee_id
+       and (h.team is null or not exists (select 1 from heads x where x.team is null)));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._sor_may_try_again(p_sor sales_opportunities, p_employee_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select p_employee_id is not null
+     and public.sor_access_level(p_sor.id) = 'full'
+     and not (coalesce(p_sor.lost_from_flow_stage_id, p_sor.flow_stage_id) is not null
+              and public.sor_is_stage_shut_out(p_sor, p_employee_id,
+                    coalesce(p_sor.lost_from_flow_stage_id, p_sor.flow_stage_id)));
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._sor_purchasing_closed_reason(p_opp sales_opportunities)
@@ -24395,61 +24403,60 @@ AS $function$
   end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public._test_groups_to_switches()
- RETURNS trigger
+CREATE OR REPLACE FUNCTION public._sor_write_try_again(p_opportunity_id uuid, p_day date)
+ RETURNS sales_opportunities
  LANGUAGE plpgsql
  SECURITY DEFINER
  SET search_path TO 'public', 'pg_temp'
 AS $function$
-    begin
-      perform set_config('test.filling', 'on', true);
-      update public.employees set
-        has_sales_flow = 'sales' = any(new.full_rights),
-        has_retail_access = 'retail' = any(new.full_rights),
-        has_bug_report_access = 'bug_reports' = any(new.full_rights),
-        has_purchasing_flow = 'purchasing' = any(new.full_rights),
-        has_finance_flow = 'finance' = any(new.full_rights),
-        has_logistics_flow = 'logistics' = any(new.full_rights),
-        has_task_flow = 'task_flow' = any(new.full_rights),
-        can_manage_leaves = 'leave_management' = any(new.full_rights),
-        can_edit_sales_flows = 'flow_editor' = any(new.full_rights),
-        is_hr = 'hr' = any(new.full_rights),
-        is_super_admin = 'super_admin' = any(new.full_rights)
-      where id = new.employee_id;
-      perform set_config('test.filling', '', true);
-      return null;
-    end $function$
-;
-CREATE OR REPLACE FUNCTION public._test_switches_to_groups()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-    declare
-      v_new jsonb := jsonb_build_object('sales', coalesce(new.has_sales_flow, false), 'retail', coalesce(new.has_retail_access, false), 'bug_reports', coalesce(new.has_bug_report_access, false), 'purchasing', coalesce(new.has_purchasing_flow, false), 'finance', coalesce(new.has_finance_flow, false), 'logistics', coalesce(new.has_logistics_flow, false), 'task_flow', coalesce(new.has_task_flow, false), 'leave_management', coalesce(new.can_manage_leaves, false), 'flow_editor', coalesce(new.can_edit_sales_flows, false), 'hr', coalesce(new.is_hr, false), 'super_admin', coalesce(new.is_super_admin, false));
-      v_old jsonb := case when tg_op = 'UPDATE' then jsonb_build_object('sales', coalesce(old.has_sales_flow, false), 'retail', coalesce(old.has_retail_access, false), 'bug_reports', coalesce(old.has_bug_report_access, false), 'purchasing', coalesce(old.has_purchasing_flow, false), 'finance', coalesce(old.has_finance_flow, false), 'logistics', coalesce(old.has_logistics_flow, false), 'task_flow', coalesce(old.has_task_flow, false), 'leave_management', coalesce(old.can_manage_leaves, false), 'flow_editor', coalesce(old.can_edit_sales_flows, false), 'hr', coalesce(old.is_hr, false), 'super_admin', coalesce(old.is_super_admin, false)) else '{}' end;
-      v_on text[];
-      v_off text[];
-    begin
-      if coalesce(current_setting('test.filling', true), '') = 'on' then return null; end if;
-      select coalesce(array_agg(key) filter (where value = 'true' and v_old -> key is distinct from value), '{}'),
-             coalesce(array_agg(key) filter (where value = 'false' and v_old -> key = 'true'), '{}')
-        into v_on, v_off from jsonb_each(v_new);
-      if v_on = '{}' and v_off = '{}' then return null; end if;
-      if public.get_employee_id() is not null then
-        if tg_op = 'INSERT' and v_on = '{task_flow}' then return null; end if;
-        raise exception 'employees has no access switches: they are for fixtures only' using errcode = '42501';
-      end if;
-      perform set_config('access.copying', 'on', true);
-      insert into public.access_group_members (group_id, employee_id)
-        select id, new.id from public.access_groups where key = any(v_on) on conflict do nothing;
-      delete from public.access_group_members m using public.access_groups g
-        where g.id = m.group_id and g.key = any(v_off) and m.employee_id = new.id;
-      perform set_config('access.copying', '', true);
-      perform public._access_sync(new.id);
-      return null;
-    end $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated; the check is below for the callers.
+declare
+  v_actor uuid := public.get_employee_id();
+  v_opp public.sales_opportunities;
+  v_old date;
+  v_text text;
+  v_meta jsonb;
+begin
+  select * into v_opp from public.sales_opportunities
+    where id = p_opportunity_id and coalesce(is_deleted, false) = false
+    for update;
+  if v_opp.id is null then
+    raise exception 'That SOR could not be found.' using errcode = 'P0002';
+  end if;
+  if not public._sor_may_try_again(v_opp, v_actor) then
+    raise exception 'You do not have access to set when to try this SOR again.' using errcode = '42501';
+  end if;
+  if not public._commission_is_lost(v_opp) then
+    raise exception 'Only a Lost SOR can be tried again.' using errcode = 'P0001';
+  end if;
+
+  v_old := v_opp.try_again_on;
+  if v_old is not distinct from p_day then
+    return v_opp;
+  end if;
+
+  perform set_config('app.sor_try_again', 'on', true);
+  update public.sales_opportunities set try_again_on = p_day
+    where id = v_opp.id returning * into v_opp;
+  perform set_config('app.sor_try_again', 'off', true);
+
+  v_text := case
+    when p_day is null then 'Closed for good: the SOR stays Lost and will not come back (was set for '
+                            || to_char(v_old, 'Mon FMDD, YYYY') || ').'
+    when v_old is null then 'Try again on ' || to_char(p_day, 'Mon FMDD, YYYY') || '.'
+    else 'Try again day changed from ' || to_char(v_old, 'Mon FMDD, YYYY') || ' to ' || to_char(p_day, 'Mon FMDD, YYYY') || '.'
+  end;
+  v_meta := jsonb_build_object(
+    'event', case when p_day is null then 'TRY_AGAIN_CLOSED' when v_old is null then 'TRY_AGAIN_SET' else 'TRY_AGAIN_CHANGED' end,
+    'from', v_old, 'to', p_day, 'employeeId', v_actor);
+  insert into public.sales_opportunity_logs (opportunity_id, author_id, type, content, metadata)
+  values (v_opp.id, v_actor, 'SYSTEM', v_text, v_meta);
+  insert into public.system_audit_logs (author_id, entity_type, entity_id, content, type, metadata)
+  values (v_actor, 'OPPORTUNITY', v_opp.id::text, v_text, 'SYSTEM', v_meta);
+
+  return v_opp;
+end;
+$function$
 ;
 CREATE OR REPLACE FUNCTION public._transmittal_actor_on_list(p_actor uuid, p_list_key text)
  RETURNS boolean
@@ -46380,6 +46387,19 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.mark_opportunity_lost_try_again(p_opportunity_id uuid, p_reason_code text, p_note text, p_lost_stage_id uuid, p_try_again_on date)
+ RETURNS sales_opportunities
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  -- Both calls check the caller (get_employee_id) themselves.
+  perform public.mark_opportunity_lost(p_opportunity_id, p_reason_code, p_note, p_lost_stage_id);
+  return public.sor_set_try_again(p_opportunity_id, p_try_again_on);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.meeting_request_days_broadcast_change()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -52372,21 +52392,6 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.retail_orders_lines_due_again()
- RETURNS trigger
- LANGUAGE plpgsql
- SET search_path TO ''
-AS $function$
-begin
-  if new.amount is distinct from old.amount
-     or new.odoo_state is distinct from old.odoo_state
-     or new.odoo_so_id is distinct from old.odoo_so_id then
-    new.lines_due_on := (now() at time zone 'Asia/Manila')::date;
-  end if;
-  return new;
-end;
-$function$
-;
 CREATE OR REPLACE FUNCTION public.retire_company_form(p_form_id uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -52594,58 +52599,6 @@ begin
         and tl.sor_item_id = any (v_ids)
     )
   );
-end;
-$function$
-;
-CREATE OR REPLACE FUNCTION public.save_retail_order_lines(p_order_id uuid, p_lines jsonb)
- RETURNS void
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO ''
-AS $function$
-declare
-  v_today date := (now() at time zone 'Asia/Manila')::date;
-  v_number text;
-  v_before text;
-  v_after text;
-  v_has_lines boolean;
-begin
-  -- The row lock keeps two runs from replacing one order's lines at once.
-  select o.odoo_so_number into v_number from public.retail_orders o where o.id = p_order_id for update;
-  if not found then
-    return;
-  end if;
-
-  select string_agg(l.quantity::float8 || ' x ' || l.product_name || ' at ' || l.unit_price::float8, ', ' order by l.odoo_line_id)
-    into v_before from public.retail_order_lines l where l.retail_order_id = p_order_id;
-
-  if p_lines is not null then
-    delete from public.retail_order_lines where retail_order_id = p_order_id;
-    insert into public.retail_order_lines
-      (retail_order_id, odoo_line_id, odoo_product_id, product_name, quantity, unit_price)
-    select p_order_id, x.odoo_line_id, x.odoo_product_id, x.product_name, x.quantity, x.unit_price
-      from jsonb_to_recordset(p_lines)
-        as x(odoo_line_id integer, odoo_product_id integer, product_name text, quantity numeric, unit_price numeric);
-  end if;
-
-  select string_agg(l.quantity::float8 || ' x ' || l.product_name || ' at ' || l.unit_price::float8, ', ' order by l.odoo_line_id)
-    into v_after from public.retail_order_lines l where l.retail_order_id = p_order_id;
-  v_has_lines := v_after is not null;
-
-  update public.retail_orders
-     set lines_tried_on = v_today,
-         lines_due_on = case when v_has_lines then null else v_today + 1 end
-   where id = p_order_id;
-
-  if v_before is distinct from v_after then
-    insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
-    values (
-      null, 'SYSTEM', 'RETAIL_ORDER', p_order_id::text,
-      'Products on ' || v_number || ' read from Odoo: was ' || coalesce(v_before, 'no product')
-        || ', now ' || coalesce(v_after, 'no product') || '.',
-      jsonb_build_object('from', v_before, 'to', v_after)
-    );
-  end if;
 end;
 $function$
 ;
@@ -53695,6 +53648,18 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.sor_close_for_good(p_opportunity_id uuid)
+ RETURNS sales_opportunities
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  -- _sor_write_try_again checks who the caller is (_sor_may_try_again).
+  return public._sor_write_try_again(p_opportunity_id, null);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sor_create_stage_action_task(p_run_id uuid, p_task_description text, p_project_title text DEFAULT NULL::text, p_category_id text DEFAULT NULL::text, p_logged_by uuid DEFAULT NULL::uuid, p_priority text DEFAULT 'MEDIUM'::text, p_checklist jsonb DEFAULT NULL::jsonb, p_end_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_reported_to uuid DEFAULT NULL::uuid)
  RETURNS tasks
  LANGUAGE plpgsql
@@ -54206,6 +54171,11 @@ begin
   -- Mark as Lost and Reopen write the reason and the Stage it came from (SA3).
   if coalesce(current_setting('app.sor_lost_move', true), '') = 'on' then
     v_skip := v_skip || array['lost_reason_code', 'lost_reason', 'lost_from_flow_stage_id', 'lost_from_status'];
+  end if;
+
+  -- #1985: the day to try again is written by its own functions, which check who may.
+  if coalesce(current_setting('app.sor_try_again', true), '') = 'on' then
+    v_skip := v_skip || array['try_again_on'];
   end if;
 
   if (to_jsonb(NEW) - v_skip) is distinct from (to_jsonb(OLD) - v_skip) then
@@ -54923,6 +54893,16 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.sor_i_am_sales_head()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- Answers about the caller only.
+  select public._sor_is_sales_head(public.get_employee_id());
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sor_inclusions_touch()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -54944,6 +54924,21 @@ AS $function$
     or p_opp.support_sales_1_id = p_employee_id
     or p_opp.support_sales_2_id = p_employee_id
     or p_opp.sales_director_id = p_employee_id
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_is_orphaned_lost(p_sor sales_opportunities)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- No caller check by design: it says nothing the passed row and the directory do not.
+  select case
+    when coalesce(p_sor.is_deleted, false) then false
+    when exists (select 1 from public.employees e
+                  where e.id = p_sor.deal_owner_id and e.is_deleted is not true) then false
+    else public._commission_is_lost(p_sor)
+  end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_is_put_away(p_opportunity_id uuid)
@@ -54996,6 +54991,50 @@ AS $function$
         where exists (select 1 from public.employee_group_member_ids(gid) m where m = p_employee_id)
       )
     )
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_keep_try_again()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_person boolean := auth.uid() is not null and coalesce(auth.role(), '') <> 'service_role';
+  v_actor uuid;
+  v_text text;
+  v_meta jsonb;
+begin
+  if coalesce(current_setting('app.sor_try_again', true), '') = 'on' then
+    return NEW;
+  end if;
+
+  if TG_OP = 'INSERT' then
+    if v_person and NEW.try_again_on is not null then
+      raise exception 'Set the day to try again from the SOR itself.' using errcode = '42501';
+    end if;
+    return NEW;
+  end if;
+
+  if v_person and NEW.try_again_on is distinct from OLD.try_again_on then
+    raise exception 'Set the day to try again from the SOR itself.' using errcode = '42501';
+  end if;
+
+  if OLD.try_again_on is not null
+     and (NEW.flow_stage_id is distinct from OLD.flow_stage_id or NEW.status is distinct from OLD.status)
+     and not public._commission_is_lost(NEW) then
+    NEW.try_again_on := null;
+    v_actor := public.get_employee_id();
+    v_text := 'Try again day removed (was ' || to_char(OLD.try_again_on, 'Mon FMDD, YYYY') || '): the SOR is no longer Lost.';
+    v_meta := jsonb_build_object('event', 'TRY_AGAIN_CLEARED', 'from', OLD.try_again_on, 'to', null, 'employeeId', v_actor);
+    insert into public.sales_opportunity_logs (opportunity_id, author_id, type, content, metadata)
+    values (NEW.id, v_actor, 'SYSTEM', v_text, v_meta);
+    insert into public.system_audit_logs (author_id, entity_type, entity_id, content, type, metadata)
+    values (v_actor, 'OPPORTUNITY', NEW.id::text, v_text, 'SYSTEM', v_meta);
+  end if;
+
+  return NEW;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_link_id(p commission_computations)
@@ -57166,6 +57205,21 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.sor_set_try_again(p_opportunity_id uuid, p_day date)
+ RETURNS sales_opportunities
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+begin
+  -- _sor_write_try_again checks who the caller is (_sor_may_try_again).
+  if p_day is null or p_day <= (now() at time zone 'Asia/Manila')::date then
+    raise exception 'Pick a day after today.' using errcode = 'P0001';
+  end if;
+  return public._sor_write_try_again(p_opportunity_id, p_day);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sor_start_fresh_stage_work(p_opportunity_id uuid)
  RETURNS sor_stage_visits
  LANGUAGE plpgsql
@@ -57237,6 +57291,71 @@ AS $function$
      and t.status in ('INCOMPLETE', 'AWAITING APPROVAL')
    where coalesce((select public.is_head()), false)
      and me.id in (select p from public._approval_task_grade_people(t.id) p);
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_try_again_card(p_opportunity_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_opp public.sales_opportunities;
+begin
+  if v_me is null or public.sor_access_level(p_opportunity_id) is distinct from 'full' then
+    return null;
+  end if;
+  select * into v_opp from public.sales_opportunities where id = p_opportunity_id and is_deleted is not true;
+  if v_opp.id is null or not public._commission_is_lost(v_opp) then
+    return null;
+  end if;
+  return jsonb_build_object(
+    'tryAgainOn', v_opp.try_again_on,
+    'reasonCode', v_opp.lost_reason_code,
+    'note', v_opp.lost_reason,
+    'canWrite', public._sor_may_try_again(v_opp, v_me),
+    'stages', coalesce((
+      select jsonb_agg(jsonb_build_object('name', s.name, 'enteredAt', v.entered_at) order by v.sequence)
+        from public.sor_stage_visits v
+        join public.flow_stages s on s.id = v.flow_stage_id
+       where v.opportunity_id = v_opp.id
+         and v.undone_at is null
+         and v.flow_stage_id is distinct from v_opp.flow_stage_id
+         and not public.sor_is_stage_shut_out(v_opp, v_me, v.flow_stage_id)), '[]'::jsonb),
+    'tasksDone',
+      (select count(*) from public.tasks t where t.opportunity_id = v_opp.id and t.status = 'COMPLETED')
+      + (select count(*) from public.committee_tasks c
+          where c.opportunity_id = v_opp.id and c.status in ('HR_PENDING', 'HR_VERIFIED')));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_try_again_due()
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+  -- Answers for the caller only (get_employee_id).
+  with me as materialized (
+    select public.get_employee_id() as id, public.sor_i_am_sales_head() as heads_sales
+  )
+  select o.id
+    from me
+    join public.sales_opportunities o on o.try_again_on <= (now() at time zone 'Asia/Manila')::date
+   where me.id is not null
+     and o.is_deleted is not true
+     and o.archived_at is null
+     and o.is_scratch is not true
+     and o.is_retail is not true
+     and public._commission_is_lost(o)
+     and case
+           when exists (select 1 from public.employees e
+                         where e.id = o.deal_owner_id and e.is_deleted is not true)
+           then o.deal_owner_id = me.id
+           else me.heads_sales
+         end
+   order by o.try_again_on, o.id;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_visible_visit_ids(p_opportunity_id uuid)
@@ -60947,7 +61066,6 @@ CREATE TRIGGER access_group_right_level BEFORE INSERT OR UPDATE ON public.access
 CREATE TRIGGER access_group_rights_changed AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_changed();
 CREATE TRIGGER access_group_rights_stamp AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_stamp();
 CREATE TRIGGER access_group_rights_super_admin_left AFTER DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_super_admin_guard();
-CREATE TRIGGER test_groups_to_switches AFTER INSERT OR UPDATE ON public.access_last_synced FOR EACH ROW EXECUTE FUNCTION _test_groups_to_switches();
 CREATE TRIGGER accreditation_document_types_group_2_guard BEFORE UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_group_2_guard();
 CREATE TRIGGER accreditation_document_types_history AFTER INSERT OR UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_document_types_history();
 CREATE TRIGGER accreditation_events_queue_email AFTER INSERT ON public.accreditation_events FOR EACH ROW EXECUTE FUNCTION _accreditation_email_on_event();
@@ -61090,7 +61208,6 @@ CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tend
 CREATE TRIGGER access_employee_deleted_super_admin_left AFTER UPDATE ON public.employees FOR EACH ROW WHEN (((new.is_deleted IS TRUE) AND (old.is_deleted IS NOT TRUE))) EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF is_deleted ON public.employees FOR EACH ROW WHEN ((old.is_deleted IS DISTINCT FROM new.is_deleted)) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
-CREATE TRIGGER test_switches_to_groups AFTER INSERT OR UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION _test_switches_to_groups();
 CREATE TRIGGER trg_employees_self_update_allowlist BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_self_update_allowlist();
 CREATE TRIGGER trg_prevent_privileged_flags_on_insert BEFORE INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_privileged_flags_on_insert();
 CREATE TRIGGER trg_prevent_role_escalation BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_role_escalation();
@@ -61251,7 +61368,6 @@ CREATE TRIGGER trg_request_canvasses_keep_number BEFORE UPDATE ON public.request
 CREATE TRIGGER request_units_keep_one BEFORE UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_keep_one();
 CREATE TRIGGER request_units_touch BEFORE INSERT OR UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_touch();
 CREATE TRIGGER retail_orders_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION retail_orders_broadcast_change();
-CREATE TRIGGER retail_orders_lines_due_again BEFORE UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION retail_orders_lines_due_again();
 CREATE TRIGGER trg_retail_orders_updated_at BEFORE UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION set_retail_orders_updated_at();
 CREATE TRIGGER commission_release_sor_changed AFTER UPDATE OF contract_date, expected_value, is_deleted, is_scratch, is_retail, status, flow_stage_id, flow_snapshot_id, sale_type_id, project_type, deal_owner_id, closing_sales_id, support_sales_1_id, support_sales_2_id, sales_director_id ON public.sales_opportunities FOR EACH ROW WHEN (((old.contract_date IS DISTINCT FROM new.contract_date) OR (old.expected_value IS DISTINCT FROM new.expected_value) OR (old.is_deleted IS DISTINCT FROM new.is_deleted) OR (old.is_scratch IS DISTINCT FROM new.is_scratch) OR (old.is_retail IS DISTINCT FROM new.is_retail) OR (old.status IS DISTINCT FROM new.status) OR (old.flow_stage_id IS DISTINCT FROM new.flow_stage_id) OR (old.flow_snapshot_id IS DISTINCT FROM new.flow_snapshot_id) OR (old.sale_type_id IS DISTINCT FROM new.sale_type_id) OR (old.project_type IS DISTINCT FROM new.project_type) OR (old.deal_owner_id IS DISTINCT FROM new.deal_owner_id) OR (old.closing_sales_id IS DISTINCT FROM new.closing_sales_id) OR (old.support_sales_1_id IS DISTINCT FROM new.support_sales_1_id) OR (old.support_sales_2_id IS DISTINCT FROM new.support_sales_2_id) OR (old.sales_director_id IS DISTINCT FROM new.sales_director_id))) EXECUTE FUNCTION _commission_release_sor_changed();
 CREATE TRIGGER purchase_request_sor_status_notify AFTER UPDATE OF is_deleted, flow_stage_id ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION _purchase_request_sor_status_notify();
@@ -61269,6 +61385,7 @@ CREATE TRIGGER trg_sales_opportunities_guard BEFORE UPDATE ON public.sales_oppor
 CREATE TRIGGER trg_sales_opportunities_require_sales_ref BEFORE INSERT OR UPDATE ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sales_opportunities_require_sales_ref();
 CREATE TRIGGER trg_sales_opportunities_s0_guard BEFORE INSERT OR UPDATE OF sales_reference, sales_reference_odoo_state, sales_reference_checked_at, is_deleted ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_guard_sales_reference();
 CREATE TRIGGER trg_sor_require_live_sale_type BEFORE INSERT OR UPDATE OF sale_type_id ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_require_live_sale_type();
+CREATE TRIGGER zz_sor_keep_try_again BEFORE INSERT OR UPDATE ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_keep_try_again();
 CREATE TRIGGER trg_sales_opportunity_items_touch BEFORE UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION sales_opportunity_items_touch();
 CREATE TRIGGER trg_sor_items_recalc AFTER INSERT OR DELETE OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION sor_recalc_expected_value();
 CREATE TRIGGER trg_sor_line_sync_request_item AFTER INSERT OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION trg_sor_line_sync_request_item();
