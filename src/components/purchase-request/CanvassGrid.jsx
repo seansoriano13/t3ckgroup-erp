@@ -272,7 +272,7 @@ function SupplierHeader({ supplier, canReadMoney, canEdit, wins, winsBlocked, on
           .filter(Boolean)
           .join(" · ") || "No hold or lead time yet"}
       </p>
-      {canEdit && supplier.leadTimeDays == null && supplier.leadTime && <StatusBadge label="Type the days" theme="amber" />}
+      {canEdit && supplier.leadTimeDays == null && supplier.leadTime && <div><StatusBadge label="Type the days" theme="amber" /></div>}
       {supplier.qualityNote && <p className={cn(HINT, "break-words")}>{supplier.qualityNote}</p>}
       {canEdit && (
         <Button
