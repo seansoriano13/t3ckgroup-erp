@@ -1,6 +1,21 @@
 [
     {
         "date": "2026-12-28",
+        "time": "15:30",
+        "title": "Help videos for every part of the ERP",
+        "version": "1.116.0",
+        "changes": [
+            "Help now has 394 short videos, up from 143, and covers every part of the ERP.",
+            "New for sales: Approvals, SORs, S0 Evaluation, Technical, Commission and Retail.",
+            "New for purchasing: Purchase Requests, Canvass, the Purchasing Dashboard, IPAS, Transmittals and Accreditation.",
+            "New for finance, HR and admins: OPEX, HR, Settings, Flow Canvas and the Activity Log.",
+            "Help lists only the parts whose page you can open. The ? beside those pages' titles goes straight to their videos."
+        ],
+        "env": "staging",
+        "link": "/help"
+    },
+    {
+        "date": "2026-12-28",
         "time": "13:38",
         "title": "Windows open again without clearing the cache",
         "version": "1.115.1",
