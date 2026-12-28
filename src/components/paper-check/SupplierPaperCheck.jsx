@@ -180,7 +180,7 @@ export default function SupplierPaperCheck({ token }) {
             {submit.isPending ? "Checking…" : "Send"}
           </Button>
           <p className="text-center text-xs text-muted-foreground">
-            {complete ? `You can send ${count(triesLeft, "time")} ${different > 0 ? "more" : "in all"}.` : "Fill in every box to send."}
+            {complete ? different > 0 ? `You can send ${count(triesLeft, "more time")}.` : `You can send ${count(triesLeft, "time")} in all.` : "Fill in every box to send."}
           </p>
         </div>
       </form>
