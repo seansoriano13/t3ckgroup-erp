@@ -20,6 +20,7 @@ export function stubCommissionRpc({ dashboard = null, sorView = null, wonProject
   answer("commission_release_readiness", readiness)
   answer("commission_tick_condition", null)
   answer("commission_undo_condition", null)
+  answer("commission_record_warranty_return", null)
   answer("commission_releases", releases)
   answer("commission_release", release)
   answer("commission_create_release", release?.id ?? "release-new")

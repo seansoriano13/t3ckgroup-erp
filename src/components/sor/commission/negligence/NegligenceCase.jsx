@@ -113,16 +113,25 @@ function Decision({ decision, final }) {
 
 /** What a decided case did to the commission (#1910). The database leaves out the amounts this viewer may not see. */
 function Outcome({ data, viewerId }) {
-  const { text, lines } = outcomeLines(data, viewerId);
+  const { text, lines, warranty } = outcomeLines(data, viewerId);
   return (
     <Block title="What it does to the commission">
+      <OutcomeWords text={text} lines={lines} />
+      {warranty && <OutcomeWords text={`The part kept back for the warranty: ${warranty.text}`} lines={warranty.lines} />}
+    </Block>
+  );
+}
+
+function OutcomeWords({ text, lines }) {
+  return (
+    <>
       <p className="text-sm text-foreground">{text}</p>
       {lines.length > 0 && (
         <ul className="space-y-1 text-sm tabular-nums text-amber-11">
           {lines.map((line) => <li key={line} className="break-words">{line}</li>)}
         </ul>
       )}
-    </Block>
+    </>
   );
 }
 

@@ -15,11 +15,18 @@ import { Tooltip } from "../../ui/Tooltip";
 import WarningLine from "../../ui/WarningLine";
 import { actorName, cutName, employmentLabel, formatContractDate, formatDay as day, formatPercent, partLabel, roundingNote } from "./commissionView";
 import { useNotRegular } from "./useNotRegular";
+import { WARRANTY_HELP } from "./warrantyView";
 
 const ASIDE = {
   held_back: { label: "Hold back", done: "Held back", says: "The line leaves this release and joins the next draft. It cannot be brought back to this one." },
   paid_outside: { label: "Paid outside the app", done: "Marked paid outside the app", says: "The SOR never joins any release. This cannot be undone." },
 };
+
+/** What happens to a line set aside, when the SOR is paid in two parts (#1912). */
+const asideSays = (type, line) =>
+  type !== "paid_outside" || !(line.hold || line.part === "warranty")
+    ? ASIDE[type].says
+    : `This part of the SOR never joins any release. ${line.part === "warranty" ? "The other part is not changed." : "The part kept back for the warranty still joins one."} This cannot be undone.`;
 
 const APPROVAL = "commission_line";
 
@@ -66,7 +73,7 @@ function Ask({ ask, line, onClose }) {
   const text = type === "takeBack"
     ? { title: `Take approval back: ${line.sorNo}`, says: "The line waits for approval again, with live figures.", confirm: "Take approval back" }
     : ASIDE[type]
-    ? { title: `${ASIDE[type].label}: ${line.sorNo}`, says: ASIDE[type].says, confirm: ASIDE[type].label }
+    ? { title: `${ASIDE[type].label}: ${line.sorNo}`, says: asideSays(type, line), confirm: ASIDE[type].label }
     : type === "adjust"
       ? { title: `Commission Adjustment: ${name}`, says: "Takes a percentage off this person's amount on this SOR. The company keeps it.", confirm: "Save adjustment" }
       : { title: `Remove adjustment: ${name}`, says: "The person gets their full amount on this SOR again.", confirm: "Remove adjustment" };
@@ -116,6 +123,18 @@ function StatusNote({ person, warning, regularOn }) {
   return <WarningLine>{employmentLabel(warning)}. {warning.removed ? "The company keeps their share." : "Not paid unless they are Regular when the release is approved."}</WarningLine>;
 }
 
+/** Someone's whole share when the client keeps a part back, and how this line's amount comes out of it (#1912). */
+function Split({ person, part }) {
+  const { split } = person;
+  if (!split || person.parts.length === 0) return null;
+  return (
+    <p title={WARRANTY_HELP} className="flex justify-between gap-2 text-xs text-muted-foreground">
+      <span>{part === "warranty" ? "The part kept back, out of the whole share" : "Waits for the warranty, out of the whole share"}</span>
+      <span className="font-mono tabular-nums">{formatPHP(split.waits)} of {formatPHP(split.full)}</span>
+    </p>
+  );
+}
+
 /** What was taken off, in the order it applies, each from what the one before left (#1908). StatusNote says the last one, not Regular. */
 function Cuts({ person }) {
   const cuts = (person.cuts ?? []).filter((cut) => cut.key !== "not_regular");
@@ -142,7 +161,7 @@ function Cuts({ person }) {
   );
 }
 
-function Person({ person, warning, regularOn, canManage, onAsk }) {
+function Person({ person, part, warning, regularOn, canManage, onAsk }) {
   const { employee, parts, releaseAmount, adjustment } = person;
   return (
     <li aria-label={employee.name} className="space-y-1 py-2.5">
@@ -150,13 +169,14 @@ function Person({ person, warning, regularOn, canManage, onAsk }) {
         <p className="text-sm font-medium text-foreground">{employee.name}</p>
         <p className="font-mono text-sm font-semibold tabular-nums text-foreground">{formatPHP(releaseAmount)}</p>
       </div>
-      {parts.map((part) => (
-        <p key={part.role ?? part.positionId ?? part.position} className="flex justify-between gap-2 text-xs text-muted-foreground">
-          <span>{partLabel(part)}</span>
-          <span className="font-mono tabular-nums">{formatPHP(part.amount)}</span>
+      {parts.map((share) => (
+        <p key={share.role ?? share.positionId ?? share.position} className="flex justify-between gap-2 text-xs text-muted-foreground">
+          <span>{partLabel(share)}</span>
+          <span className="font-mono tabular-nums">{formatPHP(share.amount)}</span>
         </p>
       ))}
       {parts.length === 0 && <p className="text-xs text-muted-foreground">No share on this SOR any more.</p>}
+      <Split person={person} part={part} />
       <Cuts person={person} />
       <StatusNote person={person} warning={warning} regularOn={regularOn} />
       {canManage && (
@@ -220,9 +240,11 @@ export default function ReleaseLine({ line, canManage, isDraft }) {
         <>
           <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
             <Fact label="Contract value" value={formatPHP(line.contractValue)} />
+            {line.hold && <Fact label="Kept back for the warranty" value={`${formatPHP(line.hold.held)} (${formatPercent(line.hold.percent)})`} help={WARRANTY_HELP} />}
             <Fact label="Commissionable Revenue" value={formatPHP(line.commissionableRevenue)} />
-            <Fact label="Commission Pool" value={formatPHP(line.commissionPool)} help={roundingNote(line.rounding, "pool")} />
+            <Fact label={line.part === "warranty" ? "Pool of the part returned" : line.hold ? "Pool without that part" : "Commission Pool"} value={formatPHP(line.commissionPool)} help={roundingNote(line.rounding, "pool")} />
             <Fact label="Fully collected" value={formatContractDate(line.collectedOn)} />
+            {line.hold?.returnedOn && <Fact label="Part returned" value={`${formatPHP(line.hold.returned)} on ${formatContractDate(line.hold.returnedOn)}`} />}
             <Fact label="Kept by company" value={formatPHP(line.keptByCompany)} />
             <Fact label="Not assigned" value={formatPHP(line.unassignedAmount)} />
           </dl>
@@ -234,6 +256,7 @@ export default function ReleaseLine({ line, canManage, isDraft }) {
               <Person
                 key={person.employee.id}
                 person={person}
+                part={line.part}
                 warning={isDraft ? notRegular?.people.find((p) => p.employee.id === person.employee.id) : undefined}
                 regularOn={line.regularOn}
                 canManage={canChange}

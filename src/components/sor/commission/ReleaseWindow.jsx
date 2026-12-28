@@ -19,6 +19,7 @@ import { Segmented } from "./parts";
 import ReleaseDates from "./ReleaseDates";
 import ReleaseLine from "./ReleaseLine";
 import ReleaseConfirmations from "./ReleaseConfirmations";
+import { partName } from "./warrantyView";
 
 const VIEWS = [
   { value: "in_release", label: "On this release" },
@@ -39,7 +40,7 @@ const rowFor = (line, { canManage, isDraft, focusLineId }) => ({
   // Each open line reads its Approval.
   lazy: true,
   main: line.clientName,
-  sub: [line.sorNo, line.projectTitle].filter(Boolean).join(" · "),
+  sub: [line.sorNo, partName(line), line.projectTitle].filter(Boolean).join(" · "),
   quantity: line.status === "in_release" && !line.unrated ? formatPHP(line.releaseAmount) : undefined,
   badge: badgeFor(line),
   children: <ReleaseLine line={line} canManage={canManage} isDraft={isDraft} />,

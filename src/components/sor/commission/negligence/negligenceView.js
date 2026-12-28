@@ -54,6 +54,15 @@ export function nextLine(data) {
  * whose amount this viewer may see (`outcome.people`, absent for HR).
  */
 export function outcomeLines(data, viewerId) {
+  const main = partOutcome(data, viewerId);
+  const { warranty } = data.outcome;
+  if (!warranty) return main;
+  // The part kept back for the warranty is paid on a release of its own (#1912).
+  const later = partOutcome({ ...data, outcome: warranty }, viewerId);
+  return { ...main, warranty: { ...later, text: warranty.state === "not_on_release" && warranty.percent > 0 ? `It takes ${formatPercent(warranty.percent)} off that part too, once it is on a release.` : later.text } };
+}
+
+function partOutcome(data, viewerId) {
   const { state, startsOn, percent, release, people, earlierCycle } = data.outcome;
   const rate = `${levelLabel(data.decision.level)} rate of ${data.department}`;
   const named = data.people[0].employee;

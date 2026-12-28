@@ -252,6 +252,7 @@ describe("reading directly", () => {
                 "commission_person_employment",
                 "commission_propose_kpi_keep",
                 "commission_question_kpi_score",
+                "commission_record_warranty_return",
                 "commission_release",
                 "commission_release_card",
                 "commission_release_confirmations",

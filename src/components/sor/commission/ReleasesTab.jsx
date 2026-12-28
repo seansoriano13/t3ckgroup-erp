@@ -9,15 +9,23 @@ import ModalShell from "../../ui/ModalShell";
 import PageLoading from "../../ui/PageLoading";
 import { TablePager } from "../../ui/TablePager";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../../ui/table";
-import { formatContractDate, missingLabel, releaseName, waitingReasons } from "./commissionView";
+import { formatContractDate, formatPercent, missingLabel, releaseName, waitingReasons } from "./commissionView";
 import { Segmented } from "./parts";
 import ReleaseConditions from "./ReleaseConditions";
 import ReleaseList from "./ReleaseList";
+import { WARRANTY_HELP, warrantyBadge } from "./warrantyView";
 
 const sorTitle = (row) => [row.sorNo, row.projectTitle].filter(Boolean).join(" · ");
 
 /** Ready means nothing holds it: no missing condition, and no wait for its cycle or a later release (#1899). */
 const isReady = (row) => row.ready && !row.waiting?.length;
+
+/** The part kept back for the warranty has a release of its own (#1912). */
+function WarrantyPart({ hold }) {
+  const { schedule, state, percent } = hold;
+  const where = state === "returned" && schedule?.release ? releaseName(schedule.release) : warrantyBadge(hold).label.toLowerCase();
+  return <p title={WARRANTY_HELP} className="text-xs text-muted-foreground">Warranty Hold {formatPercent(percent)}: {where}</p>;
+}
 
 /** The release an SOR is on or will join, and why it is not an earlier one. */
 function NextRelease({ row }) {
@@ -29,6 +37,7 @@ function NextRelease({ row }) {
       {waitingReasons(row).map((reason) => (
         <p key={reason} className="text-xs text-muted-foreground">{reason}</p>
       ))}
+      {row.warrantyHold && <WarrantyPart hold={row.warrantyHold} />}
     </div>
   );
 }
