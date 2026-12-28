@@ -15,9 +15,9 @@ describe('Calendar figures', () => {
   });
 
   it('keeps tabular figures on the times and counts that were mono', () => {
-    const rail = readFileSync(`${dir}/DayRail.jsx`, 'utf8');
+    const day = readFileSync(`${dir}/CalendarDay.jsx`, 'utf8');
     const gantt = readFileSync(`${dir}/CalendarGantt.jsx`, 'utf8');
-    expect(rail).toMatch(/text-\[11px\] tabular-nums/);
+    expect(day).toMatch(/text-\[11px\] tabular-nums/);
     expect(gantt).toMatch(/ml-auto text-sm tabular-nums/);
   });
 });

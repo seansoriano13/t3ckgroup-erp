@@ -1,6 +1,6 @@
 /**
  * The Calendar page's header: one Month | Gantt switch, My Activities in a side
- * panel, and full screen (hides the side menu, the title and the day panel).
+ * panel, and full screen (hides the side menu, the title and the day button).
  */
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
@@ -85,7 +85,7 @@ describe('Calendar page header', () => {
     expect(screen.getByRole('button', { name: 'Cancel r1' })).toBeInTheDocument();
   });
 
-  it('full screen hides the side menu, the title and the day panel; Esc and the button bring them back', async () => {
+  it('full screen hides the side menu, the title and the day button; Esc and the button bring them back', async () => {
     renderPage();
     await screen.findByTestId('calendar-month');
     expect(screen.getByRole('navigation', { name: 'Side menu' })).toBeInTheDocument();
