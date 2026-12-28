@@ -127,10 +127,11 @@ export const valuesOf = (draft) => ({
 
 export const isSameDraft = (a, b) => JSON.stringify(valuesOf(a)) === JSON.stringify(valuesOf(b));
 
-/** Why this can't be saved yet, or null. */
-export function whyNotSaved(values) {
-  if (!values.contractValue) return "Type the contract value first.";
-  if (!values.clientName.trim()) return "Type the client's name first.";
-  if ([values.vatPercent, values.withholdingPercent, values.poolPercent].some((p) => p < 0 || p > 100)) return "The rates go from 0 to 100.";
-  return null;
+/** What keeps this from being saved, by field: `{ contractValue?, clientName?, rates? }`. Empty when nothing does. */
+export function saveProblems(values) {
+  const problems = {};
+  if (!values.contractValue) problems.contractValue = "Type the contract value first.";
+  if (!values.clientName.trim()) problems.clientName = "Type the client's name first.";
+  if ([values.vatPercent, values.withholdingPercent, values.poolPercent].some((p) => p < 0 || p > 100)) problems.rates = "The rates go from 0 to 100.";
+  return problems;
 }

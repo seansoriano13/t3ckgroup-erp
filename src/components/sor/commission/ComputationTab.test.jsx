@@ -58,6 +58,8 @@ const renderTab = (search = "?tab=computation") =>
     </QueryClientProvider>,
   );
 const type = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
+/** Every department's names and amounts, which wait behind one button. */
+const openList = () => press("All names and amounts");
 const press = (name) => fireEvent.click(screen.getByRole("button", { name }));
 
 beforeEach(() => {
@@ -74,8 +76,9 @@ beforeEach(() => {
 describe("working one out", () => {
   it("splits the amount as it is typed, down to each name", async () => {
     renderTab();
-    fireEvent.change(await screen.findByLabelText("Contract value"), { target: { value: "1000000" } });
+    fireEvent.change(await screen.findByLabelText(/^Contract value/), { target: { value: "1000000" } });
     expect(screen.getByLabelText("Commission Pool")).toHaveTextContent("₱8,214.29");
+    openList();
     const sales = screen.getByRole("region", { name: "Sales" });
     expect(sales).toHaveTextContent("Deal Owner₱2,464.29");
     // Three in Sales, one Position, and the rest of Operations, which has no Position yet.
@@ -91,10 +94,58 @@ describe("working one out", () => {
 
   it("changes the Sales split with the Project Type", async () => {
     renderTab();
-    await screen.findByLabelText("Contract value");
+    await screen.findByLabelText(/^Contract value/);
+    openList();
     fireEvent.click(screen.getByRole("radio", { name: "Single" }));
     expect(screen.getByRole("region", { name: "Sales" })).toHaveTextContent(/Deal Owner.*40%.*Sales Director.*10%/);
     expect(screen.queryByLabelText("Supporting Sales, name")).not.toBeInTheDocument();
+  });
+});
+
+describe("the figure", () => {
+  it("shows no split until there is an amount, then the names of the part it follows", async () => {
+    renderTab();
+    fireEvent.change(await screen.findByLabelText(/^Contract value/), { target: { value: "0" } });
+    expect(screen.getByText("Type a contract value to see who gets what.")).toBeInTheDocument();
+    type(/^Contract value/, "1000000");
+    const figure = screen.getByRole("region", { name: "How the commission is worked out" });
+    fireEvent.change(within(figure).getByLabelText("Deal Owner, name"), { target: { value: "Agent One" } });
+    expect(within(figure).getByText(/^Agent One: ₱2,464.29/)).toBeInTheDocument();
+    // Two people on one part share it evenly.
+    fireEvent.click(within(figure).getByRole("button", { name: "Add another name" }));
+    fireEvent.change(within(figure).getByLabelText("Deal Owner, name 2"), { target: { value: "Agent Two" } });
+    expect(within(figure).getByText("₱1,232.14")).toBeInTheDocument();
+  });
+
+  it("follows the part someone types in from the list, and has one place to type each name", async () => {
+    renderTab();
+    fireEvent.change(await screen.findByLabelText(/^Contract value/), { target: { value: "1000000" } });
+    openList();
+    fireEvent.focus(screen.getByLabelText("Operations Manager, name"));
+    expect(within(screen.getByRole("region", { name: "How the commission is worked out" })).getByText(/^Operations Manager: ₱1,642.8/)).toBeInTheDocument();
+  });
+});
+
+describe("the rates", () => {
+  it("shows them in one line, and opens them to change", async () => {
+    renderTab();
+    fireEvent.change(await screen.findByLabelText(/^Contract value/), { target: { value: "1000000" } });
+    expect(screen.queryByLabelText("Pool %")).not.toBeInTheDocument();
+    press("Change the rates");
+    type("Pool %", "2");
+    expect(screen.getByText("VAT 12%, withholding 8%, pool 2%")).toBeInTheDocument();
+    expect(screen.getByLabelText("Commission Pool")).toHaveTextContent("₱16,428.57");
+  });
+
+  it("opens them again when a rate keeps it from being saved", async () => {
+    renderTab("?tab=computation&computation=c1");
+    await screen.findByRole("heading", { name: /CC-0003/ });
+    press("Change the rates");
+    type("VAT %", "101");
+    press("Done with the rates");
+    press("Save changes");
+    expect(screen.getByRole("alert")).toHaveTextContent("The rates go from 0 to 100.");
+    expect(commissionComputationService.save).not.toHaveBeenCalled();
   });
 });
 
@@ -102,13 +153,16 @@ describe("saving", () => {
   it("asks for the client before it saves, then sends numbers and names", async () => {
     commissionComputationService.save.mockResolvedValue("c2");
     renderTab();
-    await screen.findByLabelText("Contract value");
-    type("Contract value", "2,000,000");
+    await screen.findByLabelText(/^Contract value/);
+    type(/^Contract value/, "2,000,000");
     press("Save");
-    expect(toast.error).toHaveBeenCalledWith("Type the client's name first.");
+    expect(screen.getByRole("alert")).toHaveTextContent("Type the client's name first.");
+    expect(screen.getByLabelText(/^Client/)).toHaveFocus();
     expect(commissionComputationService.save).not.toHaveBeenCalled();
 
     type(/^Client/, "New Company");
+    expect(screen.queryByRole("alert")).not.toBeInTheDocument();
+    openList();
     type("Deal Owner, name", " Agent One ");
     commissionComputationService.list.mockResolvedValue([record({ id: "c2", number: 4, clientName: "New Company" }), record()]);
     press("Save");
@@ -121,9 +175,9 @@ describe("saving", () => {
 
   it("warns when the same client and project were computed before", async () => {
     renderTab();
-    await screen.findByLabelText("Contract value");
+    await screen.findByLabelText(/^Contract value/);
     type(/^Client/, "sample company");
-    type("Project", "PUMP");
+    type(/^Project\s*optional$/, "PUMP");
     expect(screen.getByText(/CC-0003 is for the same client and project \(not released\)/)).toBeInTheDocument();
   });
 });
@@ -133,6 +187,7 @@ describe("a saved one", () => {
     renderTab();
     fireEvent.click(await screen.findByRole("cell", { name: /Sample Company/ }));
     expect(await screen.findByRole("heading", { name: /CC-0003/ })).toBeInTheDocument();
+    openList();
     expect(screen.getByRole("region", { name: "Sales" })).toHaveTextContent("₱8,214.29");
     expect(screen.queryByRole("region", { name: "Operations" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Save changes" })).toBeDisabled();
@@ -141,14 +196,14 @@ describe("a saved one", () => {
   it("asks before it leaves something unsaved", async () => {
     renderTab("?tab=computation&computation=c1");
     await screen.findByRole("heading", { name: /CC-0003/ });
-    type("Note", "Changed");
+    type(/^Note/, "Changed");
     press("New");
     fireEvent.click(await screen.findByRole("button", { name: "Stay" }));
-    expect(screen.getByLabelText("Note")).toHaveValue("Changed");
+    expect(screen.getByLabelText(/^Note/)).toHaveValue("Changed");
     press("New");
     fireEvent.click(await screen.findByRole("button", { name: "Leave" }));
     expect(await screen.findByRole("heading", { name: "New computation" })).toBeInTheDocument();
-    expect(screen.getByLabelText("Note")).toHaveValue("");
+    expect(screen.getByLabelText(/^Note/)).toHaveValue("");
   });
 
   it("duplicates into a new one, without the dates", async () => {
@@ -192,7 +247,7 @@ describe("printing", () => {
     await waitFor(() => expect(printComputation).toHaveBeenCalledWith("c1", { printWindow, style: "formal", printedBy: "Demo Boss" }));
     expect(commissionComputationService.save).not.toHaveBeenCalled();
 
-    type("Note", "Changed");
+    type(/^Note/, "Changed");
     press("Save and print");
     press(/^Colour/);
     await waitFor(() => expect(printComputation).toHaveBeenLastCalledWith("c1", expect.objectContaining({ style: "colour" })));
@@ -205,7 +260,7 @@ describe("printing", () => {
     commissionComputationService.save.mockRejectedValue(new Error("This Commission Computation was deleted. Save it as a new one."));
     renderTab("?tab=computation&computation=c1");
     await screen.findByRole("heading", { name: /CC-0003/ });
-    type("Note", "Changed");
+    type(/^Note/, "Changed");
     press("Save and print");
     press(/^Formal/);
     await waitFor(() => expect(printWindow.close).toHaveBeenCalled());

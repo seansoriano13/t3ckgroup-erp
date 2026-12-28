@@ -1,12 +1,15 @@
 [
   {
     "date": "2026-12-28",
-    "time": "13:00",
+    "time": "14:00",
     "title": "Commission: the whole policy, and everyone sees their own part",
-    "version": "1.115.0",
+    "version": "1.116.0",
+    "modules": [
+      "sales.commissionDashboard"
+    ],
     "changes": [
       "Everyone can open Commission and see the projects the company has won, with the release each one belongs to and their own share. Contract values and co-workers' amounts stay hidden.",
-      "The circle is gone. One picture now shows how an amount came about, from left to right: the contract, the pool, the department, then the person. It is in the SOR window, on My commission, on the Pool and Computation tabs, and on the coloured Commission Computation Sheet.",
+      "The picture that reads from left to right now replaces the circle everywhere: the contract, the pool, the department, then the person. It is in the SOR window, on My commission, on the Pool tab, and on the coloured Commission Computation Sheet.",
       "The PO date now decides which release a sale belongs to. If the client pays after the cut-off, the sale moves to the next release.",
       "A release is paid only after both Commission Final Approvers approve it, and only to employees who are Regular on that day.",
       "Everyone gets a KPI Score for each half of the year, from task grades and Group Tasks done on time. You can see what it is based on and question it for 7 days after the half ends.",
@@ -15,6 +18,23 @@
       "Super Admins: set the two Commission Final Approvers in Settings > Approvers, and type the KPI table, negligence rates and sales target on the Formula tab."
     ],
     "link": "/sors/commission"
+  },
+  {
+    "date": "2026-12-28",
+    "time": "12:39",
+    "title": "Commission: a clearer Computation form",
+    "version": "1.115.0",
+    "modules": [
+      "sales.commissionDashboard"
+    ],
+    "changes": [
+      "The New computation form is now one column, from top to bottom, with bigger labels. Fill from an SOR comes first, because it fills the rest.",
+      "The Commission Pool stays beside the form and changes as you type. On a phone it comes under the fields, and Save stays at the bottom of the screen.",
+      "A picture that reads from left to right replaces the circle here: the contract, the pool, the department, then the person. Press a department or a person to follow them and type their name.",
+      "The three rates are in one line. Press Change to edit them. Press All names and amounts to see everyone at once.",
+      "If the contract value or the client is missing, the form shows it on the field when you press Save."
+    ],
+    "link": "/sors/commission?tab=computation"
   },
   {
     "date": "2026-12-28",

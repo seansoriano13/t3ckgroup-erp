@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { blankDraft, draftOf, duplicateOf, fillFromSor, isSameDraft, parseAmount, valuesOf, whyNotSaved, withProjectType } from "./computationDraft";
+import { blankDraft, draftOf, duplicateOf, fillFromSor, isSameDraft, parseAmount, saveProblems, valuesOf, withProjectType } from "./computationDraft";
 
 const splits = {
   SSP: [{ shareRole: "deal_owner", percent: 80 }, { shareRole: "sales_director", percent: 20 }],
@@ -88,8 +88,8 @@ it("copies one without its dates", () => {
 
 it("says what is missing before it can be saved", () => {
   const values = valuesOf({ ...blankDraft(base), contractValue: "5", clientName: "A" });
-  expect(whyNotSaved(values)).toBeNull();
-  expect(whyNotSaved({ ...values, contractValue: 0 })).toMatch(/contract value/);
-  expect(whyNotSaved({ ...values, clientName: " " })).toMatch(/client/);
-  expect(whyNotSaved({ ...values, poolPercent: 101 })).toMatch(/0 to 100/);
+  expect(saveProblems(values)).toEqual({});
+  expect(saveProblems({ ...values, contractValue: 0 }).contractValue).toMatch(/contract value/);
+  expect(saveProblems({ ...values, clientName: " " }).clientName).toMatch(/client/);
+  expect(saveProblems({ ...values, poolPercent: 101 }).rates).toMatch(/0 to 100/);
 });
