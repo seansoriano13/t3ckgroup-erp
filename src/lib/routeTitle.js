@@ -25,6 +25,7 @@ const TITLES = [
   ["/memos", "Memos"],
   ["/group-tasks/templates", "Task Templates"],
   ["/group-tasks", "Group Tasks"],
+  ["/deliveries", "Check before leaving"],
   ["/facilities", "Facilities"],
   ["/hr/management", "HR Management"],
   ["/hr/offsets", "Time Off & Overtime"],
