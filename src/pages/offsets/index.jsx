@@ -2,6 +2,7 @@ import PageLoading from "@/components/ui/PageLoading";
 import React, { useState, useMemo, useCallback } from 'react';
 import QueryError from "@/components/ui/QueryError";
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useSearchParams } from 'react-router';
 import { useAuth } from '../../context/AuthContext';
 import { offsetService } from '../../services/offsetService';
 import { lwopService } from '../../services/lwopService';
@@ -51,7 +52,9 @@ const TYPE_FILTER_OPTIONS = [
 export default function EmployeeLeavesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
-  const [activeTab, setActiveTab] = useState('requests'); // 'requests', 'calendar'
+  // 'requests', 'calendar'. A shared address of a Calendar day opens on the Calendar.
+  const [searchParams] = useSearchParams();
+  const [activeTab, setActiveTab] = useState(() => (searchParams.get('layout') === 'day' ? 'calendar' : 'requests'));
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
   const [typeFilter, setTypeFilter] = useState('ALL'); // 'ALL', 'OFFSET', 'SIL', 'OVERTIME', 'UNDERTIME'
 
