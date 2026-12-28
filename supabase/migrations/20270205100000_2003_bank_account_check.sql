@@ -82,6 +82,7 @@ security definer
 stable
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers and the daily job).
   select exists (
     select 1 from ipas_account_checks c
      where c.account_key = p_key and c.status = 'rejected'
@@ -96,6 +97,7 @@ security definer
 stable
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers and the daily job).
   select not public._ipas_account_rejected(p_supplier, p_ipas_id, p_key)
      and exists (
        select 1 from ipas_account_checks c
@@ -113,6 +115,7 @@ security definer
 stable
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers and the daily job).
 declare
   v public.ipas;
   v_total numeric;
@@ -148,6 +151,7 @@ security definer
 stable
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers and the daily job).
 declare
   v_supplier text;
   v_key text;
@@ -259,6 +263,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers and the daily job).
 declare
   v_reason text := public._ipas_account_stop(p_ipas_id);
 begin
@@ -339,6 +344,7 @@ security definer
 stable
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers and the daily job).
   select coalesce(array_agg(distinct h.employee_id), '{}'::uuid[])
     from _access_held h join employees e on e.id = h.employee_id
    where h.right_key = 'finance' and h.level = 'full' and not coalesce(e.is_deleted, false);
@@ -352,6 +358,7 @@ language sql
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers and the daily job).
   insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
   select distinct r, p_sender, p_type, p_title,
          left(concat_ws(' — ', p_ipas.number, nullif(p_ipas.odoo_copy -> 'supplier' ->> 'name', '')) || ': ' || p_text, 280),

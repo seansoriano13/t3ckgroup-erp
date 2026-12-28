@@ -63,6 +63,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers and the daily job).
 declare
   v_ipas public.ipas;
   v_to uuid[];
@@ -241,6 +242,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers and the daily job).
 declare
   v_today date := coalesce(p_today, (now() at time zone 'Asia/Manila')::date);
   v_row record;
