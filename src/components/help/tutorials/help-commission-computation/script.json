@@ -22,20 +22,17 @@
   "lines": [
     {
       "text": "Need to work out one commission by hand? Use the Computation tab.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.984,
       "do": [
         {
           "show": "blank"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.984
     },
     {
       "text": "Under Fill from an SOR, search for a number, a client, or a project. Then tap the one you want.",
-      "pause": 0.8,
-      "at": 5.134,
-      "dur": 6.203,
       "do": [
         {
           "tap": "css:.sor-at",
@@ -54,13 +51,13 @@
           "on": "tap",
           "look": "css:.value-at"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.134,
+      "dur": 6.203
     },
     {
       "text": "It fills in the rest. No SOR yet? Type the contract value and the client yourself.",
-      "pause": 0.8,
-      "at": 12.137,
-      "dur": 5.968,
       "do": [
         {
           "ring": [
@@ -80,13 +77,13 @@
           "on": "client",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.137,
+      "dur": 5.968
     },
     {
       "text": "Below, see what each department gets. Tap one to look inside, then tap a person.",
-      "pause": 0.8,
-      "at": 18.905,
-      "dur": 5.025,
       "do": [
         {
           "show": "pool",
@@ -105,13 +102,13 @@
           "on": "person",
           "look": "css:.name-at"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 18.905,
+      "dur": 5.025
     },
     {
       "text": "Their name is under the picture. To see everyone at once, tap All names and amounts.",
-      "pause": 0.8,
-      "at": 24.73,
-      "dur": 4.832,
       "do": [
         {
           "ring": "css:.name-at",
@@ -124,13 +121,14 @@
           "on": "tap",
           "look": "css:.all-at"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 24.73,
+      "dur": 4.832
     },
     {
       "text": "Then tap Save. It gets its own number. All the percentages here are samples.",
       "pause": 1,
-      "at": 30.362,
-      "dur": 4.623,
       "do": [
         {
           "tap": "css:.save-at",
@@ -146,7 +144,9 @@
           "wide": true,
           "on": "percentages"
         }
-      ]
+      ],
+      "at": 30.362,
+      "dur": 4.623
     }
   ]
 }

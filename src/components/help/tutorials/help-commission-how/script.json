@@ -21,20 +21,17 @@
   "lines": [
     {
       "text": "How does a client's contract turn into your share? The ERP draws it for you.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.396,
       "do": [
         {
           "show": "page"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.396
     },
     {
       "text": "In My commission, tap the name of a sale. Then tap Contract, to start at the beginning.",
-      "pause": 0.8,
-      "at": 5.546,
-      "dur": 4.88,
       "do": [
         {
           "show": "shares",
@@ -53,39 +50,39 @@
           "on": "Contract",
           "look": "css:.stage-at"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.546,
+      "dur": 4.88
     },
     {
       "text": "The VAT and the withholding tax come off first.",
-      "pause": 0.8,
-      "at": 11.226,
-      "dur": 2.879,
       "do": [
         {
           "ring": "css:.tax-at",
           "on": "VAT",
           "pad": 3
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.226,
+      "dur": 2.879
     },
     {
       "text": "This bright line is the pool. It's the part the company sets aside for commission.",
-      "pause": 0.8,
-      "at": 14.905,
-      "dur": 4.727,
       "do": [
         {
           "ring": "css:.pool-at",
           "on": "line",
           "pad": 3
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.905,
+      "dur": 4.727
     },
     {
       "text": "Tap Zoom in, and the departments share the pool.",
-      "pause": 0.8,
-      "at": 20.432,
-      "dur": 2.534,
       "do": [
         {
           "tap": "css:.in-at",
@@ -93,13 +90,13 @@
           "on": "Zoom",
           "look": "css:.stage-at"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 20.432,
+      "dur": 2.534
     },
     {
       "text": "Tap it again, and you see who shares the Sales part. Once more, and that's you.",
-      "pause": 0.8,
-      "at": 23.766,
-      "dur": 4.244,
       "do": [
         {
           "tap": "css:.in-at",
@@ -113,13 +110,14 @@
           "on": "more",
           "look": "css:.stage-at"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 23.766,
+      "dur": 4.244
     },
     {
       "text": "The percentages here are only samples. Open yours to see the real ones.",
       "pause": 1,
-      "at": 28.81,
-      "dur": 4.415,
       "do": [
         {
           "show": "sales",
@@ -129,7 +127,9 @@
         {
           "wide": true
         }
-      ]
+      ],
+      "at": 28.81,
+      "dur": 4.415
     }
   ]
 }
