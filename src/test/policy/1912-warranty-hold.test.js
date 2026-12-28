@@ -12,7 +12,7 @@ import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
 import { makeSor } from "./support/rows.js"
-import { approveWholeRelease, clearFinalApproval, ok, setFinalApprovers, useCommissionSetup } from "./support/commission.js"
+import { approveWholeRelease, clearFinalApproval, finalYes, ok, setFinalApprovers, useCommissionSetup } from "./support/commission.js"
 import { BUCKET, TYPE, upload } from "./support/negligence.js"
 import { purgeEngine } from "./support/approvalContract.js"
 
@@ -832,6 +832,24 @@ describe("several payments (#2028)", () => {
         expect((await linesOf(november)).length).toBe(1)
     })
 
+    it("undone while the last approval is given are either paid or undone, never both", async () => {
+        const { sorId } = await paid({ sors: [{ held: 10000 }] })
+        await done(giveBack(sorId, "2026-06-05", 4000))
+        const november = await draft("november")
+        await approveLines(november)
+        await done(finalYes(FIRST, november))
+        const [payment] = (await holdOf(sorId)).payments
+        const [undone] = await Promise.all([undoPayment(sorId, payment.id), finalYes(SECOND, november)])
+        const [{ status }] = await run("select status from public.commission_releases where id = $1", [november])
+        if (undone.error) {
+            expect([undone.error.code, status]).toEqual(["AP409", "approved"])
+            expect(await paidOn(sorId)).toEqual([["in_release", [4000]]])
+        } else {
+            expect(await paidOn(sorId)).toEqual([])
+            expect(await linesOf(november)).toEqual([])
+        }
+    })
+
     it("recorded late, with a day before an approved release's cut-off, join the next one and move nothing that was paid", async () => {
         const { sorId } = await paid({ sors: [{ held: 9999.99 }] })
         await reachTarget()
@@ -993,7 +1011,7 @@ describe("several payments (#2028)", () => {
         expect(Math.abs(cents(pending) - cents(waits) * 0.25)).toBeLessThanOrEqual(1)
         expect(read.warrantyHold).toMatchObject({ state: "partly_returned", returnedPercent: 6.5, waitsPercent: 3.5 })
         for (const key of ["technical", "ordinary", "dealOwner"]) expect(JSON.stringify(await view(key, sorId)), key).not.toMatch(/:(100000|10000|4000|2500|3500|6500)\b/)
-        const [row] = (await person("technical")).realized
+        const row = (await person("technical")).realized.find((r) => r.id === sorId)
         expect(row.warranty).toMatchObject({ state: "partly_returned", pending, lines: [one] })
         expect(JSON.stringify(row)).not.toMatch(/"held"|:(100000|10000|4000|2500|3500|6500)\b/)
         // Given up: nothing of it is paid, and it is finished once what came back is.
