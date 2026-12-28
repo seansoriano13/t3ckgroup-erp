@@ -19,20 +19,17 @@
   "lines": [
     {
       "text": "The release is approved, and you've paid it out. Now mark it Released.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.629,
       "do": [
         {
           "show": "list"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.629
     },
     {
       "text": "In Releases, open the approved one. Then tap Mark released.",
-      "pause": 0.8,
-      "at": 4.779,
-      "dur": 3.727,
       "do": [
         {
           "tap": "November 2026",
@@ -46,13 +43,13 @@
           "how": "up",
           "on": "Mark"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.779,
+      "dur": 3.727
     },
     {
       "text": "Type the reference number, like the voucher or the check number. Then pick the date.",
-      "pause": 0.8,
-      "at": 9.306,
-      "dur": 4.392,
       "do": [
         {
           "show": "filled",
@@ -68,46 +65,49 @@
           "on": "date",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.306,
+      "dur": 4.392
     },
     {
       "text": "Add a proof file, if you have one.",
-      "pause": 0.8,
-      "at": 14.498,
-      "dur": 1.78,
       "do": [
         {
           "ring": "Attach proof (optional)",
           "on": "proof",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.498,
+      "dur": 1.78
     },
     {
       "text": "Check it well, because you can't undo this. Then tap Mark released.",
-      "pause": 0.8,
-      "at": 17.078,
-      "dur": 3.602,
       "do": [
         {
           "tap": "css:.sure-at",
           "then": "done",
           "on": "Mark"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.078,
+      "dur": 3.602
     },
     {
       "text": "Everyone on it gets a notice. Below, you see who has confirmed.",
       "pause": 1,
-      "at": 21.48,
-      "dur": 3.785,
       "do": [
         {
           "show": "people",
           "on": "Below",
           "look": "Received Confirmations"
         }
-      ]
+      ],
+      "at": 21.48,
+      "dur": 3.785
     }
   ]
 }

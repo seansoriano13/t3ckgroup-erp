@@ -19,20 +19,17 @@
   "lines": [
     {
       "text": "Did you tick the wrong sale? You can take it back.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.545,
       "do": [
         {
           "show": "list"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.545
     },
     {
       "text": "Under Releases, tap Ready, and open the sale. Then tap Undo beside the tick.",
-      "pause": 0.8,
-      "at": 3.695,
-      "dur": 4.624,
       "do": [
         {
           "ring": "css:.ready-at",
@@ -50,13 +47,13 @@
           "then": "why",
           "on": "Undo"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 3.695,
+      "dur": 4.624
     },
     {
       "text": "Type why, then tap Undo tick. Everyone who can open the sale can read it.",
-      "pause": 0.8,
-      "at": 9.119,
-      "dur": 4.474,
       "do": [
         {
           "show": "typed",
@@ -74,43 +71,46 @@
           "on": "Undo",
           "look": "Finance Validation*"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.119,
+      "dur": 4.474
     },
     {
       "text": "It says Waiting again, and your reason stays below it.",
-      "pause": 0.8,
-      "at": 14.393,
-      "dur": 2.958,
       "do": [
         {
           "ring": "css:.valid-at",
           "on": "Waiting",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.393,
+      "dur": 2.958
     },
     {
       "text": "If the sale was on a draft release, it's taken off, until you tick it again.",
-      "pause": 0.8,
-      "at": 18.151,
-      "dur": 4.112,
       "do": [
         {
           "wide": true
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 18.151,
+      "dur": 4.112
     },
     {
       "text": "After that release is approved, you can't undo it anymore.",
       "pause": 1,
-      "at": 23.063,
-      "dur": 3.235,
       "do": [
         {
           "look": "css:.valid-at",
           "on": "approved"
         }
-      ]
+      ],
+      "at": 23.063,
+      "dur": 3.235
     }
   ]
 }

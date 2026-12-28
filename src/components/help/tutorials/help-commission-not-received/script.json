@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "It says released, but the money isn't there? Then don't tap Received.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.77,
       "do": [
         {
           "person": "Ana, sales"
@@ -33,13 +30,13 @@
           "look": "css:.card-at",
           "on": "don't"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.77
     },
     {
       "text": "Tap Not received. Say what's wrong, and send it.",
-      "pause": 0.8,
-      "at": 4.92,
-      "dur": 2.668,
       "do": [
         {
           "tap": "Not received",
@@ -57,26 +54,26 @@
           "then": "dispute",
           "on": "send"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.92,
+      "dur": 2.668
     },
     {
       "text": "Finance and HR are told, and your card says In dispute.",
-      "pause": 0.8,
-      "at": 8.388,
-      "dur": 3.543,
       "do": [
         {
           "ring": "In dispute",
           "on": "says",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.388,
+      "dur": 3.543
     },
     {
       "text": "Finance opens the release, and taps Answer beside your name.",
-      "pause": 0.8,
-      "at": 12.731,
-      "dur": 3.449,
       "do": [
         {
           "person": "Ella, Finance"
@@ -93,13 +90,14 @@
           "how": "up",
           "on": "Answer"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.731,
+      "dur": 3.449
     },
     {
       "text": "You get a notice, and their answer is on your card. Check again, then tap one of the two.",
       "pause": 1,
-      "at": 16.98,
-      "dur": 4.76,
       "do": [
         {
           "person": "Ana, sales"
@@ -123,7 +121,9 @@
           "on": "two",
           "pad": 8
         }
-      ]
+      ],
+      "at": 16.98,
+      "dur": 4.76
     }
   ]
 }

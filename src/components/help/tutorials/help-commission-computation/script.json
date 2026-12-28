@@ -9,11 +9,12 @@
   },
   "steps": [
     "Open Commission, then the Computation tab. Finance, Super Admins and the Commission Management list see it.",
-    "Type the contract value, VAT included, and the client's name.",
-    "Pick the Project Type. It decides how the Sales part is split.",
-    "Below, see what each department and each position gets. You can type the names too.",
+    "Type the contract value, VAT included, and the client. Or pick an SOR under Fill from an SOR, and it fills them in.",
+    "Pick the Project type. It decides how the Sales part is split.",
+    "Under the form, tap a department to look inside it, then a person to type their name. Zoom out goes back.",
+    "Press All names and amounts to see everyone at once.",
     "Press Save. It gets its own number and stays in Saved computations.",
-    "To print, press Save and print, or Print on a saved one. Choose Formal for signing, or Colour with the dial.",
+    "To print, press Save and print. Choose Formal for signing, or Colour with the dial.",
     "Saving it pays nobody. The percentages in this video are samples."
   ],
   "end": 31.65,
@@ -24,13 +25,10 @@
         {
           "show": "blank"
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.984
+      ]
     },
     {
-      "text": "Type the contract value, and the name of the client.",
+      "text": "Type the contract value, and the client. Or pick an SOR, and it fills them in.",
       "do": [
         {
           "show": "typed",
@@ -46,14 +44,16 @@
           "ring": "css:.client-at",
           "on": "client",
           "pad": 5
+        },
+        {
+          "ring": "css:.sor-at",
+          "on": "SOR",
+          "pad": 5
         }
-      ],
-      "pause": 0.8,
-      "at": 5.134,
-      "dur": 2.728
+      ]
     },
     {
-      "text": "Pick the Project Type. It changes how the Sales part is split.",
+      "text": "Pick the Project type. It changes how the Sales part is split.",
       "do": [
         {
           "ring": [
@@ -63,60 +63,47 @@
           "on": "Project",
           "pad": 8
         }
-      ],
-      "pause": 0.8,
-      "at": 8.662,
-      "dur": 3.649
+      ]
     },
     {
-      "text": "Scroll down to see what each department gets, and each person. You can type the names too.",
+      "text": "Below, see what each department gets. Tap one, then tap a person to type their name.",
       "do": [
         {
-          "show": "shares",
-          "on": "down",
-          "look": "css:.sales-at"
+          "show": "pool",
+          "on": "Below"
         },
         {
-          "ring": "css:.sales-at",
-          "on": "person",
-          "pad": 4
+          "tap": "css:.sales-at",
+          "then": "sales",
+          "on": "Tap"
+        },
+        {
+          "tap": "css:.owner-at",
+          "then": "owner",
+          "on": "person"
+        },
+        {
+          "ring": "css:.name-at",
+          "on": "name",
+          "pad": 5
         }
-      ],
-      "pause": 0.8,
-      "at": 13.111,
-      "dur": 5.107
+      ]
     },
     {
-      "text": "To print it, tap Save and print. Pick Formal for signing, or Colour with the dial.",
+      "text": "To see everyone at once, tap All names and amounts.",
       "do": [
         {
-          "show": "typed",
-          "on": "To"
-        },
-        {
-          "tap": "Save and print",
-          "then": "print",
-          "on": "Save",
-          "look": "Save and print"
-        },
-        {
-          "ring": "css:.styles-at",
-          "on": "Formal",
-          "pad": 4
+          "tap": "css:.all-at",
+          "then": "all",
+          "on": "tap",
+          "look": "css:.all-at"
         }
-      ],
-      "pause": 0.8,
-      "at": 19.018,
-      "dur": 4.651
+      ]
     },
     {
-      "text": "Or just tap Save. It gets its own number, and stays in the list. All the percentages here are samples.",
+      "text": "Then tap Save. It gets its own number. All the percentages here are samples.",
       "pause": 1,
       "do": [
-        {
-          "show": "typed",
-          "on": "Or"
-        },
         {
           "tap": "css:.save-at",
           "then": "saved",
@@ -129,11 +116,9 @@
         },
         {
           "wide": true,
-          "on": "list"
+          "on": "percentages"
         }
-      ],
-      "at": 24.469,
-      "dur": 6.185
+      ]
     }
   ]
 }

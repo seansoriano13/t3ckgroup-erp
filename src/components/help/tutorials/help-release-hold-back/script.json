@@ -20,20 +20,17 @@
   "lines": [
     {
       "text": "On a draft release, you can lower one person's share, or hold back a whole sale.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.514,
       "do": [
         {
           "show": "draft"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.514
     },
     {
       "text": "Open the sale. Beside the person, tap Adjust.",
-      "pause": 0.8,
-      "at": 5.664,
-      "dur": 2.856,
       "do": [
         {
           "tap": "Sample Tower",
@@ -52,13 +49,13 @@
           "how": "up",
           "on": "Adjust"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.664,
+      "dur": 2.856
     },
     {
       "text": "Type the percent to take off, and why. The company keeps that part.",
-      "pause": 0.8,
-      "at": 9.32,
-      "dur": 3.773,
       "do": [
         {
           "show": "typed",
@@ -80,26 +77,26 @@
           "on": "company",
           "look": "Ana Demo"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.32,
+      "dur": 3.773
     },
     {
       "text": "It stays on record, and the person sees the percent on their card.",
-      "pause": 0.8,
-      "at": 13.893,
-      "dur": 3.482,
       "do": [
         {
           "ring": "css:.off-at",
           "on": "record",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.893,
+      "dur": 3.482
     },
     {
       "text": "To hold back the whole sale, tap Hold back, and say why.",
-      "pause": 0.8,
-      "at": 18.175,
-      "dur": 3.265,
       "do": [
         {
           "show": "bottom",
@@ -113,13 +110,14 @@
           "on": "Hold",
           "look": "css:.hold-at"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 18.175,
+      "dur": 3.265
     },
     {
       "text": "It leaves this release, and joins the next draft.",
       "pause": 1,
-      "at": 22.24,
-      "dur": 2.771,
       "do": [
         {
           "show": "held",
@@ -130,7 +128,9 @@
           "on": "leaves",
           "pad": 5
         }
-      ]
+      ],
+      "at": 22.24,
+      "dur": 2.771
     }
   ]
 }

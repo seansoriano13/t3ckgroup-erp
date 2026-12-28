@@ -473,20 +473,21 @@ export default {
       action: { label: "Open Computation", to: "/sors/commission?tab=computation" },
       steps: [
         "Open Commission, then the Computation tab. Finance, Super Admins and the Commission Management list see it.",
-        "Type the contract value, VAT included, and the client's name.",
-        "Pick the Project Type. It decides how the Sales part is split.",
-        "Below, see what each department and each position gets. You can type the names too.",
+        "Type the contract value, VAT included, and the client. Or pick an SOR under Fill from an SOR, and it fills them in.",
+        "Pick the Project type. It decides how the Sales part is split.",
+        "Under the form, tap a department to look inside it, then a person to type their name. Zoom out goes back.",
+        "Press All names and amounts to see everyone at once.",
         "Press Save. It gets its own number and stays in Saved computations.",
-        "To print, press Save and print, or Print on a saved one. Choose Formal for signing, or Colour with the dial.",
+        "To print, press Save and print. Choose Formal for signing, or Colour with the dial.",
         "Saving it pays nobody. The percentages in this video are samples.",
       ],
       lines: [
         { text: "Need to work out one commission by hand? Use the Computation tab.", do: [{ show: "blank" }] },
-        { text: "Type the contract value, and the name of the client.", do: [{ show: "typed", on: "contract", look: "css:.value-at" }, { ring: "css:.value-at", on: "value", pad: 5 }, { ring: "css:.client-at", on: "client", pad: 5 }] },
-        { text: "Pick the Project Type. It changes how the Sales part is split.", do: [{ ring: ["Single", "Strategic"], on: "Project", pad: 8 }] },
-        { text: "Scroll down to see what each department gets, and each person. You can type the names too.", do: [{ show: "shares", on: "down", look: "css:.sales-at" }, { ring: "css:.sales-at", on: "person", pad: 4 }] },
-        { text: "To print it, tap Save and print. Pick Formal for signing, or Colour with the dial.", do: [{ show: "typed", on: "To" }, { tap: "Save and print", then: "print", on: "Save", look: "Save and print" }, { ring: "css:.styles-at", on: "Formal", pad: 4 }] },
-        { text: "Or just tap Save. It gets its own number, and stays in the list. All the percentages here are samples.", pause: 1, do: [{ show: "typed", on: "Or" }, { tap: "css:.save-at", then: "saved", on: "Save" }, { ring: "CC-*", on: "number", pad: 6 }, { wide: true, on: "list" }] },
+        { text: "Type the contract value, and the client. Or pick an SOR, and it fills them in.", do: [{ show: "typed", on: "contract", look: "css:.value-at" }, { ring: "css:.value-at", on: "value", pad: 5 }, { ring: "css:.client-at", on: "client", pad: 5 }, { ring: "css:.sor-at", on: "SOR", pad: 5 }] },
+        { text: "Pick the Project type. It changes how the Sales part is split.", do: [{ ring: ["Single", "Strategic"], on: "Project", pad: 8 }] },
+        { text: "Below, see what each department gets. Tap one, then tap a person to type their name.", do: [{ show: "pool", on: "Below" }, { tap: "css:.sales-at", then: "sales", on: "Tap" }, { tap: "css:.owner-at", then: "owner", on: "person" }, { ring: "css:.name-at", on: "name", pad: 5 }] },
+        { text: "To see everyone at once, tap All names and amounts.", do: [{ tap: "css:.all-at", then: "all", on: "tap", look: "css:.all-at" }] },
+        { text: "Then tap Save. It gets its own number. All the percentages here are samples.", pause: 1, do: [{ tap: "css:.save-at", then: "saved", on: "Save" }, { ring: "CC-*", on: "number", pad: 6 }, { wide: true, on: "percentages" }] },
       ],
       async record({ open, shot }) {
         await fresh()
@@ -495,31 +496,45 @@ export default {
         await page.waitForTimeout(1500)
         await shot(page, "blank")
         const value = page.locator("input[inputmode=decimal]").first()
+        const client = page.getByRole("textbox", { name: /^Client/ })
         await value.fill("500000")
-        const client = page.locator('label, div').filter({ hasText: /^Client/ }).locator("input").first()
         await client.fill("Sample Marina")
         await client.blur()
-        await mark(value.locator("xpath=ancestor::div[contains(@class,'h-14')][1]"), "value-at")
-        await mark(client, "client-at")
-        const sales = page.locator('section[aria-label="Sales"]')
-        await sales.locator("input").first().fill("Ana Demo")
-        await sales.locator("input").last().fill("Hugo Demo")
-        await sales.locator("input").last().blur()
         await page.mouse.move(5, 5)
-        await page.waitForTimeout(1500)
-        await scrollTo(value, 0.35)
+        await page.waitForTimeout(1200)
+        await mark(value.locator("xpath=ancestor::div[contains(@class,'border')][1]"), "value-at")
+        await mark(client, "client-at")
+        await mark(page.getByText("Choose an SOR").first().locator("xpath=ancestor-or-self::button[1]"), "sor-at")
+        await scrollTo(value, 0.3)
         await page.waitForTimeout(400)
-        await mark(page.getByRole("button", { name: "Save", exact: true }), "save-at")
         await shot(page, "typed")
-        await press(page, "Save and print")
-        await mark(page.getByText("Formal", { exact: true }).locator("xpath=ancestor::div[1]"), "styles-at")
-        await shot(page, "print")
-        await page.keyboard.press("Escape")
-        await page.mouse.click(5, 300)
-        await page.waitForTimeout(500)
-        await mark(sales, "sales-at")
-        await see(page, sales, 0.12)
-        await shot(page, "shares")
+        const stage = page.getByTestId("zoom-stage")
+        const inside = (name) => stage.getByRole("button", { name })
+        await scrollTo(stage, 0.25)
+        await page.waitForTimeout(400)
+        await mark(inside(/Sales/), "sales-at")
+        await shot(page, "pool")
+        await inside(/Sales/).click()
+        await page.waitForTimeout(1200)
+        await mark(inside(/Ana|Deal Owner/), "owner-at")
+        await shot(page, "sales")
+        await inside(/Ana|Deal Owner/).click()
+        await page.waitForTimeout(1200)
+        const owner = page.locator('input[aria-label="Deal Owner, name"]').first()
+        await owner.fill("Ana Demo")
+        await owner.blur()
+        await page.waitForTimeout(800)
+        await mark(owner, "name-at")
+        const all = page.getByText("All names and amounts").first()
+        await mark(all, "all-at")
+        await shot(page, "owner")
+        await all.click()
+        await page.waitForTimeout(800)
+        await mark(page.getByRole("button", { name: "Save", exact: true }), "save-at")
+        await mark(all, "all-at")
+        await scrollTo(all, 0.15)
+        await page.waitForTimeout(400)
+        await shot(page, "all")
         await press(page, "Save", 2500)
         await db((c) => c.query("update public.commission_computations set created_at = $1, updated_at = $1", [at(0, 10, 5)]))
         await again(page, /^CC-/)
