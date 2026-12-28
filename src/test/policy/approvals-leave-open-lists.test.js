@@ -1,6 +1,6 @@
 /**
  * A request that stops waiting is announced to the approvals lists already on screen, by id only.
- * 20270202120000_approvals_leave_open_lists.sql
+ * 20270204110000_approvals_leave_open_lists.sql
  *
  * The local stack may run without Realtime, so realtime.send is watched from inside a transaction that is undone.
  */

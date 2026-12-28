@@ -72,7 +72,7 @@ stored values announces nothing). The Retail screen subscribes through
 after the first load so the screen can highlight them.
 
 `approvals` broadcasts for concurrency: a head could answer a request its owner had just
-withdrawn, or one a co-approver had answered. `20270202120000_approvals_leave_open_lists.sql`
+withdrawn, or one a co-approver had answered. `20270204110000_approvals_leave_open_lists.sql`
 announces the approval's id when it closes or moves to its next step, never what it is about, and
 nothing for a new one. An open approvals list subscribes with `useApprovalListRealtime()`
 (`src/hooks/useApprovalListRealtime.js`), which gathers for 800ms and reads the list again only when

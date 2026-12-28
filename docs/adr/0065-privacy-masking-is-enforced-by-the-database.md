@@ -16,8 +16,8 @@ employee.
 
 - Commission figures are worked out by database functions (`commission_dashboard`,
   `commission_sor_breakdown`), and each returns only what the caller may see.
-- Full view: Super Admin, the Commission Management list, or Finance access. Never a deleted
-  employee. The department name no longer counts.
+- Full view: Super Admin, the Commission Management list, Finance access, or (#1901) the Commission
+  Final Approvers, who read what they approve. Never a deleted employee. The department name no longer counts.
 - Everyone else gets their own amounts and the percentages. A contract value, Commissionable
   Revenue, a pool total, a Department total and another person's amount are left out of the
   data, not blanked. Their Commission Dashboard lists only the SORs they have a share on.
@@ -32,6 +32,11 @@ employee.
   *Changed on 2026-12-23:* everyone sees their own Commission Department's total, and the holder of its
   manager position also sees each person in it. The database still leaves out the rest. A department total
   gives away nothing new, since the percentages are open to all.
+- (#1903) A head sees the people of an SOR only if they held the manager position on its Contract Date and
+  hold it today. A former manager keeps their own amount and the department total of sales won in their days;
+  a new one does not see the people of sales won before they started. One SOR may name someone as its own
+  holder of the manager position: they head that SOR only.
+- (#1903) On a release, the department total is before any adjustment, so it never shows that a co-worker was cut.
 - A person's own amount and the percentages are enough to work the contract value back. The
   policy shows people both, and the SOR record already shows the value to those who open it.
   Who can open an SOR, and what the record shows, do not change.

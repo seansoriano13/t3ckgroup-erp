@@ -1303,7 +1303,7 @@ function FlowCanvasInner() {
       {/* ── Version-viewing banner (issue #193) ────────────────────────── */}
       {flow && viewingSnapshot && (
         <div className="pointer-events-none absolute inset-x-0 top-[4.25rem] z-30 flex justify-center px-3 max-lg:top-[var(--flow-toolbar,7.75rem)] 2xl:top-3">
-          <div className="pointer-events-auto flex items-center gap-2.5 rounded-2xl bg-card/95 px-4 py-2 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
+          <div className="pointer-events-auto flex items-center gap-2.5 rounded-2xl bg-card/95 px-4 py-2 max-md:flex-wrap max-md:justify-center max-md:gap-y-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
             <div className="flex items-center gap-2">
               <span className={`rounded-md bg-blue-500/15 px-1.5 py-0.5 ${CAPTION_BASE} tracking-wider text-blue-600 dark:text-blue-400`}>
                 Preview
@@ -1312,7 +1312,7 @@ function FlowCanvasInner() {
                 Viewing {formatSnapshotVersion(viewingSnapshot)} — read-only
               </p>
             </div>
-            <div className="mx-1 h-4 w-px bg-border" />
+            <div className="mx-1 h-4 w-px bg-border max-md:hidden" />
             <Button
               variant="secondary"
               size="sm"

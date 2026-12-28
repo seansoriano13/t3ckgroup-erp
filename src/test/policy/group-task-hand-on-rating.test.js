@@ -1,7 +1,7 @@
 /**
  * A Group Task's window buttons, as the people who press them: handing the rating to someone else
  * (group_task_change_evaluator() and the read rule for the heads the last reminder tells), sending a task to its
- * evaluator before everyone is done, and reopening one on hold. 20270202110000_group_task_hand_on_rating.sql
+ * evaluator before everyone is done, and reopening one on hold. 20270204100000_group_task_hand_on_rating.sql
  *
  * Cast: head leads SALES; ordinary, support and dealOwner work there; hr made the task; outsider is in OPERATIONS.
  */

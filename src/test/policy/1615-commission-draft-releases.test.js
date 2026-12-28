@@ -98,16 +98,16 @@ describe("making a release", () => {
         expect((await create("superAdmin")).error).toBeNull()
     })
 
-    it("has the coverage of its kind, and keeps who made it", async () => {
+    it("has the cycle and usual cut-off of its kind, and keeps who made it", async () => {
         const cases = [
-            ["may", 2027, "2026-10-01", "2027-03-31"],
-            ["november", 2026, "2026-04-01", "2026-09-30"],
-            ["catch_up", null, null, "2026-12-31"],
+            ["may", 2027, "2026-10-01", "2027-03-31", "2027-04-30"],
+            ["november", 2026, "2026-04-01", "2026-09-30", "2026-10-31"],
+            ["catch_up", null, null, "2026-12-31", "2026-12-31"],
         ]
-        for (const [kind, year, coverageStart, coverageEnd] of cases) {
+        for (const [kind, year, coverageStart, coverageEnd, collectionCutoff] of cases) {
             const id = await made1(kind, year)
             expect(await release(id)).toMatchObject({
-                kind, year: year ?? 2026, status: "draft", coverageStart, coverageEnd, createdBy: { id: ids.superAdmin },
+                kind, year: year ?? 2026, status: "draft", coverageStart, coverageEnd, collectionCutoff, cutoffChanges: [], createdBy: { id: ids.superAdmin },
             })
             await approve(id)
         }
@@ -132,16 +132,16 @@ describe("making a release", () => {
 
     it("holds one Draft in the database itself", async () => {
         await made1("may", 2026)
-        const { error } = await svc().from("commission_releases").insert({ kind: "november", year: 2026, coverage_end: "2026-09-30", created_by: ids.superAdmin })
+        const { error } = await svc().from("commission_releases").insert({ kind: "november", year: 2026, coverage_end: "2026-09-30", collection_cutoff: "2026-10-31", created_by: ids.superAdmin })
         expect(error?.code).toBe("23505")
     })
 })
 
 describe("joining the Draft", () => {
-    it("takes every ready SOR collected by the end of the coverage", async () => {
-        const inside = await readySor({}, "2026-03-31")
+    it("takes every ready SOR collected by the cut-off", async () => {
+        const inside = await readySor({}, "2026-04-30")
         const earlier = await readySor({}, "2025-06-01")
-        const later = await readySor({}, "2026-04-01")
+        const later = await readySor({}, "2026-05-01")
         const notReady = await sor()
         await tick("full_collection", notReady)
         const id = await made1("may", 2026)
@@ -151,9 +151,9 @@ describe("joining the Draft", () => {
         expect(await statusOf(id, notReady)).toBeUndefined()
     })
 
-    it("takes an SOR that becomes ready later, unless it was collected after the coverage", async () => {
+    it("takes an SOR that becomes ready later, unless it was collected after the cut-off", async () => {
         const id = await made1("may", 2026)
-        const later = await readySor({}, "2026-04-01")
+        const later = await readySor({}, "2026-05-01")
         const ready = await readySor()
         expect(await statusOf(id, ready)).toBe("in_release")
         expect(await statusOf(id, later)).toBeUndefined()

@@ -1,9 +1,9 @@
 [
     {
         "date": "2026-12-28",
-        "time": "15:32",
+        "time": "19:20",
         "title": "Lost buttons are back, and screens read better on a phone",
-        "version": "1.116.1",
+        "version": "1.117.1",
         "changes": [
             "Group Tasks: you can give the rating to someone else again, send a task to its evaluator early, and reopen one that is on hold.",
             "Log Task: if a save takes too long, you now see that the task may already be saved, so you don't log it twice.",
@@ -14,6 +14,28 @@
             "SORs: a deleted or archived SOR leaves My work right away. An On-Hold order no longer says it waits on the supplier.",
             "On a phone: the Flow Canvas, the SORs Board and History, HR Logs, Request History, Usage and the Your move card no longer cut off or cover their text and buttons."
         ]
+    },
+    {
+        "date": "2026-12-28",
+        "time": "14:00",
+        "title": "Commission: the whole policy, and everyone sees their own part",
+        "version": "1.116.0",
+        "modules": [
+            "sales.commissionDashboard"
+        ],
+        "changes": [
+            "Everyone can open Commission and see the projects the company has won, with the release each one belongs to and their own share. Contract values and co-workers' amounts stay hidden.",
+            "The picture that reads from left to right now replaces the circle everywhere: the contract, the pool, the department, then the person. It is in the SOR window, on My commission, on the Pool tab, and on the coloured Commission Computation Sheet.",
+            "The PO date now decides which release a sale belongs to. If the client pays after the cut-off, the sale moves to the next release.",
+            "A release is paid only after both Commission Final Approvers approve it, and only to employees who are Regular on that day.",
+            "Everyone gets a KPI Score for each half of the year, from task grades and Group Tasks done on time. You can see what it is based on and question it for 7 days after the half ends.",
+            "A head or HR can file a Negligence Case on an SOR with proof. The person named has 5 days to answer before it is decided.",
+            "When a client keeps back part of a contract until the warranty ends, Finance can record it with the Full Collection tick. The rest of the commission is paid on time. The same part of every share waits, and joins the next release after the client returns the money.",
+            "KPI Scores and Negligence Cases lower commission only from the half that starts on April 1, 2027, and the yearly sales target from the May 2028 release. Every cut shows its reason.",
+            "On the Computation tab, Fill from an SOR now has a search. Type an SOR number, a client or a project.",
+            "Super Admins: set the two Commission Final Approvers in Settings > Approvers, and type the KPI table, negligence rates and sales target on the Formula tab."
+        ],
+        "link": "/sors/commission"
     },
     {
         "date": "2026-12-28",

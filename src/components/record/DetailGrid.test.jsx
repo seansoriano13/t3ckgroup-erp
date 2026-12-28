@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { render, screen } from "@testing-library/react";
+import userEvent from "@testing-library/user-event";
 
 import DetailGrid from "./DetailGrid";
 
@@ -13,6 +14,13 @@ describe("DetailGrid", () => {
     expect(label.nextElementSibling).toHaveTextContent("PO-1");
     expect(label.nextElementSibling).toHaveClass("font-mono");
     expect(screen.getByText("A1")).not.toHaveClass("font-mono");
+  });
+
+  it("explains a field on hover or focus of its label", async () => {
+    render(<DetailGrid items={[{ label: "PO date", value: "Dec 5, 2026", help: "The day of the client's PO." }]} />);
+    await userEvent.tab();
+    expect(screen.getByText("PO date")).toHaveFocus();
+    expect(await screen.findByText("The day of the client's PO.")).toBeInTheDocument();
   });
 
   it("reads a missing value as a dash, or leaves the field out with hideEmpty", () => {

@@ -108,7 +108,7 @@ describe("filling from an SOR", () => {
   const sor = () => screen.getByRole("combobox", { name: "Fill from an SOR" });
   const pick = async (user, name) => {
     await user.click(sor());
-    await user.click(await screen.findByRole("option", { name }));
+    await user.click(await screen.findByRole("option", { name: new RegExp(name) }));
   };
 
   beforeEach(() => {
@@ -138,6 +138,30 @@ describe("filling from an SOR", () => {
     type(/^Client/, "Renamed Company");
     await pick(user, "SOR-0002 · Other Company");
     expect(screen.getByLabelText(/^Client/)).toHaveValue("Other Company");
+  });
+
+  it("finds an SOR by its number, client or project, words in any order", async () => {
+    const user = setupUser();
+    renderTab();
+    await waitFor(() => expect(sor()).toBeEnabled());
+    await user.click(sor());
+    const search = await screen.findByPlaceholderText("Search by SOR, client or project");
+    const found = () => screen.queryAllByRole("option").map((o) => o.textContent);
+
+    await user.type(search, "valve other");
+    await waitFor(() => expect(found()).toEqual(["SOR-0002 · Other CompanyValve"]));
+    await user.clear(search);
+    await user.type(search, "0001");
+    await waitFor(() => expect(found()).toEqual(["SOR-0001 · Sample CompanyPump"]));
+    await user.clear(search);
+    await user.type(search, "nothing here");
+    await waitFor(() => expect(found()).toEqual([]));
+    expect(screen.getByText(/No SOR matches/)).toBeInTheDocument();
+
+    await user.clear(search);
+    await user.type(search, "valve{Enter}");
+    await waitFor(() => expect(screen.getByLabelText(/^Client/)).toHaveValue("Other Company"));
+    expect(sor()).toHaveTextContent("SOR-0002 · Other Company");
   });
 
   it("is empty again on the next new computation", async () => {

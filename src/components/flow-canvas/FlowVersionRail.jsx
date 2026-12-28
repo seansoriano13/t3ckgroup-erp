@@ -115,7 +115,7 @@ export default function FlowVersionRail({
         size="icon"
         onClick={() => setOpen(true)}
         aria-label="Show version history"
-        className={cn("pointer-events-auto absolute left-4 top-[4.25rem] z-20 max-lg:top-[var(--flow-toolbar,7.75rem)] rounded-xl bg-card/85 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md hover:bg-card hover:text-foreground", accessOpen && "max-lg:hidden")}
+        className={cn("pointer-events-auto absolute left-4 top-[4.25rem] z-20 max-lg:top-[var(--flow-toolbar,7.75rem)] rounded-xl bg-card/85 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md hover:bg-card hover:text-foreground", accessOpen && "max-lg:hidden", viewingSnapshotId && "max-md:hidden")}
       >
         <ChevronRight size={14} className="text-muted-foreground" />
       </Button>
@@ -127,7 +127,7 @@ export default function FlowVersionRail({
 
   return (
     <>
-      <div className={cn("pointer-events-auto absolute left-4 top-[4.25rem] z-20 max-lg:top-[var(--flow-toolbar,7.75rem)] flex max-h-[calc(100%-6rem)] max-lg:max-h-[calc(100%-var(--flow-toolbar,7.75rem)-1rem)] w-80 max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl bg-card/90 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md", accessOpen && "max-lg:hidden")}>
+      <div className={cn("pointer-events-auto absolute left-4 top-[4.25rem] z-20 max-lg:top-[var(--flow-toolbar,7.75rem)] flex max-h-[calc(100%-6rem)] max-lg:max-h-[calc(100%-var(--flow-toolbar,7.75rem)-1rem)] w-80 max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl bg-card/90 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md", accessOpen && "max-lg:hidden", viewingSnapshotId && "max-md:hidden")}>
         <div className="flex items-center justify-between border-b border-border/80 px-4 py-3">
           <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Versions</p>
           <Button
