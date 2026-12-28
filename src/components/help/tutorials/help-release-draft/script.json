@@ -22,6 +22,9 @@
   "lines": [
     {
       "text": "Tap New release. Pick May or November, then tap Make draft.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.544,
       "do": [
         {
           "person": "Ivy, manages the releases"
@@ -46,13 +49,13 @@
           "how": "up",
           "on": "Make"
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.544
+      ]
     },
     {
       "text": "Sales with a PO date in that half of the year join by themselves, if the client paid by the cut-off.",
+      "pause": 0.8,
+      "at": 4.694,
+      "dur": 6.249,
       "do": [
         {
           "ring": "Cycle*",
@@ -69,13 +72,13 @@
           "on": "paid",
           "pad": 5
         }
-      ],
-      "pause": 0.8,
-      "at": 4.694,
-      "dur": 6.249
+      ]
     },
     {
       "text": "Open each one. Check the people, then tap Approve line.",
+      "pause": 0.8,
+      "at": 11.743,
+      "dur": 3.33,
       "do": [
         {
           "tap": "Sample School",
@@ -94,13 +97,13 @@
           "on": "Approve",
           "look": "css:.approved-at"
         }
-      ],
-      "pause": 0.8,
-      "at": 11.743,
-      "dur": 3.33
+      ]
     },
     {
       "text": "Then the two Final Approvers each approve the whole release. The first one taps Approve release, and confirms.",
+      "pause": 0.8,
+      "at": 15.873,
+      "dur": 6.561,
       "do": [
         {
           "person": "Hugo, Final Approver"
@@ -127,13 +130,13 @@
           "on": "confirms",
           "look": "css:.both-names"
         }
-      ],
-      "pause": 0.8,
-      "at": 15.873,
-      "dur": 6.561
+      ]
     },
     {
       "text": "It waits for the second one, who does the same.",
+      "pause": 0.8,
+      "at": 23.234,
+      "dur": 2.402,
       "do": [
         {
           "person": "Cara, Final Approver"
@@ -149,14 +152,13 @@
           "then": "sure2",
           "on": "does"
         }
-      ],
-      "pause": 0.8,
-      "at": 23.234,
-      "dur": 2.402
+      ]
     },
     {
       "text": "Now nothing on it can change. Only people who are Regular on this day get paid.",
       "pause": 1,
+      "at": 26.436,
+      "dur": 4.678,
       "do": [
         {
           "show": "done",
@@ -168,9 +170,7 @@
           "on": "nothing",
           "pad": 6
         }
-      ],
-      "at": 26.436,
-      "dur": 4.678
+      ]
     }
   ]
 }
