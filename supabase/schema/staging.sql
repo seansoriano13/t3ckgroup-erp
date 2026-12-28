@@ -44640,7 +44640,7 @@ declare
 begin
   select * into v_row from ipas_paper_checks where id = p_check_id;
   if v_row.id is null then
-    raise exception 'ipas_paper_check_cancel: no such link' using errcode = 'P0002';
+    raise exception 'ipas_paper_check_cancel: no such link' using errcode = '22023';
   end if;
   perform public._ipas_lock_open('ipas_paper_check_cancel', v_row.ipas_id);
   update ipas_paper_checks set state = 'cancelled', cancelled_by = v_actor, cancelled_at = now()
@@ -44726,7 +44726,7 @@ declare
 begin
   select * into v_row from ipas_paper_check_answers where id = p_answer_id;
   if v_row.id is null then
-    raise exception 'ipas_paper_check_set_correction: no such answer' using errcode = 'P0002';
+    raise exception 'ipas_paper_check_set_correction: no such answer' using errcode = '22023';
   end if;
   perform public._ipas_lock_open('ipas_paper_check_set_correction', v_row.ipas_id);
   if p_correct_by is not null and p_correct_by not in ('us', 'supplier') then
