@@ -328,6 +328,7 @@ export const NOTIFICATION_TARGETS = {
   TRANSMITTAL_STAGE_READY: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_CONFIRM_SIGNATURE: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_NA_RAISED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
+  TRANSMITTAL_COUNT_DIFFERENCE: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_CLOSED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_SIGNATURE_DECLINED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_SIGNATURE_UNDONE: { module: "purchasing", icon: "FileText", target: transmittalTarget },

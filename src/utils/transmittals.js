@@ -41,7 +41,9 @@ export function transmittalStateLabel(state) {
  */
 export function shapeTransmittal(row) {
   if (!row) return null;
-  const lines = [...(row.lines ?? [])].sort((a, b) => a.position - b.position).map(shapeLine);
+  const lines = [...(row.lines ?? [])]
+    .sort((a, b) => a.position - b.position)
+    .map((line) => ({ ...shapeLine(line), counts: countsOf(row.counts, line.id) }));
   const ipasNumbers = [...new Set(lines.map((line) => line.ipasNumber).filter(Boolean))];
   const sors = new Map();
   for (const line of lines) {
@@ -104,6 +106,14 @@ export function shapeTransmittal(row) {
   };
 }
 
+/** The counts saved on one line (#2010), first then second. */
+function countsOf(counts, lineId) {
+  return (counts ?? [])
+    .filter((c) => c.line_id === lineId)
+    .sort((a, b) => a.attempt - b.attempt)
+    .map((c) => ({ attempt: c.attempt, counted: Number(c.counted), by: c.counted_by ?? null, final: !!c.is_final }));
+}
+
 export function shapeLine(row) {
   return {
     id: row.id,
@@ -114,7 +124,9 @@ export function shapeLine(row) {
     poNumber: row.ipas?.po_number ?? null,
     odooPoLineId: row.odoo_po_line_id ?? null,
     description: row.description,
-    quantity: Number(row.quantity),
+    // Null while the reader still has to count it (#2010): the database doesn't send the number.
+    quantityHidden: !!row.quantity_hidden,
+    quantity: row.quantity_hidden ? null : Number(row.quantity),
     unit: row.unit ?? null,
     sor: row.sor ? { id: row.sor.id, salesReference: row.sor.sales_reference, projectTitle: row.sor.project_title } : null,
     serialNumbers: row.serial_numbers ?? "",
@@ -130,6 +142,28 @@ export function shapeLine(row) {
     techRemark: row.tech_remark ?? "",
     quantityReceived: row.quantity_received == null ? null : Number(row.quantity_received),
   };
+}
+
+/** A typed count: a number, zero or more. */
+export const isCount = (text) => /^(\d+(\.\d*)?|\.\d+)$/.test(String(text ?? "").trim());
+
+const trimNumber = (value) => Number(value.toFixed(6));
+
+/**
+ * What a line's blind count came to (#2010), or null when it has no final count:
+ * "First count 5, second count 5. Expected 6: 1 short."
+ */
+export function countResult(line) {
+  const counts = line.counts ?? [];
+  const last = counts[counts.length - 1];
+  if (line.quantityHidden || !last?.final) return null;
+  const counted =
+    counts.length > 1 ? `First count ${counts[0].counted}, second count ${last.counted}` : `Counted ${last.counted}`;
+  const gap = trimNumber(last.counted - line.quantity);
+  const corrected = line.quantityReceived ?? line.quantity;
+  const note = corrected === last.counted ? "" : ` Quantity received is now ${corrected}.`;
+  if (gap === 0) return `${counted}, which matches.${note}`;
+  return `${counted}. Expected ${line.quantity}: ${Math.abs(gap)} ${gap < 0 ? "short" : "over"}.${note}`;
 }
 
 /** The stage row for a stage name, or null when the slip doesn't have it. */
