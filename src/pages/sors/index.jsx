@@ -6,7 +6,7 @@ import QueryError from "@/components/ui/QueryError";
 import { listDate } from "../../utils/listDates";
 import { formatSorDate } from "../../utils/sorDate";
 import { STICKY_HEAD_CLASS, STICKY_HEAD_CONTAINER, STICKY_HEAD_FRAME } from "../../components/ui/stickyTableHead";
-import { useSearchParams } from "react-router";
+import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { RECORD_LINK_PARAM, RECORD_VIEW_PARAM, itemToRecordKey, openRecordWindow, withRecord } from "@/utils/recordLink";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
@@ -31,6 +31,7 @@ import FilterBar from "../../components/ui/FilterBar";
 import { FilterSelect } from "../../components/ui/FilterDropdown";
 import OpportunityFormModal from "../../components/sor/OpportunityFormModal";
 import OpportunityBoard from "../../components/sor/OpportunityBoard";
+import ClientLink from "../../components/client/ClientLink";
 import SorsViewTabs from "../../components/sor/SorsViewTabs";
 import SorsTotals from "../../components/sor/SorsTotals";
 import SaleTypeFilter from "../../components/sor/SaleTypeFilter";
@@ -280,7 +281,15 @@ export default function OpportunitiesPage() {
   const view = hasRegister ? chosenView : "mine";
   // Read My work only while it is the view on screen.
   const mySorWork = useMySorWork({ enabled: view === "mine" });
-  const [formOpen, setFormOpen] = useState(false);
+  // A client's page sends the Company here for its New SOR (#1987). Taken off the history entry once read, so
+  // Back or a refresh does not open the form again.
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [prefill, setPrefill] = useState(() => location.state?.newSor ?? null);
+  const [formOpen, setFormOpen] = useState(() => Boolean(location.state?.newSor));
+  useEffect(() => {
+    if (location.state?.newSor) navigate({ search: location.search }, { replace: true, state: null });
+  }, [location.state, location.search, navigate]);
   const [editing, setEditing] = useState(null);
   // One way to open an SOR: the global window reads `?open=sor:<id>`, so a row
   // click, a refresh and a shared link all land on the same window (#1020).
@@ -984,7 +993,7 @@ export default function OpportunitiesPage() {
             <>
               <SorsViewTabs view={view} onChange={changeView} />
               {canRegister && (
-                <Button onClick={() => setFormOpen(true)}>
+                <Button onClick={() => { setPrefill(null); setFormOpen(true); }}>
                   <Plus size={16} strokeWidth={2.5} />
                   Register SOR
                 </Button>
@@ -1223,7 +1232,9 @@ export default function OpportunitiesPage() {
                               className="px-2.5 py-2.5 font-semibold text-xs truncate whitespace-nowrap"
                               title={o.client_name}
                             >
-                              <HighlightText text={o.client_name} search={search} />
+                              <ClientLink companyId={o.client_company_id}>
+                                <HighlightText text={o.client_name} search={search} />
+                              </ClientLink>
                             </TableCell>
                           ),
                           project_title: () => (
@@ -1288,6 +1299,7 @@ export default function OpportunitiesPage() {
 
       <OpportunityFormModal
         isOpen={formOpen && canRegister}
+        prefill={prefill}
         onClose={() => setFormOpen(false)}
         onSubmit={(payload) => createMutation.mutate(payload)}
         isPending={createMutation.isPending}

@@ -18,6 +18,7 @@ export type Path =
   | `/approvals/transmittals`
   | `/bug-reports`
   | `/calendar`
+  | `/clients/:id`
   | `/costing-matrix`
   | `/costing-matrix/:id`
   | `/crm`
@@ -80,6 +81,7 @@ export type Path =
   | `/verify/:token`
 
 export type Params = {
+  '/clients/:id': { id: string }
   '/costing-matrix/:id': { id: string }
   '/finance/opex/:s0': { s0: string }
   '/flow-versions/:snapshotId': { snapshotId: string }

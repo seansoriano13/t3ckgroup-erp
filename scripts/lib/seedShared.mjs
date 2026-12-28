@@ -73,6 +73,9 @@ export const SEED_TABLES = [
   // points at.
   "flow_form_fields",
   "flow_snapshots",
+  // The client records an SOR links to (#1987), before the SORs, and their history after employees.
+  "client_companies",
+  "client_company_events",
   "sales_opportunities",
   "sor_stage_visits",
   "sor_stage_participants",

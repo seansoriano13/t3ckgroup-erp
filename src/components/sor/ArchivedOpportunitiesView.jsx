@@ -26,6 +26,7 @@ import { Button } from "../ui/button";
 import EmptyState from "../ui/EmptyState";
 import { Tooltip } from "../ui/Tooltip";
 import { STICKY_HEAD_STACK, STICKY_HEAD_FRAME, STICKY_HEAD_CONTAINER, STICKY_HEAD_CLASS } from "../ui/stickyTableHead";
+import ClientLink from "../client/ClientLink";
 
 const ARCHIVED_SORT = {
   number: (r) => sorCodeOf(r) || r.sales_reference,
@@ -118,7 +119,9 @@ export default function ArchivedOpportunitiesView({ isSuperAdmin, search = "" })
                   <TableCell className="font-semibold">
                     <Tooltip content={row.client_name}>
                       <span className="block max-w-[14rem] truncate max-md:max-w-none">
-                        <HighlightText text={row.client_name} search={search} />
+                        <ClientLink companyId={row.client_company_id}>
+                          <HighlightText text={row.client_name} search={search} />
+                        </ClientLink>
                       </span>
                     </Tooltip>
                     {/* On a tablet the project sits under the company, so the row fits without scrolling sideways. */}
