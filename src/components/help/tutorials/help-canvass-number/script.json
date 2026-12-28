@@ -17,37 +17,33 @@
   "lines": [
     {
       "text": "You opened a Canvass, and it has no number. Did you miss a step?",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.48,
       "do": [
         {
           "show": "empty"
         },
         {
-          "ring": "css:.x-strip",
-          "on": "number",
-          "pad": 5
+          "look": "css:.x-strip",
+          "on": "number"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.48
     },
     {
       "text": "Just one. Opening it doesn't save anything yet.",
-      "pause": 0.8,
-      "at": 4.63,
-      "dur": 2.614,
       "do": [
         {
           "look": "css:.x-hint",
           "on": "Opening"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.63,
+      "dur": 2.614
     },
     {
       "text": "Add the first supplier.",
-      "pause": 0.8,
-      "at": 8.044,
-      "dur": 1.251,
       "do": [
         {
           "tap": "css:.x-add",
@@ -56,13 +52,13 @@
           "on": "Add",
           "look": "css:.x-window"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.044,
+      "dur": 1.251
     },
     {
       "text": "Tap Add supplier, and there it is: the Canvass has its number.",
-      "pause": 0.8,
-      "at": 10.095,
-      "dur": 3.411,
       "do": [
         {
           "tap": "css:.x-save",
@@ -76,13 +72,14 @@
           "on": "number",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.095,
+      "dur": 3.411
     },
     {
       "text": "The number never changes, and now you can find it on the Canvasses page.",
       "pause": 1,
-      "at": 14.306,
-      "dur": 4.205,
       "do": [
         {
           "show": "list",
@@ -94,7 +91,9 @@
           "on": "Canvasses",
           "pad": 2
         }
-      ]
+      ],
+      "at": 14.306,
+      "dur": 4.205
     }
   ]
 }

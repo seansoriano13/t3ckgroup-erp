@@ -51,7 +51,7 @@
               "Set by a Super Admin"
             ]
           ],
-          "on": "these",
+          "on": "contract",
           "says": [
             "contract",
             "project",
@@ -74,7 +74,7 @@
         {
           "ring": "css:.role-at",
           "on": "share",
-          "pad": 1
+          "pad": 5
         }
       ],
       "pause": 0.8,
@@ -91,7 +91,7 @@
         {
           "ring": "css:.role-at",
           "on": "share",
-          "pad": 1
+          "pad": 5
         },
         {
           "ring": "css:.amount-at",

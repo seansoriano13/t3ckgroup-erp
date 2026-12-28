@@ -1,0 +1,141 @@
+{
+  "module": "settings",
+  "number": "26.5",
+  "title": "What is the difference between Full access and View only?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Access",
+    "to": "/settings?tab=access&view=group"
+  },
+  "steps": [
+    "Full access lets people open that part and work in it. View only lets them look, but not change anything.",
+    "Finance, Purchasing and Sales can be set to View only. The other rights are always Full access.",
+    "To change it, open the group in Access, By group. Press Edit, choose the level beside the right, and press Save. Only a Super Admin can.",
+    "If someone is in two groups that give the same right, the higher level counts."
+  ],
+  "end": 26.43,
+  "lines": [
+    {
+      "text": "Should they work in it, or only look? Each right in a group has a level.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.627,
+      "do": [
+        {
+          "show": "group"
+        },
+        {
+          "ring": "Full access",
+          "on": "level",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "Full access means they can open it, and work in it. View only means they can look, but not change anything.",
+      "pause": 0.8,
+      "at": 4.777,
+      "dur": 6.065,
+      "do": [
+        {
+          "rows": [
+            [
+              "Full access",
+              "Open it and work in it"
+            ],
+            [
+              "View only",
+              "Look, but not change anything"
+            ]
+          ],
+          "says": [
+            "Full",
+            "View"
+          ],
+          "on": "Full"
+        }
+      ]
+    },
+    {
+      "text": "To change it, tap Edit.",
+      "pause": 0.8,
+      "at": 11.642,
+      "dur": 1.559,
+      "do": [
+        {
+          "show": "group",
+          "on": "change",
+          "look": "What Sales Visitors gives"
+        },
+        {
+          "tap": "Edit",
+          "then": "form",
+          "how": "up",
+          "on": "Edit"
+        }
+      ]
+    },
+    {
+      "text": "Pick View only beside the right, then save.",
+      "pause": 0.8,
+      "at": 14.001,
+      "dur": 2.198,
+      "do": [
+        {
+          "show": "right",
+          "on": "Pick",
+          "look": "css:.level"
+        },
+        {
+          "tap": "css:.level",
+          "then": "levels",
+          "on": "View",
+          "look": "View only"
+        },
+        {
+          "show": "picked",
+          "on": "right",
+          "look": "css:.level"
+        },
+        {
+          "tap": "Save",
+          "then": "after",
+          "how": "down",
+          "on": "save",
+          "look": "What Sales Visitors gives"
+        }
+      ]
+    },
+    {
+      "text": "Finance, Purchasing and Sales have this choice. The others are always Full access.",
+      "pause": 0.8,
+      "at": 16.999,
+      "dur": 4.747,
+      "do": [
+        {
+          "ring": "View only",
+          "on": "choice",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "And if someone is in two groups, the higher level counts.",
+      "pause": 1,
+      "at": 22.546,
+      "dur": 2.882,
+      "do": [
+        {
+          "show": "both",
+          "on": "two",
+          "look": "css:.rights"
+        },
+        {
+          "ring": "css:.sales-right",
+          "on": "higher",
+          "pad": 0
+        }
+      ]
+    }
+  ]
+}

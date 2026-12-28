@@ -1,0 +1,115 @@
+{
+  "module": "settings",
+  "number": "26.14",
+  "title": "How do I make the yearly record?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Yearly record",
+    "to": "/settings?tab=yearly-record"
+  },
+  "steps": [
+    "The yearly record keeps one year's records as Excel files, and the signed forms as PDFs. Nothing is removed from the ERP.",
+    "Only a Super Admin can make it. In Settings, open Yearly record.",
+    "Pick the year, and press Make yearly record.",
+    "You can leave the page. The Excel files come first, and the PDFs start within the hour.",
+    "When it's ready, press Download all for one zip file, or the arrow beside one file.",
+    "You can make it again anytime. The new one takes the place of the old one."
+  ],
+  "end": 23.89,
+  "lines": [
+    {
+      "text": "Do you need a copy of the whole year? Make the yearly record. It's for Super Admins.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.536,
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "tap": "css:.sections",
+          "then": "menu",
+          "on": "need",
+          "look": "Yearly record*"
+        },
+        {
+          "tap": "Yearly record*",
+          "then": "page",
+          "on": "yearly"
+        },
+        {
+          "look": "Make yearly record",
+          "on": "Super"
+        }
+      ]
+    },
+    {
+      "text": "Pick the year, and tap Make yearly record.",
+      "pause": 0.8,
+      "at": 5.686,
+      "dur": 2.282,
+      "do": [
+        {
+          "ring": "css:.year",
+          "on": "year",
+          "pad": 6
+        },
+        {
+          "tap": "Make yearly record",
+          "then": "making",
+          "on": "Make",
+          "look": "css:.progress"
+        }
+      ]
+    },
+    {
+      "text": "You can leave the page. The ERP keeps working on it.",
+      "pause": 0.8,
+      "at": 8.768,
+      "dur": 3.466,
+      "do": [
+        {
+          "ring": "css:.progress",
+          "on": "working",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "The Excel files come first. The PDFs of signed forms start within the hour.",
+      "pause": 0.8,
+      "at": 13.034,
+      "dur": 4.681,
+      "do": [
+        {
+          "show": "pdfs",
+          "on": "PDFs",
+          "look": "css:.progress"
+        },
+        {
+          "ring": "css:.progress",
+          "on": "hour",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "When it's ready, tap Download all. Nothing is removed from the ERP.",
+      "pause": 1,
+      "at": 18.515,
+      "dur": 4.378,
+      "do": [
+        {
+          "show": "ready",
+          "on": "ready",
+          "look": "css:.record"
+        },
+        {
+          "ring": "Download all",
+          "on": "Download",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

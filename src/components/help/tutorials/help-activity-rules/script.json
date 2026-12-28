@@ -1,0 +1,110 @@
+{
+  "module": "settings",
+  "number": "26.8",
+  "title": "How do I set the rules for each kind of Activity?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Activities",
+    "to": "/settings?tab=activities"
+  },
+  "steps": [
+    "HR and Super Admins can do this. In Settings, open Activities.",
+    "Press a type, such as Event, to open it. You can change its name and colour.",
+    "Who can file it: everyone, or only department heads and the people you add.",
+    "Waits for HR: turn it on if HR must say yes first. A Meeting only waits when it uses a room.",
+    "Rules for every type, below, has the hours, the reminder, the longest range and guests.",
+    "A change is for new Activities and edits only. The ones already filed stay as they are."
+  ],
+  "lines": [
+    {
+      "text": "Who may put an Event on the Calendar? HR sets that in Settings, under Activities.",
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "tap": "css:.sections",
+          "then": "menu",
+          "on": "Settings",
+          "look": "Activities"
+        },
+        {
+          "tap": "Activities",
+          "then": "types",
+          "on": "Activities"
+        }
+      ]
+    },
+    {
+      "text": "Tap a type to open its rules.",
+      "do": [
+        {
+          "tap": "Event",
+          "then": "event",
+          "on": "type",
+          "look": "css:.event"
+        }
+      ]
+    },
+    {
+      "text": "Here you choose who can file it. Let's make it everyone.",
+      "do": [
+        {
+          "tap": "css:.who",
+          "then": "choices",
+          "on": "choose",
+          "look": "Everyone"
+        },
+        {
+          "tap": "Everyone",
+          "then": "everyone",
+          "on": "everyone",
+          "look": "css:.event"
+        }
+      ]
+    },
+    {
+      "text": "Turn on Waits for HR, if HR must say yes first.",
+      "do": [
+        {
+          "tap": "css:.waits [role=switch]",
+          "then": "waits",
+          "on": "on",
+          "look": "css:.waits"
+        }
+      ]
+    },
+    {
+      "text": "Below are the rules for every type, such as the hours and the reminder.",
+      "do": [
+        {
+          "show": "general",
+          "on": "Below",
+          "look": "Rules for every type"
+        },
+        {
+          "ring": "Reminder",
+          "on": "reminder",
+          "up": 2,
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "A change is for new Activities. The ones already filed stay the same.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "top",
+          "on": "change",
+          "look": "css:.promise"
+        },
+        {
+          "ring": "css:.promise",
+          "on": "filed",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

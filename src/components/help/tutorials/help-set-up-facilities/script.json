@@ -1,0 +1,116 @@
+{
+  "module": "settings",
+  "number": "26.9",
+  "title": "How do I set up the areas to clean, and the office map?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Facilities settings",
+    "to": "/settings?tab=facilities"
+  },
+  "steps": [
+    "HR and Super Admins set the areas. In Settings, open Facilities.",
+    "Type the name of a new area and press Add. Then fill in its floor.",
+    "Choose Every day, or Chosen weekdays, and tick the days.",
+    "Pick its room on the map, if that floor is drawn.",
+    "Turn an area off when it's no longer cleaned. It leaves the list from that day, and its history stays.",
+    "A Super Admin loads the map from a file, under Office map. An area with the same name as a room is joined to it."
+  ],
+  "lines": [
+    {
+      "text": "Is there one more area to clean? In Settings, open Facilities.",
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "tap": "css:.sections",
+          "then": "menu",
+          "on": "Settings",
+          "look": "Facilities"
+        },
+        {
+          "tap": "Facilities",
+          "then": "areas",
+          "on": "Facilities"
+        }
+      ]
+    },
+    {
+      "text": "Type its name, and tap Add.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:.new-area"
+        },
+        {
+          "tap": "Add",
+          "then": "added",
+          "on": "Add",
+          "look": "css:.new-area"
+        }
+      ]
+    },
+    {
+      "text": "Now give it a floor.",
+      "do": [
+        {
+          "show": "bare",
+          "on": "Now",
+          "look": "css:.hallway"
+        },
+        {
+          "show": "floor",
+          "on": "floor",
+          "look": "css:.hallway"
+        }
+      ]
+    },
+    {
+      "text": "Choose the days it's cleaned, and pick its room on the map.",
+      "do": [
+        {
+          "show": "days",
+          "on": "days",
+          "look": "css:.hallway"
+        },
+        {
+          "show": "room",
+          "on": "room",
+          "look": "css:.hallway"
+        },
+        {
+          "ring": "css:.map-room",
+          "on": "map",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Turn the switch off for an area nobody cleans anymore. Its history stays.",
+      "do": [
+        {
+          "ring": "css:.hallway [role=switch]",
+          "on": "switch",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "The map itself comes from a file. Only a Super Admin can load it, here at the bottom.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "map",
+          "on": "map",
+          "look": "Office map"
+        },
+        {
+          "ring": "Choose file",
+          "on": "load",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

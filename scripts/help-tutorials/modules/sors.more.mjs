@@ -77,6 +77,18 @@ const odoo = (state, items = []) => {
     return ask("ivy", "public.set_sales_reference($1, $2, $3, $4, $5, $6)", [opportunityId, salesReference, reason ?? null, state, JSON.stringify(items)])
   }
 }
+/** Moves the form sideways, as a finger does, until the small pencil after a long tag is on the phone. Gives back a way to undo it. */
+const sideways = async (page) => {
+  const pencil = await page.getByRole("button", { name: "Edit S0" }).boundingBox()
+  const by = Math.max(0, Math.ceil(pencil.x + pencil.width + 10 - page.viewportSize().width))
+  const move = (to) => page.getByTestId("s0-card").evaluate((el, left) => {
+    let form = el
+    while (getComputedStyle(form.parentElement).overflowX !== "auto") form = form.parentElement
+    form.style.transform = left ? `translateX(-${left}px)` : ""
+  }, to)
+  await move(by)
+  return () => move(0)
+}
 const odooAsBefore = () => delete functions["sor-sales-reference"]
 
 /**
@@ -315,7 +327,8 @@ export default {
         "In Odoo: Odoo has this S0.",
         "Not checked: Odoo didn't answer when it was saved. The S0 is saved. Opening the SOR later checks it again.",
         "Gone from Odoo: Odoo no longer has this number. Look in Odoo, because the quotation may have been deleted.",
-        "Is it gone for good? Press the small pencil and type the right S0. If there's a lock beside it, ask a Super Admin.",
+        "Is it gone for good? Press the small pencil and type the right S0. On a phone, slide the page to the side if you can't see the pencil.",
+        "Is there a lock beside the S0? Then ask a Super Admin.",
         "The red tag stays until the S0 is changed.",
       ],
       lines: [
@@ -333,7 +346,9 @@ export default {
           odoo(state)
           const page = await openSor(open, "ana", deals.resort)
           await reference(page)
+          const back = state === "not_found" && (await sideways(page))
           await shot(page, name)
+          if (back) await back()
           return page
         }
         await show("unreachable", "unchecked")

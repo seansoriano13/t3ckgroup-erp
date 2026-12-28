@@ -95,11 +95,18 @@
         {
           "show": "who",
           "how": "up",
-          "on": "Who"
+          "on": "Who",
+          "look": "css:.the-pick"
         },
         {
           "show": "none",
-          "on": "Has"
+          "on": "Has",
+          "look": "css:.the-pick"
+        },
+        {
+          "ring": "css:.the-pick",
+          "on": "any",
+          "pad": 4
         }
       ],
       "at": 15.001,

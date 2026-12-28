@@ -33,6 +33,10 @@
           "tap": "System Announcements",
           "then": "page",
           "on": "System"
+        },
+        {
+          "look": "Manage Updates",
+          "on": "Announcements"
         }
       ],
       "pause": 0.8,

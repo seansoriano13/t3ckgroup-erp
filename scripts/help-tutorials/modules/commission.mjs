@@ -595,9 +595,9 @@ export default {
       ],
       lines: [
         { text: "Is your amount not the same as last week? It can still move until a release is approved.", do: [{ show: "before" }] },
-        { text: "It moves when one of these changes. The contract value, the project type, the people on the sale, or the company's shares.", do: [{ rows: [["The contract value", "Up or down, and yours follows"], ["The Project Type", "Each one is split another way"], ["The people on the sale", "A role with two people is shared"], ["The company's shares", "Set by a Super Admin"]], on: "these", says: ["contract", "project", "people", "shares"] }] },
-        { text: "Look at this sale. One salesperson did it alone, so this was the share.", do: [{ show: "before", on: "Look" }, { ring: "css:.role-at", on: "share", pad: 1 }] },
-        { text: "Then it became a project with a supporting team. The share changed, so the amount did too.", do: [{ show: "after", on: "became" }, { ring: "css:.role-at", on: "share", pad: 1 }, { ring: "css:.amount-at", on: "amount", pad: 5 }] },
+        { text: "It moves when one of these changes. The contract value, the project type, the people on the sale, or the company's shares.", do: [{ rows: [["The contract value", "Up or down, and yours follows"], ["The Project Type", "Each one is split another way"], ["The people on the sale", "A role with two people is shared"], ["The company's shares", "Set by a Super Admin"]], on: "contract", says: ["contract", "project", "people", "shares"] }] },
+        { text: "Look at this sale. One salesperson did it alone, so this was the share.", do: [{ show: "before", on: "Look" }, { ring: "css:.role-at", on: "share", pad: 5 }] },
+        { text: "Then it became a project with a supporting team. The share changed, so the amount did too.", do: [{ show: "after", on: "became" }, { ring: "css:.role-at", on: "share", pad: 5 }, { ring: "css:.amount-at", on: "amount", pad: 5 }] },
         { text: "Once it's released, look at your release card. That amount is fixed.", pause: 1, do: [{ show: "card", on: "Once" }, { ring: "css:.card-at", on: "card", pad: 4 }] },
       ],
       async record({ open, shot }) {
@@ -608,7 +608,7 @@ export default {
           const row = part(page, "Commission Shares").locator("tr").filter({ hasText: "Sample Tower" })
           await mark(row.getByText(/^Deal Owner/), "role-at")
           await mark(row.getByText(/^₱/), "amount-at")
-          await see(page, page.getByRole("heading", { name: "Commission Shares" }), 0.12)
+          await see(page, page.getByRole("heading", { name: "Commission Shares" }), 0.09)
           await shot(page, name)
         }
         await see1("before")

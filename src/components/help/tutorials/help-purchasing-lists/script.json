@@ -45,7 +45,12 @@
         {
           "show": "kinds",
           "on": "Document",
-          "look": "css:.lists"
+          "look": "css:.kinds-pill"
+        },
+        {
+          "ring": "css:.kinds-pill",
+          "on": "one",
+          "pad": 6
         }
       ],
       "pause": 0.8,

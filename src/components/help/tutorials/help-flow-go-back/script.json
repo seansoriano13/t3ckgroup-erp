@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "Did a change turn out wrong? You can bring back an earlier version, on a computer.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.4,
       "do": [
         {
           "show": "list"
@@ -31,13 +28,13 @@
           "on": "earlier",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.4
     },
     {
       "text": "In Versions, pick the one that worked. It opens, but nothing changes yet.",
-      "pause": 0.8,
-      "at": 5.55,
-      "dur": 4.415,
       "do": [
         {
           "ring": "css:.older",
@@ -49,13 +46,13 @@
           "on": "opens",
           "look": "css:.banner"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.55,
+      "dur": 4.415
     },
     {
       "text": "Tap Revert to this version, and then Revert.",
-      "pause": 0.8,
-      "at": 10.765,
-      "dur": 2.435,
       "do": [
         {
           "tap": "css:.revert",
@@ -69,26 +66,27 @@
           "on": "then",
           "look": "css:.chip"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.765,
+      "dur": 2.435
     },
     {
       "text": "Your draft is now a copy of it. Changes that you didn't publish are gone.",
-      "pause": 0.8,
-      "at": 14,
-      "dur": 4.099,
       "do": [
         {
           "ring": "css:.chip",
           "on": "draft",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14,
+      "dur": 4.099
     },
     {
       "text": "Publish it. It gets a new number, and every older version stays in the list.",
       "pause": 1,
-      "at": 18.899,
-      "dur": 4.376,
       "do": [
         {
           "show": "published",
@@ -100,7 +98,9 @@
           "on": "list",
           "pad": 4
         }
-      ]
+      ],
+      "at": 18.899,
+      "dur": 4.376
     }
   ]
 }

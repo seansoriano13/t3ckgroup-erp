@@ -27,8 +27,8 @@ const payFee = async ({ b }) => {
   await officeHours()
 }
 const queueRow = (page, name) => page.getByTestId("payment-queue-row").filter({ hasText: name }).first()
-/** The bar at the bottom of a phone that opens Your move. */
-const bar = (page) => mark(page.getByText(/^Your move ·/).last().locator("xpath=ancestor-or-self::button[1]"), "bar")
+/** The bar at the bottom of a phone that opens Your move, or Next move when it is someone else's. */
+const bar = (page) => mark(page.getByText(/^(Your|Next) move ·/).last().locator("xpath=ancestor-or-self::button[1]"), "bar")
 const blur = (page) => page.evaluate(() => document.activeElement?.blur())
 
 export default {
@@ -403,7 +403,7 @@ export default {
       level: "tricky",
       action,
       steps: [
-        "Open Your move in the IPAS and look at Approve. It says who sent it for signing.",
+        "Open the IPAS and press Next move at the bottom of a phone. On a computer it is at the side. Approve says who sent it for signing.",
         "Whoever sent it can't approve it, even if they are on the approvers list. Two people must look at every order.",
         "Ask someone else on the list. Their names are beside Approve.",
         "The end works the same way: whoever gave the Check can't press Approve and file.",
@@ -411,7 +411,7 @@ export default {
       ],
       lines: [
         { text: "You're an approver, but this order has no Sign button for you.", do: [{ show: "mine", look: "css:.row" }, { person: "Dan, buyer and approver", on: "approver" }, { ring: "css:.row", on: "button", pad: 2 }] },
-        { text: "Tap Your move, and look at Approve.", do: [{ tap: "css:.bar", then: "why", how: "up", on: "Your", look: "css:.approve" }] },
+        { text: "Tap Next move at the bottom, and look at Approve.", do: [{ tap: "css:.bar", then: "why", how: "up", on: "Next", look: "css:.approve" }] },
         { text: "You sent this one for signing yourself. So someone else must approve it.", do: [{ ring: "css:.approve", on: "yourself", pad: 2 }] },
         { text: "Here, Cara is on the list too, and has the Sign button.", do: [{ show: "other", on: "Cara", look: "css:.row" }, { person: "Cara, approver", on: "list" }, { ring: "css:.sign", on: "Sign", pad: 4 }] },
         { text: "It's the same at the end. Whoever checks the order can't file it.", pause: 1, do: [{ rows: [["Sent it for signing", "Can't approve it"], ["Checked it", "Can't file it"]], on: "same" }] },
@@ -435,7 +435,8 @@ export default {
           return page
         }
         const page = await show("dan", "mine")
-        await yourMove(page)
+        await page.getByText(/^Next move ·/).last().click()
+        await page.waitForTimeout(1200)
         const item = page.getByTestId("ipas-journey-approve").last()
         await mark(item, "approve")
         await scrollTo(item, 0.35)
@@ -543,7 +544,7 @@ export default {
         const step = async (page, item, menu, form) => {
           await inWindow(page).getByRole("button", { name: "More" }).first().click()
           await page.waitForTimeout(700)
-          const pick = page.getByRole("menuitem", { name: item }).last()
+          const pick = page.getByText(item, { exact: true }).last().locator("xpath=ancestor-or-self::*[self::button or @role='menuitem'][1]")
           await mark(pick, "item")
           await shot(page, menu)
           await pick.click()
@@ -672,7 +673,11 @@ export default {
         copy.lines[0].quantity = 32
         copy.lines[0].price_subtotal = 32 * 2150
         copy.po.amount_untaxed = copy.po.amount_total = 32 * 2150
-        await rpc("dan", "ipas_record_odoo_copy", { p_ipas_id: made.b.id, p_odoo_copy: copy })
+        await db(async (c) => {
+          const email = (await c.query("select email from employees where id = $1", [(await people(c)).dan])).rows[0].email
+          await c.query("select ipas_refresh_from_odoo($1, $2, $3)", [email, made.b.id, JSON.stringify(copy)])
+          await c.query("select set_config('request.jwt.claims', '', false)")
+        })
         await officeHours()
         const page = await record(open, "dan", "P90502")
         await openSection(page, 1)

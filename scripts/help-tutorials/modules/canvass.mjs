@@ -681,13 +681,14 @@ export default {
       action,
       steps: [
         "Prices show only to Purchasing, Finance, the Super Admin and those who may see the deal's costs.",
-        "You can still open the Canvass of a request you are on: open Canvasses and press it.",
+        "You can still open the Canvass of a request you are on: open the request, press a product, then press its Canvass line.",
         "You see the suppliers, who quoted each product, the winner and the reason.",
         "The supplier's files are hidden too, because they show prices.",
         "Only Purchasing can change a Canvass. Ask the Buyer in the request's Chat.",
       ],
       lines: [
-        { text: "You open a Canvass, and there are no prices. Nothing is broken.", do: [{ show: "list" }, { tap: "css:.x-row", then: "grid", how: "up", on: "open", look: "css:.x-hint" }, { ring: "css:.x-hint", on: "prices", pad: 5 }] },
+        { text: "In your request, tap a product. Its Canvass is right there, so tap that too.", do: [{ show: "request", look: "css:.x-item" }, { tap: "css:.x-item", then: "opened", on: "product", look: "css:.x-note" }, { tap: "css:.x-note", then: "grid", how: "up", on: "tap", look: "css:.x-hint" }] },
+        { text: "It shows no prices, but nothing is broken.", do: [{ ring: "css:.x-hint", on: "prices", pad: 5 }] },
         { text: "Prices are for Purchasing, Finance, and the people who may see the deal's costs.", do: [{ rows: [["Purchasing", "They buy it"], ["Finance", "They pay for it"], ["Cost people", "They may see the deal's costs"]], says: ["Purchasing", "Finance", "costs"], on: "Purchasing" }] },
         { text: "You can still see which suppliers answered, for each product.", do: [{ show: "grid", on: "still", look: "css:.x-cell" }, { ring: "css:.x-cell", on: "answered", pad: 0 }] },
         { text: "You can also see who won, and why.", do: [{ show: "won", on: "won", look: "css:.x-liner" }, { ring: "css:.x-liner", on: "why", pad: 2 }] },
@@ -701,12 +702,17 @@ export default {
         await supplier(id, HILL, { prices: { "Packing tape": 51 } })
         await wins(id, [["Packing tape", bay, "Lowest price, and they are near us"]])
         await dated()
-        const page = await open("ben", "/purchasing/canvasses", "One Canvass per Purchase Request")
-        await page.getByTestId("canvass-row").first().waitFor()
-        await page.waitForTimeout(800)
-        await mark(page.getByTestId("canvass-row").first(), "x-row")
-        await shot(page, "list")
-        await page.getByTestId("canvass-row").first().click()
+        const page = await openRequest(open, "ben", id)
+        const item = page.getByText("Packing tape", { exact: true }).last()
+        await mark(item, "x-item")
+        await scrollTo(item, 0.45)
+        await shot(page, "request")
+        await item.click()
+        await page.waitForTimeout(900)
+        const note = page.getByRole("button", { name: /^Open the Canvass at Packing tape/ })
+        await mark(note, "x-note")
+        await shot(page, "opened")
+        await note.click()
         await page.getByTestId("canvass-grid").waitFor()
         await page.waitForTimeout(1500)
         const marks = async () => {

@@ -9,7 +9,7 @@
   },
   "steps": [
     "Prices show only to Purchasing, Finance, the Super Admin and those who may see the deal's costs.",
-    "You can still open the Canvass of a request you are on: open Canvasses and press it.",
+    "You can still open the Canvass of a request you are on: open the request, press a product, then press its Canvass line.",
     "You see the suppliers, who quoted each product, the winner and the reason.",
     "The supplier's files are hidden too, because they show prices.",
     "Only Purchasing can change a Canvass. Ask the Buyer in the request's Chat."
@@ -17,27 +17,36 @@
   "end": 21.79,
   "lines": [
     {
-      "text": "You open a Canvass, and there are no prices. Nothing is broken.",
+      "text": "In your request, tap a product. Its Canvass is right there, so tap that too.",
       "do": [
         {
-          "show": "list"
+          "show": "request",
+          "look": "css:.x-item"
         },
         {
-          "tap": "css:.x-row",
+          "tap": "css:.x-item",
+          "then": "opened",
+          "on": "product",
+          "look": "css:.x-note"
+        },
+        {
+          "tap": "css:.x-note",
           "then": "grid",
           "how": "up",
-          "on": "open",
+          "on": "tap",
           "look": "css:.x-hint"
-        },
+        }
+      ]
+    },
+    {
+      "text": "It shows no prices, but nothing is broken.",
+      "do": [
         {
           "ring": "css:.x-hint",
           "on": "prices",
           "pad": 5
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.739
+      ]
     },
     {
       "text": "Prices are for Purchasing, Finance, and the people who may see the deal's costs.",
@@ -64,10 +73,7 @@
           ],
           "on": "Purchasing"
         }
-      ],
-      "pause": 0.8,
-      "at": 4.889,
-      "dur": 4.629
+      ]
     },
     {
       "text": "You can still see which suppliers answered, for each product.",
@@ -82,10 +88,7 @@
           "on": "answered",
           "pad": 0
         }
-      ],
-      "pause": 0.8,
-      "at": 10.318,
-      "dur": 3.187
+      ]
     },
     {
       "text": "You can also see who won, and why.",
@@ -100,10 +103,7 @@
           "on": "why",
           "pad": 2
         }
-      ],
-      "pause": 0.8,
-      "at": 14.305,
-      "dur": 1.857
+      ]
     },
     {
       "text": "Is something wrong in it? Tell the Buyer. Only Purchasing can change it.",
@@ -113,9 +113,7 @@
           "wide": true,
           "on": "Buyer"
         }
-      ],
-      "at": 16.962,
-      "dur": 3.83
+      ]
     }
   ]
 }

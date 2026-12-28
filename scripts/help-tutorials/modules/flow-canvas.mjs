@@ -94,10 +94,11 @@ const moveTo = async (page, name) => {
 /** Fills the task of an action, in the same form that staff use to log a task. */
 const taskForm = async (page, shot) => {
   const form = page // this one is a drawer, not a window
-  const title = form.locator("[name=projectTitle]").last()
+  const title = form.locator("[contenteditable=true]").first()
   await title.waitFor()
   await page.waitForTimeout(700)
-  await title.fill("Confirm the delivery date: ")
+  await title.click()
+  await page.keyboard.type("Confirm the delivery date: ")
   const chip = form.getByRole("button", { name: "Project Title" }).first()
   await mark(chip, "title")
   await shot(page, "form")
@@ -963,7 +964,10 @@ export default {
         await list.waitForTimeout(1200)
         await scrollTo(list.getByText("Sample Clinic").first(), 0.45)
         await shot(list, "sors")
-        await db((c) => c.query("update sales_opportunities set flow_stage_id = (select id from flow_stages where name = 'S0 Evaluation') where client_name = 'Sample Clinic'"))
+        await db(async (c) => {
+          await c.query("set session_replication_role = replica")
+          await c.query("update sales_opportunities set flow_stage_id = (select id from flow_stages where name = 'S0 Evaluation') where client_name = 'Sample Clinic'")
+        })
         await page.waitForTimeout(6000)
         await page.evaluate(() => document.body.setAttribute("data-second", ""))
         sure = await remove()

@@ -1,0 +1,95 @@
+{
+  "module": "settings",
+  "number": "26.15",
+  "title": "What happens when I remove an Access Group?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Access",
+    "to": "/settings?tab=access&view=group"
+  },
+  "steps": [
+    "Everyone in the group loses what only that group gave, right away. If another group gives them the same, they keep it.",
+    "Before you remove a group, look at People in it. Put them in another group first, if they still need the access.",
+    "A removed group can't be brought back, but you can make it again.",
+    "Press History in Access. It shows what the group gave, and who was in it.",
+    "Then press New group, turn on the same rights, and add the same people.",
+    "The Super Admin and HR groups can't be removed."
+  ],
+  "lines": [
+    {
+      "text": "Careful with Remove. It takes the access away from everyone in the group, at once.",
+      "do": [
+        {
+          "show": "group"
+        },
+        {
+          "ring": "Remove",
+          "on": "Remove",
+          "pad": 8
+        }
+      ]
+    },
+    {
+      "text": "The ERP first tells you how many people are in it.",
+      "do": [
+        {
+          "show": "sure",
+          "on": "tells",
+          "look": "css:.sure"
+        },
+        {
+          "ring": "css:.sure",
+          "on": "people",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Did you remove it by mistake? You can't bring it back, but you can make it again.",
+      "do": [
+        {
+          "show": "gone",
+          "how": "down",
+          "on": "remove"
+        }
+      ]
+    },
+    {
+      "text": "Tap History. It shows what the group gave, and who was in it.",
+      "do": [
+        {
+          "tap": "History",
+          "then": "history",
+          "on": "History",
+          "look": "css:.gave"
+        },
+        {
+          "ring": "css:.gave",
+          "on": "gave",
+          "pad": 4
+        },
+        {
+          "ring": "css:.was-in",
+          "on": "who",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Then go to By group, tap New group, turn on the same rights, and add those people.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "By group",
+          "then": "bygroup",
+          "on": "By"
+        },
+        {
+          "ring": "New group",
+          "on": "New",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

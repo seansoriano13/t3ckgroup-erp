@@ -348,7 +348,7 @@ export default {
         { text: "On top is how many people watched one, and how many got to the end.", do: [{ ring: "css:.the-figure", on: "people", pad: 6 }, { ring: "css:.the-end", on: "end", pad: 6 }] },
         { text: "Tap Help videos to count only those.", do: [{ tap: "Help videos", then: "help", on: "Help" }] },
         { text: "Every video has its own numbers.", do: [{ show: "each", how: "up", on: "video", look: "css:.the-video" }, { ring: "css:.the-video", on: "own", pad: 0 }] },
-        { text: "And at Who watched, pick Has not watched any. Those people may need a little push.", pause: 1, do: [{ show: "who", how: "up", on: "Who" }, { show: "none", on: "Has" }] },
+        { text: "And at Who watched, pick Has not watched any. Those people may need a little push.", pause: 1, do: [{ show: "who", how: "up", on: "Who", look: "css:.the-pick" }, { show: "none", on: "Has", look: "css:.the-pick" }, { ring: "css:.the-pick", on: "any", pad: 4 }] },
       ],
       async record({ open, shot }) {
         await history()
@@ -370,11 +370,15 @@ export default {
         await to(page, video, 0.35)
         await shot(page, "each")
         await to(page, page.getByText("Who watched", { exact: true }).first(), 0.08)
+        await page.waitForTimeout(1200)
+        await to(page, page.getByText("Who watched", { exact: true }).first(), 0.08)
+        await mark(page.getByText(/^Everyone \(/).first().locator("xpath=ancestor-or-self::button[1]"), "the-pick")
         await shot(page, "who")
         await page.getByText(/^Everyone \(/).first().click()
         await page.getByText(/^Has not watched any/).last().click()
         await page.waitForTimeout(900)
         await to(page, page.getByText("Who watched", { exact: true }).first(), 0.08)
+        await mark(page.getByText(/^Has not watched any/).first().locator("xpath=ancestor-or-self::button[1]"), "the-pick")
         await shot(page, "none")
       },
     },

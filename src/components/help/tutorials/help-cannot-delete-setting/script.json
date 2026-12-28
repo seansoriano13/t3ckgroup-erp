@@ -1,0 +1,91 @@
+{
+  "module": "settings",
+  "number": "26.16",
+  "title": "Why can't I delete this room or list item?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Venues",
+    "to": "/settings?tab=venues"
+  },
+  "steps": [
+    "It's in use. Records that already have it still need its name.",
+    "Switch it off instead. It's no longer offered for new records, and the old ones keep it.",
+    "A Venue can be deleted only when it has no Activities. The message tells you when it has some.",
+    "An Employee Group that a Sales Flow uses can't be deleted. Press Archive instead.",
+    "Purchasing's lists have no delete at all, only a switch.",
+    "Do you need it again? Turn the switch back on."
+  ],
+  "lines": [
+    {
+      "text": "You tried to delete a room, and the ERP said no.",
+      "do": [
+        {
+          "show": "venues"
+        },
+        {
+          "show": "asked",
+          "on": "delete",
+          "look": "css:.ask"
+        },
+        {
+          "show": "refused",
+          "on": "no",
+          "look": "css:.why"
+        }
+      ]
+    },
+    {
+      "text": "It's in use. There are Activities in that room, so the ERP has to keep it.",
+      "do": [
+        {
+          "ring": "css:.why",
+          "on": "use",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Turn its switch off instead.",
+      "do": [
+        {
+          "show": "venues",
+          "on": "Turn",
+          "look": "css:.old-row"
+        },
+        {
+          "tap": "css:.old-row [role=switch]",
+          "then": "off",
+          "on": "switch",
+          "look": "css:.old-row"
+        }
+      ]
+    },
+    {
+      "text": "Nobody can pick it anymore, and the old records still show its name.",
+      "do": [
+        {
+          "ring": "css:.old-row",
+          "on": "pick",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "It's the same all over Settings. What's in use can't be deleted. Switch it off, or archive it.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "group",
+          "how": "side",
+          "on": "Settings",
+          "look": "Archive"
+        },
+        {
+          "ring": "Archive",
+          "on": "archive",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

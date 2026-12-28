@@ -89,9 +89,14 @@
       "text": "Then tap Invite. The button says how many.",
       "do": [
         {
+          "ring": "css:.go",
+          "on": "Then",
+          "pad": 5
+        },
+        {
           "tap": "css:.go",
           "then": "done",
-          "on": "Invite"
+          "on": "many"
         }
       ],
       "pause": 0.8,

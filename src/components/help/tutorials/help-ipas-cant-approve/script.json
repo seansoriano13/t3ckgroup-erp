@@ -8,11 +8,11 @@
     "to": "/purchasing/ipas"
   },
   "steps": [
-    "Open Your move in the IPAS and look at Approve. It says who sent it for signing.",
+    "Open the IPAS and press Next move at the bottom of a phone. On a computer it is at the side. Approve says who sent it for signing.",
     "Whoever sent it can't approve it, even if they are on the approvers list. Two people must look at every order.",
     "Ask someone else on the list. Their names are beside Approve.",
     "The end works the same way: whoever gave the Check can't press Approve and file.",
-    "Is nobody else on the list? A Super Admin adds someone in the IPAS settings."
+    "Is nobody else on the list? A Super Admin adds someone in Settings, under Approvers."
   ],
   "end": 19.56,
   "lines": [
@@ -24,7 +24,7 @@
           "look": "css:.row"
         },
         {
-          "person": "Ivy, approver",
+          "person": "Dan, buyer and approver",
           "on": "approver"
         },
         {
@@ -32,25 +32,19 @@
           "on": "button",
           "pad": 2
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.184
+      ]
     },
     {
-      "text": "Tap Your move, and look at Approve.",
+      "text": "Tap Next move at the bottom, and look at Approve.",
       "do": [
         {
           "tap": "css:.bar",
           "then": "why",
           "how": "up",
-          "on": "Your",
+          "on": "Next",
           "look": "css:.approve"
         }
-      ],
-      "pause": 0.8,
-      "at": 4.334,
-      "dur": 1.752
+      ]
     },
     {
       "text": "You sent this one for signing yourself. So someone else must approve it.",
@@ -60,10 +54,7 @@
           "on": "yourself",
           "pad": 2
         }
-      ],
-      "pause": 0.8,
-      "at": 6.886,
-      "dur": 3.698
+      ]
     },
     {
       "text": "Here, Cara is on the list too, and has the Sign button.",
@@ -82,10 +73,7 @@
           "on": "Sign",
           "pad": 4
         }
-      ],
-      "pause": 0.8,
-      "at": 11.384,
-      "dur": 3.088
+      ]
     },
     {
       "text": "It's the same at the end. Whoever checks the order can't file it.",
@@ -104,9 +92,7 @@
           ],
           "on": "same"
         }
-      ],
-      "at": 15.272,
-      "dur": 3.284
+      ]
     }
   ]
 }

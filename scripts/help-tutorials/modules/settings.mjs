@@ -1,6 +1,7 @@
 import { functions } from "../../release-reels/recorder.mjs"
 import { inWindow, menu, saved, scrollTo, withNotice } from "../screen.mjs"
 import { activities, at, db, people, rpc, seed } from "../seed.mjs"
+import { hideAmounts } from "./ipas.mjs"
 
 const ACCESS = { label: "Open Access", to: "/settings?tab=access" }
 const APPROVERS = { label: "Open Approvers", to: "/settings?tab=approvers" }
@@ -185,6 +186,11 @@ export default {
           await shot(page, "on")
           await scrollTo(card(page, "access-rights"), 0.25)
           await shot(page, "rights")
+          const id = await db(people)
+          const group = await db(async (client) => (await client.query("select id from public.access_groups where key = 'logistics'")).rows[0].id)
+          await rpc("ivy", "access_remove_member", { p_employee: id.ben, p_group: group })
+          for (const who of ["dan", "leo"]) await rpc("ivy", "access_add_member", { p_employee: id[who], p_group: group })
+          await page.reload()
           await page.getByText("By group", { exact: true }).click()
           await page.waitForTimeout(900)
           await scrollTo(page.getByText("By group", { exact: true }), 0.3)
@@ -626,7 +632,7 @@ export default {
       ],
       lines: [
         { text: "Is something missing when you pick a type, a unit or a document kind? In Settings, open Purchasing.", do: [{ show: "home" }, { tap: "css:.purchasing-tab", then: "ipas", on: "Purchasing" }] },
-        { text: "The IPAS lists are at the top. Document kinds is one of them.", do: [{ ring: "IPAS lists", on: "top", up: 1, pad: 0 }, { show: "kinds", on: "Document", look: "css:.lists" }] },
+        { text: "The IPAS lists are at the top. Document kinds is one of them.", do: [{ ring: "IPAS lists", on: "top", up: 1, pad: 0 }, { show: "kinds", on: "Document", look: "css:.kinds-pill" }, { ring: "css:.kinds-pill", on: "one", pad: 6 }] },
         { text: "Request types and units are below.", do: [{ show: "requesttypes", on: "types", look: "css:.types" }] },
         { text: "Type a new one, and tap Add.", do: [{ show: "typed", on: "Type", look: "css:.new-type" }, { tap: "css:.add-type", then: "added", on: "Add", look: "css:.added" }] },
         { text: "The pencil renames it. The switch stops offering it for new requests.", do: [{ ring: "css:.pencil", on: "pencil", pad: 8 }, { tap: "css:.old [role=switch]", then: "off", on: "switch", look: "css:.old" }] },
@@ -643,14 +649,26 @@ export default {
           await page.waitForTimeout(1200)
           const lists = card(page, "ipas-lists")
           await mark(lists, "lists")
+          await hideAmounts(page)
           await shot(page, "ipas")
           await lists.getByText("Document kinds", { exact: true }).click()
           await page.waitForTimeout(1200)
           await mark(lists, "lists")
+          await mark(lists.getByText("Document kinds", { exact: true }), "kinds-pill")
+          // A recording forgets how far a strip is scrolled sideways, so the strip is moved instead
+          await lists.locator(".overflow-x-auto").first().evaluate((strip) => {
+            const by = strip.scrollLeft
+            strip.style.scrollBehavior = "auto"
+            strip.scrollLeft = 0
+            strip.firstElementChild.style.marginLeft = `-${by}px`
+          })
+          await hideAmounts(page)
           await shot(page, "kinds")
+          await lists.locator(".overflow-x-auto").first().evaluate((strip) => (strip.firstElementChild.style.marginLeft = ""))
           const types = card(page, "request-types-settings")
           const row = (name) => types.locator("li").filter({ hasText: name })
           const marks = async () => {
+            await hideAmounts(page)
             await mark(types, "types")
             await mark(types.locator("input").first(), "new-type")
             await mark(types.getByRole("button", { name: "Add" }), "add-type")
@@ -660,11 +678,13 @@ export default {
           await scrollTo(types, 0.02)
           await shot(page, "requesttypes")
           await types.locator("input").first().fill("Safety gear")
+          await hideAmounts(page)
           await shot(page, "typed")
           await types.getByRole("button", { name: "Add" }).click()
           await saved(page, "Safety gear added.")
           await marks()
           await mark(row("Safety gear"), "added")
+          await hideAmounts(page)
           await mark(row("Safety gear").getByRole("button", { name: /^Rename/ }), "pencil")
           await shot(page, "added")
           await row("Repairs").getByRole("switch").click()
@@ -688,7 +708,7 @@ export default {
         "Turn the switch on again to show it for 24 more hours.",
       ],
       lines: [
-        { text: "Do you have news for everyone? A Super Admin posts it in Settings, under System Announcements.", do: reach("System Announcements", "page", ["Settings", "System"]) },
+        { text: "Do you have news for everyone? A Super Admin posts it in Settings, under System Announcements.", do: [...reach("System Announcements", "page", ["Settings", "System"]), { look: "Manage Updates", on: "Announcements" }] },
         { text: "Tap Manage Updates, and type your message.", do: [{ tap: "Manage Updates", then: "compose", on: "Manage", look: "css:.message" }, { show: "typed", on: "type", look: "css:.message" }] },
         { text: "Choose Announcement, and tap Send Broadcast.", do: [{ tap: "css:.kind", then: "chosen", on: "Announcement", look: "css:.kind" }, { tap: "Send Broadcast", then: "sent", on: "Send", look: "css:.posted" }] },
         { text: "It shows on everyone's Dashboard.", do: [{ show: "dashboard", how: "side", on: "shows", look: "css:.banner" }, { person: "Ben, warehouse", on: "everyone's" }, { ring: "css:.banner", on: "Dashboard", pad: 4 }] },
@@ -789,7 +809,7 @@ export default {
         "You can make it again anytime. The new one takes the place of the old one.",
       ],
       lines: [
-        { text: "Do you need a copy of the whole year? Make the yearly record. It's for Super Admins.", do: reach("Yearly record*", "page", ["need", "yearly"]) },
+        { text: "Do you need a copy of the whole year? Make the yearly record. It's for Super Admins.", do: [...reach("Yearly record*", "page", ["need", "yearly"]), { look: "Make yearly record", on: "Super" }] },
         { text: "Pick the year, and tap Make yearly record.", do: [{ ring: "css:.year", on: "year", pad: 6 }, { tap: "Make yearly record", then: "making", on: "Make", look: "css:.progress" }] },
         { text: "You can leave the page. The ERP keeps working on it.", do: [{ ring: "css:.progress", on: "working", pad: 4 }] },
         { text: "The Excel files come first. The PDFs of signed forms start within the hour.", do: [{ show: "pdfs", on: "PDFs", look: "css:.progress" }, { ring: "css:.progress", on: "hour", pad: 4 }] },

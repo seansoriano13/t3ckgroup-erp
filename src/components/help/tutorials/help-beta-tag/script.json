@@ -1,0 +1,108 @@
+{
+  "module": "settings",
+  "number": "26.13",
+  "title": "How do I put a Beta tag on a page, or take it off?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Beta tags",
+    "to": "/settings?tab=beta"
+  },
+  "steps": [
+    "A Beta tag tells people that a page is still being tried out. It doesn't hide the page or change what it does.",
+    "Only a Super Admin can change it. In Settings, open Beta tags.",
+    "Find the page in its menu group, and turn its switch on.",
+    "Whole group puts the tag on the name of the whole menu group.",
+    "Everyone sees the tag in the side menu. When the page is ready, turn the switch off."
+  ],
+  "end": 21.45,
+  "lines": [
+    {
+      "text": "Is a page still being tried out? Put a Beta tag on it, so people know.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.936,
+      "do": [
+        {
+          "show": "home"
+        }
+      ]
+    },
+    {
+      "text": "Only a Super Admin can. In Settings, open Beta tags.",
+      "pause": 0.8,
+      "at": 5.086,
+      "dur": 3.896,
+      "do": [
+        {
+          "tap": "css:.sections",
+          "then": "menu",
+          "on": "Settings",
+          "look": "Beta tags"
+        },
+        {
+          "tap": "Beta tags",
+          "then": "tags",
+          "on": "Beta"
+        }
+      ]
+    },
+    {
+      "text": "Find the page, and turn its switch on.",
+      "pause": 0.8,
+      "at": 9.782,
+      "dur": 2.077,
+      "do": [
+        {
+          "show": "before",
+          "on": "Find",
+          "look": "css:.page-row"
+        },
+        {
+          "tap": "css:.page-row [role=switch]",
+          "then": "after",
+          "on": "switch",
+          "look": "css:.page-row"
+        }
+      ]
+    },
+    {
+      "text": "Now everyone sees Beta beside it in the menu. The page works as before.",
+      "pause": 0.8,
+      "at": 12.659,
+      "dur": 4.502,
+      "do": [
+        {
+          "show": "side",
+          "how": "side",
+          "on": "everyone",
+          "look": "css:.in-menu"
+        },
+        {
+          "ring": "css:.in-menu",
+          "on": "menu",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "When the page is ready, turn the switch off again.",
+      "pause": 1,
+      "at": 17.961,
+      "dur": 2.484,
+      "do": [
+        {
+          "show": "after",
+          "how": "side",
+          "on": "ready",
+          "look": "css:.page-row"
+        },
+        {
+          "tap": "css:.page-row [role=switch]",
+          "then": "before",
+          "on": "switch",
+          "look": "css:.page-row"
+        }
+      ]
+    }
+  ]
+}
