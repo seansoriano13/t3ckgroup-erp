@@ -10,6 +10,7 @@ const TICK_MS = 30 * 1000;
  * `pinned` (the banner, newest first) and `ended` (the reminder only).
  * Shares the Memos page's query key, so signing there (which invalidates ["memos"]) removes
  * the Memo from the banner, reminder and menu count at once.
+ * `isCounted` is false until the list has arrived, while `count` still reads zero.
  */
 export function useMemosToSign(user) {
   const [now, setNow] = useState(() => Date.now());
@@ -18,7 +19,7 @@ export function useMemosToSign(user) {
     return () => clearInterval(timer);
   }, []);
 
-  const { data: memos = [] } = useQuery({
+  const { data: memos = [], isSuccess } = useQuery({
     queryKey: ["memos", user?.id],
     queryFn: () => memoService.list(user?.id),
     enabled: !!user?.id,
@@ -30,6 +31,6 @@ export function useMemosToSign(user) {
     const newestFirst = (a, b) => new Date(b.posted_at) - new Date(a.posted_at);
     const pinned = toSign.filter(isPinned).sort(newestFirst);
     const ended = toSign.filter((m) => !isPinned(m)).sort(newestFirst);
-    return { pinned, ended, count: toSign.length };
-  }, [memos, now]);
+    return { pinned, ended, count: toSign.length, isCounted: !user?.id || isSuccess };
+  }, [memos, now, user?.id, isSuccess]);
 }

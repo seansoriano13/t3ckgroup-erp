@@ -405,7 +405,7 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 `ui/Tooltip.jsx`. Props: `content`, `side`, `align`, `delay`, `className`, `children`.
 
 #### PageShell
-`ui/PageShell.jsx`. The Page skeleton (ADR 0029). Props: `title`, `description`, `action`, `banner` (above the header; only the Dashboard's greeting), `tabs`, `toolbar`, `body` (or `children`), `frame` (`centred` | `narrow` | `full`), `className`. Slots render in fixed order; wraps `ui/PageContainer.jsx` and `ui/PageHeader.jsx` (compact-only title, last word red). Every routed Page renders it, and PageHeader renders nowhere else (`local/require-page-shell`, see "Pages → PageShell").
+`ui/PageShell.jsx`. The Page skeleton (ADR 0029). Props: `title`, `description`, `action`, `banner` (above the header; only the Dashboard's top card), `tabs`, `toolbar`, `body` (or `children`), `frame` (`centred` | `narrow` | `full`), `className`. Slots render in fixed order; wraps `ui/PageContainer.jsx` and `ui/PageHeader.jsx` (compact-only title, last word red). Every routed Page renders it, and PageHeader renders nowhere else (`local/require-page-shell`, see "Pages → PageShell").
 
 #### ReportFigure
 `ui/ReportFigure.jsx`. The Report layout's headline figure: big figure with its note, supporting stats, chart beside them. Props: `label`, `figure`, `note`, `stats` (`{ label, value, sub, tone, onClick }`; `onClick` makes the stat a button with an arrow; a zero dims; `tone: "attention"` turns a non-zero value amber-11), `chart`, `className`. Every part is optional, so a row of counts is `stats` alone; that row gets 2xl numerals, hairline dividers from `lg`, and a bottom hairline (the Page header's rule is its top). Replaces gradient summary cards.
@@ -514,7 +514,7 @@ PageShell also owns phone behaviour (header stacks, level-1 tabs scroll sideways
 - **Centred** (default): the `wrapper`, max 80rem.
 - **Narrow**: the Config type's column, max 56rem, centred; header, tabs and body all sit in it.
 - **Full-width**: SOR Register, Order Monitoring, Flow Canvas and flow version pages. Full-width stays an explicit per-route list in the app layout, so a new Page never becomes full-width by accident.
-- The Dashboard's greeting banner sits above the standard layout.
+- The Dashboard's top card sits above the standard layout (`components/dashboard/`): the person's photo (or the default one) under an even `black/55` layer with "Hi <first name>", today's date and their quote (hidden below 768px) in white, then "Needs me today": one cell per kind of work waiting (count, words, arrow), four a row from 1024px, two from 640px, one below, split by thin lines drawn by the cells so an empty place stays plain card. With nothing waiting it says "Nothing is waiting on you right now.", and only once every count has arrived. A new kind of work is one entry in `utils/needsMe`.
 
 ### Title
 Compact is the only title size, last word in Signal Red. The large variant is removed from PageHeader. The description sits directly under the title on every Page.

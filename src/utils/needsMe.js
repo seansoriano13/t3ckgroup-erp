@@ -1,6 +1,6 @@
 /**
  * What each sidebar count means, said as the thing to do. A count with no line
- * here is not shown on the strip (it stays a sidebar number only).
+ * here is not shown on the Dashboard's card (it stays a sidebar number only).
  */
 const WHAT_WAITS = {
   taskApprovals: "Tasks to grade or verify",
@@ -17,7 +17,7 @@ const WHAT_WAITS = {
 /**
  * The sidebar's counts as one list of what waits on this person, in sidebar
  * order. Built from the sidebar's own entries and permission rules, so the
- * strip never shows a count the sidebar hides, and each item opens the page the
+ * card never shows a count the sidebar hides, and each item opens the page the
  * sidebar badge opens. "All" approvals adds up the approval pages, so it is
  * shown only when no single approval page has a count (it then holds what has
  * no page of its own, such as a Group Task evaluation).
