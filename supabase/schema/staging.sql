@@ -1250,18 +1250,7 @@ create table if not exists public."employees" (
   "hidden_nav_keys" text[] not null default '{}'::text[],
   "company_id" uuid,
   "is_issued_password" boolean not null default false,
-  "call_sign" text,
-  "has_sales_flow" boolean default false,
-  "has_retail_access" boolean default false,
-  "has_bug_report_access" boolean default false,
-  "has_purchasing_flow" boolean default false,
-  "has_finance_flow" boolean default false,
-  "has_logistics_flow" boolean default false,
-  "has_task_flow" boolean default true,
-  "can_manage_leaves" boolean default false,
-  "can_edit_sales_flows" boolean default false,
-  "is_hr" boolean default false,
-  "is_super_admin" boolean default false
+  "call_sign" text
 );
 
 create table if not exists public."facility_area_days" (
@@ -24369,62 +24358,6 @@ AS $function$
     else false
   end;
 $function$
-;
-CREATE OR REPLACE FUNCTION public._test_groups_to_switches()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-    begin
-      perform set_config('test.filling', 'on', true);
-      update public.employees set
-        has_sales_flow = 'sales' = any(new.full_rights),
-        has_retail_access = 'retail' = any(new.full_rights),
-        has_bug_report_access = 'bug_reports' = any(new.full_rights),
-        has_purchasing_flow = 'purchasing' = any(new.full_rights),
-        has_finance_flow = 'finance' = any(new.full_rights),
-        has_logistics_flow = 'logistics' = any(new.full_rights),
-        has_task_flow = 'task_flow' = any(new.full_rights),
-        can_manage_leaves = 'leave_management' = any(new.full_rights),
-        can_edit_sales_flows = 'flow_editor' = any(new.full_rights),
-        is_hr = 'hr' = any(new.full_rights),
-        is_super_admin = 'super_admin' = any(new.full_rights)
-      where id = new.employee_id;
-      perform set_config('test.filling', '', true);
-      return null;
-    end $function$
-;
-CREATE OR REPLACE FUNCTION public._test_switches_to_groups()
- RETURNS trigger
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'pg_temp'
-AS $function$
-    declare
-      v_new jsonb := jsonb_build_object('sales', coalesce(new.has_sales_flow, false), 'retail', coalesce(new.has_retail_access, false), 'bug_reports', coalesce(new.has_bug_report_access, false), 'purchasing', coalesce(new.has_purchasing_flow, false), 'finance', coalesce(new.has_finance_flow, false), 'logistics', coalesce(new.has_logistics_flow, false), 'task_flow', coalesce(new.has_task_flow, false), 'leave_management', coalesce(new.can_manage_leaves, false), 'flow_editor', coalesce(new.can_edit_sales_flows, false), 'hr', coalesce(new.is_hr, false), 'super_admin', coalesce(new.is_super_admin, false));
-      v_old jsonb := case when tg_op = 'UPDATE' then jsonb_build_object('sales', coalesce(old.has_sales_flow, false), 'retail', coalesce(old.has_retail_access, false), 'bug_reports', coalesce(old.has_bug_report_access, false), 'purchasing', coalesce(old.has_purchasing_flow, false), 'finance', coalesce(old.has_finance_flow, false), 'logistics', coalesce(old.has_logistics_flow, false), 'task_flow', coalesce(old.has_task_flow, false), 'leave_management', coalesce(old.can_manage_leaves, false), 'flow_editor', coalesce(old.can_edit_sales_flows, false), 'hr', coalesce(old.is_hr, false), 'super_admin', coalesce(old.is_super_admin, false)) else '{}' end;
-      v_on text[];
-      v_off text[];
-    begin
-      if coalesce(current_setting('test.filling', true), '') = 'on' then return null; end if;
-      select coalesce(array_agg(key) filter (where value = 'true' and v_old -> key is distinct from value), '{}'),
-             coalesce(array_agg(key) filter (where value = 'false' and v_old -> key = 'true'), '{}')
-        into v_on, v_off from jsonb_each(v_new);
-      if v_on = '{}' and v_off = '{}' then return null; end if;
-      if public.get_employee_id() is not null then
-        if tg_op = 'INSERT' and v_on = '{task_flow}' then return null; end if;
-        raise exception 'employees has no access switches: they are for fixtures only' using errcode = '42501';
-      end if;
-      perform set_config('access.copying', 'on', true);
-      insert into public.access_group_members (group_id, employee_id)
-        select id, new.id from public.access_groups where key = any(v_on) on conflict do nothing;
-      delete from public.access_group_members m using public.access_groups g
-        where g.id = m.group_id and g.key = any(v_off) and m.employee_id = new.id;
-      perform set_config('access.copying', '', true);
-      perform public._access_sync(new.id);
-      return null;
-    end $function$
 ;
 CREATE OR REPLACE FUNCTION public._transmittal_actor_on_list(p_actor uuid, p_list_key text)
  RETURNS boolean
@@ -60855,7 +60788,6 @@ CREATE TRIGGER access_group_right_level BEFORE INSERT OR UPDATE ON public.access
 CREATE TRIGGER access_group_rights_changed AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_changed();
 CREATE TRIGGER access_group_rights_stamp AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_stamp();
 CREATE TRIGGER access_group_rights_super_admin_left AFTER DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_super_admin_guard();
-CREATE TRIGGER test_groups_to_switches AFTER INSERT OR UPDATE ON public.access_last_synced FOR EACH ROW EXECUTE FUNCTION _test_groups_to_switches();
 CREATE TRIGGER accreditation_document_types_group_2_guard BEFORE UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_group_2_guard();
 CREATE TRIGGER accreditation_document_types_history AFTER INSERT OR UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_document_types_history();
 CREATE TRIGGER accreditation_events_queue_email AFTER INSERT ON public.accreditation_events FOR EACH ROW EXECUTE FUNCTION _accreditation_email_on_event();
@@ -60998,7 +60930,6 @@ CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tend
 CREATE TRIGGER access_employee_deleted_super_admin_left AFTER UPDATE ON public.employees FOR EACH ROW WHEN (((new.is_deleted IS TRUE) AND (old.is_deleted IS NOT TRUE))) EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF is_deleted ON public.employees FOR EACH ROW WHEN ((old.is_deleted IS DISTINCT FROM new.is_deleted)) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
-CREATE TRIGGER test_switches_to_groups AFTER INSERT OR UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION _test_switches_to_groups();
 CREATE TRIGGER trg_employees_self_update_allowlist BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_self_update_allowlist();
 CREATE TRIGGER trg_prevent_privileged_flags_on_insert BEFORE INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_privileged_flags_on_insert();
 CREATE TRIGGER trg_prevent_role_escalation BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_role_escalation();
