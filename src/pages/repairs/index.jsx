@@ -46,9 +46,10 @@ const OUTCOME_OPTIONS = [
 const COLUMNS = [
   { id: "item", label: "Item", phone: "title" },
   { id: "fault", label: "What is wrong", phone: "meta" },
-  { id: "for", label: "For", phone: "meta" },
+  // A phone card holds three lines: what is wrong, who has it and the wait. The rest is on the item.
+  { id: "for", label: "For", phone: "hide" },
   { id: "holder", label: "With", phone: "meta" },
-  { id: "next", label: "Next step", phone: "meta" },
+  { id: "next", label: "Next step", phone: "hide" },
   { id: "days", label: "Waiting", phone: "meta" },
   { id: "state", label: "State", phone: "badge" },
 ];
