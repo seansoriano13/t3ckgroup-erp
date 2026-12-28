@@ -1108,7 +1108,7 @@ export default function OpportunitiesPage() {
                       </SortableTh>
                     ))}
                     {showLostReason && <TableHead className="w-[220px] px-2.5 py-2.5">Reason</TableHead>}
-                    {showTryAgain && <TableHead className="w-[110px] px-2.5 py-2.5" phone="meta">Try again</TableHead>}
+                    {showTryAgain && <TableHead className="w-[110px] px-2.5 py-2.5">Try again</TableHead>}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -1272,7 +1272,7 @@ export default function OpportunitiesPage() {
                           </TableCell>
                         )}
                         {showTryAgain && (
-                          <TableCell phone="meta" className="px-2.5 py-2.5 text-xs whitespace-nowrap tabular-nums">
+                          <TableCell className="px-2.5 py-2.5 text-xs whitespace-nowrap tabular-nums">
                             {formatTryAgain(o.try_again_on) || <span className="text-muted-foreground/50">—</span>}
                           </TableCell>
                         )}

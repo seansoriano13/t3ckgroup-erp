@@ -766,6 +766,13 @@ deal's free-text loss reason. An old free-text reason with no code reads as
 "Other: <text>". The list lives in the app and the database checks it.
 _Avoid_: Loss reason, Close reason
 
+**Try again day**:
+The optional day a Lost SOR comes back. On that day its Deal Owner sees it under
+Needs me today, or the head of Sales when the Deal Owner has left. **Reopen** or
+any other way out of Lost clears it; **Close for good** clears it and leaves the
+SOR Lost.
+_Avoid_: Follow-up date, Reminder date
+
 **Won** (or **Realized**):
 An SOR counts as booked money when its current Stage is its Sales Flow's designated Won Stage, any non-terminal post-won Stage downstream from it, or a Terminal Stage that ends as Won. For legacy SORs with no Sales Flow, it means occupying the Awarded stage or beyond. Labelled **Won** on screen.
 _Avoid_: Booked, Closed (when meaning the money pool)

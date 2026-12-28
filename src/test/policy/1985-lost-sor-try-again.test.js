@@ -4,11 +4,14 @@
  * the Deal Owner, or for the head of Sales when the Deal Owner has left.
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
+import { readFileSync } from "node:fs"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
-import { serviceClient } from "./support/stack.js"
+import { serviceClient, sql } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 
 const svc = () => serviceClient()
+// Other test files re-apply older guards, so this file applies the one it checks.
+const MIGRATION = readFileSync("supabase/migrations/20270205120000_1985_lost_sor_try_again.sql", "utf8")
 const sorIds = []
 let saleTypeId, flowStageId
 
@@ -50,6 +53,7 @@ const arrive = (id) =>
 
 beforeAll(async () => {
     await ensureCastLoaded()
+    await sql().query(MIGRATION)
     // The local database may hold no pipeline stages.
     for (const [code, sort_order, is_lost] of [["LEAD", 10, false], ["CLOSED_LOST", 120, true]]) {
         await ok(svc().from("crm_pipeline_stages").upsert({ code, label: code, sort_order, is_lost }, { onConflict: "code" }), code)

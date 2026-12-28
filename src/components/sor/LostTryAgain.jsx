@@ -19,10 +19,10 @@ const Heading = ({ children }) => (
 /**
  * What a Lost SOR says about trying again (#1985): why it was lost, the work
  * already done, the day it comes back, and Reopen, Remind me later or Close for
- * good. The database decides who may act. `fallback` shows until it answers, and
- * on an SOR that is not Lost.
+ * good. The database decides who may act. Draws nothing until it answers, and on
+ * an SOR that is not Lost.
  */
-export default function LostTryAgain({ opportunity, fallback = null }) {
+export default function LostTryAgain({ opportunity }) {
   const queryClient = useQueryClient();
   const [picking, setPicking] = useState(false);
   const [choice, setChoice] = useState(null);
@@ -47,7 +47,7 @@ export default function LostTryAgain({ opportunity, fallback = null }) {
     onError: (err) => toast.error(err.message),
   });
 
-  if (!card) return fallback;
+  if (!card) return null;
 
   const reason = formatLostReason({ lost_reason_code: card.reasonCode, lost_reason: card.note });
   const picked = tryAgainDay(choice, day);

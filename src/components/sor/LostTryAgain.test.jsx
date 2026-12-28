@@ -27,7 +27,7 @@ const CARD = {
 }
 const show = (card) => {
   opportunityService.getTryAgainCard.mockResolvedValue(card)
-  renderWithProviders(<LostTryAgain opportunity={{ id: "opp-1" }} fallback={<p>fallback</p>} />)
+  renderWithProviders(<LostTryAgain opportunity={{ id: "opp-1" }} />)
 }
 const button = (name) => screen.getByRole("button", { name })
 
@@ -72,10 +72,10 @@ describe("a Lost SOR's card (#1985)", () => {
     expect(screen.queryByRole("button")).toBeNull()
   })
 
-  it("shows the fallback on an SOR that is not Lost", async () => {
+  it("draws nothing on an SOR that is not Lost", async () => {
     show(null)
     await waitFor(() => expect(opportunityService.getTryAgainCard).toHaveBeenCalled())
-    expect(screen.getByText("fallback")).toBeInTheDocument()
+    expect(screen.queryByRole("region", { name: "Lost" })).toBeNull()
   })
 })
 
