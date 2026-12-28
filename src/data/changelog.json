@@ -1,6 +1,23 @@
 [
   {
     "date": "2026-12-28",
+    "time": "12:39",
+    "title": "Commission: a clearer Computation form",
+    "version": "1.115.0",
+    "modules": [
+      "sales.commissionDashboard"
+    ],
+    "changes": [
+      "The New computation form is now one column, from top to bottom, with bigger labels. Fill from an SOR comes first, because it fills the rest.",
+      "The Commission Pool stays beside the form and changes as you type. On a phone it comes under the fields, and Save stays at the bottom of the screen.",
+      "A picture that reads from left to right replaces the circle here: the contract, the pool, the department, then the person. Press a department or a person to follow them and type their name.",
+      "The three rates are in one line. Press Change to edit them. Press All names and amounts to see everyone at once.",
+      "If the contract value or the client is missing, the form shows it on the field when you press Save."
+    ],
+    "link": "/sors/commission?tab=computation"
+  },
+  {
+    "date": "2026-12-28",
     "time": "01:01",
     "title": "Watch what's new, and how to do things",
     "version": "1.114.0",

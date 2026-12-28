@@ -12,6 +12,23 @@ export const MASK = "••••••";
 /** A percentage as screens show it: at most two decimals, no trailing zeros. */
 export const formatPercent = (value) => `${Number(Number(value).toFixed(2))}%`;
 
+/** The cuts of a share in the order they apply (#1908), by their key in the data. */
+const CUT_NAMES = {
+  kpi: "KPI Score",
+  sales_target: "Sales target",
+  negligence: "Negligence Case",
+  adjustment: "Adjustment",
+  not_regular: "Not Regular",
+};
+export const cutShortName = ({ key }) => CUT_NAMES[key] ?? "Cut";
+/** The same for a narrow box, longest first. */
+const SMALLER_CUT_NAMES = { kpi: ["KPI"], sales_target: ["Target"], negligence: ["Negligence", "Case"] };
+/** "KPI Score 15%"; whoever is not Regular loses all that is left, so that one has no percentage. */
+export const cutName = (cut) => `${cutShortName(cut)}${cut.percent == null ? "" : ` ${formatPercent(cut.percent)}`}`;
+
+/** Every name of a cut from long to short, for whatever fits. */
+export const cutNames = (cut) => [cutName(cut), cutShortName(cut), ...(SMALLER_CUT_NAMES[cut.key] ?? [])];
+
 /** Said to a viewer in the normal view, with the longer wording on hover. */
 export const OWN_AMOUNTS_ONLY = "You see your own amounts only.";
 export const FULL_VIEW_WHO =
@@ -255,6 +272,9 @@ export const releaseCoverage = ({ coverageStart, coverageEnd }) =>
   coverageStart
     ? `${formatContractDate(coverageStart)} to ${formatContractDate(coverageEnd)}`
     : `Up to ${formatContractDate(coverageEnd)}`;
+
+/** The hover text on every estimate (#1902). `mine` is the viewer's own amount. */
+export const paidIfRegular = (mine = true) => `Paid only if ${mine ? "you" : "they"} are Regular when the release is approved.`;
 
 /** One person's share on a release line, in words: their Sales role, or their Position. */
 export const partLabel = (part) =>

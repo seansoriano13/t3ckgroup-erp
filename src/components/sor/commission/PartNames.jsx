@@ -1,4 +1,5 @@
 import { Plus, X } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { formatPHP } from "../../../constants/sor";
 import { Button } from "../../ui/button";
 import { Input } from "../../ui/input";
@@ -9,14 +10,14 @@ const placed = (part, people) => {
   return part.names.flatMap((name, at) => (name.trim() ? [{ ...people[next++], at }] : []));
 };
 
-/** The names on one part, typed in place. Several share it evenly, each with their own amount. */
-export default function PartNames({ part, people: computed, onChange }) {
+/** The names on one part, typed in place. Several share it evenly, each with their own amount. `roomy` is for one part on its own, not a list of them. */
+export default function PartNames({ part, people: computed, onChange, roomy = false }) {
   if (part.fund) return <p className="text-xs text-muted-foreground" title="A fund the department keeps. It is never paid to one person.">Kept as a fund</p>;
   const people = placed(part, computed);
   const rows = part.names.length ? part.names : [""];
   const set = (index, value) => onChange(rows.map((n, i) => (i === index ? value : n)));
   return (
-    <div className="space-y-0.5 max-sm:space-y-1">
+    <div className={cn(roomy ? "max-w-sm space-y-1.5" : "space-y-0.5 max-sm:space-y-1")}>
       {rows.map((name, i) => (
         // The rows are only ever edited in place, added at the end or removed.
         <div key={i} className="flex items-center gap-1">
@@ -26,7 +27,7 @@ export default function PartNames({ part, people: computed, onChange }) {
             list="commission-people"
             value={name}
             onChange={(e) => set(i, e.target.value)}
-            className="h-[22px] rounded-md border-border/70 bg-transparent px-1.5 py-0 text-xs font-medium max-sm:h-9 max-sm:rounded-lg max-sm:px-2.5 max-sm:text-base"
+            className={cn("font-medium max-sm:text-base", !roomy && "h-[22px] rounded-md border-border/70 bg-transparent px-1.5 py-0 text-xs max-sm:h-9 max-sm:rounded-lg max-sm:px-2.5")}
           />
           {rows.length > 1 && (
             <>
@@ -38,15 +39,15 @@ export default function PartNames({ part, people: computed, onChange }) {
               </Button>
             </>
           )}
-          {rows.length === 1 && (
+          {rows.length === 1 && !roomy && (
             <Button type="button" variant="ghost" size="icon-sm" className="size-6 max-sm:size-9" title="Add another name" aria-label={`Add another name to ${part.label}`} disabled={!name.trim()} onClick={() => onChange([...rows, ""])}>
               <Plus />
             </Button>
           )}
         </div>
       ))}
-      {rows.length > 1 && (
-        <Button type="button" variant="ghost" size="sm" className="h-6 px-1.5 text-[11px]" onClick={() => onChange([...rows, ""])}>
+      {(rows.length > 1 || roomy) && (
+        <Button type="button" variant="ghost" size="sm" className={cn(!roomy && "h-6 px-1.5 text-[11px]")} disabled={!rows.at(-1).trim()} onClick={() => onChange([...rows, ""])}>
           <Plus /> Add another name
         </Button>
       )}
