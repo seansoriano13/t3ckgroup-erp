@@ -249,12 +249,52 @@ describe("recording it", () => {
         await done(undo(id, "warranty_return"))
         await done(giveBack(id, "2026-06-05"))
         const { warrantyHold } = await conditions("dealOwner", id)
+        // The percentage is for everyone, the pesos for the full view.
+        expect(warrantyHold.history[0]).toMatchObject({ percent: 10, returnedOn: "2026-04-10" })
+        expect(warrantyHold.history[0]).not.toHaveProperty("returned")
+        expect((await conditions("finance", id)).warrantyHold.history[0]).toMatchObject({ percent: 10, returned: 100 })
         expect(warrantyHold).toMatchObject({ state: "returned", returnedOn: "2026-06-05", history: [{ by: { id: ids.finance }, undoneBy: { id: ids.finance }, reason: "Wrong day" }] })
         // Without the tick there is nothing kept back, and so nothing that came back.
         await done(undo(id, "full_collection"))
-        expect(await conditions("finance", id)).not.toHaveProperty("warrantyHold")
+        const undone = await conditions("finance", id)
+        expect(undone).not.toHaveProperty("warrantyHold")
+        expect(undone.warrantyHistory).toHaveLength(2)
         expect((await giveBack(id, "2026-06-05")).error?.code).toBe("P0002")
         expect(await run("select 1 from public.commission_release_conditions where opportunity_id = $1 and condition = 'warranty_return' and undone_at is null", [id])).toEqual([])
+    })
+})
+
+describe("the history of what was undone", () => {
+    it("says what was recorded: the percent and days to everyone, pesos to the full view, the note to who opens the SOR", async () => {
+        const id = await readySor({ expected_value: 77777, held: 7777.7 })
+        await done(giveBack(id, "2026-06-05", 3888.85, "Two crates were never accepted."))
+        await done(undo(id, "full_collection"))
+        // It says what was true on that day, whatever the contract value is now.
+        await run("update public.sales_opportunities set expected_value = 10000 where id = $1", [id])
+        const read = async (key) => {
+            const data = key === "technical" || key === "ordinary" ? (await view(key, id)).conditions : await conditions(key, id)
+            return [data.conditions.find((c) => c.key === "full_collection").history[0], data.warrantyHistory[0]]
+        }
+        for (const key of ["finance", "superAdmin", FIRST, "dealOwner", "hr", "technical", "ordinary"]) {
+            const [tick, back] = await read(key)
+            expect(tick, key).toMatchObject({ heldPercent: 10, collectedOn: "2026-04-10" })
+            expect(back, key).toMatchObject({ percent: 5, returnedOn: "2026-06-05", undoneBy: { id: ids.finance } })
+            if (["finance", "superAdmin", FIRST].includes(key)) {
+                expect(tick, key).toMatchObject({ held: 7777.7 })
+                expect(back, key).toMatchObject({ returned: 3888.85, note: "Two crates were never accepted.", reason: "Wrong day" })
+            } else {
+                expect(tick, key).not.toHaveProperty("held")
+                expect(back, key).not.toHaveProperty("returned")
+            }
+        }
+        expect((await read("dealOwner"))[1].note).toBe("Two crates were never accepted.")
+        for (const hidden of ["note", "reason"]) expect((await read("ordinary"))[1]).not.toHaveProperty(hidden)
+        // A tick with nothing kept back says nothing new.
+        const plain = await readySor()
+        await done(undo(plain, "full_collection"))
+        const data = await conditions("finance", plain)
+        expect(data).not.toHaveProperty("warrantyHistory")
+        for (const key of ["heldPercent", "held"]) expect(data.conditions[0].history[0]).not.toHaveProperty(key)
     })
 })
 
@@ -299,6 +339,11 @@ describe("the two parts", () => {
         const line = partOn(await shown(later), sorId, "warranty")
         expect(line.hold.percent).toBe(10)
         expect(line.people.map((p) => [p.employee.id, p.amount])).toEqual(before.people.map((p) => [p.employee.id, p.split.waits]))
+        // Their own page says the same as the SOR and the release.
+        const { split } = personOn(before, "outsider")
+        const row = (await person("outsider")).realized.find((r) => r.id === sorId)
+        expect(row).toMatchObject({ amount: split.full, paid: split.now, warranty: { percent: 10, waits: split.waits, comesBack: split.waits, paid: split.waits } })
+        expect((await view("outsider", sorId)).mine).toMatchObject({ amount: split.full, paid: split.now, warranty: { waits: split.waits } })
     })
 })
 
@@ -400,6 +445,82 @@ describe("joining a release", () => {
         expect(lines.map((l) => [l.part, l.approved])).toEqual([["main", null], ["warranty", null]])
         for (const line of lines) expect(line.hold.contract).toBe(150000)
         expectAddsUp(await shown(may))
+    })
+})
+
+describe("a part marked paid outside the app", () => {
+    const tickAgain = (id, held, day = "2026-04-11") =>
+        call("finance", "commission_tick_condition", { p_opportunity_id: id, p_condition: "full_collection", p_collected_on: day, ...(held && { p_held_back: held }) })
+    /** An SOR on the May Draft with one of its lines marked paid outside, and Full Collection undone. */
+    const markedOutside = async (part, held) => {
+        const id = await readySor({ held })
+        if (part === "warranty") await done(giveBack(id, "2026-04-20"))
+        const may = await draft("may")
+        const line = partOn(await shown(may), id, part)
+        await done(call("checkByTwo", "commission_set_line_aside", { p_line_id: line.id, p_how: "paid_outside", p_reason: "Paid by check" }))
+        await done(undo(id, "full_collection"))
+        return id
+    }
+    const statuses = async (id) => (await partsOf(id)).map((l) => [l.part, l.status])
+    const refused = async (id, held, says) => {
+        const { error } = await tickAgain(id, held)
+        expect(error?.code).toBe("AP409")
+        expect(error.message).toContain("already marked paid outside the app")
+        expect(error.message).toContain(says)
+    }
+
+    it("never pays any part of a whole SOR paid outside", async () => {
+        const id = await markedOutside("main")
+        await readySor()
+        await refused(id, 10000, "with nothing kept back")
+        await done(tickAgain(id))
+        expect((await giveBack(id, "2026-04-20")).error?.code).toBe("P0002")
+        expect(await statuses(id)).toEqual([["main", "paid_outside"]])
+        const [{ id: may }] = await run("select id from public.commission_releases")
+        await approveLines(may)
+        await approveWholeRelease(may, FIRST, SECOND)
+        expect(await linesOf(await draft("november"))).toEqual([])
+    })
+
+    it("does not pay the part kept back again in the first part", async () => {
+        const id = await markedOutside("warranty", 10000)
+        await refused(id, null, "the same amount kept back")
+        await refused(id, 9999.99, "the same amount kept back")
+        await done(tickAgain(id, 10000))
+        await done(giveBack(id, "2026-04-20"))
+        expect(await statuses(id)).toEqual([["main", "in_release"], ["warranty", "paid_outside"]])
+        const [{ id: may }] = await run("select id from public.commission_releases")
+        const main = partOn(await shown(may), id, "main")
+        for (const p of main.people) expect(p.amount).toBe(p.split.now)
+    })
+
+    it("still pays the part kept back when the first one was paid outside", async () => {
+        const id = await markedOutside("main", 10000)
+        await refused(id, null, "the same amount kept back")
+        // Also when the contract value no longer allows that amount: no other one can be given.
+        await run("update public.sales_opportunities set expected_value = 5000 where id = $1", [id])
+        await done(tickAgain(id, 10000))
+        await done(giveBack(id, "2026-04-20"))
+        expect(await statuses(id)).toEqual([["main", "paid_outside"], ["warranty", "in_release"]])
+    })
+})
+
+describe("a contract value that comes down to the part kept back", () => {
+    it("is said to the full view, and to nobody else", async () => {
+        const id = await readySor({ expected_value: 100000, held: 10000 })
+        const may = await draft("may")
+        const covers = async (key) => (await conditions(key, id)).warrantyHold.coversContract
+        const worth = (value) => run("update public.sales_opportunities set expected_value = $2 where id = $1", [id, value])
+        await worth(10000.01)
+        expect(await covers("finance")).toBeUndefined()
+        for (const value of [10000, 9000]) {
+            await worth(value)
+            for (const key of ["finance", "superAdmin", FIRST]) expect(await covers(key), key).toBe(true)
+            for (const key of ["dealOwner", "hr"]) expect((await conditions(key, id)).warrantyHold, key).not.toHaveProperty("coversContract")
+            const { hold, releaseAmount } = partOn(await shown(may), id, "main")
+            expect(hold.held).toBeGreaterThanOrEqual(hold.contract)
+            expect(releaseAmount).toBe(0)
+        }
     })
 })
 
@@ -559,7 +680,7 @@ describe("what people read", () => {
         expect(byHead.find((h) => h.employee.id === ids.technical).warranty.waits).toBe(split.waits)
 
         const page = await person("technical")
-        expect(page.realized[0]).toMatchObject({ amount: split.full, warranty: { percent: 10, state: "waiting", now: split.now, waits: split.waits, comesBack: split.waits } })
+        expect(page.realized[0]).toMatchObject({ amount: split.full, paid: split.now, warranty: { percent: 10, state: "waiting", waits: split.waits, comesBack: split.waits, paid: split.waits } })
         expect(JSON.stringify(page)).not.toMatch(/100000|"held"/)
         const won = (await done(call("technical", "commission_won_projects"))).rows.find((r) => r.id === sorId)
         expect(won.mine).toEqual({ amount: split.full, paid: split.now, warranty: { waits: split.waits, comesBack: split.waits, paid: split.waits, settled: false } })

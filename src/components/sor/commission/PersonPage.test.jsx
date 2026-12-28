@@ -16,8 +16,8 @@ const page = (overrides) => ({
   employee: { id: "e-1", name: "Dina Owner" },
   isMine: true,
   fullView: false,
-  realized: [{ id: "o-1", sorCode: "SOR-001", projectTitle: "Ropes", clientName: "Acme", contractDate: "2026-02-10", parts: [{ role: "deal_owner", percent: 80 }], amount: 410.71 }],
-  projected: [{ id: "o-2", sorCode: "SOR-002", projectTitle: "Nets", clientName: "Bravo", contractDate: null, parts: [{ department: "Operations", position: "Driver", percent: 100 }], amount: 821.43 }],
+  realized: [{ id: "o-1", sorCode: "SOR-001", projectTitle: "Ropes", clientName: "Acme", contractDate: "2026-02-10", parts: [{ role: "deal_owner", percent: 80 }], amount: 410.71, paid: 410.71 }],
+  projected: [{ id: "o-2", sorCode: "SOR-002", projectTitle: "Nets", clientName: "Bravo", contractDate: null, parts: [{ department: "Operations", position: "Driver", percent: 100 }], amount: 821.43, paid: 821.43 }],
   unrated: [],
   releases: [{ id: "rel-1", kind: "may", year: 2026 }],
   ...overrides,
@@ -53,7 +53,7 @@ beforeEach(() => vi.restoreAllMocks());
 describe("the cuts on a release (#1908)", () => {
   it("shows what is left of an SOR and of the total, and nothing where nothing is cut", async () => {
     const cut = { paid: 308.03, settled: false, cuts: [{ key: "kpi", percent: 25, amount: 102.68, reason: "A score of 65." }] };
-    const { view } = show({ data: page({ realized: [{ ...page().realized[0], cut }, { ...page().realized[0], id: "o-3", sorCode: "SOR-003", amount: 100 }] }) });
+    const { view } = show({ data: page({ realized: [{ ...page().realized[0], paid: 308.03, cut }, { ...page().realized[0], id: "o-3", sorCode: "SOR-003", amount: 100, paid: 100 }] }) });
     expect(await screen.findByText("An estimate · ₱510.71 in all, ₱408.03 after cuts")).toBeInTheDocument();
     expect(screen.getByText("₱308.03 after cuts")).toHaveAttribute("title", "KPI Score 25%: less ₱102.68");
     expect(screen.getAllByText(/after cuts/)).toHaveLength(2);

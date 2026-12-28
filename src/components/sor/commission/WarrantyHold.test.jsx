@@ -42,11 +42,45 @@ describe("among the Release Conditions", () => {
     const tick = await screen.findByRole("button", { name: "Tick Full Collection" });
     fireEvent.change(screen.getByLabelText("Date the client finished paying"), { target: { value: "2027-05-19" } });
     expect(tick).toBeEnabled();
-    fireEvent.change(screen.getByLabelText(/^Kept back for the warranty/), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText(/^Kept back for the warranty/), { target: { value: "-1" } });
     expect(tick).toBeDisabled();
     fireEvent.change(screen.getByLabelText(/^Kept back for the warranty/), { target: { value: "5000" } });
     fireEvent.click(tick);
     await waitFor(() => expect(sent(calls, "commission_tick_condition")).toEqual({ p_opportunity_id: "sor-1", p_condition: "full_collection", p_collected_on: "2027-05-19", p_held_back: 5000 }));
+  });
+
+  it("reads a typed zero as nothing kept back", async () => {
+    const calls = show(null, { ...full, done: false });
+    const tick = await screen.findByRole("button", { name: "Tick Full Collection" });
+    fireEvent.change(screen.getByLabelText("Date the client finished paying"), { target: { value: "2027-05-19" } });
+    fireEvent.change(screen.getByLabelText(/^Kept back for the warranty/), { target: { value: "0" } });
+    expect(tick).toBeEnabled();
+    fireEvent.click(tick);
+    await waitFor(() => expect(sent(calls, "commission_tick_condition")).toMatchObject({ p_condition: "full_collection" }));
+    expect(sent(calls, "commission_tick_condition").p_held_back ?? null).toBeNull();
+  });
+
+  it("warns when the part kept back is the whole contract value or more", async () => {
+    show(finance({ percent: 100, coversContract: true }));
+    expect(within(await row()).getByText(/is now the whole contract value or more/)).toBeInTheDocument();
+  });
+
+  it("says what an undone tick and an undone return had recorded, in pesos only when they came", async () => {
+    const people = { by: { name: "Nora Lim" }, at: "2028-01-16T02:00:00Z", undoneBy: { name: "Nora Lim" }, undoneAt: "2028-01-17T02:00:00Z", reason: "Wrong day" };
+    const undone = { ...people, percent: 4, returnedOn: "2028-01-15", note: "Broken crates" };
+    const ticked = { ...people, collectedOn: "2027-05-19", heldPercent: 10 };
+    show(finance({ history: [{ ...undone, returned: 2000 }, { ...undone, undoneAt: "2028-01-18T02:00:00Z", percent: 0, returnedOn: null }] }), { ...full, history: [{ ...ticked, held: 5000 }] });
+    expect((await row()).textContent).toContain("Recorded by Nora Lim on Jan 16, 2028: returned Jan 15, 2028, 4% of the contract (₱2,000.00) (Broken crates), undone by Nora Lim on Jan 17, 2028: Wrong day");
+    expect((await row()).textContent).toContain("nothing came back (Broken crates), undone by");
+    expect(screen.getByText(/^Ticked by Nora Lim/).textContent).toBe("Ticked by Nora Lim on Jan 16, 2028, paid May 19, 2027, 10% of the contract kept back (₱5,000.00), undone by Nora Lim on Jan 17, 2028: Wrong day");
+  });
+
+  it("keeps the undone return on record when nothing is kept back any more, without pesos", async () => {
+    stubCommissionRpc({ conditions: { opportunityId: "sor-1", eligible: true, ready: false, missing: [], conditions: [full], warrantyHistory: [
+      { by: { name: "Nora Lim" }, at: "2028-01-16T02:00:00Z", undoneBy: { name: "Nora Lim" }, undoneAt: "2028-01-17T02:00:00Z", percent: 4, returnedOn: "2028-01-15" }] } });
+    wrap(<ReleaseConditions opportunityId="sor-1" />);
+    expect((await row()).textContent).toContain("returned Jan 15, 2028, 4% of the contract, undone by");
+    expect((await row()).textContent).not.toContain("₱");
   });
 
   it("shows a percentage and no pesos to someone without the full view, and nothing to press", async () => {
@@ -136,13 +170,13 @@ describe("in the picture", () => {
 describe("on My commission", () => {
   it("shows the waiting part apart, and adds both up", async () => {
     const base = { sorCode: "SOR-001", projectTitle: "Ropes", clientName: "Acme", contractDate: "2027-05-04", parts: [{ role: "deal_owner", percent: 80 }], departments: [] };
-    const w = { percent: 10, state: "waiting", now: 900, waits: 100, comesBack: 100 };
+    const w = { percent: 10, state: "waiting", waits: 100, comesBack: 100, paid: 100 };
     stubCommissionRpc({ person: {
       employee: { id: "kiko", name: "Kiko" }, isMine: true, fullView: false, projected: [], unrated: [], releases: [], charges: [],
       realized: [
-        { ...base, id: "a", amount: 1000, warranty: w },
-        { ...base, id: "b", sorCode: "SOR-002", amount: 1000, warranty: { ...w, state: "not_returned", comesBack: 0 } },
-        { ...base, id: "c", sorCode: "SOR-003", amount: 1000, warranty: { ...w, state: "returned", cut: { paid: 75, cuts: [{ key: "kpi", percent: 25, amount: 25, reason: "Low" }] } } },
+        { ...base, id: "a", amount: 1000, paid: 900, warranty: w },
+        { ...base, id: "b", sorCode: "SOR-002", amount: 1000, paid: 900, warranty: { ...w, state: "not_returned", comesBack: 0, paid: 0 } },
+        { ...base, id: "c", sorCode: "SOR-003", amount: 1000, paid: 900, warranty: { ...w, state: "returned", paid: 75, cut: { paid: 75, cuts: [{ key: "kpi", percent: 25, amount: 25, reason: "Low" }] } } },
       ],
     } });
     wrap(<PersonPage />);
@@ -166,6 +200,16 @@ describe("on My commission", () => {
 });
 
 describe("on a release line", () => {
+  it("warns on a Draft when the part kept back is the whole contract value or more", () => {
+    stubCommissionRpc();
+    const line = { id: "l", status: "in_release", part: "main", sorNo: "SOR-001", contractValue: 4000, commissionPool: 0, hold: { held: 5000, contract: 5000, percent: 100 }, approved: null, history: [], people: [] };
+    const { unmount } = wrap(<ReleaseLine isDraft canManage={false} line={line} />);
+    expect(screen.getByText(/is now the whole contract value or more/)).toBeInTheDocument();
+    unmount();
+    wrap(<ReleaseLine isDraft canManage={false} line={{ ...line, hold: { held: 5000, contract: 50000, percent: 10 } }} />);
+    expect(screen.queryByText(/is now the whole contract value or more/)).not.toBeInTheDocument();
+  });
+
   it("shows what is paid now and what waits, for each person", () => {
     stubCommissionRpc();
     wrap(<ReleaseLine isDraft={false} canManage={false} line={{

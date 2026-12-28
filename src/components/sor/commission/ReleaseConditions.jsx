@@ -3,15 +3,16 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { cn } from "@/lib/utils";
 import { commissionService } from "../../../services/commissionService";
+import { formatPHP } from "../../../constants/sor";
 import StatusBadge from "../../StatusBadge";
 import { Button } from "../../ui/button";
 import { FieldBox } from "../../ui/FieldBox";
 import { Input } from "../../ui/input";
 import { Tooltip } from "../../ui/Tooltip";
-import { NEVER_RELEASED, RELEASE_CONDITIONS, formatContractDate, formatDay as day, missingLabel } from "./commissionView";
+import { NEVER_RELEASED, RELEASE_CONDITIONS, formatContractDate, formatDay as day, formatPercent, missingLabel } from "./commissionView";
 import { refreshCommission } from "./refreshCommission";
 import UndoForm from "./UndoForm";
-import WarrantyHold from "./WarrantyHold";
+import WarrantyHold, { WarrantyHistory } from "./WarrantyHold";
 
 const HELD_HELP = "What the client keeps until the warranty ends. The SOR counts as collected without it, and the same part of every share waits until the client returns it.";
 
@@ -25,7 +26,7 @@ function Condition({ opportunityId, condition }) {
   const { label, who } = RELEASE_CONDITIONS[condition.key];
   const isCollection = condition.key === "full_collection";
   const isApproval = condition.key === "management_approval";
-  const badHeld = heldBack !== "" && !(Number(heldBack) > 0);
+  const badHeld = heldBack !== "" && !(Number(heldBack) >= 0);
 
   const change = useMutation({
     mutationFn: (run) => run(),
@@ -45,7 +46,7 @@ function Condition({ opportunityId, condition }) {
       size="sm"
       aria-label={`Tick ${label}`}
       disabled={change.isPending || (isCollection && (!collectedOn || badHeld))}
-      onClick={() => change.mutate(() => commissionService.tickReleaseCondition(opportunityId, condition.key, isCollection ? collectedOn : null, heldBack === "" ? null : Number(heldBack)))}
+      onClick={() => change.mutate(() => commissionService.tickReleaseCondition(opportunityId, condition.key, isCollection ? collectedOn : null, Number(heldBack) || null))}
     >
       Tick
     </Button>
@@ -82,10 +83,10 @@ function Condition({ opportunityId, condition }) {
 
       {condition.canTick && !condition.done && isCollection && (
         <div className="grid gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end">
-          <FieldBox plain bare required label="Client finished paying">
+          <FieldBox bare required label="Client finished paying">
             <Input type="date" required aria-label="Date the client finished paying" value={collectedOn} onChange={(e) => setCollectedOn(e.target.value)} />
           </FieldBox>
-          <FieldBox plain bare label="Kept back for the warranty" hint="optional" htmlFor={heldId}>
+          <FieldBox bare label="Kept back for the warranty" hint="optional" htmlFor={heldId}>
             <Tooltip content={HELD_HELP}>
               <Input id={heldId} type="number" inputMode="decimal" min={0} step={0.01} placeholder="Amount in pesos" aria-invalid={badHeld} value={heldBack} onChange={(e) => setHeldBack(e.target.value)} />
             </Tooltip>
@@ -101,7 +102,10 @@ function Condition({ opportunityId, condition }) {
 
       {condition.history?.map((h) => (
         <p key={h.undoneAt} className="text-xs text-muted-foreground">
-          {isApproval ? "Approved" : "Ticked"} by {h.by?.name} on {day(h.at)}, {isApproval ? "cleared" : "undone"} by {h.undoneBy?.name ?? "the system"} on {day(h.undoneAt)}{h.reason && `: ${h.reason}`}
+          {isApproval ? "Approved" : "Ticked"} by {h.by?.name} on {day(h.at)}
+          {h.collectedOn && `, paid ${formatContractDate(h.collectedOn)}`}
+          {h.heldPercent != null && `, ${formatPercent(h.heldPercent)} of the contract kept back${h.held != null ? ` (${formatPHP(h.held)})` : ""}`}
+          , {isApproval ? "cleared" : "undone"} by {h.undoneBy?.name ?? "the system"} on {day(h.undoneAt)}{h.reason && `: ${h.reason}`}
         </p>
       ))}
     </li>
@@ -122,6 +126,12 @@ export function ReleaseConditionList({ opportunityId, data, className, children 
           <Fragment key={c.key}>
             <Condition opportunityId={opportunityId} condition={c} />
             {c.key === "full_collection" && data.warrantyHold && <WarrantyHold opportunityId={opportunityId} hold={data.warrantyHold} />}
+            {c.key === "full_collection" && data.warrantyHistory && (
+              <li aria-label="Warranty Hold" className="space-y-1.5 py-2.5">
+                <p className="text-sm font-medium text-foreground">Warranty Hold</p>
+                <WarrantyHistory history={data.warrantyHistory} />
+              </li>
+            )}
           </Fragment>
         ))}
       </ul>

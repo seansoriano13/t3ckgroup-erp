@@ -344,8 +344,8 @@ describe("the SOR itself", () => {
                 for (const key of people) all[key] = await directReads(client, tables, key)
                 return all
             }
-            // As it was when these ran: #1912 gave the table two more columns, which the older function does not know.
-            await client.query("alter table public.commission_release_conditions drop column amount, drop column note")
+            // As it was when these ran: #1912 gave the table more columns, which the older function does not know.
+            await client.query("alter table public.commission_release_conditions drop column amount, drop column note, drop column percent")
             await client.query(migration("20270203150000_1904_commission_sor_view"))
             const before = await readAll()
             await client.query(migration("20270203160000_1905_won_projects"))

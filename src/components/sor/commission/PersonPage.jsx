@@ -23,7 +23,7 @@ import KpiScore from "./KpiScore";
 import TaskSummary from "./TaskSummary";
 import { Pager, Segmented } from "./parts";
 import { paidIfRegular } from "./commissionView";
-import { neverCame } from "./warrantyView";
+import { neverCame, paidInAll } from "./warrantyView";
 
 const PAGE_SIZE = 10;
 
@@ -36,10 +36,6 @@ const departmentTotals = (rows) => {
   return [...totals].map(([name, amount]) => ({ name, amount }));
 };
 
-/** What a row pays in all: the first part and the part kept back for the warranty (#1912), each after its own cuts. */
-const paidOf = ({ amount, cut, warranty }) =>
-  (cut ? cut.paid : warranty ? warranty.now : amount) + (warranty ? (warranty.cut ? warranty.cut.paid : warranty.comesBack) : 0);
-
 /** The person's Commission Shares per SOR, Realized or Projected: their amounts and their department's total. */
 function Shares({ data }) {
   const [scope, setScope] = useState("realized");
@@ -51,7 +47,7 @@ function Shares({ data }) {
   });
   const rows = data[scope];
   const total = rows.reduce((sum, row) => sum + row.amount - neverCame(row.warranty), 0);
-  const paid = rows.reduce((sum, row) => sum + paidOf(row), 0);
+  const paid = rows.reduce((sum, row) => sum + paidInAll(row), 0);
   const waits = rows.reduce((sum, row) => sum + (row.warranty?.state === "waiting" ? row.warranty.waits : 0), 0);
   const safePage = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
 

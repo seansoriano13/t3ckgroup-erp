@@ -70,14 +70,14 @@ export default function ShareRow({ row, employeeId }) {
           {formatPHP(row.amount)}
           {row.cut && (
             <span className="block text-xs font-normal text-amber-11" title={cutTitle(row.cut)}>
-              {formatPHP(row.cut.paid)} {row.warranty ? "now, after cuts" : "after cuts"}
+              {formatPHP(row.paid)} {row.warranty ? "now, after cuts" : "after cuts"}
             </span>
           )}
           {row.warranty && (
             <>
-              {!row.cut && <span className="block text-xs font-normal text-muted-foreground">{formatPHP(row.warranty.now)} now</span>}
+              {!row.cut && <span className="block text-xs font-normal text-muted-foreground">{formatPHP(row.paid)} now</span>}
               <span className={cn("block text-xs font-normal", row.warranty.cut ? "text-amber-11" : "text-muted-foreground")} title={row.warranty.cut ? cutTitle(row.warranty.cut) : WARRANTY_HELP}>
-                {warrantyNote({ ...row.warranty, paid: row.warranty.cut?.paid ?? row.warranty.comesBack })}
+                {warrantyNote(row.warranty)}
               </span>
             </>
           )}
