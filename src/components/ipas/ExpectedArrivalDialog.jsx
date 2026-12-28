@@ -61,6 +61,7 @@ function Body({ number, current = null, late = false, odooDay = null, onSave, on
         </>
       }
     >
+      <p className="text-base font-semibold text-foreground" aria-hidden="true">{title}</p>
       {current && (
         <p className="text-sm text-muted-foreground">
           {late ? `It was expected on ${shortDay(current)} and isn't Delivered.` : `Now expected on ${shortDay(current)}.`}
