@@ -1226,7 +1226,7 @@ describe("the migration of #2028", () => {
         await done(giveBack(none, null, 0, "The client closed."))
         const state = async (db) => ({
             records: (await db.query("select opportunity_id, condition, amount::float8, percent::float8, note, collected_on::text, undone_at from public.commission_release_conditions where condition like 'warranty%' order by opportunity_id, condition")).rows,
-            links: (await db.query("select payment_id, line_id from public.commission_release_line_payments")).rows,
+            links: (await db.query("select payment_id, line_id from public.commission_release_line_payments order by payment_id")).rows,
         })
         const db = await sql().connect()
         try {
