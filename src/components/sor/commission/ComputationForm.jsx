@@ -15,7 +15,7 @@ import ConfirmDialog from "../../ui/ConfirmDialog";
 import Dropdown from "../../ui/Dropdown";
 import { FieldBox } from "../../ui/FieldBox";
 import { Input } from "../../ui/input";
-import { SelectField } from "../../ui/SelectField";
+import { SearchSelect } from "../../ui/SearchSelect";
 import WarningLine from "../../ui/WarningLine";
 import ComputationHistory from "./ComputationHistory";
 import { duplicateOf, fillFromSor, formatAmount, isSameDraft, parseAmount, saveProblems, valuesOf, withProjectType } from "./computationDraft";
@@ -37,16 +37,23 @@ function FromSor({ onPick }) {
   if (!isLoading && ledger.length === 0) return null;
   return (
     <FieldBox plain bare label="Fill from an SOR">
-      <SelectField
+      <SearchSelect
         value={picked}
         onChange={(id) => {
           setPicked(id);
           onPick(ledger.find((d) => d.id === id));
         }}
         placeholder="Choose an SOR"
+        searchPlaceholder="Search by SOR, client or project"
+        empty="No SOR matches. Only SORs with a Contract Date are here."
         disabled={isLoading}
-        options={ledger.map((d) => ({ value: d.id, label: `${d.sorCode || d.opportunityNo || "—"} · ${d.clientName}` }))}
-        className="w-full data-[size=default]:h-11 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate"
+        options={ledger.map((d) => ({
+          value: d.id,
+          label: `${d.sorCode || d.opportunityNo || "—"} · ${d.clientName}`,
+          detail: d.projectTitle,
+          keywords: d.opportunityNo,
+        }))}
+        className="h-11"
       />
     </FieldBox>
   );
@@ -97,7 +104,7 @@ function PrintMenu({ label, disabled, onPrint }) {
       {({ close }) => (
         <>
           {style("formal", "Formal", "Text and figures, for signing", close)}
-          {style("colour", "Colour", "With the dial, to show the split", close)}
+          {style("colour", "Colour", "With the picture of how it splits", close)}
         </>
       )}
     </Dropdown>

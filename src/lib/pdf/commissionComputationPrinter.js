@@ -12,7 +12,7 @@ export async function printComputation(id, { printWindow, style = 'formal', prin
   const [computation, forms, { buildCommissionComputationDocument }] = await Promise.all([
     commissionComputationService.get(id),
     loadPrintedForms(),
-    // Loaded when asked for: turning the dial into markup brings React's server renderer with it.
+    // Loaded when asked for: turning the figure into markup brings React's server renderer with it.
     import('./commissionComputationDocument'),
   ]);
   if (!computation) throw new Error('This Commission Computation was deleted.');

@@ -30,3 +30,6 @@ terms allow weeks to inspect and up to 60 days to pay, and national offices may 
 - An SOR needs both dates before it can join a release.
 - Position Holders need the days they started and ended.
 - The cut-off is kept on each release, so a change of month does not need new code.
+- A client may keep back part of the contract until the warranty ends (#1912). The SOR is collected without it,
+  and that part joins a release by the day the client returned it, under the same rule. So an SOR has at most two
+  release lines, one per part. Both are cut from the same whole, which the fixed copy of the first one approved keeps.

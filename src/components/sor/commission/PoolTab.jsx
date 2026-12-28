@@ -11,10 +11,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import Avatar from "../../Avatar";
 import HighlightText from "../../HighlightText";
 import { formatPHP } from "../../../constants/sor";
-import { FULL_VIEW_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, downloadLedgerCsv, monthlyPool, ownAmount, projectTypeInfo } from "./commissionView";
+import { FULL_VIEW_WHO, HEAD_WHO, MASK, OWN_AMOUNTS_ONLY, TONE, compactPHP, downloadLedgerCsv, headNote, monthlyPool, ownAmount, paidIfRegular, projectTypeInfo, seenDepartments } from "./commissionView";
 import { DealStageBadge, Pager } from "./parts";
-import DialBoard from "./dial/DialBoard";
-import { poolDial } from "./dial/dialModel";
+import SplitBoard from "./SplitBoard";
+import { poolSplit } from "./poolSplit";
+import { poolZoom } from "./zoom/splitZoom";
 import { commissionComputationService } from "../../../services/commissionComputationService";
 import ReportFigure from "../../ui/ReportFigure";
 import TabGroup from "../../ui/TabGroup";
@@ -39,8 +40,8 @@ function ChartTooltip({ active, payload, canSee }) {
 }
 
 /**
- * The pool at a glance — the figure, its trend, the dial of where it goes by Commission
- * Department and Position — then every SOR and every salesperson behind it. A SOR row opens
+ * The pool at a glance — the figure, its trend, the left-to-right figure of where it goes by
+ * Commission Department and Position — then every SOR and every salesperson behind it. A SOR row opens
  * its receipt. The open deal is `?record=<sor id>` (the SOR modal's
  * "view in Commission Dashboard" link).
  */
@@ -67,12 +68,17 @@ export default function PoolTab({ access, departments }) {
   const pageRows = rows.slice(safePage * PAGE_SIZE, (safePage + 1) * PAGE_SIZE);
   const openDeal = ledger.find((d) => d.id === openDealId);
 
+  // Without the full view: the total of the viewer's own Commission Department(s), and who they head.
+  const ownDepartments = canViewAllFinancials ? [] : seenDepartments(departments);
+  const heads = headNote(ownDepartments);
+
   const unrated = dashboard.unratedDeals || [];
   const { data: setUp, error: setUpError } = useQuery({ queryKey: ["commissionComputationDepartments"], queryFn: () => commissionComputationService.getDepartments() });
-  const dial = useMemo(
-    () => poolDial({ totals: departments, total: dashboard.totalCommissionPool, ledger, setUp: setUp ?? [], fullView: canViewAllFinancials }),
+  const split = useMemo(
+    () => poolSplit({ totals: departments, total: dashboard.totalCommissionPool, ledger, setUp: setUp ?? [], fullView: canViewAllFinancials }),
     [departments, dashboard, ledger, setUp, canViewAllFinancials],
   );
+  const zoom = useMemo(() => poolZoom(split, { ledger, rates }), [split, ledger, rates]);
 
   return (
     <div className="space-y-8">
@@ -84,14 +90,19 @@ export default function PoolTab({ access, departments }) {
         </p>
       )}
       {!canViewAllFinancials && (
-        <p className="text-sm text-muted-foreground" title={FULL_VIEW_WHO}>{OWN_AMOUNTS_ONLY}</p>
+        <p className="text-sm text-muted-foreground">
+          <span title={FULL_VIEW_WHO}>{OWN_AMOUNTS_ONLY}</span>
+          {heads && <> <span title={HEAD_WHO}>{heads}</span></>}
+        </p>
       )}
       <ReportFigure
         label="Commission Pool"
         figure={canViewAllFinancials ? formatPHP(dashboard.totalCommissionPool) : MASK}
         note={`An estimate · ${rates.pool}% of ${canViewAllFinancials ? compactPHP(dashboard.totalCommissionableRevenue) : "Commissionable Revenue"}`}
         stats={[
-          { label: "Sales fund", value: canViewAllFinancials ? formatPHP(dashboard.salesDeptTotal) : MASK },
+          ...(ownDepartments.length > 0
+            ? ownDepartments.map((d) => ({ label: `${d.name} total`, value: formatPHP(d.amount) }))
+            : [{ label: "Sales fund", value: canViewAllFinancials ? formatPHP(dashboard.salesDeptTotal) : MASK }]),
           {
             label: "With a Contract Date",
             value: (
@@ -130,7 +141,7 @@ export default function PoolTab({ access, departments }) {
         ) : !setUp ? (
           <PageLoading />
         ) : (
-          <DialBoard dial={dial} label="Commission Pool" note={canViewAllFinancials ? `${rates.pool}% of Commissionable Revenue` : "Percentages only"} />
+          <SplitBoard split={split} model={zoom} />
         )}
       </section>
 
@@ -188,7 +199,10 @@ export default function PoolTab({ access, departments }) {
                     <TableHead className="text-right">Pool</TableHead>
                   </>
                 ) : (
-                  <TableHead className="text-right">Your commission</TableHead>
+                  <>
+                    <TableHead className="text-right">Your department</TableHead>
+                    <TableHead className="text-right" title={paidIfRegular()}>Your commission</TableHead>
+                  </>
                 )}
                 <TableHead className="text-right md:max-lg:hidden" phone="hide">Contract Date</TableHead>
               </TableRow>
@@ -196,7 +210,7 @@ export default function PoolTab({ access, departments }) {
             <TableBody>
               {pageRows.length === 0 ? (
                 <TableRow>
-                  <TableCell colSpan={canViewAllFinancials ? 6 : 5} className="py-10 text-center text-muted-foreground">No SORs match.</TableCell>
+                  <TableCell colSpan={6} className="py-10 text-center text-muted-foreground">No SORs match.</TableCell>
                 </TableRow>
               ) : (
                 pageRows.map((d) => (
@@ -216,7 +230,12 @@ export default function PoolTab({ access, departments }) {
                         <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(d.commissionPool)}</TableCell>
                       </>
                     ) : (
-                      <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(ownAmount([...d.salesRoleShares, ...(d.positionShares ?? [])], user?.id))}</TableCell>
+                      <>
+                        <TableCell className="text-right tabular-nums text-foreground" title={seenDepartments(d.departmentShares).map((s) => s.name).join(", ") || undefined}>
+                          {formatPHP(seenDepartments(d.departmentShares).reduce((sum, s) => sum + s.amount, 0))}
+                        </TableCell>
+                        <TableCell className="text-right font-medium tabular-nums text-foreground">{formatPHP(ownAmount([...d.salesRoleShares, ...(d.positionShares ?? [])], user?.id))}</TableCell>
+                      </>
                     )}
                     <TableCell className="text-right tabular-nums text-muted-foreground md:max-lg:hidden">{d.contractDate ?? "—"}</TableCell>
                   </TableRow>
@@ -231,7 +250,7 @@ export default function PoolTab({ access, departments }) {
                 <TableHead phone="title">Person</TableHead>
                 <TableHead className="text-right">Won</TableHead>
                 {canViewAllFinancials && <TableHead>Share of the Sales fund</TableHead>}
-                <TableHead className="text-right" phone="badge">Commission</TableHead>
+                <TableHead className="text-right" phone="badge" title={paidIfRegular(!canViewAllFinancials)}>Commission</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

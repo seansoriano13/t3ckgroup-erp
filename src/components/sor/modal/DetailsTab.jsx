@@ -7,8 +7,6 @@ import Avatar from "../../Avatar";
 import StatusBadge from "../../StatusBadge";
 import Dropdown from "../../ui/Dropdown";
 import { FilterOptionList } from "../../ui/FilterDropdown";
-import OpportunityCommissionFooter from "../OpportunityCommissionFooter";
-import ReleaseConditions from "../commission/ReleaseConditions";
 import {
   PROJECT_TYPE_LABELS,
   formatLeadSource,
@@ -152,11 +150,10 @@ function formatLongDate(dateString) {
 
 /**
  * Details (#302) — the SOR's own reference material, moved out of the old
- * flat layout's 4/8 grid and its footer: fields, the Deal Team, Estimated
- * Value with the quotation actions, and the commission footer. None of it
- * is what a Deal Owner opens an SOR to act on, which is why it no longer
- * crowds Now. The commission footer is rendered unchanged — #207 puts its
- * maths out of scope.
+ * flat layout's 4/8 grid and its footer: fields, the Deal Team and Estimated
+ * Value with the quotation actions. None of it is what a Deal Owner opens an
+ * SOR to act on, which is why it no longer crowds Now. Commission has a view
+ * of its own (SorCommission, #1904).
  *
  * Inclusions and Purchasing sit at the bottom here, rather than as
  * full-width panels above the grid, until #209 replaces them with the
@@ -183,15 +180,13 @@ export default function DetailsTab({ ctx }) {
     handleCopyQuotationLink,
     downloadStep,
     handleDownloadQuotation,
-    onClose,
     accessLevel,
     reloadEditItems,
   } = ctx;
 
-  // ADR 0021 / #297: Expected Value and commission stay Deal Team only, even
-  // inside a Participant's window — so a Participant sees no Expected Value
-  // card, no Quotation Document actions (a priced document), and no
-  // commission footer at all, not one with its figures hidden.
+  // ADR 0021 / #297: Expected Value stays Deal Team only, even inside a
+  // Participant's window — so a Participant sees no Expected Value card and no
+  // Quotation Document actions (a priced document).
   const showMoney = accessLevel !== "participant";
 
   return (
@@ -679,11 +674,6 @@ export default function DetailsTab({ ctx }) {
           </div>
         </div>
       </div>
-
-
-      {!isEditing && showMoney && <OpportunityCommissionFooter opportunity={opportunity} onClose={onClose} />}
-      {/* A Participant gets no commission footer, but whoever can open the SOR reads its Release Conditions (#1614). */}
-      {!isEditing && !showMoney && <ReleaseConditions opportunityId={opportunity.id} />}
     </div>
   );
 }

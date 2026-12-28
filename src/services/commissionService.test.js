@@ -83,15 +83,13 @@ describe("commissionService", () => {
   })
 
   // The figures themselves are worked out by the database; the policy tier proves them
-  // (1612-commission-parity and 1612-commission-masking).
-  describe("getCommissionBreakdownForOpportunity", () => {
-    it("serves the database's breakdown of that SOR", async () => {
-      const calls = stubCommissionRpc({ breakdown: { fullView: false, salesRoleShares: [] } })
+  // (1612-commission-parity, 1612-commission-masking and 1904-commission-sor-view).
+  describe("getSorCommission", () => {
+    it("serves what the database gives this viewer of that SOR", async () => {
+      const calls = stubCommissionRpc({ sorView: { mine: null, split: { fullView: false } } })
 
-      const breakdown = await commissionService.getCommissionBreakdownForOpportunity("sor-1")
-
-      expect(breakdown).toEqual({ fullView: false, salesRoleShares: [] })
-      expect(calls).toEqual([{ name: "commission_sor_breakdown", args: { p_opportunity_id: "sor-1" } }])
+      expect(await commissionService.getSorCommission("sor-1")).toEqual({ mine: null, split: { fullView: false } })
+      expect(calls).toEqual([{ name: "commission_sor_view", args: { p_opportunity_id: "sor-1" } }])
     })
   })
 
@@ -237,7 +235,17 @@ describe("commissionService", () => {
       const positions = await commissionService.getPositions(sales.id)
 
       expect(positions).toEqual([
-        expect.objectContaining({ name: "Account Executive", allocationPercent: 100 }),
+        expect.objectContaining({ name: "Account Executive", allocationPercent: 100, isManager: false }),
+      ])
+    })
+
+    it("marks the manager position through the database, which logs it (#1903)", async () => {
+      const calls = stubCommissionRpc()
+      await commissionService.setManagerPosition("dept-1", "pos-1")
+      await commissionService.setManagerPosition("dept-1", null)
+      expect(calls.map((c) => [c.name, c.args])).toEqual([
+        ["commission_set_manager_position", { p_department_id: "dept-1", p_position_id: "pos-1" }],
+        ["commission_set_manager_position", { p_department_id: "dept-1", p_position_id: null }],
       ])
     })
 

@@ -10,7 +10,7 @@ const PERSON_SELECT = "id, name, avatar_path";
  * and posts; who is notified is the database's call (a trigger on every message).
  */
 /** Sign-off lists whose members can't open an IPAS by being on them (see `ipas_can_read`). */
-const LISTS_THAT_DONT_OPEN_AN_IPAS = new Set(["payers", "request_approvers", "commission_management", "accreditation_approvers"]);
+const LISTS_THAT_DONT_OPEN_AN_IPAS = new Set(["payers", "request_approvers", "commission_management", "commission_final_approvers", "accreditation_approvers"]);
 
 export const ipasChatService = {
   /** One page of the thread, oldest first: the `limit` newest before `before`. */

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import SorAccessNotice from "./SorAccessNotice"
+import { useSorCommission } from "../commission/useSorCommission";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Dialog } from "@/components/ui/dialog";
@@ -105,6 +106,11 @@ export default function SorModal({
   });
   const lockedSummary = lockedSummaryProp ?? fetchedLockedSummary ?? null;
   const isRestricted = !!lockedSummary?.is_restricted;
+
+  // #1905: the commission of a won SOR is open to every employee. Refused (not won, no share on it), the
+  // window stays as closed as it was.
+  const isLockedOut = accessLevel === "none" || accessLevel === "locked";
+  const { data: openCommission, isLoading: commissionLoading } = useSorCommission(isLockedOut ? id : null);
 
   const { data: accessContact = null } = useQuery({
     queryKey: ["sorAccessContact", id],
@@ -403,7 +409,8 @@ export default function SorModal({
     queryClient.invalidateQueries({ queryKey: ["sorModalTab"] });
     queryClient.invalidateQueries({ queryKey: ["sorCanEdit"] });
     queryClient.invalidateQueries({ queryKey: ["superAdminActivityLog"] });
-    queryClient.invalidateQueries({ queryKey: ["commissionBreakdown", id] });
+    queryClient.invalidateQueries({ queryKey: ["commissionSorView", id] });
+    queryClient.invalidateQueries({ queryKey: ["commissionWonProjects"] });
     // M3: the Commission Dashboard sums every SOR's value and Contract Date; a save can change either.
     queryClient.invalidateQueries({ queryKey: ["commissionDashboard"] });
     queryClient.invalidateQueries({ queryKey: ["opportunityAutomations", id] });
@@ -827,17 +834,18 @@ export default function SorModal({
   };
 
   // ADR 0021 / #297: a locked viewer gets the summary plus their own past
-  // visits, nothing else — no tabs, no chat, no edit. Returned here, after
+  // visits, and a won SOR's commission (#1905), nothing else — no tabs, no chat, no edit. Returned here, after
   // every hook above has run unconditionally, so the branch never changes
   // this component's hook order.
   const loadingWindow = () => recordWindowSkeleton({ label: "SOR", isOpen, onClose });
   if (isLoading) return loadingWindow();
   if (!id) return null;
-  if (accessLevel === "none") {
+  if (accessLevel === "none" && commissionLoading) return loadingWindow();
+  if (accessLevel === "none" && !openCommission) {
     return <NoAccessSorSlideOver isOpen={isOpen} onClose={onClose} contact={accessContact} />;
   }
-  if (accessLevel === "locked") {
-    return <LockedSorSlideOver isOpen={isOpen} onClose={onClose} lockedSummary={lockedSummary} myVisits={myVisits} />;
+  if (isLockedOut) {
+    return <LockedSorSlideOver isOpen={isOpen} onClose={onClose} opportunityId={id} lockedSummary={lockedSummary} myVisits={accessLevel === "locked" ? myVisits : null} commission={openCommission} />;
   }
 
   // The record is still on the way: show the window's frame at once, not a blank panel (#904).

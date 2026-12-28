@@ -2,14 +2,14 @@
  * The printed Commission Computation Sheet (ADR 0014), on the paper set every A4 form uses: the TG
  * header and footer, the steps from the contract value to the Commission Pool, who gets what in every
  * department, and the three signature lines. Two styles of the same form: `formal` (tables) and
- * `colour` (the Commission dial, with the figures under it).
+ * `colour` (the left-to-right figure of the split, with every amount under it).
  *
  * Pure: a saved computation in, a document string out. Everything typed goes through `escapeHtml`.
  */
 import { formatPHP } from '../../constants/sor';
 import { computationNumber, computeCommission } from '../../utils/commissionComputation';
 import { formatManilaDate } from '../manilaDate';
-import { DIAL_PAPER_CSS, dialHtml, listsHtml } from './commissionComputationColour';
+import { COLOUR_PAPER_CSS, figureHtml, listsHtml } from './commissionComputationColour';
 import { getTgForm } from './formCodes';
 import { PAPER_CSS } from './paperSet';
 import { escapeHtml as esc } from './sigBlock';
@@ -48,7 +48,7 @@ function stepsHtml(c, r) {
     .join('')}</tbody></table>`;
 }
 
-/** One part: a row for each of its names, or one row saying that nobody is named. Its share is of the whole pool, as on the dial. */
+/** One part: a row for each of its names, or one row saying that nobody is named. Its share is of the whole pool. */
 function partRows(part, department) {
   const share = percent((part.percent * department.percent) / 100);
   const row = (label, name, shown, amount) =>
@@ -77,7 +77,7 @@ const formalBody = (computation, result) => `
   <section class="sec"><h3><span>Computation</span></h3>${stepsHtml(computation, result)}</section>
   <section class="sec"><h3><span>Distribution</span></h3>${sharesHtml(result)}</section>`;
 
-/** The steps in one line, for the sheet that gives its room to the dial. */
+/** The steps in one line, for the sheet that gives its room to the figure. */
 const stepsLine = (c, r) =>
   `<div class="cc-line">${[
     ['Contract value', formatPHP(r.contract)],
@@ -89,7 +89,7 @@ const stepsLine = (c, r) =>
     .map(([label, value]) => `<span>${esc(label)} <b>${esc(value)}</b></span>`)
     .join('')}</div>`;
 
-const colourBody = (computation, result) => `${dialHtml(result)}${stepsLine(computation, result)}${listsHtml(result)}`;
+const colourBody = (computation, result) => `${figureHtml(result, { ...computation, released: !!computation.releasedOn })}${stepsLine(computation, result)}${listsHtml(result)}`;
 
 /** The full printable document of one saved computation (commissionComputationService). */
 export function buildCommissionComputationDocument(computation, { style = 'formal', printedOn = null, printedBy = null, forms } = {}) {
@@ -105,7 +105,7 @@ export function buildCommissionComputationDocument(computation, { style = 'forma
 <title>${esc(number)}${code ? ` · ${esc(code)}` : ''}</title>
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600;700&family=Geist+Mono:wght@400;500;600&family=Spectral:ital,wght@0,400;0,500;0,600;1,400;1,500&display=swap">
-<style>${PAPER_CSS}${EXTRA_CSS}${style === 'colour' ? DIAL_PAPER_CSS : ''}${tgFormCss(FORM, { number, printed })}</style>
+<style>${PAPER_CSS}${EXTRA_CSS}${style === 'colour' ? COLOUR_PAPER_CSS : ''}${tgFormCss(FORM, { number, printed })}</style>
 </head>
 <body>
 <div class="sheet dense">

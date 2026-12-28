@@ -14,7 +14,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronRight } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
-import OpportunityCommissionFooter from "../../OpportunityCommissionFooter";
+import SorCommission from "../../commission/SorCommission";
 import SorModalHeader from "../SorModalHeader";
 import NowTab from "../NowTab";
 import ItemsTab from "../ItemsTab";
@@ -23,7 +23,7 @@ import PmsTab from "../PmsTab";
 import ScrollCueNav from "./ScrollCueNav";
 import NotesDrawer, { NotesButton } from "./NotesDrawer";
 import { goToDetails } from "./goToDetails";
-import { blockedLabels, EditBody, showMoney, useWarmTabs } from "./shared";
+import { blockedLabels, EditBody, useWarmTabs } from "./shared";
 
 export function nestedViews(p) {
   const blocked = blockedLabels(p.checklist, p.missingRequiredStageFields).length;
@@ -32,7 +32,8 @@ export function nestedViews(p) {
     { key: "items", label: "Products", badge: p.ctx.items.length || null },
     { key: "pms", label: "PMS" },
     p.canViewJourney && { key: "journey", label: "History" },
-    showMoney(p) && { key: "commission", label: "Commission" },
+    // Everyone who can open the SOR, each at their own level: the database decides what they get (#1904).
+    { key: "commission", label: "Commission" },
   ].filter(Boolean);
 }
 
@@ -47,7 +48,7 @@ function Badge({ view }) {
 
 export default function NestedShell({ p, nav = "crumb", renderSummary }) {
   useWarmTabs(p, ["items", "details", "journey"]);
-  const { ctx, opportunity } = p;
+  const { ctx } = p;
   // The PMS tab exists for everyone who can see the SOR; PmsTab shows the Costing Matrix only to a tier.
   const views = nestedViews(p);
   // A caller can open the SOR on a tab (the Costing Matrix page opens "pms"); one this person has no tab for opens the Summary.
@@ -181,8 +182,8 @@ export default function NestedShell({ p, nav = "crumb", renderSummary }) {
               </div>
             )}
             {view === "commission" && (
-              <div className="h-full overflow-y-auto p-6">
-                <OpportunityCommissionFooter opportunity={opportunity} onClose={p.onClose} />
+              <div className="h-full overflow-y-auto px-6 py-5 max-sm:px-4 max-sm:py-3">
+                <SorCommission opportunityId={p.id} onClose={p.onClose} />
               </div>
             )}
             <NotesDrawer p={p} open={notesOpen} onClose={() => setNotesOpen(false)} />
