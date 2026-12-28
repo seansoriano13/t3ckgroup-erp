@@ -226,14 +226,14 @@ describe("the read time", () => {
 })
 
 describe("account numbers and bank details", () => {
-  it("prints the masked number on an ordinary print and the whole number only on the filing copy", () => {
+  it("prints the masked number on an ordinary print and on the filing copy", () => {
     const ordinary = doc()
     const filing = doc({ row: FILED }, { filingCopy: true })
 
     expect(ordinary).toContain("•••• 4417")
     expect(ordinary).not.toContain("0012 3456 7890 4417")
-    expect(filing).toContain("0012 3456 7890 4417")
-    expect(filing).not.toContain("•••• 4417")
+    expect(filing).toContain("•••• 4417")
+    expect(filing).not.toContain("0012 3456 7890 4417")
   })
 
   it("prints no bank block at all for someone who can't read bank details, filing copy included", () => {

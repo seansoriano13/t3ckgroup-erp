@@ -68,6 +68,7 @@ import { shapeDocuments, unfiledRequiredDocuments } from "../utils/ipasDocuments
 import { isLandedCostFinal, shapeSignoff } from "../utils/ipasSignoffs";
 import { rawOf } from "../utils/ipasOptimistic";
 import { REFUSAL } from "../constants/refusal";
+import { ipasAccountCheckService } from "./ipasAccountCheckService";
 import { shapeIpasSummaries } from "../utils/ipasSummary";
 import { ipasFigures, odooPoTotal } from "../utils/ipasFigures";
 import { TRANSMITTAL_OPTION_LIST, TRANSMITTAL_STAFF_LISTS } from "../constants/transmittals";
@@ -428,6 +429,8 @@ export const ipasService = {
       // to people the database lets read it.
       bankDetails: bank.bankDetails,
       canReadBankDetails: bank.canRead,
+      // The bank account check (#2003): why payment is stopped, if it is.
+      accountCheck: bank.accountCheck,
       refresh: outcome,
     };
   },
@@ -2223,7 +2226,11 @@ async function readBankDetails(id) {
   ]);
   if (rows.error) throw rows.error;
   const canRead = allowed.error ? false : allowed.data === true;
-  return { canRead, bankDetails: canRead ? shapeBankDetails(rows.data) : null };
+  return {
+    canRead,
+    bankDetails: canRead ? shapeBankDetails(rows.data) : null,
+    accountCheck: canRead ? await ipasAccountCheckService.state(id) : null,
+  };
 }
 
 function failedRefresh(reason, message, fetchedAt) {

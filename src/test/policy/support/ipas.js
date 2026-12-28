@@ -28,6 +28,7 @@ const CHILDREN = [
     ["ipas_payments", "ipas_id"],
     ["ipas_charges", "ipas_id"],
     ["ipas_bank_details", "ipas_id"],
+    ["ipas_account_checks", "ipas_id"],
     ["ipas_documents", "ipas_id"],
     ["ipas_sors", "ipas_id"],
     ["ipas_work_marks", "ipas_id"],

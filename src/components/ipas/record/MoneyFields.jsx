@@ -33,6 +33,7 @@ import {
   ipasSectionLabel,
 } from "@/constants/ipas";
 import { formatAmount } from "@/utils/ipas";
+import { ACCOUNT_STOP_TEXT, accountStopped } from "@/utils/ipasAccountCheck";
 import { odooPoTotal } from "@/utils/ipasFigures";
 import { afterPercentEdit, formatPercent, parsePercentInput, paymentWarnings, percentApplies, percentBase, refillAmountsFromPercent } from "@/utils/ipasPaymentPercent";
 import { fileRulesOf, kindsToAdd, requiredKindsByPart } from "@/utils/ipasDocuments";
@@ -132,9 +133,9 @@ function Titled({ title, action, children }) {
   );
 }
 
-function AddButton({ onClick, children, icon: Icon = Plus }) {
+function AddButton({ onClick, children, icon: Icon = Plus, disabled, title }) {
   return (
-    <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={onClick}>
+    <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={disabled} title={title} onClick={onClick}>
       <Icon size={14} />
       {children}
     </Button>
@@ -429,7 +430,7 @@ export function PaymentsFields({ ipas, form, rows, fresh, canRecord, saved = fal
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the base amount changes
   }, [base?.amount]);
   return (
-    <Titled title={saved ? "Product, paid" : "For the product"} action={!saved && canRecord && <AddButton onClick={add}>Add payment</AddButton>}>
+    <Titled title={saved ? "Product, paid" : "For the product"} action={!saved && canRecord && <AddButton onClick={add} disabled={accountStopped(ipas)} title={accountStopped(ipas) ? ACCOUNT_STOP_TEXT : undefined}>Add payment</AddButton>}>
       {warnHere && warnings.percentOver && (
         <AmberNote testId="payment-percent-warning">
           The percents add up to {formatPercent(warnings.percentOver.total)}%, more than the whole order. You can still save.

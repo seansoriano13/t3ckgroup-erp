@@ -64,6 +64,7 @@ import IpasStatusRemark from "../../../components/ipas/IpasStatusRemark";
 import IpasComplianceLine from "../../../components/ipas/IpasComplianceLine";
 import IpasPaymentStatusPill from "../../../components/ipas/IpasPaymentStatusPill";
 import AskForPaymentDialog from "../../../components/ipas/AskForPaymentDialog";
+import { accountStopped } from "../../../utils/ipasAccountCheck";
 import IpasStatusGuideButton from "../../../components/ipas/IpasStatusGuide";
 import { parseAmountInput } from "../../../utils/ipasPayments";
 import {
@@ -1168,6 +1169,7 @@ function IpasPage({ onClose }) {
             number={ipas.number}
             figures={digest.figures}
             locks={askPurposeLocks(ipas)}
+            stopped={accountStopped(ipas)}
             onAsk={(values) => askPayment.mutateAsync(values)}
             onEdit={(askId, values) => editAsk.mutateAsync({ askId, ...values })}
             onWithdraw={(askId) => withdrawAsk.mutateAsync(askId)}
