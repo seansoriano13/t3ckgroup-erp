@@ -1,0 +1,116 @@
+{
+  "module": "settings",
+  "number": "26.1",
+  "title": "How do I see everything one person can open?",
+  "level": "basic",
+  "action": {
+    "label": "Open Access",
+    "to": "/settings?tab=access"
+  },
+  "steps": [
+    "Only HR and Super Admins see this. Open Settings, and pick Access from the list at the top. On a PC, the list is at the left.",
+    "In By person, press Choose a person, and pick a name.",
+    "The switches that are on are the Access Groups they're in.",
+    "What they can open lists everything those groups give, and which group gives it.",
+    "Sign-off lists shows what they can approve. Below it are the last 50 changes made to their access."
+  ],
+  "end": 22.94,
+  "lines": [
+    {
+      "text": "For HR and Super Admins. What can Dan open in the ERP? Go to Settings, and pick Access from the list.",
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "tap": "css:.sections",
+          "then": "menu",
+          "on": "Settings",
+          "look": "Access*"
+        },
+        {
+          "tap": "Access*",
+          "then": "access",
+          "on": "list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 7.186
+    },
+    {
+      "text": "Choose a person, and pick the name.",
+      "do": [
+        {
+          "tap": "Choose a person",
+          "then": "names",
+          "on": "Choose",
+          "look": "Dan Demo"
+        },
+        {
+          "tap": "Dan Demo",
+          "then": "dan",
+          "on": "pick",
+          "look": "Dan Demo's*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.336,
+      "dur": 1.857
+    },
+    {
+      "text": "The switches that are on are the groups Dan is in.",
+      "do": [
+        {
+          "show": "groups",
+          "on": "on",
+          "look": "css:.in-group"
+        },
+        {
+          "ring": "css:.in-group",
+          "on": "groups",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.993,
+      "dur": 2.554
+    },
+    {
+      "text": "This list says what Dan can open, and which group gives it.",
+      "do": [
+        {
+          "show": "rights",
+          "on": "list",
+          "look": "What they can open"
+        },
+        {
+          "ring": "Full access · from Purchasing",
+          "on": "group",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.347,
+      "dur": 3.05
+    },
+    {
+      "text": "Below that is what Dan can approve, and who changed Dan's access.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "signoff",
+          "on": "approve",
+          "look": "Sign-off lists"
+        },
+        {
+          "show": "changes",
+          "on": "changed",
+          "look": "Their access history"
+        }
+      ],
+      "at": 18.197,
+      "dur": 3.744
+    }
+  ]
+}

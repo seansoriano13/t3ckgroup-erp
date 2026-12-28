@@ -1,0 +1,122 @@
+{
+  "module": "purchase-requests",
+  "number": "18.19",
+  "title": "The P0 has a different product. What do I check?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "In Attach P0, orders with a different product are under Other P0s. Open the products inside before you choose.",
+    "If you attach one anyway, a yellow notice says: This P0 has no line for this product. It may be the wrong P0.",
+    "The item then shows Bought as, with what the P0 really has.",
+    "Bought something else on purpose? Leave it, and tell Sales so they can change the S0.",
+    "Wrong P0? Press Attach P0 again and choose the right one. It takes the place of the first."
+  ],
+  "end": 27.72,
+  "lines": [
+    {
+      "text": "You attached a P0, and a yellow notice shows up. What does it mean?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.048,
+      "do": [
+        {
+          "show": "warned"
+        },
+        {
+          "ring": "css:.x-warned",
+          "on": "yellow",
+          "pad": 4
+        }
+      ],
+      "say": "You attached a P zero, and a yellow notice shows up. What does it mean?"
+    },
+    {
+      "text": "This P0 has no line for the product they asked for. It may be the wrong one.",
+      "pause": 0.8,
+      "at": 5.198,
+      "dur": 4.584,
+      "do": [
+        {
+          "ring": "css:.x-warned",
+          "on": "no",
+          "pad": 4
+        }
+      ],
+      "say": "This P zero has no line for the product they asked for. It may be the wrong one."
+    },
+    {
+      "text": "Look at the item. Bought as tells you what the P0 really has.",
+      "pause": 0.8,
+      "at": 10.582,
+      "dur": 3.71,
+      "do": [
+        {
+          "show": "item",
+          "on": "Look",
+          "look": "css:.x-item"
+        },
+        {
+          "ring": "css:.x-as",
+          "on": "Bought",
+          "pad": 6
+        }
+      ],
+      "say": "Look at the item. Bought as tells you what the P zero really has."
+    },
+    {
+      "text": "Did you buy that one on purpose? Then leave it, and tell Sales.",
+      "pause": 0.8,
+      "at": 15.092,
+      "dur": 3.307,
+      "do": [
+        {
+          "look": "css:.x-item",
+          "on": "leave"
+        }
+      ]
+    },
+    {
+      "text": "If it's a mistake, tap Attach P0 again.",
+      "pause": 0.8,
+      "at": 19.199,
+      "dur": 2.772,
+      "do": [
+        {
+          "tap": "css:.x-attach",
+          "then": "dialog",
+          "how": "up",
+          "on": "Attach",
+          "look": "css:.x-choose"
+        }
+      ],
+      "say": "If it's a mistake, tap Attach P zero again."
+    },
+    {
+      "text": "Choose the order that lists this item. It takes the place of the wrong one.",
+      "pause": 1,
+      "at": 22.771,
+      "dur": 3.946,
+      "do": [
+        {
+          "ring": "css:.x-mine",
+          "on": "lists",
+          "pad": 2
+        },
+        {
+          "show": "fixed",
+          "how": "down",
+          "on": "place",
+          "look": "css:.x-p0"
+        },
+        {
+          "ring": "css:.x-p0",
+          "on": "wrong",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,145 @@
+{
+  "module": "retail",
+  "number": "17.4",
+  "title": "Why does my order say Missing?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Retail",
+    "to": "/retail"
+  },
+  "steps": [
+    "Missing means the ERP can't read an Order Income in the order's note in Odoo. Its income isn't in the total yet.",
+    "At the bottom of Retail, under Missing / Suspect income, press your name to see your orders.",
+    "On the order, press Open in Odoo, and open its To-Do.",
+    "Look for ORDER INCOME. After it, write only the number, with no other words.",
+    "Save it. In about 5 minutes, the order says OK."
+  ],
+  "end": 29.26,
+  "lines": [
+    {
+      "text": "Missing means the ERP doesn't know how much Shopee or Lazada paid for this order.",
+      "do": [
+        {
+          "show": "order"
+        },
+        {
+          "ring": "css:.badge",
+          "on": "Missing",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.44
+    },
+    {
+      "text": "So its income isn't in the total yet.",
+      "do": [
+        {
+          "show": "top",
+          "on": "income",
+          "look": "css:.income"
+        },
+        {
+          "ring": "css:.missing",
+          "on": "total",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.59,
+      "dur": 2.115
+    },
+    {
+      "text": "To see all of yours, go to the bottom of Retail, and tap your name.",
+      "do": [
+        {
+          "show": "names",
+          "on": "bottom",
+          "look": "css:.name"
+        },
+        {
+          "tap": "css:.name",
+          "then": "mine",
+          "on": "name",
+          "look": [
+            "css:.name",
+            "css:.first"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.505,
+      "dur": 3.627
+    },
+    {
+      "text": "Open the order in Odoo, and check its note. Is there a number after Order Income?",
+      "do": [
+        {
+          "ring": "css:.odoo",
+          "on": "Open",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.932,
+      "dur": 4.713
+    },
+    {
+      "text": "Write only the number. With other words behind it, the ERP can't read it.",
+      "do": [
+        {
+          "rows": [
+            [
+              "ORDER INCOME: 770",
+              "The ERP can read this",
+              "#2f9e44"
+            ],
+            [
+              "ORDER INCOME:",
+              "The number is missing",
+              "#c92a2f"
+            ],
+            [
+              "ORDER INCOME: 770 paid",
+              "Too many words",
+              "#c92a2f"
+            ]
+          ],
+          "on": "Write",
+          "says": [
+            "Write",
+            "number",
+            "words"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 19.445,
+      "dur": 4.645
+    },
+    {
+      "text": "Save the note. In about five minutes, the order says OK.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "mine",
+          "on": "Save",
+          "look": "css:.odoo"
+        },
+        {
+          "show": "ok",
+          "on": "five",
+          "look": "css:.order"
+        },
+        {
+          "ring": "css:.badge",
+          "on": "OK",
+          "pad": 5
+        }
+      ],
+      "at": 24.89,
+      "dur": 3.365
+    }
+  ]
+}

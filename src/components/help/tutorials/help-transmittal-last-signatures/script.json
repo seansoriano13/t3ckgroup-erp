@@ -1,0 +1,146 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.6",
+  "title": "Who signs last, so a slip can close?",
+  "level": "everyday",
+  "steps": [
+    "The Warehouse or Purchasing receives the goods in Odoo first, then signs Received in Odoo by on the slip.",
+    "Typing the Odoo receipt number is optional.",
+    "Then two different people on the Check by list sign: Check by (1) and Check by (2).",
+    "The person who made the slip can't sign Check by.",
+    "The second signature closes the slip, and its maker gets a notice.",
+    "A slip with only typed lines, with nothing from an order, doesn't need the Odoo step."
+  ],
+  "end": 25.55,
+  "lines": [
+    {
+      "text": "The checks are signed. First, someone must receive the goods in Odoo.",
+      "do": [
+        {
+          "person": "Dan, Purchasing",
+          "on": "checks"
+        },
+        {
+          "show": "slip"
+        },
+        {
+          "ring": "css:.movebar",
+          "on": "Odoo",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.038
+    },
+    {
+      "text": "Then record it here. The receipt number is optional.",
+      "do": [
+        {
+          "tap": "css:.movebar",
+          "then": "odoo",
+          "how": "up",
+          "on": "record",
+          "look": "css:.ref"
+        },
+        {
+          "ring": "css:.ref",
+          "on": "number",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.188,
+      "dur": 2.839
+    },
+    {
+      "text": "Tap Sign, and confirm.",
+      "do": [
+        {
+          "tap": "css:.sign",
+          "then": "sure",
+          "on": "Sign"
+        },
+        {
+          "ring": "css:.yes",
+          "on": "confirm",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.827,
+      "dur": 1.404
+    },
+    {
+      "text": "Now the Check by list signs. That's two different people.",
+      "do": [
+        {
+          "person": "Cara, Check by list",
+          "on": "Now"
+        },
+        {
+          "show": "one",
+          "how": "side",
+          "on": "Now",
+          "look": "css:.checks"
+        },
+        {
+          "ring": "css:.checks",
+          "on": "two",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.031,
+      "dur": 2.963
+    },
+    {
+      "text": "The person who made the slip can't be one of them.",
+      "do": [],
+      "pause": 0.8,
+      "at": 14.794,
+      "dur": 2.412
+    },
+    {
+      "text": "When the second one signs, the slip closes.",
+      "do": [
+        {
+          "person": "Ivy, Check by list",
+          "on": "second"
+        },
+        {
+          "show": "two",
+          "how": "side",
+          "on": "second",
+          "look": "css:.second"
+        },
+        {
+          "tap": "css:.second",
+          "then": "closed",
+          "on": "signs",
+          "look": "css:.chip"
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.006,
+      "dur": 2.407
+    },
+    {
+      "text": "Now it says Closed, and the person who made it gets a notice.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.chip",
+          "on": "Closed",
+          "pad": 5
+        }
+      ],
+      "at": 21.213,
+      "dur": 3.334
+    }
+  ]
+}

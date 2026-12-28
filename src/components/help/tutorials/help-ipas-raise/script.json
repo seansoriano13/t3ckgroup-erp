@@ -1,0 +1,119 @@
+{
+  "module": "ipas",
+  "number": "21.2",
+  "title": "How do I raise an IPAS from an Odoo PO?",
+  "level": "basic",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Make the PO in Odoo first. Then, in IPAS, press Raise IPAS. Only Purchasing can.",
+    "Type the PO number, such as P01234, and press Check in Odoo.",
+    "Pick the Priority, the Source and the Purpose. For a project, check the sale under SORs.",
+    "Press Raise IPAS. The IPAS gets its own number.",
+    "One PO has one IPAS. If it has one already, the ERP tells you its number."
+  ],
+  "end": 25.3,
+  "lines": [
+    {
+      "text": "The order is already in Odoo. Now it needs an IPAS. Tap Raise IPAS.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "tap": "Raise IPAS",
+          "then": "form",
+          "how": "up",
+          "on": "Raise"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.278
+    },
+    {
+      "text": "Type the order number from Odoo, and tap Check in Odoo.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "number",
+          "look": "css:.po"
+        },
+        {
+          "tap": "Check in Odoo",
+          "then": "checked",
+          "on": "Check",
+          "look": "css:.found"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.428,
+      "dur": 3.185
+    },
+    {
+      "text": "The ERP reads the supplier and the items for you.",
+      "do": [
+        {
+          "ring": "css:.found",
+          "on": "supplier",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.413,
+      "dur": 3.446
+    },
+    {
+      "text": "Pick how urgent it is, if it's bought here or abroad, and what it's for.",
+      "do": [
+        {
+          "show": "picked",
+          "on": "Pick",
+          "look": "css:.picks"
+        },
+        {
+          "ring": "css:.picks",
+          "on": "urgent",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.659,
+      "dur": 3.734
+    },
+    {
+      "text": "For a project, also check the sale it belongs to.",
+      "do": [
+        {
+          "ring": "css:.sors",
+          "on": "sale",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.193,
+      "dur": 2.834
+    },
+    {
+      "text": "Tap Raise IPAS, and it gets its own number.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "css:.raise",
+          "then": "made",
+          "how": "up",
+          "on": "Raise"
+        },
+        {
+          "ring": "css:.number",
+          "on": "number",
+          "pad": 6
+        }
+      ],
+      "at": 21.827,
+      "dur": 2.475
+    }
+  ]
+}

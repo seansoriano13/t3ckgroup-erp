@@ -1,0 +1,140 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.9",
+  "title": "An accreditation expired. How does the supplier renew it?",
+  "level": "tricky",
+  "steps": [
+    "An accreditation runs for one year, or until a paper that has an expiry date runs out. The ERP emails the supplier 30 days before, and again when it expires.",
+    "The supplier opens the same link as before. It asks only for the papers that ran out.",
+    "They add the new file, type its expiry date, and press Send for renewal.",
+    "Did they lose the link? Press Copy link beside them in Accreditations, and send it again.",
+    "The application goes to Under Review. Check the new file, and the approver approves it as before.",
+    "The certificate keeps its number and gets a new end date."
+  ],
+  "end": 27.81,
+  "lines": [
+    {
+      "text": "An accreditation lasts one year, or less if a paper expires first.",
+      "do": [
+        {
+          "show": "expired"
+        },
+        {
+          "ring": "Expired",
+          "on": "expires",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.113
+    },
+    {
+      "text": "The ERP emails the supplier thirty days before, and when it ends.",
+      "do": [],
+      "pause": 0.8,
+      "at": 5.263,
+      "dur": 4.387
+    },
+    {
+      "text": "They open the same link as before. It asks only for the paper that ran out.",
+      "do": [
+        {
+          "person": "Mia, the supplier",
+          "on": "They"
+        },
+        {
+          "show": "theirs",
+          "how": "side",
+          "on": "They"
+        },
+        {
+          "look": "css:.permit",
+          "on": "only"
+        },
+        {
+          "ring": "css:.permit",
+          "on": "paper",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.45,
+      "dur": 4.488
+    },
+    {
+      "text": "They add the new one, type its date, and tap Send for renewal.",
+      "do": [
+        {
+          "show": "renewed",
+          "on": "new",
+          "look": "css:.permit"
+        },
+        {
+          "ring": "css:.date",
+          "on": "date",
+          "pad": 5
+        },
+        {
+          "tap": "css:.send",
+          "then": "again",
+          "on": "Send",
+          "look": "css:.status"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.738,
+      "dur": 3.485
+    },
+    {
+      "text": "Then you check that paper, and the approver approves it again.",
+      "do": [
+        {
+          "person": "Dan, Purchasing",
+          "on": "you"
+        },
+        {
+          "show": "back",
+          "how": "side",
+          "on": "you",
+          "look": "css:.permit"
+        },
+        {
+          "ring": "css:.permit",
+          "on": "paper",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 20.023,
+      "dur": 3.066
+    },
+    {
+      "text": "The certificate keeps its number, with a new end date.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "good",
+          "on": "certificate",
+          "look": "css:.number"
+        },
+        {
+          "ring": "css:.number",
+          "on": "number",
+          "pad": 4
+        },
+        {
+          "ring": "css:.until",
+          "on": "end",
+          "pad": 4
+        }
+      ],
+      "at": 23.889,
+      "dur": 2.923
+    }
+  ]
+}

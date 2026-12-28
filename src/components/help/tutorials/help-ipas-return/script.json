@@ -1,0 +1,122 @@
+{
+  "module": "ipas",
+  "number": "21.23",
+  "title": "What else is cleared when I return a section?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Only an approver of a section can take it back, and only before the IPAS is filed. Open 6 · Sign-offs.",
+    "Return is for a section that is sent, but not approved. It clears the sending, so Purchasing fixes it and sends it again.",
+    "Undo approval is for a section that is approved. It clears only the approval, so it waits for an approver again.",
+    "If Finance already gave the Check, either one clears it too. The window names who gave it, and you tick a box to say you know.",
+    "Write the reason. The people whose sign-offs are cleared are told.",
+    "The other sections keep their approvals."
+  ],
+  "end": 25.12,
+  "lines": [
+    {
+      "text": "An approver can still take a section back, until the order is filed.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.693,
+      "do": [
+        {
+          "show": "return",
+          "look": "css:.back"
+        }
+      ]
+    },
+    {
+      "text": "Is it only sent? Then you can Return it, and Purchasing sends it again.",
+      "pause": 0.8,
+      "at": 4.843,
+      "dur": 3.768,
+      "do": [
+        {
+          "ring": "css:.back",
+          "on": "Return",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Is it approved already? Then it says Undo approval.",
+      "pause": 0.8,
+      "at": 9.411,
+      "dur": 2.984,
+      "do": [
+        {
+          "show": "undo",
+          "on": "approved",
+          "look": "css:.back"
+        },
+        {
+          "ring": "css:.back",
+          "on": "Undo",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "But be careful. It also clears the Check that came after.",
+      "pause": 0.8,
+      "at": 13.195,
+      "dur": 3.178,
+      "do": [
+        {
+          "tap": "css:.back",
+          "then": "dialog",
+          "how": "up",
+          "on": "careful",
+          "look": "css:.clears"
+        },
+        {
+          "ring": "css:.clears",
+          "on": "clears",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "So tick the box, say why, and tap Undo approval.",
+      "pause": 0.8,
+      "at": 17.173,
+      "dur": 2.925,
+      "do": [
+        {
+          "show": "filled",
+          "on": "tick",
+          "look": "css:.reason"
+        },
+        {
+          "ring": "css:.reason",
+          "on": "why",
+          "pad": 6
+        },
+        {
+          "tap": "css:.press",
+          "then": "after",
+          "how": "down",
+          "on": "Undo",
+          "look": "css:.six"
+        }
+      ]
+    },
+    {
+      "text": "Only that section waits again. The others stay approved.",
+      "pause": 1,
+      "at": 20.898,
+      "dur": 3.224,
+      "do": [
+        {
+          "ring": "css:.waits",
+          "on": "waits",
+          "pad": 2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,112 @@
+{
+  "module": "retail",
+  "number": "17.1",
+  "title": "How do I read the Retail report?",
+  "level": "basic",
+  "action": {
+    "label": "Open Retail",
+    "to": "/retail"
+  },
+  "steps": [
+    "Retail shows the orders from Shopee and Lazada. They come from Odoo, so you can't change them here.",
+    "Order Income is what Shopee or Lazada really paid out, after their fees.",
+    "Orders is how many sales there were in the dates you picked.",
+    "Marketplace breakdown compares Shopee with Lazada.",
+    "Under Orders by month, press a month to see its orders.",
+    "On a computer, you also see the Marketplace Fee, the salesperson and the date of each order."
+  ],
+  "end": 25.03,
+  "lines": [
+    {
+      "text": "Retail shows what we sold on Shopee and Lazada.",
+      "do": [
+        {
+          "show": "top"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.671
+    },
+    {
+      "text": "Order Income is what they really paid out, after their fees.",
+      "do": [
+        {
+          "ring": "css:.income",
+          "on": "Order",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.821,
+      "dur": 3.409
+    },
+    {
+      "text": "Orders is how many sales there were. Here, for three months.",
+      "do": [
+        {
+          "ring": "css:.count",
+          "on": "many",
+          "pad": 8
+        },
+        {
+          "ring": "css:.range",
+          "on": "three",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.03,
+      "dur": 3.274
+    },
+    {
+      "text": "Farther down, you can compare Shopee with Lazada.",
+      "do": [
+        {
+          "show": "shops",
+          "on": "down",
+          "look": "css:.shops"
+        },
+        {
+          "ring": "css:.shops",
+          "on": "compare",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.104,
+      "dur": 2.711
+    },
+    {
+      "text": "To see the orders, tap a month. Each one shows its buyer and its income.",
+      "do": [
+        {
+          "show": "months",
+          "on": "orders",
+          "look": "css:.month"
+        },
+        {
+          "tap": "css:.month",
+          "then": "open",
+          "on": "month",
+          "look": "css:.order"
+        },
+        {
+          "ring": "css:.order",
+          "on": "buyer",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.615,
+      "dur": 4.202
+    },
+    {
+      "text": "To see each order's fee too, open Retail on a computer.",
+      "pause": 1,
+      "do": [],
+      "at": 20.617,
+      "dur": 3.412
+    }
+  ]
+}

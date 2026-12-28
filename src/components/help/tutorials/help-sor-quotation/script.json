@@ -1,0 +1,84 @@
+{
+  "module": "sors",
+  "number": "13.12",
+  "title": "How do I send the client a quotation?",
+  "level": "everyday",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "The quotation itself is made in Odoo. The SOR needs its S0 first.",
+    "Open the SOR and go down the Summary to Preview quote. It opens the page your client will see.",
+    "Press the link button beside it, then paste the link in your message to the client. The brochures are on that page too.",
+    "The link always shows what Odoo has now. If you change a price in Odoo, the client sees the new price.",
+    "Does the client want a file? Press Full PDF. It holds the quotation, with the brochures after it."
+  ],
+  "end": 24.28,
+  "lines": [
+    {
+      "text": "You make the quotation in Odoo, but you can send it from here.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.297,
+      "do": [
+        {
+          "show": "quote",
+          "look": "Preview quote"
+        }
+      ]
+    },
+    {
+      "text": "First, tap Preview quote, to see what your client will see.",
+      "pause": 0.8,
+      "at": 4.447,
+      "dur": 3.136,
+      "do": [
+        {
+          "ring": "Preview quote",
+          "on": "Preview",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Then tap the link button beside it. The link is copied.",
+      "pause": 0.8,
+      "at": 8.383,
+      "dur": 3.053,
+      "do": [
+        {
+          "tap": "css:.copy-link",
+          "then": "copied",
+          "on": "tap",
+          "look": "Customer link copied*"
+        }
+      ]
+    },
+    {
+      "text": "Paste it in your message. It always shows what's in Odoo now, even a changed price.",
+      "pause": 0.8,
+      "at": 12.236,
+      "dur": 4.846,
+      "do": []
+    },
+    {
+      "text": "Does the client want a file? Tap Full PDF. The brochures come after the quotation.",
+      "pause": 1,
+      "at": 17.882,
+      "dur": 5.398,
+      "do": [
+        {
+          "show": "quote",
+          "on": "file",
+          "look": "Full PDF"
+        },
+        {
+          "ring": "Full PDF",
+          "on": "Full",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

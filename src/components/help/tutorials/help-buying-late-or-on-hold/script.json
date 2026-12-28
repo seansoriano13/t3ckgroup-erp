@@ -1,0 +1,105 @@
+{
+  "module": "purchasing-dashboard",
+  "number": "20.6",
+  "title": "Why is one order late, and an older one isn't?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchasing Dashboard",
+    "to": "/purchasing/dashboard"
+  },
+  "steps": [
+    "An order is late when it stays at a step longer than the days set for that step. Its next move turns red.",
+    "An On-Hold order was stopped on purpose, so it's never late, however long it waits.",
+    "A step with no number of days is never late either. The days are in Settings, under Purchasing, in Ageing rules.",
+    "To stop an order, open its IPAS, press More and pick Put On-Hold. Clear On-Hold starts it again."
+  ],
+  "end": 22.76,
+  "lines": [
+    {
+      "text": "This order is red. It has been at the same step for too many days.",
+      "do": [
+        {
+          "show": "late"
+        },
+        {
+          "ring": "css:.tower-move",
+          "on": "red",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.725
+    },
+    {
+      "text": "This one has waited even longer, but it isn't late.",
+      "do": [
+        {
+          "show": "hold",
+          "on": "This",
+          "look": "css:.harbor"
+        },
+        {
+          "ring": "css:.harbor-move",
+          "on": "longer",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.875,
+      "dur": 2.794
+    },
+    {
+      "text": "It's On-Hold. Someone stopped it on purpose, so nobody has to chase it.",
+      "do": [],
+      "pause": 0.8,
+      "at": 8.469,
+      "dur": 4.152
+    },
+    {
+      "text": "To stop an order, open its IPAS. Tap More, and then Put On-Hold.",
+      "do": [
+        {
+          "show": "ipas",
+          "on": "open",
+          "how": "up"
+        },
+        {
+          "tap": "css:.more",
+          "then": "menu",
+          "on": "More",
+          "look": "Put On-Hold"
+        },
+        {
+          "ring": "Put On-Hold",
+          "on": "Put",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.421,
+      "dur": 4.012
+    },
+    {
+      "text": "And if a step has no number of days in Settings, it's never late.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "settings",
+          "on": "step",
+          "look": [
+            "css:.step",
+            "css:.empty"
+          ]
+        },
+        {
+          "ring": "css:.empty",
+          "on": "no",
+          "pad": 0
+        }
+      ],
+      "at": 18.233,
+      "dur": 3.526
+    }
+  ]
+}

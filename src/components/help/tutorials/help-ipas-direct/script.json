@@ -1,0 +1,122 @@
+{
+  "module": "ipas",
+  "number": "21.25",
+  "title": "What if the supplier delivers straight to the client?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Open the IPAS, then 4 · Delivery, and press Edit section. Purchasing or Logistics can.",
+    "Tick Direct delivery to client, and press Save all.",
+    "Now the IPAS asks for no Item Location and no Transmittal, because the goods never reach our warehouse.",
+    "When the client has the goods, set the Status at the top to Delivered.",
+    "Logistics still signs, in 6 · Sign-offs."
+  ],
+  "end": 22.96,
+  "lines": [
+    {
+      "text": "Sometimes the goods go from the supplier straight to the client.",
+      "do": [
+        {
+          "show": "delivery",
+          "look": "css:.four"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.149
+    },
+    {
+      "text": "Then open Delivery, and tap Edit section.",
+      "do": [
+        {
+          "tap": "css:.edit",
+          "then": "form",
+          "on": "Edit",
+          "look": "css:.tick"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.299,
+      "dur": 2.465
+    },
+    {
+      "text": "Tick Direct delivery to client, and tap Save all.",
+      "do": [
+        {
+          "tap": "css:.tick",
+          "then": "ticked",
+          "on": "Tick",
+          "look": "css:.tick"
+        },
+        {
+          "tap": "css:.save",
+          "then": "saved",
+          "on": "Save",
+          "look": "css:.four"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.564,
+      "dur": 2.862
+    },
+    {
+      "text": "Now nobody asks you for an Item Location, or a Transmittal.",
+      "do": [
+        {
+          "ring": "css:.direct",
+          "on": "nobody",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.226,
+      "dur": 3.563
+    },
+    {
+      "text": "When the client has the goods, set the Status to Delivered.",
+      "do": [
+        {
+          "show": "top",
+          "on": "client",
+          "look": "css:.status"
+        },
+        {
+          "tap": "css:.status",
+          "then": "list",
+          "on": "Status",
+          "look": "css:.pick"
+        },
+        {
+          "tap": "css:.pick",
+          "then": "delivered",
+          "on": "Delivered",
+          "look": "css:.status"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.589,
+      "dur": 2.95
+    },
+    {
+      "text": "After that, Logistics signs it, as always.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "sign",
+          "how": "up",
+          "on": "Logistics"
+        },
+        {
+          "ring": "css:.logs",
+          "on": "always",
+          "pad": 2
+        }
+      ],
+      "at": 19.339,
+      "dur": 2.619
+    }
+  ]
+}

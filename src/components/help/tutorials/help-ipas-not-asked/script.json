@@ -1,0 +1,103 @@
+{
+  "module": "ipas",
+  "number": "21.20",
+  "title": "What do I do with the charges under Not asked yet?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "They are reminders. An order from abroad starts with the usual charges, so nobody forgets one.",
+    "Open the IPAS, then 2 · Payments, and open Not asked yet.",
+    "Must it still be paid? Press Ask for payment. Is it paid already? Press Record as paid.",
+    "Doesn't this order have that charge? Press Not needed.",
+    "The IPAS can't be sent for signing until each one has an answer.",
+    "Purchasing can also drop all the rest at once: Mark Landed Cost final asks about them, and you press Not needed, mark final."
+  ],
+  "end": 22.34,
+  "lines": [
+    {
+      "text": "An order from abroad starts with the usual charges, so nobody forgets one.",
+      "do": [
+        {
+          "show": "queue",
+          "look": "css:.usual"
+        },
+        {
+          "ring": "css:.usual",
+          "on": "usual",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.416
+    },
+    {
+      "text": "Tap Not asked yet. Each one needs an answer.",
+      "do": [
+        {
+          "tap": "css:.usual",
+          "then": "open",
+          "on": "Not",
+          "look": "css:.usual"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.566,
+      "dur": 2.637
+    },
+    {
+      "text": "Must it be paid? Ask for payment. Is it paid already? Record it.",
+      "do": [
+        {
+          "ring": "css:.ask",
+          "on": "Ask",
+          "pad": 4
+        },
+        {
+          "ring": "css:.paid",
+          "on": "Record",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.003,
+      "dur": 3.838
+    },
+    {
+      "text": "And if this order doesn't have that charge, tap Not needed.",
+      "do": [
+        {
+          "tap": "css:.drop",
+          "then": "dropped",
+          "on": "tap",
+          "look": "css:.usual"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.641,
+      "dur": 3.14
+    },
+    {
+      "text": "Don't leave them there. The signing waits until each one has an answer.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "move",
+          "how": "up",
+          "on": "leave",
+          "look": "css:.waits"
+        },
+        {
+          "ring": "css:.waits",
+          "on": "waits",
+          "pad": 2
+        }
+      ],
+      "at": 17.581,
+      "dur": 3.755
+    }
+  ]
+}

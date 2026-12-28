@@ -1,0 +1,128 @@
+{
+  "module": "ipas",
+  "number": "21.18",
+  "title": "What if the supplier's bill and the PO don't match?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Look at the Supplier bill check in the IPAS. It compares the total of the Odoo PO with the P.I/QT Amount, which is the total on the supplier's paper.",
+    "If they differ, it says by how much. Compare the PO with the supplier's paper and ask the supplier if you aren't sure.",
+    "If the typed amount is wrong, open 1 · Order, press Edit section, correct the P.I/QT Amount and press Save all. Only Purchasing can.",
+    "If the PO is wrong, correct it in Odoo, then open the IPAS again.",
+    "If the supplier put its freight on the same bill, type the Freight amount in 1 · Order and tick Billed by the supplier.",
+    "The check only warns. It doesn't stop the order, but the approver sees it too."
+  ],
+  "end": 25.04,
+  "lines": [
+    {
+      "text": "The ERP compares two totals. The one in Odoo, and the one on the supplier's bill.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.28,
+      "do": [
+        {
+          "show": "differs",
+          "look": "css:.check"
+        },
+        {
+          "ring": "css:.check",
+          "on": "two",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "When they don't match, it tells you by how much.",
+      "pause": 0.8,
+      "at": 6.43,
+      "dur": 2.355,
+      "do": [
+        {
+          "ring": "css:.verdict",
+          "on": "tells",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "So look at the supplier's paper again. Which one is wrong?",
+      "pause": 0.8,
+      "at": 9.585,
+      "dur": 3.144,
+      "do": [
+        {
+          "look": "css:.check",
+          "on": "look"
+        }
+      ]
+    },
+    {
+      "text": "If you typed the bill wrong, correct it in Order, and save.",
+      "pause": 0.8,
+      "at": 13.529,
+      "dur": 3.001,
+      "do": [
+        {
+          "show": "form",
+          "how": "up",
+          "on": "typed",
+          "look": "css:.amount"
+        },
+        {
+          "ring": "css:.amount",
+          "on": "correct",
+          "pad": 6
+        },
+        {
+          "tap": "css:.save",
+          "then": "matches",
+          "how": "down",
+          "on": "save",
+          "look": "css:.check"
+        }
+      ]
+    },
+    {
+      "text": "If the order itself is wrong, correct it in Odoo, not here.",
+      "pause": 0.8,
+      "at": 17.33,
+      "dur": 3.321,
+      "do": [
+        {
+          "rows": [
+            [
+              "The typed bill is wrong",
+              "Correct it in the IPAS"
+            ],
+            [
+              "The PO is wrong",
+              "Correct it in Odoo"
+            ]
+          ],
+          "on": "itself"
+        }
+      ]
+    },
+    {
+      "text": "When both totals are the same, it turns green.",
+      "pause": 1,
+      "at": 21.451,
+      "dur": 2.592,
+      "do": [
+        {
+          "show": "matches",
+          "on": "both",
+          "look": "css:.check"
+        },
+        {
+          "ring": "css:.verdict",
+          "on": "green",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

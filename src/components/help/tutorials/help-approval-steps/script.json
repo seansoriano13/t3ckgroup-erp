@@ -1,0 +1,107 @@
+{
+  "module": "settings",
+  "number": "26.6",
+  "title": "How do I change the steps of an approval?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Approvers",
+    "to": "/settings?tab=approvers"
+  },
+  "steps": [
+    "Only a Super Admin can. In Settings, open Approvers, and find the kind of approval, such as Overtime.",
+    "Turn on Two people if two of them must say yes to that step.",
+    "Turn off On to skip the step.",
+    "A faded switch is locked, because the ERP needs that step.",
+    "A change is for new requests only. The ones already waiting keep their old steps.",
+    "On S0 Evaluation approval, you can also choose if a no blocks the next move, or only warns."
+  ],
+  "end": 26.34,
+  "lines": [
+    {
+      "text": "Must the head still approve overtime before HR? A Super Admin can change that, in Approvers.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.82,
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "show": "overtime",
+          "on": "change",
+          "look": "css:.overtime"
+        }
+      ]
+    },
+    {
+      "text": "Each approval shows its steps, in order.",
+      "pause": 0.8,
+      "at": 6.97,
+      "dur": 2.018,
+      "do": [
+        {
+          "ring": "css:.steps",
+          "on": "steps",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Two people means two of them must say yes.",
+      "pause": 0.8,
+      "at": 9.788,
+      "dur": 2.273,
+      "do": [
+        {
+          "ring": "css:.two",
+          "on": "Two",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Turn this off, and the step is skipped. New requests go straight to HR.",
+      "pause": 0.8,
+      "at": 12.861,
+      "dur": 4.175,
+      "do": [
+        {
+          "tap": "css:.on [role=switch]",
+          "then": "off",
+          "on": "off",
+          "look": "css:.overtime"
+        },
+        {
+          "ring": "css:.hr-step",
+          "on": "HR",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "The faded switches are locked. The ERP needs those steps.",
+      "pause": 0.8,
+      "at": 17.836,
+      "dur": 3.862,
+      "do": [
+        {
+          "ring": "css:.hr-step",
+          "on": "locked",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "Requests that are already waiting keep their old steps.",
+      "pause": 1,
+      "at": 22.498,
+      "dur": 2.841,
+      "do": [
+        {
+          "look": "css:.overtime",
+          "on": "waiting"
+        }
+      ]
+    }
+  ]
+}

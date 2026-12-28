@@ -1,0 +1,124 @@
+{
+  "module": "sors",
+  "number": "13.10",
+  "title": "Where do I put the award and delivery dates?",
+  "level": "everyday",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "Date of Award fills itself in when the SOR reaches its award stage. You can also type it earlier.",
+    "For the others, press the pencil at the top, and go down to Deal Details.",
+    "Date of PDI is the day of the client's inspection before delivery. Date of Delivery is the day the contract asks for.",
+    "Pick the days and press Save at the top.",
+    "The dates show on the Calendar for people who can open this SOR.",
+    "Once Date of Award is filled in, only a Super Admin can change it."
+  ],
+  "end": 23.88,
+  "lines": [
+    {
+      "text": "You won the sale. Now three dates matter.",
+      "do": [
+        {
+          "show": "facts",
+          "look": "Date of award"
+        },
+        {
+          "ring": [
+            "Date of award",
+            "Date of PDI",
+            "Date of delivery"
+          ],
+          "on": "three",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.286
+    },
+    {
+      "text": "The Date of Award fills itself in, when the sale reaches its award stage.",
+      "do": [
+        {
+          "ring": "Date of award",
+          "on": "Award",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.436,
+      "dur": 4.202
+    },
+    {
+      "text": "For the others, tap the pencil at the top.",
+      "do": [
+        {
+          "show": "top",
+          "how": "down",
+          "on": "others",
+          "look": "css:.edit-sor"
+        },
+        {
+          "tap": "css:.edit-sor",
+          "then": "form",
+          "how": "up",
+          "on": "pencil",
+          "look": "Date of PDI"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.438,
+      "dur": 2.215
+    },
+    {
+      "text": "PDI is the client's inspection before delivery. Pick the day.",
+      "do": [
+        {
+          "show": "calendar",
+          "on": "Pick",
+          "look": "css:.react-datepicker"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.453,
+      "dur": 4.255
+    },
+    {
+      "text": "Date of Delivery is the day the contract asks for.",
+      "do": [
+        {
+          "show": "both",
+          "on": "Delivery",
+          "look": "Date of delivery"
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.508,
+      "dur": 2.839
+    },
+    {
+      "text": "Tap Save, and both dates show on the Calendar too.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "both-top",
+          "how": "down",
+          "on": "Tap",
+          "look": "Save"
+        },
+        {
+          "tap": "Save",
+          "then": "saved",
+          "on": "Save",
+          "look": "Date of delivery"
+        }
+      ],
+      "at": 20.147,
+      "dur": 2.734
+    }
+  ]
+}

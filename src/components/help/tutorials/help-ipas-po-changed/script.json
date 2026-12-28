@@ -1,0 +1,96 @@
+{
+  "module": "ipas",
+  "number": "21.26",
+  "title": "What if the PO changes in Odoo after I raise the IPAS?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Don't raise a new IPAS. Open the one you have, and it reads the order from Odoo again.",
+    "Open 1 · Order. A blue box says what was added, removed or changed.",
+    "Look at the Supplier bill check. If the supplier sent a new bill, correct the P.I/QT Amount too, and attach the new bill in 5 · Documents.",
+    "Approvals already given for the order, the payments and the costs are cleared, because the order isn't the same anymore. Send it again in 6 · Sign-offs.",
+    "A filed IPAS doesn't change. It only shows a yellow box: Odoo has changed since filing."
+  ],
+  "end": 21.41,
+  "lines": [
+    {
+      "text": "Someone changed the order in Odoo, and you have the IPAS already.",
+      "do": [
+        {
+          "show": "record"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.655
+    },
+    {
+      "text": "Don't raise a new one. Just open it, and it reads the order again.",
+      "do": [
+        {
+          "show": "order",
+          "how": "up",
+          "on": "open",
+          "look": "css:.blue"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.805,
+      "dur": 3.71
+    },
+    {
+      "text": "Under Order, a blue box says what changed.",
+      "do": [
+        {
+          "ring": "css:.blue",
+          "on": "blue",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.315,
+      "dur": 2.512
+    },
+    {
+      "text": "Then look at the supplier's bill. Does it still match?",
+      "do": [
+        {
+          "show": "bill",
+          "how": "down",
+          "on": "bill",
+          "look": "css:.check"
+        },
+        {
+          "ring": "css:.verdict",
+          "on": "match",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.627,
+      "dur": 2.76
+    },
+    {
+      "text": "Was the order approved already? That's cleared, so send it for signing again.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "send",
+          "how": "up",
+          "on": "cleared",
+          "look": "css:.row"
+        },
+        {
+          "ring": "css:.row",
+          "on": "send",
+          "pad": 2
+        }
+      ],
+      "at": 16.187,
+      "dur": 4.223
+    }
+  ]
+}

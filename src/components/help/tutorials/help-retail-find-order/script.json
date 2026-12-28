@@ -1,0 +1,127 @@
+{
+  "module": "retail",
+  "number": "17.2",
+  "title": "How do I pick the dates, or find one order?",
+  "level": "basic",
+  "action": {
+    "label": "Open Retail",
+    "to": "/retail"
+  },
+  "steps": [
+    "Press 3 months at the top to pick another time: 30 days, This year, All time or Custom.",
+    "With Custom, set the From date and the To date.",
+    "To find one order, paste its Marketplace Order ID in the search box. That is its number in Shopee or Lazada.",
+    "The search looks at every date, not only the dates you picked.",
+    "Press Filters to see only one marketplace, one salesperson, one shop or one income status."
+  ],
+  "end": 23.4,
+  "lines": [
+    {
+      "text": "Retail starts with three months. For other dates, tap here.",
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "tap": "css:.range",
+          "then": "choices",
+          "on": "tap",
+          "look": "Custom"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.272
+    },
+    {
+      "text": "Pick This year, for example. Or tap Custom, and set your own dates.",
+      "do": [
+        {
+          "ring": "This year",
+          "on": "year",
+          "pad": 3
+        },
+        {
+          "tap": "Custom",
+          "then": "custom",
+          "on": "Custom",
+          "look": "css:.dates"
+        },
+        {
+          "ring": "css:.dates",
+          "on": "own",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.422,
+      "dur": 3.904
+    },
+    {
+      "text": "Looking for one order? Copy its number from Shopee or Lazada, and paste it here.",
+      "do": [
+        {
+          "show": "searched",
+          "on": "paste",
+          "look": "css:.search"
+        },
+        {
+          "ring": "css:.search",
+          "on": "here",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.126,
+      "dur": 4.585
+    },
+    {
+      "text": "The search looks at every date, so it finds old orders too.",
+      "do": [
+        {
+          "show": "found",
+          "on": "every",
+          "look": "css:.found"
+        },
+        {
+          "ring": "css:.found",
+          "on": "old",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.511,
+      "dur": 3.31
+    },
+    {
+      "text": "With Filters, you see only one salesperson, or only one shop.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "clear",
+          "on": "With",
+          "look": "css:.filters"
+        },
+        {
+          "tap": "css:.filters",
+          "then": "filters",
+          "on": "Filters",
+          "look": [
+            "css:.f0",
+            "css:.f3"
+          ]
+        },
+        {
+          "ring": [
+            "css:.f0",
+            "css:.f3"
+          ],
+          "on": "salesperson",
+          "pad": 6
+        }
+      ],
+      "at": 18.621,
+      "dur": 3.784
+    }
+  ]
+}

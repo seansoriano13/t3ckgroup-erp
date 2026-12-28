@@ -1,0 +1,135 @@
+{
+  "module": "commission",
+  "number": "16.2",
+  "title": "How does a contract become my commission?",
+  "level": "basic",
+  "action": {
+    "label": "Open my commission",
+    "to": "/sors/commission/mine"
+  },
+  "steps": [
+    "Open My commission. Under Commission Shares, press the name of a sale. A picture opens, and it starts with you.",
+    "Press Contract above the picture. The VAT and the withholding tax come off the contract first.",
+    "The thin bright line is the Commission Pool: the part of what is left that the company sets aside.",
+    "Press Zoom in. The departments share the pool.",
+    "Press Zoom in again. The Sales part is split among the people on that SOR, by their role.",
+    "A person who holds a position in another department gets that position's share.",
+    "You see the same picture on the SOR itself, on a computer from left to right.",
+    "The percentages in this video are samples. Your ERP shows the real ones."
+  ],
+  "end": 34.23,
+  "lines": [
+    {
+      "text": "How does a client's contract turn into your share? The ERP draws it for you.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.396,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "In My commission, tap the name of a sale. Then tap Contract, to start at the beginning.",
+      "pause": 0.8,
+      "at": 5.546,
+      "dur": 4.88,
+      "do": [
+        {
+          "show": "shares",
+          "on": "commission",
+          "look": "Commission Shares"
+        },
+        {
+          "tap": "css:.sale-at",
+          "then": "you",
+          "on": "name",
+          "look": "css:.stage-at"
+        },
+        {
+          "tap": "css:.contract-at",
+          "then": "contract",
+          "on": "Contract",
+          "look": "css:.stage-at"
+        }
+      ]
+    },
+    {
+      "text": "The VAT and the withholding tax come off first.",
+      "pause": 0.8,
+      "at": 11.226,
+      "dur": 2.879,
+      "do": [
+        {
+          "ring": "css:.tax-at",
+          "on": "VAT",
+          "pad": 3
+        }
+      ]
+    },
+    {
+      "text": "This bright line is the pool. It's the part the company sets aside for commission.",
+      "pause": 0.8,
+      "at": 14.905,
+      "dur": 4.727,
+      "do": [
+        {
+          "ring": "css:.pool-at",
+          "on": "line",
+          "pad": 3
+        }
+      ]
+    },
+    {
+      "text": "Tap Zoom in, and the departments share the pool.",
+      "pause": 0.8,
+      "at": 20.432,
+      "dur": 2.534,
+      "do": [
+        {
+          "tap": "css:.in-at",
+          "then": "pool",
+          "on": "Zoom",
+          "look": "css:.stage-at"
+        }
+      ]
+    },
+    {
+      "text": "Tap it again, and you see who shares the Sales part. Once more, and that's you.",
+      "pause": 0.8,
+      "at": 23.766,
+      "dur": 4.244,
+      "do": [
+        {
+          "tap": "css:.in-at",
+          "then": "sales",
+          "on": "Tap",
+          "look": "css:.stage-at"
+        },
+        {
+          "tap": "css:.in-at",
+          "then": "you",
+          "on": "more",
+          "look": "css:.stage-at"
+        }
+      ]
+    },
+    {
+      "text": "The percentages here are only samples. Open yours to see the real ones.",
+      "pause": 1,
+      "at": 28.81,
+      "dur": 4.415,
+      "do": [
+        {
+          "show": "sales",
+          "on": "percentages",
+          "look": "css:.stage-at"
+        },
+        {
+          "wide": true
+        }
+      ]
+    }
+  ]
+}

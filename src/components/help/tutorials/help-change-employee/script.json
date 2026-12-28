@@ -1,0 +1,107 @@
+{
+  "module": "hr",
+  "number": "25.2",
+  "title": "How do I find someone and change their details?",
+  "level": "basic",
+  "cover": 3,
+  "action": {
+    "label": "Open HR Management",
+    "to": "/hr/management"
+  },
+  "steps": [
+    "In HR Management, type a name or an email in the search box.",
+    "Or press Filters, to see one department, role or status.",
+    "Press the person's card. Their details open.",
+    "Change what you need, then press Update Employee."
+  ],
+  "end": 22.13,
+  "lines": [
+    {
+      "text": "Did someone get a new job title? You can change it in HR Management.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.523
+    },
+    {
+      "text": "Type their name in the search box.",
+      "do": [
+        {
+          "show": "found",
+          "on": "name"
+        },
+        {
+          "ring": "css:input[placeholder*='Search by name']",
+          "on": "search",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.673,
+      "dur": 1.745
+    },
+    {
+      "text": "You can also use Filters, to see just one department.",
+      "do": [
+        {
+          "ring": "Filters",
+          "on": "Filters",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.218,
+      "dur": 3.098
+    },
+    {
+      "text": "Tap the person, and their details open.",
+      "do": [
+        {
+          "tap": "Leo Demo",
+          "then": "form",
+          "how": "up",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.116,
+      "dur": 2.33
+    },
+    {
+      "text": "Change what you need. Here, it's the job title.",
+      "do": [
+        {
+          "show": "changed",
+          "on": "Here"
+        },
+        {
+          "ring": "css:.job",
+          "on": "job",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.246,
+      "dur": 2.871
+    },
+    {
+      "text": "Then tap Update Employee, and it's saved.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Update Employee",
+          "then": "done",
+          "how": "down",
+          "on": "Update",
+          "look": "Leo Demo"
+        }
+      ],
+      "at": 18.917,
+      "dur": 2.218
+    }
+  ]
+}

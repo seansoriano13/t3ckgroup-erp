@@ -1,0 +1,131 @@
+{
+  "module": "flow-canvas",
+  "number": "27.1",
+  "title": "What is the Flow Canvas?",
+  "level": "basic",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "The Flow Canvas is the map that every SOR follows. Only Super Admins and Flow editors have it in their menu.",
+    "Each Sale Type has its own flow. Press its name at the top to see another one.",
+    "A box is a stage. An arrow is a move: an SOR can go only where an arrow goes.",
+    "Under a stage, on the left, is what must be done before leaving it. On the right is what happens on arrival.",
+    "Press a stage to open its settings. The page works on a phone, but it's easier on a computer."
+  ],
+  "end": 29.69,
+  "lines": [
+    {
+      "text": "The Flow Canvas is the map that every sale follows, from the first call to the end.",
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "look": "css:.react-flow__viewport .react-flow__node-stage",
+          "on": "map"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.644
+    },
+    {
+      "text": "Each Sale Type has its own flow. This one is Client Project.",
+      "do": [
+        {
+          "ring": "first:Client Project",
+          "on": "own",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.794,
+      "dur": 3.677
+    },
+    {
+      "text": "Each box is a stage. That's a step in the sale, like Registered.",
+      "do": [
+        {
+          "show": "stages",
+          "on": "box",
+          "look": "css:.reg"
+        },
+        {
+          "ring": "css:.reg",
+          "on": "stage",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.271,
+      "dur": 3.847
+    },
+    {
+      "text": "An arrow is a move. A sale can only go where an arrow goes.",
+      "do": [
+        {
+          "show": "arrow",
+          "on": "arrow",
+          "look": "css:.arrow"
+        },
+        {
+          "ring": "css:.arrow",
+          "on": "move",
+          "pad": 10
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.918,
+      "dur": 3.759
+    },
+    {
+      "text": "Under a stage, on the left, is what must be done there. On the right is what starts by itself when a sale arrives.",
+      "do": [
+        {
+          "show": "under",
+          "on": "Under",
+          "look": "css:.under"
+        },
+        {
+          "ring": "css:.under",
+          "on": "must",
+          "pad": 6
+        },
+        {
+          "show": "arrives",
+          "on": "right",
+          "look": "css:.starts"
+        },
+        {
+          "ring": "css:.starts",
+          "on": "itself",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 19.477,
+      "dur": 6.673
+    },
+    {
+      "text": "Tap a stage to see its settings.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "again",
+          "on": "Tap",
+          "look": "css:.reg"
+        },
+        {
+          "tap": "css:.reg",
+          "then": "panel",
+          "how": "up",
+          "on": "see"
+        }
+      ],
+      "at": 26.95,
+      "dur": 1.744
+    }
+  ]
+}

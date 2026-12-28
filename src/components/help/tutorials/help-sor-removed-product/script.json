@@ -1,0 +1,105 @@
+{
+  "module": "sors",
+  "number": "13.19",
+  "title": "Why is a removed product still on my list?",
+  "level": "tricky",
+  "steps": [
+    "Removed from S0 means the product came from Odoo, but the S0 doesn't list it anymore.",
+    "It happens when someone takes it off the quotation in Odoo, or when the SOR gets another S0.",
+    "The ERP keeps it on the list, because someone may already have asked for it or ordered it. You can't delete it here.",
+    "It isn't counted in the Product Line Total or the Expected Value anymore.",
+    "Was it already asked for? Tell Purchasing. They see Removed from S0 on it too.",
+    "Do you still need it? Add it again in Odoo, then open the SOR. It comes in as a new line."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 31.46,
+  "lines": [
+    {
+      "text": "This product is crossed out, but it's still on your list. Why?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.269,
+      "do": [
+        {
+          "show": "products",
+          "look": "css:.gone"
+        },
+        {
+          "ring": "css:.gone",
+          "on": "crossed",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Removed from S0 means Odoo doesn't list it anymore.",
+      "pause": 0.8,
+      "at": 4.419,
+      "dur": 3.324,
+      "do": [
+        {
+          "ring": "Removed from S0",
+          "on": "Removed",
+          "pad": 6
+        }
+      ],
+      "say": "Removed from S zero means Odoo doesn't list it anymore."
+    },
+    {
+      "text": "Someone took it off the quotation, or this SOR got another S0.",
+      "pause": 0.8,
+      "at": 8.543,
+      "dur": 4.718,
+      "do": [],
+      "say": "Someone took it off the quotation, or this SOR got another S zero."
+    },
+    {
+      "text": "It stays here, because Purchasing may already be working on it. But it isn't counted in the total.",
+      "pause": 0.8,
+      "at": 14.061,
+      "dur": 5.259,
+      "do": [
+        {
+          "ring": "css:.sum",
+          "on": "total",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Was it already asked for? Tell Purchasing that you don't need it now.",
+      "pause": 0.8,
+      "at": 20.12,
+      "dur": 3.393,
+      "do": [
+        {
+          "show": "products",
+          "on": "asked",
+          "look": "css:.gone"
+        }
+      ]
+    },
+    {
+      "text": "Or do you still need it? Add it again in Odoo, then open this SOR. It comes in as a new line.",
+      "pause": 1,
+      "at": 24.313,
+      "dur": 6.148,
+      "do": [
+        {
+          "show": "back",
+          "how": "side",
+          "on": "open",
+          "look": "css:.again"
+        },
+        {
+          "ring": "css:.again",
+          "on": "new",
+          "pad": 6
+        }
+      ]
+    }
+  ]
+}

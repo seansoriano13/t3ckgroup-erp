@@ -1,0 +1,127 @@
+{
+  "module": "hr",
+  "number": "25.5",
+  "title": "Someone was absent. How does HR record it?",
+  "level": "everyday",
+  "cover": 3,
+  "action": {
+    "label": "Open Time Off & Overtime",
+    "to": "/hr/offsets"
+  },
+  "steps": [
+    "On Time Off & Overtime, press File for Employee, then Leave, and choose the employee.",
+    "Press Without pay (LWOP). LWOP means leave without pay.",
+    "Pick the day they were absent, the category and the reason.",
+    "Tick Record as absent (already approved). It's then approved right away, with no department head to ask.",
+    "Press File leave. The employee gets a notice, and it shows in Request History."
+  ],
+  "end": 26.48,
+  "lines": [
+    {
+      "text": "Was someone absent, with no leave filed? HR can record it as leave without pay.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.342
+    },
+    {
+      "text": "Tap File, then Leave, and choose the employee.",
+      "do": [
+        {
+          "tap": "css:.file",
+          "then": "chosen",
+          "how": "up",
+          "on": "File"
+        },
+        {
+          "ring": "Ben Demo",
+          "on": "employee",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.492,
+      "dur": 2.771
+    },
+    {
+      "text": "Tap Without pay, and pick the day they were absent.",
+      "do": [
+        {
+          "tap": "Without pay (LWOP)",
+          "then": "without",
+          "on": "Without"
+        },
+        {
+          "show": "day",
+          "on": "day",
+          "look": "Leave date*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.063,
+      "dur": 2.712
+    },
+    {
+      "text": "Now tick Record as absent. It's approved right away, and no head has to answer.",
+      "do": [
+        {
+          "tap": "Record as absent*",
+          "then": "ticked",
+          "on": "Record"
+        },
+        {
+          "ring": "Record as absent*",
+          "on": "approved",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.575,
+      "dur": 4.797
+    },
+    {
+      "text": "Type the reason, and tap File leave.",
+      "do": [
+        {
+          "show": "ready",
+          "on": "reason",
+          "look": "Reason*"
+        },
+        {
+          "tap": "File leave",
+          "then": "filed",
+          "how": "down",
+          "on": "File",
+          "look": "LWOP recorded*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 19.172,
+      "dur": 2.128
+    },
+    {
+      "text": "It's now in Request History, and the employee gets a notice.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "record",
+          "how": "side",
+          "on": "now",
+          "look": "Ben Demo"
+        },
+        {
+          "show": "bell",
+          "how": "side",
+          "on": "notice",
+          "look": "LWOP Recorded"
+        }
+      ],
+      "at": 22.1,
+      "dur": 3.385
+    }
+  ]
+}

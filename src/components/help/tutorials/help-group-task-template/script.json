@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "Do you make the same Group Task every month? Save it once.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.295,
       "do": [
         {
           "show": "task"
@@ -30,13 +27,13 @@
           "person": "Hugo, department head",
           "on": "every"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.295
     },
     {
       "text": "Open it, tap More, and tap Save as Template.",
-      "pause": 0.8,
-      "at": 4.445,
-      "dur": 2.691,
       "do": [
         {
           "tap": "More",
@@ -49,13 +46,13 @@
           "how": "up",
           "on": "Save"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.445,
+      "dur": 2.691
     },
     {
       "text": "Give it a name. It keeps the members, and what each one does.",
-      "pause": 0.8,
-      "at": 7.936,
-      "dur": 3.185,
       "do": [
         {
           "show": "named",
@@ -68,13 +65,13 @@
           "up": 1,
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.936,
+      "dur": 3.185
     },
     {
       "text": "Tap Save Template. Next time, start a new Group Task, and tap Use Template.",
-      "pause": 0.8,
-      "at": 11.921,
-      "dur": 4.564,
       "do": [
         {
           "tap": "Save Template",
@@ -91,26 +88,27 @@
           "then": "list",
           "on": "Use"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.921,
+      "dur": 4.564
     },
     {
       "text": "Pick it, and the form fills itself in.",
-      "pause": 0.8,
-      "at": 17.285,
-      "dur": 2.132,
       "do": [
         {
           "tap": "Client day*",
           "then": "filled",
           "on": "Pick"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.285,
+      "dur": 2.132
     },
     {
       "text": "Add the start date, check the names, and tap Create.",
       "pause": 1,
-      "at": 20.217,
-      "dur": 2.794,
       "do": [
         {
           "look": "Start date*",
@@ -121,7 +119,9 @@
           "on": "Create",
           "pad": 5
         }
-      ]
+      ],
+      "at": 20.217,
+      "dur": 2.794
     }
   ]
 }

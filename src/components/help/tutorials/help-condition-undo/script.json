@@ -1,0 +1,116 @@
+{
+  "module": "commission",
+  "number": "16.14",
+  "title": "I ticked a condition by mistake. How do I undo it?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Commission",
+    "to": "/sors/commission?tab=releases"
+  },
+  "steps": [
+    "Open Commission, then Releases. Press Ready to find an SOR with all its ticks, then press it.",
+    "Press Undo beside the tick. Whoever may tick it may also undo it.",
+    "Type why, then press Undo tick. Everyone who can open that SOR can read your reason.",
+    "It says Waiting again. If the SOR was on a draft release, it leaves the draft, and a Final Approver who had approved that draft is asked again.",
+    "Tick it again later, and the SOR goes back on the draft.",
+    "Once both Final Approvers have approved that release, the tick can no longer be undone."
+  ],
+  "end": 27.3,
+  "lines": [
+    {
+      "text": "Did you tick the wrong sale? You can take it back.",
+      "do": [
+        {
+          "show": "list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.545
+    },
+    {
+      "text": "Under Releases, tap Ready, and open the sale. Then tap Undo beside the tick.",
+      "do": [
+        {
+          "ring": "css:.ready-at",
+          "on": "Ready",
+          "pad": 4
+        },
+        {
+          "tap": "Sample School",
+          "then": "window",
+          "how": "up",
+          "on": "open"
+        },
+        {
+          "tap": "css:.undo-at",
+          "then": "why",
+          "on": "Undo"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.695,
+      "dur": 4.624
+    },
+    {
+      "text": "Type why, then tap Undo tick. Everyone who can open the sale can read it.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "Finance Validation*"
+        },
+        {
+          "ring": "css:.why-at",
+          "on": "why",
+          "pad": 5
+        },
+        {
+          "tap": "Undo tick",
+          "then": "undone",
+          "on": "Undo",
+          "look": "Finance Validation*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.119,
+      "dur": 4.474
+    },
+    {
+      "text": "It says Waiting again, and your reason stays below it.",
+      "do": [
+        {
+          "ring": "css:.valid-at",
+          "on": "Waiting",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.393,
+      "dur": 2.958
+    },
+    {
+      "text": "If the sale was on a draft release, it's taken off, until you tick it again.",
+      "do": [
+        {
+          "wide": true
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.151,
+      "dur": 4.112
+    },
+    {
+      "text": "After that release is approved, you can't undo it anymore.",
+      "pause": 1,
+      "do": [
+        {
+          "look": "css:.valid-at",
+          "on": "approved"
+        }
+      ],
+      "at": 23.063,
+      "dur": 3.235
+    }
+  ]
+}

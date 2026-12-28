@@ -1,0 +1,122 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.11",
+  "title": "Every paper is approved, but nobody can approve the supplier. Why?",
+  "level": "tricky",
+  "steps": [
+    "Open the application and press the bar at the bottom. If it says No approver is set, nobody is on the approver list yet.",
+    "Ask a Super Admin to open Settings, then Approvers.",
+    "Under Supplier Accreditation, they press Add person and pick a name. It's saved right away.",
+    "The new approver can approve it now. Tell them, since the notice went out before they were on the list.",
+    "You don't need to send the papers again."
+  ],
+  "end": 23.78,
+  "lines": [
+    {
+      "text": "All the papers are approved, but the supplier is still waiting for approval.",
+      "do": [
+        {
+          "show": "record"
+        },
+        {
+          "ring": "For Approval",
+          "on": "waiting",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.04
+    },
+    {
+      "text": "Tap the bar at the bottom. It tells you why. No approver is set.",
+      "do": [
+        {
+          "tap": "css:.movebar",
+          "then": "moves",
+          "how": "up",
+          "on": "bar",
+          "look": "css:.why"
+        },
+        {
+          "ring": "css:.why",
+          "on": "why",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.19,
+      "dur": 3.968
+    },
+    {
+      "text": "A Super Admin can fix this. In Settings, open Approvers.",
+      "do": [
+        {
+          "person": "Ivy, Super Admin",
+          "on": "Admin"
+        },
+        {
+          "show": "lists",
+          "how": "side",
+          "on": "Admin",
+          "look": "css:.box"
+        },
+        {
+          "ring": "css:.box",
+          "on": "Approvers",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.958,
+      "dur": 3.769
+    },
+    {
+      "text": "Under Supplier Accreditation, tap Add person, and pick a name.",
+      "do": [
+        {
+          "tap": "css:.add",
+          "then": "names",
+          "on": "Add",
+          "look": "css:.cara"
+        },
+        {
+          "tap": "css:.cara",
+          "then": "added",
+          "on": "name",
+          "look": "css:.box"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.527,
+      "dur": 3.732
+    },
+    {
+      "text": "Now that person can approve the supplier. Let them know it's waiting.",
+      "pause": 1,
+      "do": [
+        {
+          "person": "Cara, approver",
+          "on": "person"
+        },
+        {
+          "show": "hers",
+          "how": "side",
+          "on": "person",
+          "look": "css:.approve"
+        },
+        {
+          "ring": "css:.approve",
+          "on": "approve",
+          "pad": 5
+        }
+      ],
+      "at": 19.059,
+      "dur": 3.721
+    }
+  ]
+}

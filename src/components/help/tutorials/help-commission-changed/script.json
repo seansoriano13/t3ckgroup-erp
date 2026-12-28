@@ -1,0 +1,130 @@
+{
+  "module": "commission",
+  "number": "16.9",
+  "title": "Why did my commission amount change?",
+  "level": "tricky",
+  "action": {
+    "label": "Open my commission",
+    "to": "/sors/commission/mine"
+  },
+  "steps": [
+    "What you see under Commission Shares is an estimate, worked out again each time you open it.",
+    "It moves when the contract value, the Project Type or the people on the SOR change.",
+    "It also moves when the company changes the shares, or who held a position on the PO date.",
+    "The rates stay those of the Contract Date.",
+    "It is fixed when the release is approved. Your release card shows that amount, not the live one.",
+    "Only people who are Regular on the day the release is approved are paid.",
+    "Your card also says why, if anything was taken off. From the half that starts on April 1, 2027, a KPI Score or a Negligence Case can lower a share, and from the May 2028 release the yearly sales target can too.",
+    "Does something look wrong? Ask the Deal Owner or Finance what changed.",
+    "The percentages in this video are samples."
+  ],
+  "end": 31.7,
+  "lines": [
+    {
+      "text": "Is your amount not the same as last week? It can still move until a release is approved.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.068,
+      "do": [
+        {
+          "show": "before",
+          "look": "Sample School"
+        }
+      ]
+    },
+    {
+      "text": "It moves when one of these changes. The contract value, the project type, the people on the sale, or the company's shares.",
+      "pause": 0.8,
+      "at": 6.218,
+      "dur": 7.039,
+      "do": [
+        {
+          "rows": [
+            [
+              "The contract value",
+              "Up or down, and yours follows"
+            ],
+            [
+              "The Project Type",
+              "Each one is split another way"
+            ],
+            [
+              "The people on the sale",
+              "A role with two people is shared"
+            ],
+            [
+              "The company's shares",
+              "Set by a Super Admin"
+            ]
+          ],
+          "on": "contract",
+          "says": [
+            "contract",
+            "project",
+            "people",
+            "shares"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Look at this sale. One salesperson did it alone, so this was the share.",
+      "pause": 0.8,
+      "at": 14.057,
+      "dur": 3.948,
+      "do": [
+        {
+          "show": "before",
+          "on": "Look",
+          "look": "Sample Tower"
+        },
+        {
+          "ring": "css:.role-at",
+          "on": "share",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Then it became a project with a supporting team. The share changed, so the amount did too.",
+      "pause": 0.8,
+      "at": 18.805,
+      "dur": 5.065,
+      "do": [
+        {
+          "show": "after",
+          "on": "became",
+          "look": "Sample Tower"
+        },
+        {
+          "ring": "css:.role-at",
+          "on": "share",
+          "pad": 5
+        },
+        {
+          "ring": "css:.amount-at",
+          "on": "amount",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Once it's released, look at your release card. That amount is fixed. If anything was taken off, it says why.",
+      "pause": 1,
+      "at": 24.67,
+      "dur": 6.031,
+      "do": [
+        {
+          "show": "card",
+          "on": "Once",
+          "look": "css:.card-at"
+        },
+        {
+          "ring": "css:.card-at",
+          "on": "card",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

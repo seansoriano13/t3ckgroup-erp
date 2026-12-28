@@ -1,0 +1,93 @@
+{
+  "module": "approvals",
+  "number": "12.17",
+  "title": "Why does it say someone already answered this?",
+  "level": "tricky",
+  "action": {
+    "label": "Open All Approvals",
+    "to": "/approvals/all"
+  },
+  "steps": [
+    "Someone else who may answer it was faster, while you had it open. Your answer isn't saved, and theirs stays.",
+    "The request leaves your list.",
+    "To see who answered a leave, HR can open it in Request History, in Time Off & Overtime under Human Resources.",
+    "An old notice can also open a task that someone graded already. It then says that the request isn't waiting on you any more.",
+    "If you don't agree with the answer, talk to the person who gave it."
+  ],
+  "end": 22.33,
+  "lines": [
+    {
+      "text": "You open a request, and tap Approve.",
+      "do": [
+        {
+          "show": "open"
+        },
+        {
+          "person": "Finn, HR",
+          "on": "open"
+        },
+        {
+          "tap": "Approve",
+          "then": "error",
+          "how": "down",
+          "on": "Approve",
+          "look": "Error"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.059
+    },
+    {
+      "text": "But it says that someone already answered this. Did you do something wrong?",
+      "do": [
+        {
+          "ring": "someone already answered this*",
+          "on": "someone",
+          "pad": 10
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.209,
+      "dur": 3.671
+    },
+    {
+      "text": "No. Two people can answer the same request, and the other one was faster.",
+      "do": [],
+      "pause": 0.8,
+      "at": 7.68,
+      "dur": 4.159
+    },
+    {
+      "text": "Nothing is counted twice. Their answer stays, and yours isn't saved.",
+      "do": [
+        {
+          "show": "error",
+          "on": "stays"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.639,
+      "dur": 4.184
+    },
+    {
+      "text": "To see who answered, HR can open it in Request History.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "who",
+          "how": "side",
+          "on": "HR",
+          "look": "css:.answer"
+        },
+        {
+          "ring": "css:.answer",
+          "on": "History",
+          "pad": 6
+        }
+      ],
+      "at": 17.623,
+      "dur": 3.711
+    }
+  ]
+}

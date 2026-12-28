@@ -1,0 +1,112 @@
+{
+  "module": "purchase-requests",
+  "number": "18.9",
+  "title": "I'm the Buyer. How do I attach the P0?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "In Odoo, write the project's S0 number (or the request's PR number) in the order's Source Document, so the ERP can find it.",
+    "Open the request, press the item, and press Attach P0.",
+    "Press Choose beside the right P0. Not in the list? Type its number at the bottom.",
+    "Press Attach. If the P0 also covers other items, tick them and attach it to those too.",
+    "A confirmed P0 makes the item Purchased. When Odoo says everything arrived, it becomes Received."
+  ],
+  "end": 25.99,
+  "lines": [
+    {
+      "text": "You made the order in Odoo. Now connect it to the request.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.274,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Tap the item to open it, then tap Attach P0.",
+      "pause": 0.8,
+      "at": 4.424,
+      "dur": 3.199,
+      "do": [
+        {
+          "tap": "Full body harness",
+          "then": "item",
+          "on": "Tap",
+          "look": "css:.x-buttons"
+        },
+        {
+          "tap": "css:.x-attach",
+          "then": "dialog",
+          "how": "up",
+          "on": "Attach",
+          "look": "css:.x-choose"
+        }
+      ],
+      "say": "Tap the item to open it, then tap Attach P zero."
+    },
+    {
+      "text": "Here are the orders in Odoo that name this project. Choose yours.",
+      "pause": 0.8,
+      "at": 8.423,
+      "dur": 3.713,
+      "do": [
+        {
+          "tap": "css:.x-choose",
+          "then": "chosen",
+          "on": "Choose",
+          "look": "css:.x-choose"
+        }
+      ]
+    },
+    {
+      "text": "Not in the list? Type its number here.",
+      "pause": 0.8,
+      "at": 12.936,
+      "dur": 2.186,
+      "do": [
+        {
+          "ring": "css:.x-type",
+          "on": "number",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap Attach. If it covers other items too, attach it to those as well.",
+      "pause": 0.8,
+      "at": 15.922,
+      "dur": 4.365,
+      "do": [
+        {
+          "tap": "Attach P90511",
+          "then": "offer",
+          "on": "Tap"
+        },
+        {
+          "tap": "Attach to 1 item",
+          "then": "done",
+          "on": "well",
+          "look": "css:.x-list"
+        }
+      ]
+    },
+    {
+      "text": "They're Purchased now. When Odoo says they arrived, they become Received.",
+      "pause": 1,
+      "at": 21.087,
+      "dur": 3.903,
+      "do": [
+        {
+          "ring": "css:.x-list",
+          "on": "Purchased",
+          "pad": 2
+        }
+      ]
+    }
+  ]
+}

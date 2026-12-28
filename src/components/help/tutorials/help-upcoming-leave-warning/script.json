@@ -1,0 +1,108 @@
+{
+  "module": "hr",
+  "number": "25.11",
+  "title": "What is the warning about upcoming leave?",
+  "level": "tricky",
+  "cover": 1,
+  "action": {
+    "label": "Open HR Management",
+    "to": "/hr/management"
+  },
+  "steps": [
+    "It shows when you move someone out of Regular, or lower their SIL or Offset hours, while they have approved leave today or later.",
+    "Save Anyway: your change is saved, and the leave stays approved.",
+    "Cancel: nothing is saved.",
+    "Should the leave not push through? Press Cancel first. In Time Off & Overtime, open the leave in Request History and press Undo decision. Then decline it.",
+    "Change the employee after that. If you change the status first, the hours don't come back by themselves."
+  ],
+  "end": 25.64,
+  "lines": [
+    {
+      "text": "You change someone's status, or lower their leave hours, and this warning comes up.",
+      "do": [
+        {
+          "show": "form",
+          "look": "Employment Status"
+        },
+        {
+          "show": "warning",
+          "on": "warning",
+          "look": "Employee Has Upcoming*"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.429
+    },
+    {
+      "text": "It means they already have approved leave coming up.",
+      "do": [
+        {
+          "ring": "Ben Demo still has*",
+          "on": "approved",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.579,
+      "dur": 2.49
+    },
+    {
+      "text": "Tap Save Anyway, and your change is saved. The leave stays approved.",
+      "do": [
+        {
+          "ring": "Save Anyway",
+          "on": "Save",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.869,
+      "dur": 4.031
+    },
+    {
+      "text": "Should the leave not push through? Then tap Cancel.",
+      "do": [
+        {
+          "tap": "first:Cancel",
+          "on": "Cancel"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.7,
+      "dur": 2.629
+    },
+    {
+      "text": "Open the leave in Request History, and tap Undo decision. You can then decline it.",
+      "do": [
+        {
+          "show": "leave",
+          "how": "side",
+          "on": "Open"
+        },
+        {
+          "ring": "Undo decision",
+          "on": "Undo",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.129,
+      "dur": 4.882
+    },
+    {
+      "text": "After that, change the employee.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "form",
+          "how": "side",
+          "on": "change",
+          "look": "Employment Status"
+        }
+      ],
+      "at": 22.811,
+      "dur": 1.834
+    }
+  ]
+}

@@ -1,0 +1,115 @@
+{
+  "module": "purchase-requests",
+  "number": "18.16",
+  "title": "How do I replace a product with another one?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Only Purchasing can replace a product, and only before it is Received or Cancelled.",
+    "Open the item and press Replace. Pick the new product from Odoo, or type it.",
+    "Type why, then press Replace product. If you already have its P0, you can add the number here.",
+    "The old item is Cancelled, with your reason. The new one joins Other requests, with the same quantity.",
+    "The S0 still lists the old product until Sales changes it there."
+  ],
+  "end": 24.19,
+  "lines": [
+    {
+      "text": "The supplier doesn't have it, but there's something just as good.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.135
+    },
+    {
+      "text": "Open the item, and tap Replace.",
+      "do": [
+        {
+          "show": "item",
+          "on": "Open",
+          "look": "css:.x-buttons"
+        },
+        {
+          "tap": "css:.x-replace",
+          "then": "form",
+          "how": "up",
+          "on": "Replace"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.285,
+      "dur": 1.894
+    },
+    {
+      "text": "Pick the new product, and say why. Then tap Replace product.",
+      "do": [
+        {
+          "show": "filled",
+          "on": "Pick",
+          "look": "css:.x-form"
+        },
+        {
+          "tap": "Replace product",
+          "then": "new",
+          "how": "down",
+          "on": "tap",
+          "look": "css:.x-list"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.979,
+      "dur": 3.562
+    },
+    {
+      "text": "The new one is here, under Other requests, with the same quantity.",
+      "do": [
+        {
+          "ring": "css:.x-list",
+          "on": "here",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.341,
+      "dur": 3.422
+    },
+    {
+      "text": "The old one is cancelled, with your reason beside it.",
+      "do": [
+        {
+          "show": "old",
+          "on": "old",
+          "look": "css:.x-old"
+        },
+        {
+          "ring": "css:.x-old",
+          "on": "cancelled",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.563,
+      "dur": 2.678
+    },
+    {
+      "text": "The S0 still lists the old product, so ask Sales to change it there.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.x-s0",
+          "on": "still",
+          "pad": 6
+        }
+      ],
+      "say": "The S zero still lists the old product, so ask Sales to change it there.",
+      "at": 19.041,
+      "dur": 4.15
+    }
+  ]
+}

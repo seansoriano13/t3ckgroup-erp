@@ -1,0 +1,117 @@
+{
+  "module": "commission",
+  "number": "16.11",
+  "title": "Nobody holds a position. Who gets its share?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Formula",
+    "to": "/sors/commission?tab=formula"
+  },
+  "steps": [
+    "Nobody gets it. It is not given to the others: the release shows it as Not assigned.",
+    "On the Formula tab, open the department. A position with nobody says: No holder: unattributed.",
+    "A Super Admin presses Holders, adds the person and the day they started, then presses Save holders. Leave Start day empty if they held it from the beginning.",
+    "Did someone leave the position? Type their End day and keep them on the list: sales won on their days still count for them.",
+    "Each SOR goes to whoever held the position on its PO date.",
+    "Two people on one position share it evenly, unless you type a percent for each.",
+    "A change counts on every SOR whose line is not approved yet. An approved line keeps its figures.",
+    "Is it only for one SOR? Open that SOR, then Commission. Press Change positions on this SOR, then Change beside the position.",
+    "The percentages in this video are samples."
+  ],
+  "end": 27.83,
+  "lines": [
+    {
+      "text": "A position has nobody in it. So who gets its share?",
+      "do": [
+        {
+          "show": "department"
+        },
+        {
+          "ring": "No holder: unattributed",
+          "on": "nobody",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.927
+    },
+    {
+      "text": "Nobody does. It isn't given to the others. On a release, it's counted as Not assigned.",
+      "do": [
+        {
+          "show": "line",
+          "how": "side",
+          "on": "release",
+          "look": "css:.not-at"
+        },
+        {
+          "ring": "css:.not-at",
+          "on": "Not",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.077,
+      "dur": 5.05
+    },
+    {
+      "text": "To fill it, open the Formula tab, and open the department. Then tap Holders.",
+      "do": [
+        {
+          "show": "department",
+          "how": "side",
+          "on": "Formula",
+          "look": "Administration"
+        },
+        {
+          "tap": "css:.holders-at",
+          "then": "adding",
+          "on": "Holders",
+          "look": "Office Assistant"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.927,
+      "dur": 4.74
+    },
+    {
+      "text": "Add the person, and the day they started. Then tap Save holders.",
+      "do": [
+        {
+          "show": "added",
+          "on": "Add",
+          "look": "css:.start-at"
+        },
+        {
+          "ring": "css:.start-at",
+          "on": "day",
+          "pad": 5
+        },
+        {
+          "tap": "Save holders",
+          "then": "saved",
+          "on": "Save",
+          "look": "Office Assistant"
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.467,
+      "dur": 3.686
+    },
+    {
+      "text": "Each sale goes to whoever held the position on its PO date. So only sales from that day on count for them.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "Gina Demo",
+          "on": "held",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "at": 19.953,
+      "dur": 6.876
+    }
+  ]
+}

@@ -1,0 +1,124 @@
+{
+  "module": "approvals",
+  "number": "12.20",
+  "title": "Why can't I grade my own task?",
+  "level": "tricky",
+  "action": {
+    "label": "Open My Tasks",
+    "to": "/tasks"
+  },
+  "steps": [
+    "Nobody can grade or verify their own task, also when they're a head or in HR. It never shows in their own approvals.",
+    "Open the task. Reported To shows the head who grades it.",
+    "When you log a task, pick another head under Report To, not yourself.",
+    "If you picked yourself, only a Super Admin can grade it.",
+    "In HR, someone else in HR verifies your task."
+  ],
+  "end": 27.3,
+  "lines": [
+    {
+      "text": "You're a head, and you did a task yourself. Why can't you grade it?",
+      "do": [
+        {
+          "show": "task"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "head"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.426
+    },
+    {
+      "text": "Nobody grades their own work. So it isn't in your approvals.",
+      "do": [
+        {
+          "show": "empty",
+          "how": "side",
+          "on": "So"
+        },
+        {
+          "ring": "Queue is clear",
+          "on": "approvals",
+          "pad": 10
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.576,
+      "dur": 3.513
+    },
+    {
+      "text": "Open the task. Reported To shows who grades it. Here, it's Ivy.",
+      "do": [
+        {
+          "show": "details",
+          "how": "side",
+          "on": "Open",
+          "look": "css:.reported"
+        },
+        {
+          "ring": "css:.reported",
+          "on": "Reported",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.889,
+      "dur": 3.922
+    },
+    {
+      "text": "Ivy gets it in the approvals list, and gives the grade.",
+      "do": [
+        {
+          "show": "ivy",
+          "how": "side",
+          "on": "Ivy"
+        },
+        {
+          "person": "Ivy, general manager",
+          "on": "Ivy"
+        },
+        {
+          "ring": "css:.this",
+          "on": "list",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.611,
+      "dur": 2.998
+    },
+    {
+      "text": "So when you log a task, report it to another head, not to yourself.",
+      "do": [
+        {
+          "show": "details",
+          "how": "side",
+          "on": "log",
+          "look": "css:.reported"
+        },
+        {
+          "person": "Hugo, department head",
+          "on": "log"
+        },
+        {
+          "ring": "css:.reported",
+          "on": "report",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.409,
+      "dur": 3.666
+    },
+    {
+      "text": "In HR it's the same. Someone else in HR verifies your task.",
+      "pause": 1,
+      "do": [],
+      "at": 21.875,
+      "dur": 4.43
+    }
+  ]
+}

@@ -10,13 +10,16 @@
   "steps": [
     "The ERP reminds the Evaluator after 3, 6 and 9 days.",
     "After 12 days, it tells the person who created the task, and the heads of the Evaluator's department.",
-    "Is the Evaluator away? A Super Admin can open the task and press Rate in their place.",
-    "Not sure who the Evaluator is? The name is after Evaluated by."
+    "Is the Evaluator away? The person who created the task, or a head who was told, can open it, press the name after Evaluated by, and pick someone else.",
+    "A Super Admin can do that too, or press Rate in their place."
   ],
-  "end": 21.1,
+  "end": 24.68,
   "lines": [
     {
       "text": "Your group finished days ago, but nobody has rated it.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.964,
       "do": [
         {
           "show": "task"
@@ -26,13 +29,13 @@
           "on": "nobody",
           "pad": 5
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.964
+      ]
     },
     {
       "text": "The ERP reminds the Evaluator after three days, after six, and after nine.",
+      "pause": 0.8,
+      "at": 4.114,
+      "dur": 5.369,
       "do": [
         {
           "rows": [
@@ -56,13 +59,13 @@
             "nine"
           ]
         }
-      ],
-      "pause": 0.8,
-      "at": 4.114,
-      "dur": 5.369
+      ]
     },
     {
       "text": "After twelve days, it tells the heads, and the person who made the task.",
+      "pause": 0.8,
+      "at": 10.283,
+      "dur": 3.983,
       "do": [
         {
           "rows": [
@@ -81,14 +84,13 @@
             "person"
           ]
         }
-      ],
-      "pause": 0.8,
-      "at": 10.283,
-      "dur": 3.983
+      ]
     },
     {
-      "text": "Is the Evaluator away? A Super Admin can open the task, and rate it in their place.",
-      "pause": 1,
+      "text": "Is the Evaluator away? Whoever made the task can hand the rating to someone else.",
+      "pause": 0.8,
+      "at": 15.066,
+      "dur": 4.304,
       "do": [
         {
           "show": "head",
@@ -96,17 +98,33 @@
           "on": "Is"
         },
         {
-          "person": "Ivy, Super Admin",
-          "on": "Super"
+          "person": "Hugo, who made the task",
+          "on": "Whoever"
+        }
+      ]
+    },
+    {
+      "text": "Tap the name after Evaluated by, and pick another person.",
+      "pause": 1,
+      "at": 20.17,
+      "dur": 3.509,
+      "do": [
+        {
+          "tap": "css:.evaluator-at",
+          "then": "names",
+          "on": "name"
         },
         {
-          "ring": "Rate",
-          "on": "rate",
+          "tap": "css:.dan-at",
+          "then": "changed",
+          "on": "pick"
+        },
+        {
+          "ring": "css:.evaluator-at",
+          "on": "person",
           "pad": 5
         }
-      ],
-      "at": 15.066,
-      "dur": 5.03
+      ]
     }
   ]
 }

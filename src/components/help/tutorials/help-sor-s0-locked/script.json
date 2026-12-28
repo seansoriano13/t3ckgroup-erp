@@ -1,0 +1,135 @@
+{
+  "module": "sors",
+  "number": "13.16",
+  "title": "Why can't I change the S0 anymore?",
+  "level": "tricky",
+  "steps": [
+    "The S0 locks when the SOR leaves its first stage. A small lock shows beside it, and its pencil is gone.",
+    "Was there no S0 yet? You can still add one later. It locks as soon as it's saved.",
+    "Is the number wrong? Ask a Super Admin, and give the right number and the reason.",
+    "The Super Admin presses the pencil at the top, goes down to Sales Reference, and presses the small pencil.",
+    "They type the new S0 and the reason, then press Save beside it.",
+    "Notes keeps the old number, the new one, the reason and the name."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 24.72,
+  "lines": [
+    {
+      "text": "You want to change the S0, but there's no pencil beside it. Only a lock.",
+      "do": [
+        {
+          "show": "locked",
+          "look": "css:.s0"
+        },
+        {
+          "ring": "css:.s0",
+          "on": "lock",
+          "pad": 8
+        }
+      ],
+      "say": "You want to change the S zero, but there's no pencil beside it. Only a lock.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.503
+    },
+    {
+      "text": "It locks when the sale leaves its first stage.",
+      "do": [
+        {
+          "show": "top",
+          "how": "down",
+          "on": "leaves",
+          "look": "css:.stage-chip"
+        },
+        {
+          "ring": "css:.stage-chip",
+          "on": "stage",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.653,
+      "dur": 2.299
+    },
+    {
+      "text": "Is the number wrong? Ask a Super Admin. Only they can change it now.",
+      "do": [
+        {
+          "person": "Ivy, Super Admin",
+          "show": "ivy",
+          "on": "Super",
+          "look": "css:.s0"
+        },
+        {
+          "ring": "css:.s0-pencil",
+          "on": "change",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.752,
+      "dur": 4.008
+    },
+    {
+      "text": "They type the right S0, and the reason.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "type",
+          "look": "css:.new-s0"
+        },
+        {
+          "ring": "css:.why",
+          "on": "reason",
+          "pad": 4
+        }
+      ],
+      "say": "They type the right S zero, and the reason.",
+      "pause": 0.8,
+      "at": 13.56,
+      "dur": 2.305
+    },
+    {
+      "text": "Notes keeps the old number, the new one, and the reason.",
+      "do": [
+        {
+          "show": "notes",
+          "how": "up",
+          "on": "Notes",
+          "look": "css:.kept"
+        },
+        {
+          "ring": "css:.kept",
+          "on": "old",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.665,
+      "dur": 2.741
+    },
+    {
+      "text": "No S0 yet? You can still add it later, but only once.",
+      "pause": 1,
+      "do": [
+        {
+          "person": "Ana, Deal Owner",
+          "show": "none",
+          "on": "No",
+          "look": "css:.s0"
+        },
+        {
+          "ring": "css:.s0-pencil",
+          "on": "add",
+          "pad": 6
+        }
+      ],
+      "say": "No S zero yet? You can still add it later, but only once.",
+      "at": 20.206,
+      "dur": 3.518
+    }
+  ]
+}

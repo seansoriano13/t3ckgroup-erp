@@ -1,0 +1,116 @@
+{
+  "module": "sors",
+  "number": "13.1",
+  "title": "What is an SOR?",
+  "level": "basic",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "An SOR is one possible sale: one client and one project. The letters stand for Sales Opportunity Registration.",
+    "It gets its own number, like SOR-201, when someone registers it.",
+    "It moves through stages, for example Registered, Bid Submitted, Awarded, then Delivery.",
+    "The stages depend on the Sale Type, so yours may have other names.",
+    "The products, files, notes and tasks of the sale stay inside its SOR."
+  ],
+  "end": 25.9,
+  "lines": [
+    {
+      "text": "An SOR is one sale you're working on. One client, and one project.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "ring": [
+            "first:Sample Harbor",
+            "first:Rescue kit for the pier"
+          ],
+          "on": "client",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.683
+    },
+    {
+      "text": "The letters stand for Sales Opportunity Registration. Each one gets its own number.",
+      "do": [
+        {
+          "ring": "first:SOR-201",
+          "on": "number",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.833,
+      "dur": 4.841
+    },
+    {
+      "text": "A sale moves through stages, from the first call to the delivery. For example, like these.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Registered",
+              "The sale is on record"
+            ],
+            [
+              "Bid Submitted",
+              "The client has our offer"
+            ],
+            [
+              "Awarded",
+              "The client said yes"
+            ],
+            [
+              "Delivery",
+              "The items are on the way"
+            ]
+          ],
+          "on": "stages",
+          "says": [
+            "stages",
+            "first",
+            "call",
+            "delivery"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.474,
+      "dur": 5.456
+    },
+    {
+      "text": "The colored button shows the stage it's in now.",
+      "do": [
+        {
+          "show": "sor",
+          "on": "colored",
+          "look": "css:.stage-chip"
+        },
+        {
+          "ring": "css:.stage-chip",
+          "on": "stage",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.73,
+      "dur": 2.384
+    },
+    {
+      "text": "The products, the files, and everyone's notes on that sale stay in here.",
+      "pause": 1,
+      "do": [
+        {
+          "wide": true
+        }
+      ],
+      "at": 20.914,
+      "dur": 3.987
+    }
+  ]
+}

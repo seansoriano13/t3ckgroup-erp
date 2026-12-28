@@ -1,0 +1,111 @@
+{
+  "module": "purchase-requests",
+  "number": "18.15",
+  "title": "It's Available, but the stock is short. Now what?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Each item from the S0 shows how many are free in the warehouse, from the last stock check.",
+    "If you choose Available and there aren't enough, the ERP asks why.",
+    "Type a short reason and press Mark Available. The Chat keeps it, and the item shows a warning like Now 12 free of 30.",
+    "No good reason? Press Keep it, then choose To purchase."
+  ],
+  "end": 24.2,
+  "lines": [
+    {
+      "text": "This item needs 30, but only 12 are free in the warehouse.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.643,
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "ring": "css:.x-item",
+          "on": "only",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "You can still mark it Available. The ERP just asks you why.",
+      "pause": 0.8,
+      "at": 4.793,
+      "dur": 4.101,
+      "do": [
+        {
+          "show": "menu",
+          "on": "mark",
+          "look": "css:.x-menu"
+        },
+        {
+          "tap": "Available",
+          "then": "ask",
+          "on": "Available",
+          "look": "css:.x-ask"
+        }
+      ]
+    },
+    {
+      "text": "Maybe more are coming back tomorrow. Type your reason, then tap Mark Available.",
+      "pause": 0.8,
+      "at": 9.694,
+      "dur": 4.484,
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type",
+          "look": "css:.x-ask"
+        },
+        {
+          "tap": "Mark Available",
+          "then": "short",
+          "on": "Mark",
+          "look": "css:.x-item"
+        }
+      ]
+    },
+    {
+      "text": "The item keeps a warning, and the chat keeps your reason.",
+      "pause": 0.8,
+      "at": 14.978,
+      "dur": 2.972,
+      "do": [
+        {
+          "ring": "css:.x-warn",
+          "on": "warning",
+          "pad": 6
+        },
+        {
+          "show": "chat",
+          "how": "up",
+          "on": "chat",
+          "look": "css:.x-last"
+        }
+      ]
+    },
+    {
+      "text": "No good reason? Then pick To purchase instead, so somebody buys the rest.",
+      "pause": 1,
+      "at": 18.75,
+      "dur": 4.449,
+      "do": [
+        {
+          "show": "menu",
+          "how": "down",
+          "on": "pick",
+          "look": "css:.x-menu"
+        },
+        {
+          "ring": "To purchase",
+          "on": "purchase",
+          "pad": 2
+        }
+      ]
+    }
+  ]
+}
