@@ -1,0 +1,108 @@
+{
+  "module": "ipas",
+  "number": "21.21",
+  "title": "Why did the Landed Cost go back to Draft?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Something about the money changed after it was marked final. Open the IPAS, then 3 · Costs, and read the yellow box.",
+    "Often it is a new request for payment. Record it as paid, or withdraw it if it isn't needed.",
+    "It can also be a payment that has no pesos yet. Type them in 3 · Costs.",
+    "When that is settled, the Landed Cost is final again by itself.",
+    "If the figure changed after the costs were sent or approved, they must be sent and approved again in 6 · Sign-offs. The approvals of the other sections stay.",
+    "History, at the bottom, says what changed and when."
+  ],
+  "end": 19.69,
+  "lines": [
+    {
+      "text": "The Landed Cost was final, and now it says Draft again.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.192,
+      "do": [
+        {
+          "show": "draft",
+          "look": "css:.mark"
+        },
+        {
+          "ring": "css:.mark",
+          "on": "Draft",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "The yellow box says why.",
+      "pause": 0.8,
+      "at": 4.342,
+      "dur": 1.479,
+      "do": [
+        {
+          "ring": "css:.why",
+          "on": "yellow",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Here, somebody asked for a delivery fee, and it isn't paid yet.",
+      "pause": 0.8,
+      "at": 6.621,
+      "dur": 3.522,
+      "do": [
+        {
+          "show": "queue",
+          "how": "up",
+          "on": "somebody",
+          "look": "css:.fee"
+        },
+        {
+          "ring": "css:.fee",
+          "on": "fee",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Once it's paid, the Landed Cost is final again by itself.",
+      "pause": 0.8,
+      "at": 10.943,
+      "dur": 3.585,
+      "do": [
+        {
+          "show": "final",
+          "how": "down",
+          "on": "Once",
+          "look": "css:.mark"
+        },
+        {
+          "ring": "css:.mark",
+          "on": "final",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "But the figure is new, so Purchasing sends it for signing again.",
+      "pause": 1,
+      "at": 15.328,
+      "dur": 3.361,
+      "do": [
+        {
+          "show": "send",
+          "how": "up",
+          "on": "new",
+          "look": "css:.row"
+        },
+        {
+          "ring": "css:.row",
+          "on": "sends",
+          "pad": 2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,114 @@
+{
+  "module": "flow-canvas",
+  "number": "27.10",
+  "title": "How do I check what one person would see in a flow?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "On the Flow Canvas, press the eye button, View as.",
+    "Pick a person, a group, or a role such as Deal Owner.",
+    "Stages where they have no access turn gray. Stages that call them in get a yellow edge.",
+    "Each stage also says it in words at the bottom.",
+    "It checks only the rules of the flow. On one SOR, the person can still be in the Deal Team.",
+    "Press Clear to see the flow as usual. View as changes nothing."
+  ],
+  "end": 26.03,
+  "lines": [
+    {
+      "text": "Can Ben see this sale at every stage? You can check it before you publish.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.042
+    },
+    {
+      "text": "Tap the eye, and pick a person, a group, or a role.",
+      "do": [
+        {
+          "tap": "css:.eye",
+          "then": "empty",
+          "on": "eye",
+          "look": "View as"
+        },
+        {
+          "tap": "Pick a role, group, or person",
+          "then": "list",
+          "on": "pick",
+          "look": "View as"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.192,
+      "dur": 3.043
+    },
+    {
+      "text": "Gray stages are closed to Ben.",
+      "do": [
+        {
+          "show": "gray",
+          "on": "Gray",
+          "look": "css:.bid"
+        },
+        {
+          "ring": "No access for Ben Demo",
+          "on": "closed",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.035,
+      "dur": 1.858
+    },
+    {
+      "text": "The yellow edge means this stage calls Ben in, because Ben has a task there.",
+      "do": [
+        {
+          "show": "called",
+          "on": "yellow",
+          "look": "css:.won"
+        },
+        {
+          "ring": "css:.won",
+          "on": "calls",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.693,
+      "dur": 4.39
+    },
+    {
+      "text": "It only looks at the flow. Ben may still be in the Deal Team of one sale.",
+      "do": [],
+      "pause": 0.8,
+      "at": 16.883,
+      "dur": 4.018
+    },
+    {
+      "text": "Tap the eye again, then Clear, to see everything as usual.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "css:.eye",
+          "then": "chosen",
+          "on": "eye",
+          "look": "View as"
+        },
+        {
+          "tap": "Clear",
+          "then": "clear",
+          "on": "Clear"
+        }
+      ],
+      "at": 21.701,
+      "dur": 3.327
+    }
+  ]
+}

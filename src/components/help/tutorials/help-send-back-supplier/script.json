@@ -1,0 +1,136 @@
+{
+  "module": "accreditation",
+  "action": {
+    "label": "Open Accreditations",
+    "to": "/purchasing/accreditations"
+  },
+  "number": "23.5",
+  "title": "A paper is wrong. How do I send the application back?",
+  "level": "everyday",
+  "steps": [
+    "First check every paper, and decline each one that's wrong, with your remarks.",
+    "On a phone, press the bar at the bottom. On a computer, the buttons are on the page.",
+    "Press Send back to supplier, then Send back.",
+    "The supplier gets an email. Their link now shows only the declined papers, with your remarks.",
+    "They replace the files and press Send again. Purchasing gets a notice.",
+    "Check only the new files. The papers you approved stay approved."
+  ],
+  "end": 22.09,
+  "lines": [
+    {
+      "text": "You declined a paper. Now the supplier must send it again.",
+      "do": [
+        {
+          "show": "declined",
+          "look": "css:.permit"
+        },
+        {
+          "ring": "css:.permit",
+          "on": "declined",
+          "pad": 0
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.289
+    },
+    {
+      "text": "Tap the bar at the bottom, then Send back to supplier.",
+      "do": [
+        {
+          "tap": "css:.movebar",
+          "then": "moves",
+          "how": "up",
+          "on": "bar",
+          "look": "css:.back"
+        },
+        {
+          "tap": "css:.back",
+          "then": "ask",
+          "on": "Send"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.439,
+      "dur": 3.049
+    },
+    {
+      "text": "Tap Send back.",
+      "do": [
+        {
+          "tap": "css:.yes",
+          "then": "returned",
+          "on": "Send"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.288,
+      "dur": 0.98
+    },
+    {
+      "text": "On their link, the supplier sees only that paper, and what to fix.",
+      "do": [
+        {
+          "person": "Mia, the supplier",
+          "on": "link"
+        },
+        {
+          "show": "theirs",
+          "how": "side",
+          "on": "link",
+          "look": "css:.fix"
+        },
+        {
+          "ring": "css:.why",
+          "on": "fix",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.068,
+      "dur": 3.792
+    },
+    {
+      "text": "They replace the file, and tap Send again.",
+      "do": [
+        {
+          "show": "fixed",
+          "on": "file",
+          "look": "css:.fix"
+        },
+        {
+          "tap": "css:.send",
+          "then": "again",
+          "on": "Send",
+          "look": "css:.status"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.66,
+      "dur": 2.368
+    },
+    {
+      "text": "It comes back to you. Only the new file is left to check.",
+      "pause": 1,
+      "do": [
+        {
+          "person": "Dan, Purchasing",
+          "on": "back"
+        },
+        {
+          "show": "new",
+          "how": "side",
+          "on": "back",
+          "look": "css:.permit"
+        },
+        {
+          "ring": "css:.permit",
+          "on": "new",
+          "pad": 0
+        }
+      ],
+      "at": 17.828,
+      "dur": 3.258
+    }
+  ]
+}

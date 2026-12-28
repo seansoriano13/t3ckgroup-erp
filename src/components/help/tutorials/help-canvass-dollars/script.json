@@ -1,0 +1,95 @@
+{
+  "module": "canvass",
+  "number": "19.6",
+  "title": "The price is in dollars. How do I compare it?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "When you add the supplier, change Currency to the one on the quotation, such as USD.",
+    "The Comparison rate fills in from the latest Reference Rate. You can type another.",
+    "Type the prices in dollars. The ERP uses the rate only to find the Cheapest.",
+    "The comparison rate is not the rate that will be paid.",
+    "To change the rate later, press the pencil beside the supplier's name."
+  ],
+  "end": 24.63,
+  "lines": [
+    {
+      "text": "One supplier wants dollars, and the others want pesos. Which one is cheaper?",
+      "do": [
+        {
+          "show": "grid"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.422
+    },
+    {
+      "text": "When you add that supplier, change the currency to USD.",
+      "do": [
+        {
+          "show": "form",
+          "how": "up",
+          "on": "add",
+          "look": "css:.x-window"
+        },
+        {
+          "ring": "css:.x-money",
+          "on": "currency",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.572,
+      "dur": 3.333
+    },
+    {
+      "text": "A rate fills in by itself. You can type another one.",
+      "do": [
+        {
+          "ring": "css:.x-rate",
+          "on": "rate",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.705,
+      "dur": 3.13
+    },
+    {
+      "text": "Now type the price in dollars. The ERP compares it in pesos, and marks the cheapest.",
+      "do": [
+        {
+          "show": "priced",
+          "how": "down",
+          "on": "type",
+          "look": "css:.x-cell"
+        },
+        {
+          "ring": "css:.x-cheap",
+          "on": "marks",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.635,
+      "dur": 5.834
+    },
+    {
+      "text": "This rate is only for comparing. It's not the rate we'll pay.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.x-shown",
+          "on": "rate",
+          "pad": 5
+        }
+      ],
+      "at": 20.269,
+      "dur": 3.366
+    }
+  ]
+}

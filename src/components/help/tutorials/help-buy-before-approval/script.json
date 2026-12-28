@@ -1,0 +1,103 @@
+{
+  "module": "purchase-requests",
+  "number": "18.12",
+  "title": "The request isn't approved yet. Can I still buy?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Yes. Approval never blocks buying, but the ERP asks you first.",
+    "When you attach a P0, it says the request isn't approved yet, or who declined it and why.",
+    "Press Cancel to wait for the answer. Press Buy anyway only if it really can't wait.",
+    "If the item becomes Purchased, the Chat keeps a note: Bought without approval, or Bought after a decline."
+  ],
+  "end": 23.43,
+  "lines": [
+    {
+      "text": "You're the Buyer, and this request is still waiting for approval.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.211,
+      "do": [
+        {
+          "show": "page"
+        },
+        {
+          "ring": "css:.x-row",
+          "on": "waiting",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "You attach the P0 anyway. The ERP stops and asks you first.",
+      "pause": 0.8,
+      "at": 4.361,
+      "dur": 4.72,
+      "do": [
+        {
+          "show": "dialog",
+          "how": "up",
+          "on": "attach",
+          "look": "Attach P90513"
+        },
+        {
+          "tap": "Attach P90513",
+          "then": "sure",
+          "on": "stops",
+          "look": "css:.x-go"
+        }
+      ],
+      "say": "You attach the P zero anyway. The ERP stops and asks you first."
+    },
+    {
+      "text": "Can it wait? Tap Cancel, and nothing changes.",
+      "pause": 0.8,
+      "at": 9.881,
+      "dur": 2.769,
+      "do": [
+        {
+          "ring": "Cancel",
+          "on": "Cancel",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Is it urgent? Tap Buy anyway, and the item becomes Purchased.",
+      "pause": 0.8,
+      "at": 13.45,
+      "dur": 3.686,
+      "do": [
+        {
+          "tap": "css:.x-go",
+          "then": "bought",
+          "how": "down",
+          "on": "Buy",
+          "look": "css:.x-list"
+        }
+      ]
+    },
+    {
+      "text": "But everyone on the request can see it. The chat says: bought without approval.",
+      "pause": 1,
+      "at": 17.936,
+      "dur": 4.491,
+      "do": [
+        {
+          "show": "chat",
+          "how": "up",
+          "on": "chat",
+          "look": "css:.x-last"
+        },
+        {
+          "ring": "css:.x-last",
+          "on": "bought",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

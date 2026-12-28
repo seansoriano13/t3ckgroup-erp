@@ -1,0 +1,108 @@
+{
+  "module": "purchase-requests",
+  "number": "18.4",
+  "title": "Can I ask for several products at once?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "Open the request and press Ask for a product. Anyone on the request can.",
+    "Type a few letters and pick the product from Odoo's list. Set the quantity.",
+    "Press Add another product for the next one. If Odoo doesn't have it, type it in your own words and describe it.",
+    "Press Send requests. They all go in together, under Other requests, as Not checked."
+  ],
+  "end": 22.14,
+  "lines": [
+    {
+      "text": "Need a few more things on this request? Add them all at once.",
+      "do": [
+        {
+          "show": "page"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.159
+    },
+    {
+      "text": "Tap Ask for a product.",
+      "do": [
+        {
+          "tap": "Ask for a product",
+          "then": "form",
+          "how": "up",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.309,
+      "dur": 1.391
+    },
+    {
+      "text": "Type a few letters, then pick the product from Odoo's list.",
+      "do": [
+        {
+          "show": "list",
+          "on": "Type"
+        },
+        {
+          "tap": "[RR50] Rescue rope 50 m",
+          "then": "picked",
+          "on": "pick"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.5,
+      "dur": 3.219
+    },
+    {
+      "text": "For the next one, tap Add another product.",
+      "do": [
+        {
+          "tap": "Add another product",
+          "then": "two",
+          "on": "tap",
+          "look": "css:.x-second"
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.519,
+      "dur": 2.285
+    },
+    {
+      "text": "Not in Odoo? Just type it in your own words, and describe it.",
+      "do": [
+        {
+          "show": "words",
+          "on": "Just",
+          "look": "css:.x-second"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.604,
+      "dur": 3.301
+    },
+    {
+      "text": "Tap Send 2 requests. Both are now under Other requests.",
+      "pause": 1,
+      "do": [
+        {
+          "tap": "Send 2 requests",
+          "then": "sent",
+          "how": "down",
+          "on": "Tap",
+          "look": "css:.x-other"
+        },
+        {
+          "ring": "css:.x-other",
+          "on": "Other",
+          "pad": 2
+        }
+      ],
+      "at": 17.705,
+      "dur": 3.432
+    }
+  ]
+}

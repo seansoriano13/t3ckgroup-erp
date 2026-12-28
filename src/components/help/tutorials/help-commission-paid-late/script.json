@@ -1,0 +1,111 @@
+{
+  "module": "commission",
+  "number": "16.13",
+  "title": "The client paid late. Do we lose the commission?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Commission",
+    "to": "/sors/commission?tab=projects"
+  },
+  "steps": [
+    "No. The SOR moves to the next release by itself. Nobody has to add it.",
+    "The PO date decides which release a sale is for. Then the client has to finish paying by the cut-off of that release.",
+    "The November release is for PO dates from April 1 to September 30, paid by October 31. The May release is for PO dates from October 1 to March 31, paid by April 30.",
+    "For 2026 there is also a catch-up: it takes every ready SOR paid by December 31, 2026, whatever its PO date.",
+    "On the Projects tab, Release shows where a sale goes, and why it is not an earlier one.",
+    "Finance picks the day the client finished paying when they tick Full Collection.",
+    "All four Release Conditions must be done too, with a Contract Date and a contract value. The cut-off can move while a release is a Draft."
+  ],
+  "end": 31.27,
+  "lines": [
+    {
+      "text": "The client paid long after the sale. Is that commission lost? No, it isn't.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.486,
+      "do": [
+        {
+          "show": "projects",
+          "look": "css:.clinic-at"
+        }
+      ]
+    },
+    {
+      "text": "Two dates decide it. The PO date picks the release, and the client must pay by its cut-off.",
+      "pause": 0.8,
+      "at": 5.636,
+      "dur": 5.802,
+      "do": [
+        {
+          "ring": "css:.po-at",
+          "on": "PO",
+          "pad": 5
+        },
+        {
+          "ring": "css:.paid-at",
+          "on": "pay",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "November takes PO dates from April to September, paid by the end of October. May takes October to March, paid by the end of April.",
+      "pause": 0.8,
+      "at": 12.238,
+      "dur": 8.823,
+      "do": [
+        {
+          "rows": [
+            [
+              "November release",
+              "PO date April 1 to September 30. Paid by October 31"
+            ],
+            [
+              "May release",
+              "PO date October 1 to March 31. Paid by April 30"
+            ]
+          ],
+          "on": "November",
+          "says": [
+            "November",
+            "May"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "This client paid in January. That's too late for November, so it moves to May.",
+      "pause": 0.8,
+      "at": 21.861,
+      "dur": 4.56,
+      "do": [
+        {
+          "show": "projects",
+          "on": "This",
+          "look": "css:.clinic-at"
+        },
+        {
+          "ring": "css:.paid-at",
+          "on": "January",
+          "pad": 5
+        },
+        {
+          "ring": "css:.why-at",
+          "on": "late",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Nobody has to add it. It only needs its four ticks.",
+      "pause": 1,
+      "at": 27.221,
+      "dur": 3.052,
+      "do": [
+        {
+          "wide": true
+        }
+      ]
+    }
+  ]
+}

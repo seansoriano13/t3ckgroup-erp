@@ -339,7 +339,7 @@ export default function StageSettingsPanel({
                     { outcome: TERMINAL_OUTCOME.WON, label: "Won", on: "bg-green-a3 text-green-11 outline-green-a6 hover:bg-green-a3 hover:text-green-11" },
                     { outcome: TERMINAL_OUTCOME.LOST, label: "Lost", on: "bg-red-a3 text-red-11 outline-red-a6 hover:bg-red-a3 hover:text-red-11" },
                   ].map(({ outcome, label, on }) => {
-                    const selected = (stage.terminal_outcome || TERMINAL_OUTCOME.LOST) === outcome;
+                    const selected = stage.terminal_outcome === outcome;
                     return (
                       <Button
                         key={outcome}
@@ -355,6 +355,7 @@ export default function StageSettingsPanel({
                   })}
                 </div>
                 <p className="text-xs text-muted-foreground">
+                  {!stage.terminal_outcome && "Nothing is picked yet. "}
                   Won counts the deal as booked (Realized). Lost takes it out of the pipeline.
                 </p>
               </section>

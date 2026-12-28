@@ -1,7 +1,7 @@
 /**
  * Warranty Hold (#1912, spec #1898): the part of a contract the client keeps back until the warranty ends.
  * 20270203230000_1912_commission_warranty_hold.sql
- * The client may return it in several payments (#2028): 20270204090000_2028_commission_warranty_payments.sql
+ * The client may return it in several payments (#2028): 20270204130000_2028_commission_warranty_payments.sql
  *
  * The SORs, people and releases of 1910-negligence-cut.test.js: May 2026 (cut-off April 30), November 2026 (October 31)
  * and May 2027, approved in that order, all with cuts. dealOwner owns every SOR (80% of Sales) and head is its Sales
@@ -1213,7 +1213,7 @@ describe("whoever may undo a Release Condition (#2028)", () => {
 })
 
 describe("the migration of #2028", () => {
-    const MIGRATION = readFileSync("supabase/migrations/20270204090000_2028_commission_warranty_payments.sql", "utf8")
+    const MIGRATION = readFileSync("supabase/migrations/20270204130000_2028_commission_warranty_payments.sql", "utf8")
 
     it("carries a return of the old form over, and runs again without changing anything", async () => {
         const one = { expected_value: 100000, held: 10000 }

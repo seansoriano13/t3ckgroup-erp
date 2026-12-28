@@ -81,7 +81,7 @@ export default function OrderAgeingRules() {
         </h2>
         <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
           How many days an order may sit at each step before it counts as late. A blank step has no rule and never goes
-          late. Late orders are grouped under Needs chasing; nothing is blocked and nobody is notified.
+          late. Late orders show in red and come first on the Purchasing Dashboard; nothing is blocked and nobody is notified.
         </p>
       </div>
 

@@ -1,0 +1,124 @@
+{
+  "module": "hr",
+  "number": "25.3",
+  "title": "How do I read the Time Off & Overtime page?",
+  "level": "basic",
+  "cover": 2,
+  "action": {
+    "label": "Open Time Off & Overtime",
+    "to": "/hr/offsets"
+  },
+  "steps": [
+    "Pending is what waits for HR. A request comes here after the department head approves it.",
+    "Press a request to read it. Decline and Approve are at the bottom.",
+    "The button at the top says how many are out today. Press it for the names, today and tomorrow.",
+    "Press the list at the top to switch to Calendar, Request History, Document Center or Employee Balances.",
+    "Employee Balances shows each person's Offset and SIL hours. Press a person for more."
+  ],
+  "end": 24.9,
+  "lines": [
+    {
+      "text": "This page has everyone's time off and overtime.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.745,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Pending is what waits for HR. The department head already approved these.",
+      "pause": 0.8,
+      "at": 3.895,
+      "dur": 4.358,
+      "do": [
+        {
+          "ring": "css:.request",
+          "on": "waits",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap one to read it. The buttons to answer are at the bottom.",
+      "pause": 0.8,
+      "at": 9.053,
+      "dur": 3.456,
+      "do": [
+        {
+          "tap": "Ana Demo",
+          "then": "request",
+          "how": "side",
+          "on": "Tap"
+        },
+        {
+          "ring": [
+            "Decline",
+            "Approve 8 hrs"
+          ],
+          "on": "buttons",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Who is out today? Tap here for the names.",
+      "pause": 0.8,
+      "at": 13.309,
+      "dur": 2.289,
+      "do": [
+        {
+          "show": "page",
+          "how": "side",
+          "on": "Who"
+        },
+        {
+          "tap": "1 out today",
+          "then": "out",
+          "how": "up",
+          "on": "Tap",
+          "look": "Out today"
+        }
+      ]
+    },
+    {
+      "text": "Need the leave balances? Open this list, and choose Employee Balances.",
+      "pause": 0.8,
+      "at": 16.398,
+      "dur": 4.334,
+      "do": [
+        {
+          "show": "page",
+          "how": "down",
+          "on": "Need"
+        },
+        {
+          "tap": "css:.views",
+          "then": "menu",
+          "on": "Open",
+          "look": "Calendar"
+        },
+        {
+          "tap": "Employee Balances",
+          "then": "balances",
+          "on": "Employee"
+        }
+      ]
+    },
+    {
+      "text": "Here is what each person has left, in hours.",
+      "pause": 1,
+      "at": 21.532,
+      "dur": 2.366,
+      "do": [
+        {
+          "ring": "css:.ben",
+          "on": "each",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

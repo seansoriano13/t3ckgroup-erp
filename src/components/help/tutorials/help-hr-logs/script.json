@@ -1,0 +1,106 @@
+{
+  "module": "hr",
+  "number": "25.10",
+  "title": "How do I see who changed what?",
+  "level": "everyday",
+  "cover": 2,
+  "action": {
+    "label": "Open Activity Log",
+    "to": "/super-admin/activity-log"
+  },
+  "steps": [
+    "Open Activity Log from the menu. HR sees HR Logs there.",
+    "Each line says what changed, when, who did it, and whose record it is.",
+    "Type a word in the search box to find a line.",
+    "Press Filters to choose a kind of change, who did it, or the employee it's about.",
+    "Approved, declined and undone leave and overtime have a line too, with who answered."
+  ],
+  "end": 19.89,
+  "lines": [
+    {
+      "text": "Did someone's leave balance change, and you don't know why? Look in the Activity Log.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.547,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "Each line says what changed, and when.",
+      "pause": 0.8,
+      "at": 5.697,
+      "dur": 1.998,
+      "do": [
+        {
+          "ring": "css:.line",
+          "on": "line",
+          "pad": 3
+        }
+      ]
+    },
+    {
+      "text": "It also says who did it, and for which employee.",
+      "pause": 0.8,
+      "at": 8.495,
+      "dur": 2.615,
+      "do": [
+        {
+          "look": "css:.line",
+          "on": "who"
+        },
+        {
+          "ring": [
+            "css:.by",
+            "css:.for"
+          ],
+          "on": "did",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Looking for one thing? Type a word in the search box.",
+      "pause": 0.8,
+      "at": 11.91,
+      "dur": 2.918,
+      "do": [
+        {
+          "show": "found",
+          "on": "Type",
+          "look": "css:.search"
+        },
+        {
+          "ring": "css:.search",
+          "on": "word",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Or tap Filters, to see the changes for one person only.",
+      "pause": 0.8,
+      "at": 15.628,
+      "dur": 3.458,
+      "do": [
+        {
+          "show": "page",
+          "on": "Or"
+        },
+        {
+          "tap": "Filters",
+          "then": "filters",
+          "on": "Filters",
+          "look": "css:.person"
+        },
+        {
+          "ring": "css:.person",
+          "on": "one",
+          "pad": 8
+        }
+      ]
+    }
+  ]
+}

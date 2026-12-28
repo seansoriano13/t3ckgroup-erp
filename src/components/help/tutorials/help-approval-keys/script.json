@@ -1,0 +1,147 @@
+{
+  "module": "approvals",
+  "number": "12.18",
+  "title": "Can I grade tasks with the keyboard?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Task Approvals",
+    "to": "/approvals/tasks"
+  },
+  "steps": [
+    "This is for a PC, in Task Approvals.",
+    "Press J to go down the list and K to go up. Press Enter to open a task.",
+    "With a task open, press 1 to 5 for the grade, then Enter to approve.",
+    "To return it, type what to fix, click outside the box, and press X.",
+    "HR: press V or Enter to verify.",
+    "While you're typing remarks, press Ctrl and Enter to approve or verify."
+  ],
+  "end": 27.52,
+  "lines": [
+    {
+      "text": "On a PC, you can grade tasks without the mouse.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.939,
+      "do": [
+        {
+          "show": "list"
+        }
+      ]
+    },
+    {
+      "text": "In Task Approvals, J goes down the list, and K goes up. Enter opens the task.",
+      "pause": 0.8,
+      "at": 4.089,
+      "dur": 4.982,
+      "do": [
+        {
+          "rows": [
+            [
+              "J",
+              "Down the list"
+            ],
+            [
+              "K",
+              "Up the list"
+            ],
+            [
+              "Enter",
+              "Open the task"
+            ]
+          ],
+          "says": [
+            "J",
+            "K",
+            "Enter"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Now press a number from one to five. That's the grade.",
+      "pause": 0.8,
+      "at": 9.871,
+      "dur": 2.943,
+      "do": [
+        {
+          "show": "open",
+          "on": "Now",
+          "look": "css:.four"
+        },
+        {
+          "ring": "Keys 1–5",
+          "on": "number",
+          "pad": 8
+        },
+        {
+          "tap": "css:.four",
+          "then": "graded",
+          "on": "That's",
+          "look": "css:.four"
+        }
+      ]
+    },
+    {
+      "text": "Press Enter, and it's approved. The next task opens by itself.",
+      "pause": 0.8,
+      "at": 13.614,
+      "dur": 3.903,
+      "do": [
+        {
+          "show": "next",
+          "how": "side",
+          "on": "next"
+        }
+      ]
+    },
+    {
+      "text": "Do you want to return it? Type the reason, click outside the box, and press X.",
+      "pause": 0.8,
+      "at": 18.317,
+      "dur": 4.408,
+      "do": [
+        {
+          "rows": [
+            [
+              "Type what to fix",
+              "In the remarks"
+            ],
+            [
+              "Click outside the box",
+              "So X isn't typed"
+            ],
+            [
+              "X",
+              "Return the task"
+            ]
+          ],
+          "says": [
+            "Type",
+            "outside",
+            "X"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Are you in HR? Press V to verify the task.",
+      "pause": 1,
+      "at": 23.525,
+      "dur": 2.99,
+      "do": [
+        {
+          "rows": [
+            [
+              "V",
+              "HR verifies the task"
+            ]
+          ],
+          "says": [
+            "HR"
+          ],
+          "on": "HR"
+        }
+      ]
+    }
+  ]
+}

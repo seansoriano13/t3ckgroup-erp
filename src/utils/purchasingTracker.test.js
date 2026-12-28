@@ -3,6 +3,7 @@ import {
   MOVE_BAND,
   NEXT_FILTER,
   buildTracker,
+  orderMove,
   nextMoveOf,
   sorSummary,
   stageStates,
@@ -254,6 +255,11 @@ describe("filters", () => {
     expect(ids({ supplier: "Zeta" })).toEqual(["S3"]);
     expect(ids({ entity: "TT" })).toEqual(["S3"]);
     expect(ids({ source: "local" })).toEqual([]);
+  });
+
+  it("says an On-Hold order waits to be taken off hold, not on the supplier", () => {
+    const move = orderMove({ number: "IPAS_0001", next: { label: "On-Hold", owner: ORDER_OWNER.HELD }, daysWaiting: 2 });
+    expect(move).toMatchObject({ ours: false, ownerLabel: "Someone to take it off hold" });
   });
 
   it("splits ours to move from waiting on others, and finds late", () => {

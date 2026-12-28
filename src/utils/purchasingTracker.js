@@ -81,7 +81,7 @@ export function orderMove(order, labelOf = (next) => next?.label) {
     label: labelOf(order.next) || "Filed",
     owner,
     ownerLabel: ORDER_OWNER_LABELS[owner],
-    ours: owner !== ORDER_OWNER.OTHERS,
+    ours: owner !== ORDER_OWNER.OTHERS && owner !== ORDER_OWNER.HELD,
     late: Boolean(order.late),
     days: order.daysWaiting ?? 0,
     ref: order.number,

@@ -1,0 +1,93 @@
+{
+  "module": "opex",
+  "number": "24.7",
+  "title": "Why is the contract price off by a few centavos?",
+  "level": "tricky",
+  "action": {
+    "label": "Open OPEX Report",
+    "to": "/finance/opex"
+  },
+  "steps": [
+    "The report takes the price before VAT from Odoo and adds the VAT itself. The rounding can leave a few centavos.",
+    "Open Summary in the report.",
+    "Type the price in the contract over the one in the Contract price box. It saves when you leave the box.",
+    "It's marked as typed, and Odoo's price stays under it.",
+    "To go back to Odoo's price, clear the box."
+  ],
+  "end": 24.6,
+  "lines": [
+    {
+      "text": "The contract says an even amount, but the report has a few centavos more.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.398,
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "ring": "css:.the-contract",
+          "on": "centavos",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "That's only rounding. The report takes the price before VAT, and adds the VAT itself.",
+      "pause": 0.8,
+      "at": 5.548,
+      "dur": 5.643,
+      "do": []
+    },
+    {
+      "text": "To fix it, open Summary, and type the price that's in the contract.",
+      "pause": 0.8,
+      "at": 11.991,
+      "dur": 3.84,
+      "do": [
+        {
+          "show": "summary",
+          "how": "up",
+          "on": "Summary",
+          "look": "css:.price-row"
+        },
+        {
+          "show": "typed",
+          "on": "type",
+          "look": "css:.price-row"
+        },
+        {
+          "ring": "css:.price-row",
+          "on": "contract",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "It's marked as typed now, and Odoo's price is still written under it.",
+      "pause": 0.8,
+      "at": 16.631,
+      "dur": 3.535,
+      "do": [
+        {
+          "ring": "css:.price-row",
+          "on": "typed",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Want Odoo's price back? Just clear the box.",
+      "pause": 1,
+      "at": 20.966,
+      "dur": 2.635,
+      "do": [
+        {
+          "ring": "css:.price-box",
+          "on": "clear",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

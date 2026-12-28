@@ -1,0 +1,123 @@
+{
+  "module": "transmittals",
+  "action": {
+    "label": "Open Transmittals",
+    "to": "/purchasing/transmittals"
+  },
+  "number": "22.8",
+  "title": "An item is damaged. Can the slip still close?",
+  "level": "tricky",
+  "steps": [
+    "Yes. Open the line, press NA (needs attention) and type what's wrong. The ERP needs a reason.",
+    "Press Enter, or press outside the box, to save it.",
+    "Rate the other lines and sign as usual. An NA doesn't stop the slip.",
+    "After you sign, the person who made the slip and the Check by list get a notice about the NA.",
+    "An NA line doesn't count as delivered, so it can go on a new slip when a replacement comes.",
+    "If the Warehouse and Technical rate a line differently, Technical's rating decides if it counts."
+  ],
+  "end": 22.45,
+  "lines": [
+    {
+      "text": "One item came in damaged. Open its line and tap NA.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.82,
+      "say": "One item came in damaged. Open its line and tap N.A.",
+      "do": [
+        {
+          "show": "slip",
+          "look": "css:.lines"
+        },
+        {
+          "tap": "Anchor point",
+          "then": "open",
+          "on": "Open",
+          "look": "css:.rate"
+        },
+        {
+          "tap": "css:.na",
+          "then": "asked",
+          "on": "NA",
+          "look": "css:.rate"
+        }
+      ]
+    },
+    {
+      "text": "NA means needs attention. Type what's wrong with it.",
+      "pause": 0.8,
+      "at": 4.97,
+      "dur": 3.092,
+      "say": "N.A. means needs attention. Type what's wrong with it.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "Type"
+        },
+        {
+          "ring": "css:.why",
+          "on": "wrong",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Then sign as usual. The slip isn't stuck. It goes on, and it can close.",
+      "pause": 0.8,
+      "at": 8.862,
+      "dur": 4.415,
+      "do": [
+        {
+          "show": "closed",
+          "how": "side",
+          "on": "sign"
+        },
+        {
+          "ring": "Closed",
+          "on": "close",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The NA stays on it, with your reason.",
+      "pause": 0.8,
+      "at": 14.077,
+      "dur": 2.427,
+      "say": "The N.A. stays on it, with your reason.",
+      "do": [
+        {
+          "show": "kept",
+          "on": "NA",
+          "look": "css:.rate"
+        },
+        {
+          "ring": "css:.rate",
+          "on": "reason",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "The person who made the slip gets a notice, so they can ask for a replacement.",
+      "pause": 1,
+      "at": 17.304,
+      "dur": 4.142,
+      "do": [
+        {
+          "person": "Dan, Purchasing",
+          "on": "person"
+        },
+        {
+          "show": "notice",
+          "how": "side",
+          "on": "person"
+        },
+        {
+          "ring": "css:.note",
+          "on": "notice",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,107 @@
+{
+  "module": "evaluation",
+  "number": "14.5",
+  "title": "How do I add each item's cost and source?",
+  "level": "everyday",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "Open the evaluation and press the Costs step. This part is Purchasing's.",
+    "In the Supplier price box, type the cost of one piece. It saves when you leave the box.",
+    "Press the item's name to open it. Under Purchasing, set Source to Local or Import.",
+    "Under Product, you can also type the Offer Specification, which is what we will supply.",
+    "If the item has a Canvass, the winning price fills the cost by itself."
+  ],
+  "end": 22.32,
+  "lines": [
+    {
+      "text": "Purchasing types what each item costs. Tap the Costs step.",
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "person": "Dan, purchasing",
+          "on": "Purchasing"
+        },
+        {
+          "tap": "css:.step-costs",
+          "then": "blank",
+          "on": "Costs",
+          "look": "css:.cost-box"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.584
+    },
+    {
+      "text": "Type the supplier's price for one piece. It saves when you leave the box.",
+      "do": [
+        {
+          "ring": "css:.cost-box",
+          "on": "price",
+          "pad": 8
+        },
+        {
+          "show": "typed",
+          "on": "saves"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.734,
+      "dur": 4.111
+    },
+    {
+      "text": "Where does the item come from? Tap its name.",
+      "do": [
+        {
+          "tap": "css:.line-name",
+          "then": "line",
+          "how": "side",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.645,
+      "dur": 2.475
+    },
+    {
+      "text": "Go down to Purchasing. Under Source, pick Local or Import.",
+      "do": [
+        {
+          "show": "source",
+          "on": "down",
+          "look": "css:.source-box"
+        },
+        {
+          "tap": "css:.source-box",
+          "then": "choices",
+          "on": "Source"
+        },
+        {
+          "show": "picked",
+          "on": "Import"
+        }
+      ],
+      "pause": 0.8,
+      "at": 12.92,
+      "dur": 3.864
+    },
+    {
+      "text": "And if you made a canvass, the winner's price fills in the cost by itself.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.acquire-box",
+          "on": "price",
+          "pad": 10
+        }
+      ],
+      "at": 17.584,
+      "dur": 3.739
+    }
+  ]
+}

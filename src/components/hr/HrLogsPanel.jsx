@@ -246,7 +246,7 @@ export default function HrLogsPanel() {
                           {e.type === "APPROVAL" && <StatusBadge theme="violet" label="Decision" />}
                         </div>
                       </TableCell>
-                      <TableCell className="max-w-lg whitespace-normal text-sm font-semibold leading-relaxed text-foreground">
+                      <TableCell className="max-w-lg whitespace-normal text-sm font-semibold leading-relaxed text-foreground max-md:whitespace-normal! max-md:break-words">
                         <HighlightText text={e.content} search={filters.search} />
                       </TableCell>
                       {/* Phone cards: the label is centred on the avatar row (see the next cell too). */}

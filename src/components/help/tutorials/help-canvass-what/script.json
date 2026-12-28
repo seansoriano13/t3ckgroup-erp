@@ -1,0 +1,105 @@
+{
+  "module": "canvass",
+  "number": "19.1",
+  "title": "What is a Canvass, and where does it start?",
+  "level": "basic",
+  "action": {
+    "label": "Open Canvasses",
+    "to": "/purchasing/canvasses"
+  },
+  "steps": [
+    "A Canvass compares what a few suppliers charge, before Purchasing buys.",
+    "One Canvass covers the whole request. The products go down, and each supplier has a column.",
+    "It starts on the Purchase Request. Open the request and press Canvass. Only Purchasing has this button.",
+    "Press Add a supplier. The first supplier starts the Canvass.",
+    "All of them are in the menu, under Canvasses. You see the ones whose request you can open."
+  ],
+  "end": 24.7,
+  "lines": [
+    {
+      "text": "Before we buy, we ask a few suppliers for their price. That's a Canvass.",
+      "do": [
+        {
+          "show": "grid"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.02
+    },
+    {
+      "text": "The products go down this side. Each supplier has a column. Swipe sideways to see the next one.",
+      "do": [
+        {
+          "ring": "css:.x-line",
+          "on": "products",
+          "pad": 0
+        },
+        {
+          "ring": "css:.x-first",
+          "on": "column",
+          "pad": 0
+        },
+        {
+          "show": "second",
+          "on": "Swipe",
+          "look": "css:.x-line"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.17,
+      "dur": 5.699
+    },
+    {
+      "text": "It starts on the Purchase Request. Purchasing opens it, and taps Canvass.",
+      "do": [
+        {
+          "show": "request",
+          "how": "side",
+          "on": "starts"
+        },
+        {
+          "tap": "css:.x-canvass",
+          "then": "empty",
+          "how": "up",
+          "on": "taps",
+          "look": "css:.x-add"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.669,
+      "dur": 4.391
+    },
+    {
+      "text": "Add the first supplier here, and the Canvass has begun.",
+      "do": [
+        {
+          "ring": "css:.x-add",
+          "on": "here",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 16.86,
+      "dur": 2.917
+    },
+    {
+      "text": "Looking for an old one? They're all on the Canvasses page.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "list",
+          "how": "side",
+          "on": "all"
+        },
+        {
+          "ring": "css:.x-row",
+          "on": "Canvasses",
+          "pad": 2
+        }
+      ],
+      "at": 20.577,
+      "dur": 3.119
+    }
+  ]
+}

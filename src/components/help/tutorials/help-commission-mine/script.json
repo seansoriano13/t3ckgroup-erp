@@ -1,0 +1,142 @@
+{
+  "module": "commission",
+  "number": "16.1",
+  "title": "Where do I see my commission?",
+  "level": "basic",
+  "action": {
+    "label": "Open Commission",
+    "to": "/sors/commission?tab=projects"
+  },
+  "steps": [
+    "Open the side menu and press Commission. The Projects tab lists every project the company has won.",
+    "Each one shows its PO date, the day the client finished paying, the release it belongs to, and your own amount.",
+    "No share means that you have no part in that project. Contract values and what others get stay hidden.",
+    "Press My commission at the top for everything that is yours: your releases first, then your Commission Shares.",
+    "Under Commission Shares, Realized lists each SOR with a Contract Date that gives you a share. Projected lists the ones not signed yet.",
+    "These are estimates. The amount can still move until a release sets it.",
+    "The percentages in this video are samples."
+  ],
+  "end": 27.75,
+  "lines": [
+    {
+      "text": "Want to know what you earn on each sale? Open the menu, and tap Commission.",
+      "do": [
+        {
+          "show": "home"
+        },
+        {
+          "tap": "css:.menu-at",
+          "then": "menu",
+          "on": "menu",
+          "how": "side",
+          "look": "Commission"
+        },
+        {
+          "tap": "Commission",
+          "then": "page",
+          "on": "Commission",
+          "how": "side"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.801
+    },
+    {
+      "text": "You see every project the company has won, with its release, and your own amount.",
+      "do": [
+        {
+          "look": "Won projects",
+          "on": "every"
+        },
+        {
+          "ring": "css:.release-at",
+          "on": "release",
+          "pad": 5
+        },
+        {
+          "ring": "css:.amount-at",
+          "on": "amount",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.951,
+      "dur": 4.633
+    },
+    {
+      "text": "Contract values, and what others get, stay hidden.",
+      "do": [
+        {
+          "ring": "css:.projects-at",
+          "on": "hidden",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.384,
+      "dur": 2.852
+    },
+    {
+      "text": "Now tap My commission. Your releases are at the top.",
+      "do": [
+        {
+          "show": "page",
+          "on": "Now",
+          "look": "My commission"
+        },
+        {
+          "tap": "My commission",
+          "then": "mine",
+          "on": "My",
+          "how": "side",
+          "look": "css:.card-at"
+        },
+        {
+          "ring": "css:.card-at",
+          "on": "releases",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.036,
+      "dur": 2.97
+    },
+    {
+      "text": "Below, you see each sale that gives you a share, with your role and your percentage.",
+      "do": [
+        {
+          "show": "shares",
+          "on": "Below",
+          "look": "Commission Shares"
+        },
+        {
+          "ring": "css:.rows-at",
+          "on": "sale",
+          "pad": 4
+        },
+        {
+          "ring": "css:.role-at",
+          "on": "role",
+          "pad": 1
+        }
+      ],
+      "pause": 0.8,
+      "at": 17.806,
+      "dur": 4.211
+    },
+    {
+      "text": "All of these are estimates. A release sets the amount you really get.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "An estimate*",
+          "on": "estimates",
+          "pad": 6
+        }
+      ],
+      "at": 22.817,
+      "dur": 3.934
+    }
+  ]
+}

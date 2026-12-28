@@ -1,0 +1,141 @@
+{
+  "module": "flow-canvas",
+  "number": "27.6",
+  "title": "How do I ask people for a detail at one stage?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "On the Flow Canvas, open the draft with Edit draft, and press the stage.",
+    "Press Fields, then Add.",
+    "Type the name in Label, and a hint in Help text.",
+    "Under Source, SOR field fills in something the SOR already has. Custom makes a new box.",
+    "For Custom, pick the type, like Text, Number, Date or Choice.",
+    "Keep Required to leave on if a sale can't move forward without it. Otherwise, turn it off.",
+    "Press Save field, and publish the flow."
+  ],
+  "end": 30.9,
+  "lines": [
+    {
+      "text": "At the Delivery stage, everyone forgets to note who receives the items. Ask for it.",
+      "do": [
+        {
+          "show": "stage",
+          "look": "css:.delivery"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.926
+    },
+    {
+      "text": "Tap the stage, then Fields, then Add.",
+      "do": [
+        {
+          "tap": "css:.delivery",
+          "then": "panel",
+          "how": "up",
+          "on": "stage"
+        },
+        {
+          "tap": "Fields",
+          "then": "list",
+          "on": "Fields",
+          "look": "This Stage asks for nothing"
+        },
+        {
+          "tap": "Add",
+          "then": "empty",
+          "on": "Add",
+          "look": "New field"
+        }
+      ],
+      "pause": 0.8,
+      "at": 6.076,
+      "dur": 2.334
+    },
+    {
+      "text": "Type its name, and a short hint.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "name",
+          "look": "New field"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.21,
+      "dur": 1.847
+    },
+    {
+      "text": "Custom makes a new box. SOR field uses a detail that the SOR already has.",
+      "do": [
+        {
+          "show": "source",
+          "on": "Custom",
+          "look": "Source"
+        },
+        {
+          "ring": "Custom",
+          "on": "new",
+          "pad": 5
+        },
+        {
+          "ring": "css:.sorfield",
+          "on": "SOR",
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.857,
+      "dur": 6.309
+    },
+    {
+      "text": "Required to leave is on, so nobody can skip it. Turn it off if it's only nice to know.",
+      "do": [
+        {
+          "show": "required",
+          "on": "Required",
+          "look": "Required to leave"
+        },
+        {
+          "ring": "Required to leave",
+          "on": "nobody",
+          "up": 2,
+          "pad": 5
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.966,
+      "dur": 4.924
+    },
+    {
+      "text": "Tap Save field, and publish. People then see it in the SOR, at this stage.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "save",
+          "on": "Tap",
+          "look": "Save field"
+        },
+        {
+          "tap": "Save field",
+          "then": "saved",
+          "how": "down",
+          "on": "field",
+          "look": "Received by"
+        },
+        {
+          "ring": "Received by",
+          "on": "see",
+          "up": 3,
+          "pad": 5
+        }
+      ],
+      "at": 24.69,
+      "dur": 5.205
+    }
+  ]
+}

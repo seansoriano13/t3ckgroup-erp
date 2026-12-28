@@ -1,0 +1,124 @@
+{
+  "module": "hr",
+  "number": "25.12",
+  "title": "A new employee lost their first password. Now what?",
+  "level": "tricky",
+  "cover": 2,
+  "action": {
+    "label": "Open HR Management",
+    "to": "/hr/management"
+  },
+  "steps": [
+    "Nobody can look the password up again. It showed only once.",
+    "The employee can press Forgot password? on the sign-in page. The ERP emails them a link to set their own.",
+    "Or a Super Admin opens HR Management and presses the key on their card, then Reissue. The old password stops working right away.",
+    "The new password also shows only once. Copy it, and give it only to them.",
+    "No key on the card? They have already set their own password, so Forgot password? is the way."
+  ],
+  "end": 29.47,
+  "lines": [
+    {
+      "text": "A new employee lost their first password. No one can look it up again.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.912,
+      "do": [
+        {
+          "show": "list"
+        }
+      ]
+    },
+    {
+      "text": "They can fix it themselves. On the sign-in page, they tap Forgot password.",
+      "pause": 0.8,
+      "at": 5.062,
+      "dur": 4.253,
+      "do": [
+        {
+          "show": "login",
+          "how": "side",
+          "on": "sign-in",
+          "look": "Forgot password*"
+        },
+        {
+          "ring": "Forgot password*",
+          "on": "Forgot",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Or a Super Admin can make a new one. In HR Management, tap the key on their card.",
+      "pause": 0.8,
+      "at": 10.115,
+      "dur": 5.416,
+      "do": [
+        {
+          "show": "card",
+          "how": "side",
+          "on": "In",
+          "look": "Leo Demo"
+        },
+        {
+          "tap": "css:.key",
+          "then": "ask",
+          "on": "key",
+          "look": "Reissue password*"
+        }
+      ]
+    },
+    {
+      "text": "Tap Reissue. The old password stops working right away.",
+      "pause": 0.8,
+      "at": 16.331,
+      "dur": 3.157,
+      "do": [
+        {
+          "tap": "Reissue",
+          "on": "Reissue"
+        }
+      ]
+    },
+    {
+      "text": "The new one also shows only once. Copy it, and give it only to them.",
+      "pause": 0.8,
+      "at": 20.288,
+      "dur": 4.091,
+      "do": [
+        {
+          "rows": [
+            [
+              "New password",
+              "Shown once"
+            ],
+            [
+              "Copy it",
+              "Before you close the message"
+            ],
+            [
+              "Give it to them",
+              "And to no one else"
+            ]
+          ],
+          "on": "new"
+        }
+      ]
+    },
+    {
+      "text": "No key on the card? Then they already set their own password.",
+      "pause": 1,
+      "at": 25.179,
+      "dur": 3.289,
+      "do": [
+        {
+          "show": "none",
+          "on": "key",
+          "look": [
+            "Leo Demo",
+            "css:.buttons"
+          ]
+        }
+      ]
+    }
+  ]
+}

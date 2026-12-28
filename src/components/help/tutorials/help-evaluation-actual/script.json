@@ -1,0 +1,105 @@
+{
+  "module": "evaluation",
+  "number": "14.8",
+  "title": "How do I read planned and actual revenue?",
+  "level": "everyday",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "On the S0 Evaluation page, each deal shows Planned and Actual revenue.",
+    "Planned is what we expected to earn. Actual uses the real cost of the items that were bought.",
+    "A red row means Actual is lower than Planned. To see only those, press Filters, then Margin.",
+    "Draft means an IPAS of the deal is not finished, so Actual can still change.",
+    "For the details, open the deal, press Overview, and go down to Planned vs Actual."
+  ],
+  "end": 27.14,
+  "lines": [
+    {
+      "text": "Did a deal earn what we planned? The S0 Evaluation page tells you.",
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Cara, a decider",
+          "on": "planned"
+        }
+      ],
+      "say": "Did a deal earn what we planned? The S zero Evaluation page tells you.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.206
+    },
+    {
+      "text": "Planned is what we expected to earn. Actual uses the real cost of what we bought.",
+      "do": [
+        {
+          "ring": "css:.planned",
+          "on": "Planned",
+          "pad": 8
+        },
+        {
+          "ring": "css:.actual",
+          "on": "Actual",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.356,
+      "dur": 4.918
+    },
+    {
+      "text": "A red row means we're earning less than planned.",
+      "do": [
+        {
+          "ring": "css:.the-row",
+          "on": "red",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.074,
+      "dur": 2.488
+    },
+    {
+      "text": "For the details, open the deal and tap Overview. Then go down to Planned vs Actual.",
+      "do": [
+        {
+          "tap": "css:.the-row",
+          "then": "sheet",
+          "how": "up",
+          "on": "open"
+        },
+        {
+          "tap": "Overview",
+          "then": "overview",
+          "on": "Overview",
+          "look": "css:.compare"
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.362,
+      "dur": 5.494
+    },
+    {
+      "text": "The difference is in red. Draft means the order's papers aren't finished, so this can still change.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.difference",
+          "on": "difference",
+          "pad": 6
+        },
+        {
+          "ring": "css:.draft",
+          "on": "Draft",
+          "pad": 8
+        }
+      ],
+      "at": 20.656,
+      "dur": 5.486
+    }
+  ]
+}

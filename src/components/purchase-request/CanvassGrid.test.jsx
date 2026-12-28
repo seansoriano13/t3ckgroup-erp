@@ -79,6 +79,8 @@ describe("the grid", () => {
     expect(within(grid).getByRole("rowheader", { name: "Folding stretcher" })).toHaveTextContent("2 pc")
     expect(within(grid).getByRole("rowheader", { name: "Spine board" })).toBeInTheDocument()
     expect(screen.getByText(/No supplier yet/)).toBeInTheDocument()
+    // Only the line column: a second one would put the first line where a supplier goes.
+    expect(screen.getByRole("grid", { name: "Canvass" }).style.gridTemplateColumns).toBe("minmax(13rem,1fr)")
     expect(screen.getByTestId("strip-suppliers")).toHaveTextContent("0 of 3 suppliers")
     // Opening the grid writes nothing.
     expect(db.rows("request_canvasses")).toHaveLength(0)

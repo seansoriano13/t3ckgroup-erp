@@ -137,21 +137,22 @@ function ConditionLine({ row }) {
 
   return (
     <div className="space-y-1.5 rounded-lg border border-border/40 bg-card/40 p-2.5 text-[11px] leading-5">
-      <div className="flex items-start gap-2">
+      <div className="flex items-start gap-2 max-sm:flex-wrap">
         {met ? (
           <Check size={12} className="mt-1 shrink-0 text-green-11" />
         ) : (
           <CircleDashed size={12} className="mt-1 shrink-0 text-amber-11" />
         )}
-        <span className="min-w-0 flex-1 font-medium text-foreground">{row.condition.label}</span>
-        {row.carried && <span className="shrink-0 text-[10px] text-muted-foreground">from an earlier visit</span>}
+        {/* On a phone the name takes the line, and who met it goes under it. */}
+        <span className="min-w-0 flex-1 font-medium text-foreground max-sm:basis-[calc(100%-2rem)]">{row.condition.label}</span>
+        {row.carried && <span className="shrink-0 text-[10px] text-muted-foreground max-sm:pl-5">from an earlier visit</span>}
         {met ? (
-          <span className="shrink-0 text-muted-foreground">
+          <span className="shrink-0 text-muted-foreground max-sm:shrink max-sm:pl-5">
             <MetBy row={row} />
             {when && ` on ${when}`}
           </span>
         ) : (
-          <span className="shrink-0 font-bold text-amber-11">Not met</span>
+          <span className="shrink-0 font-bold text-amber-11 max-sm:pl-5">Not met</span>
         )}
       </div>
 

@@ -92,9 +92,11 @@ const enterAwaitingEvaluation = async (task, actorId, { automatic }) => {
 };
 
 // Keeps a new-flow task's status in step with its members: all done moves it to
-// Awaiting Evaluation, and anyone un-doing their part moves it back. A task from
-// before this flow (auto_evaluation false) is only ever moved by hand.
-const syncAwaitingEvaluation = async (task, actorId) => {
+// Awaiting Evaluation, and anyone un-doing their part (`undone`) moves it back.
+// A task sent by hand has members who are not done, so another one finishing, or
+// leaving, must not pull it back. A task from before this flow (auto_evaluation
+// false) is only ever moved by hand.
+const syncAwaitingEvaluation = async (task, actorId, { undone = false } = {}) => {
   if (!task?.auto_evaluation) return;
   if (task.status !== "ACTIVE" && task.status !== "AWAITING_EVALUATION") return;
 
@@ -111,7 +113,7 @@ const syncAwaitingEvaluation = async (task, actorId) => {
     return;
   }
 
-  if (!allDone && task.status === "AWAITING_EVALUATION") {
+  if (undone && !allDone && task.status === "AWAITING_EVALUATION") {
     const { error: backError } = await supabase
       .from("committee_tasks")
       .update({ status: "ACTIVE", awaiting_evaluation_at: null, evaluation_reminders_sent: 0 })
@@ -341,44 +343,29 @@ export const groupTaskService = {
   },
 
   /**
-   * Changes who evaluates (rates) a Group Task. The UI offers this to the
-   * task's creator, Super Admins and Heads; an older task, made before
-   * evaluators existed, is how it gets one. A task that belongs to an SOR also
-   * calls the new evaluator into it, the same as a Stage Action does, so they
-   * can open the deal and find it under My SORs.
+   * Changes who evaluates (rates) a Group Task: the creator, a manager on the
+   * task, or a head who was told it is still not rated. The database checks
+   * that, writes the history line and tells the new evaluator. An older task,
+   * made before evaluators existed, gets one this way. A task that belongs to
+   * an SOR also calls the new evaluator into it, the same as a Stage Action
+   * does, so they can open the deal and find it under My SORs.
    */
   async changeEvaluator(groupTaskId, evaluatorId, actorId) {
     if (!evaluatorId) throw new Error("Pick who will evaluate this group task.");
 
     const { data: task, error: fetchError } = await supabase
       .from("committee_tasks")
-      .select("id, evaluator_id, created_by, opportunity_id, stage_visit_id, stage_action_id")
+      .select("evaluator_id, created_by, opportunity_id, stage_visit_id, stage_action_id")
       .eq("id", groupTaskId)
       .single();
     if (fetchError) throw fetchError;
+    if ((task.evaluator_id ?? task.created_by) === evaluatorId) return;
 
-    const previousId = task.evaluator_id ?? task.created_by;
-    if (previousId === evaluatorId) return task;
-
-    const { data: updated, error } = await supabase
-      .from("committee_tasks")
-      .update({ evaluator_id: evaluatorId })
-      .eq("id", groupTaskId)
-      .select()
-      .single();
+    const { error } = await supabase.rpc("group_task_change_evaluator", {
+      p_group_task_id: groupTaskId,
+      p_evaluator_id: evaluatorId,
+    });
     if (error) throw error;
-
-    await logGroupTaskActivity(
-      groupTaskId,
-      "TASK_UPDATED",
-      { old: { evaluator_id: previousId }, new: { evaluator_id: evaluatorId } },
-      actorId,
-    );
-    groupTaskActivityService.addSystemEvent(
-      groupTaskId,
-      "The evaluator of this group task was changed.",
-      { event: "EVALUATOR_CHANGED", from: previousId, to: evaluatorId },
-    ).catch(console.error);
 
     if (task.opportunity_id && task.stage_visit_id) {
       await sorStageParticipantService
@@ -394,8 +381,6 @@ export const groupTaskService = {
         )
         .catch((err) => console.error("Calling the new evaluator into the SOR failed:", err));
     }
-
-    return updated;
   },
 
   // READ (Heads see all they created or are part of, super admin sees all, employees see where they are members)
@@ -469,7 +454,7 @@ export const groupTaskService = {
       { event: status === "DONE" ? "MEMBER_DONE" : "MEMBER_PENDING", memberId },
     ).catch(console.error);
 
-    await syncAwaitingEvaluation(member.committee_tasks, userId);
+    await syncAwaitingEvaluation(member.committee_tasks, userId, { undone: status !== "DONE" });
 
     // Tell the creator when a member marks DONE (never the member themselves).
     // On a task that waits for its evaluator on its own the evaluator hears once,

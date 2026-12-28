@@ -1,0 +1,123 @@
+{
+  "module": "sors",
+  "number": "13.11",
+  "title": "Who can see an SOR?",
+  "level": "everyday",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "The Deal Team sees the whole SOR: the person who registered it, the Deal Owner, Support Sales and the Sales Director.",
+    "Find them under Deal team, in the Summary tab.",
+    "People who are given a task, assigned or mentioned are called in. They see the stages they were called in for, and no prices.",
+    "To change the team, press the pencil, pick another name under Team & Assignees, and press Save.",
+    "Super Admins see every SOR. Some Sales Flows also let certain people see all of theirs."
+  ],
+  "end": 20.77,
+  "lines": [
+    {
+      "text": "Who's working on this sale? Look for Deal team, in the Summary.",
+      "do": [
+        {
+          "show": "team",
+          "look": "css:.team"
+        },
+        {
+          "ring": [
+            "css:.team",
+            "Sales Director"
+          ],
+          "on": "team",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.291
+    },
+    {
+      "text": "The Deal Owner runs the sale. The others support it.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Deal Owner",
+              "Runs the sale"
+            ],
+            [
+              "Support Sales",
+              "Up to two people who help"
+            ],
+            [
+              "Sales Director",
+              "Heads the sales team"
+            ]
+          ],
+          "on": "Deal",
+          "says": [
+            "Deal",
+            "others",
+            "support"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.441,
+      "dur": 2.925
+    },
+    {
+      "text": "They all see the whole SOR, with the prices.",
+      "do": [
+        {
+          "show": "products",
+          "on": "all",
+          "look": "Unit price"
+        }
+      ],
+      "pause": 0.8,
+      "at": 8.166,
+      "dur": 3.016
+    },
+    {
+      "text": "Leo was only called in to help. He sees his stage, but no prices.",
+      "do": [
+        {
+          "person": "Leo, technical team",
+          "show": "leo",
+          "on": "Leo"
+        },
+        {
+          "show": "leo-products",
+          "how": "side",
+          "on": "prices",
+          "look": "Quantity"
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.982,
+      "dur": 4.091
+    },
+    {
+      "text": "To change the team, tap the pencil, and pick a name.",
+      "pause": 1,
+      "do": [
+        {
+          "person": "Ana, Deal Owner",
+          "show": "top",
+          "on": "change",
+          "look": "css:.edit-sor"
+        },
+        {
+          "tap": "css:.edit-sor",
+          "then": "form",
+          "how": "up",
+          "on": "pencil",
+          "look": "Support Sales 1"
+        }
+      ],
+      "at": 16.873,
+      "dur": 2.899
+    }
+  ]
+}

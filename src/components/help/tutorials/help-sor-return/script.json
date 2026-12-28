@@ -1,0 +1,97 @@
+{
+  "module": "sors",
+  "number": "13.21",
+  "title": "Should I pick Resume previous work, or Start fresh?",
+  "level": "tricky",
+  "steps": [
+    "The ERP asks this when you move an SOR to a stage it was already on before.",
+    "Resume previous work: the ticks, files, answers and tasks from last time come along, and you go on from there.",
+    "Start fresh: the open tasks from last time are cancelled, and the stage starts its work again. The old ticks and files stay in History.",
+    "Not sure? Keep Resume previous work. It doesn't cancel anything.",
+    "Press Confirm move.",
+    "Going back to an earlier stage is never blocked by something missing. Going forward still is."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 26.08,
+  "lines": [
+    {
+      "text": "The client wants changes, so this sale goes back to an earlier stage.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.95,
+      "do": [
+        {
+          "show": "sor"
+        },
+        {
+          "tap": "css:.stage-chip",
+          "then": "ribbon",
+          "on": "back"
+        }
+      ]
+    },
+    {
+      "text": "Pick the stage. It was there before, so the ERP asks what to do with the old work.",
+      "pause": 0.8,
+      "at": 5.1,
+      "dur": 5.355,
+      "do": [
+        {
+          "tap": "S0 Evaluation",
+          "then": "ask",
+          "how": "up",
+          "on": "Pick",
+          "look": "Move back to*"
+        }
+      ]
+    },
+    {
+      "text": "Resume previous work brings back the ticks, the files, and the tasks. You go on from there.",
+      "pause": 0.8,
+      "at": 11.255,
+      "dur": 5.256,
+      "do": [
+        {
+          "ring": "css:.resume",
+          "on": "Resume",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Start fresh cancels the old open tasks, and the stage begins again.",
+      "pause": 0.8,
+      "at": 17.311,
+      "dur": 4.216,
+      "do": [
+        {
+          "ring": "css:.fresh",
+          "on": "Start",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Not sure? Keep Resume, and tap Confirm move.",
+      "pause": 1,
+      "at": 22.327,
+      "dur": 2.755,
+      "do": [
+        {
+          "ring": "css:.resume",
+          "on": "Keep",
+          "pad": 4
+        },
+        {
+          "tap": "Confirm move",
+          "then": "moved",
+          "on": "Confirm",
+          "look": "css:.stage-chip"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,100 @@
+{
+  "module": "sors",
+  "number": "13.8",
+  "title": "What do Create and Skip mean on an SOR?",
+  "level": "everyday",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "Some stages make a task, a Group Task or an S0 Evaluation. Some of them ask one person first.",
+    "If that's you, the SOR says so under Needs attention. Press Go.",
+    "Read what will be made, and for whom.",
+    "Create makes it now. The people in it get it in their tasks.",
+    "Skip makes nothing this time. History keeps that you skipped it."
+  ],
+  "end": 20.38,
+  "lines": [
+    {
+      "text": "This sale is now Awarded, and it's waiting for you.",
+      "do": [
+        {
+          "show": "summary"
+        },
+        {
+          "ring": "css:.waits",
+          "on": "waiting",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.768
+    },
+    {
+      "text": "Tap Go.",
+      "do": [
+        {
+          "tap": "Go",
+          "then": "stage",
+          "on": "Go",
+          "look": "css:.offer"
+        }
+      ],
+      "pause": 0.8,
+      "at": 3.918,
+      "dur": 0.728
+    },
+    {
+      "text": "The ERP can make the next task for you. Here, it's a Group Task to prepare the delivery.",
+      "do": [
+        {
+          "ring": "css:.offer",
+          "on": "Here",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.446,
+      "dur": 5.603
+    },
+    {
+      "text": "Tap Create, and it's made. The people in it get their parts right away.",
+      "do": [
+        {
+          "tap": "Create",
+          "then": "made",
+          "on": "Create",
+          "look": "css:.made"
+        },
+        {
+          "ring": "css:.made",
+          "on": "people",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.849,
+      "dur": 3.718
+    },
+    {
+      "text": "Don't need it this time? Tap Skip, and nothing is made.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "stage",
+          "on": "Don't",
+          "look": "css:.offer"
+        },
+        {
+          "ring": "Skip",
+          "on": "Skip",
+          "pad": 6
+        }
+      ],
+      "at": 16.367,
+      "dur": 3.013
+    }
+  ]
+}

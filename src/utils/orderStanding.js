@@ -364,7 +364,7 @@ export function orderStanding(order, rules, today) {
     const since = instantOf(order.updatedAt ?? order.createdAt);
     return {
       group: ORDER_GROUP.WAITING_ON_OTHERS,
-      next: { label: "On-Hold", owner: ORDER_OWNER.OTHERS, step: ON_HOLD_STEP, detail: null, slip: null, list: null },
+      next: { label: "On-Hold", owner: ORDER_OWNER.HELD, step: ON_HOLD_STEP, detail: null, slip: null, list: null },
       waitingSince: new Date(since).toISOString(),
       daysWaiting: daysBetweenManila(since, today),
       ruleDays: null,

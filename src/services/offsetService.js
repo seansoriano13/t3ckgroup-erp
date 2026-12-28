@@ -193,7 +193,6 @@ export const offsetService = {
       data.id,
       `${employeeName || 'An employee'} applied for ${parsedHours} hrs of overtime (${formatWindow(startTime, endTime)}) on ${date}.`,
       { event: 'OVERTIME_APPLIED', employeeId },
-      employeeId,
     ).catch(console.error);
 
     return data;
@@ -269,7 +268,6 @@ export const offsetService = {
       data.id,
       `${employeeName || 'An employee'} applied for ${parsedHours} hrs Offset (${formatWindow(startTime, endTime)}) on ${date}.`,
       { event: 'OFFSET_LEAVE_APPLIED', employeeId },
-      employeeId,
     ).catch(console.error);
 
     return data;
@@ -370,7 +368,6 @@ export const offsetService = {
       leaveGroupId,
       `${employeeName || 'An employee'} applied for ${totalHours} hrs Offset (${rangeLabel}).`,
       { event: 'OFFSET_LEAVE_APPLIED', employeeId, leaveGroupId },
-      employeeId,
     ).catch(console.error);
 
     return data;
@@ -856,7 +853,6 @@ export const offsetService = {
       data.id,
       `${employeeName || 'An employee'} filed ${parsedHours} hrs of undertime on ${date}.`,
       { event: 'UNDERTIME_APPLIED', employeeId },
-      employeeId,
     ).catch(console.error);
 
     return data;

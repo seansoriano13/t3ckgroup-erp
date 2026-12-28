@@ -65,6 +65,7 @@ import { usePipelineStages } from "../../hooks/usePipelineStages";
 import { useSorRegisterRealtime } from "../../hooks/useSorRegisterRealtime";
 import { useHiddenColumns } from "../../hooks/useHiddenColumns";
 import { useMediaQuery } from "../../hooks/useMediaQuery";
+import { useIsPhone } from "../../hooks/useScreenBand";
 import ColumnsMenu from "../../components/purchasing/list/ColumnsMenu";
 import HighlightText from "../../components/HighlightText";
 import { sorCodeOf, matchesSorSearch } from "../../utils/sorCode";
@@ -238,6 +239,7 @@ export default function OpportunitiesPage() {
   const [saleTypeFilter, setSaleTypeFilter] = useState("ALL");
   // On the Board, its Sales Flow picker and card density render into this spot in the filter row.
   const [boardSlot, setBoardSlot] = useState(null);
+  const isPhone = useIsPhone();
   const [departmentFilter, setDepartmentFilter] = useState("ALL");
   const [subDeptFilter, setSubDeptFilter] = useState("ALL");
   const [ownershipRole, setOwnershipRole] = useState("ALL");
@@ -914,7 +916,8 @@ export default function OpportunitiesPage() {
             </Button>
           )}
 
-          {view === "board" && <div ref={setBoardSlot} className="flex items-center gap-2" />}
+          {/* A phone has no room for the Board's controls beside search and Filters; the Board draws them itself. */}
+          {view === "board" && !isPhone && <div ref={setBoardSlot} className="flex items-center gap-2" />}
 
           {view === "list" && (
             <ColumnsMenu

@@ -10,6 +10,8 @@ import toast from "react-hot-toast";
 import { meetingRequestService } from "@/services/meetingRequestService";
 import { canManageGroupTasks, getPermissionContext } from "../utils/permissions";
 import { isGroupTaskEvaluator } from "../utils/groupTaskEvaluator";
+import { refusal } from "../utils/refusal";
+import { refreshApprovalQueue } from "./approval/afterAnswer";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { useRecordParam } from "../hooks/useRecordParam";
 import { useHeldValue } from "../hooks/useHeldValue";
@@ -317,6 +319,35 @@ export default function GlobalDetailManager() {
     onError: (err) => toast.error(err.message),
   });
 
+  // After a change that can take the person off the task (a head who only rated it, was only told it is late, or
+  // found it on hold): keep the window open while they may still open the task, close it and say so when not.
+  const settleGroupTask = async (id, done) => {
+    refreshApprovalQueue(queryClient);
+    queryClient.invalidateQueries({ queryKey: ["groupHistory", id] });
+    const canStillOpen = await groupTaskService.getGroupTaskById(id).then(() => true, (err) => !isGone(err));
+    invalidateGroup();
+    if (!canStillOpen) setActiveItem(null);
+    toast.success(canStillOpen ? done : `${done} You are no longer on this Group Task.`);
+  };
+
+  const changeEvaluatorMutation = useMutation({
+    mutationFn: ({ id, evaluatorId }) => groupTaskService.changeEvaluator(id, evaluatorId, user?.id),
+    onSuccess: (_data, { id }) => settleGroupTask(id, "Evaluator changed."),
+    onError: (err) => toast.error(refusal(err)),
+  });
+
+  const sendToEvaluationMutation = useMutation({
+    mutationFn: ({ id }) => groupTaskService.sendToEvaluation(id, user?.id),
+    onSuccess: (_data, { id }) => settleGroupTask(id, "Sent to the evaluator."),
+    onError: (err) => toast.error(refusal(err)),
+  });
+
+  const reopenGroupTaskMutation = useMutation({
+    mutationFn: ({ id }) => groupTaskService.reopenGroupTask(id),
+    onSuccess: (_data, { id }) => settleGroupTask(id, "Group Task reopened."),
+    onError: (err) => toast.error(refusal(err)),
+  });
+
   const markDoneMutation = useMutation({
     mutationFn: (memberId) => groupTaskService.updateMemberStatus(memberId, "DONE", user?.id),
     onSuccess: () => {
@@ -495,9 +526,16 @@ export default function GlobalDetailManager() {
             searchTerm={searchTermFor(shownItem.id)}
             currentUserId={user?.id}
             isSuperAdmin={isSuperAdmin}
+            isHead={isHead}
             isHr={isHr}
             canManage={canManageGroupTasks({ isHead, isHr, isSuperAdmin })}
             employees={employees}
+            onChangeEvaluator={(evaluatorId) => changeEvaluatorMutation.mutate({ id: shownItem.id, evaluatorId })}
+            isChangingEvaluator={changeEvaluatorMutation.isPending}
+            onSendToEvaluation={() => sendToEvaluationMutation.mutate({ id: shownItem.id })}
+            isSendingToEvaluation={sendToEvaluationMutation.isPending}
+            onReopen={() => reopenGroupTaskMutation.mutate({ id: shownItem.id })}
+            isReopening={reopenGroupTaskMutation.isPending}
             onMarkDone={(memberId) => markDoneMutation.mutate(memberId)}
             onRevertDone={(memberId) => revertDoneMutation.mutate(memberId)}
             onAddAttachment={(memberId, url) => addMemberAttachmentMutation.mutateAsync({ memberId, url })}

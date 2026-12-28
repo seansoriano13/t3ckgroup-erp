@@ -1,0 +1,123 @@
+{
+  "module": "flow-canvas",
+  "number": "27.9",
+  "title": "How do I remind Sales to follow up at a stage?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Flow Canvas",
+    "to": "/super-admin/flow-canvas"
+  },
+  "steps": [
+    "On the Flow Canvas, open the draft with Edit draft, and press the stage.",
+    "In General, go down to Follow-up Cadence, and turn it on.",
+    "Type how many days may pass between follow-ups.",
+    "Keep Proof required on if they must attach a file, like a screenshot.",
+    "The Deal Owner is reminded. You can add more people under Recipients.",
+    "Publish the flow. SORs on the new version follow it.",
+    "Logging a follow-up in the SOR starts the days again."
+  ],
+  "end": 29.66,
+  "lines": [
+    {
+      "text": "You sent a bid, and then nobody asked the client about it. Set a reminder.",
+      "do": [
+        {
+          "show": "stage",
+          "look": "css:.bid"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.172
+    },
+    {
+      "text": "Open the stage, and go down to Follow-up Cadence. Turn it on.",
+      "do": [
+        {
+          "tap": "css:.bid",
+          "then": "panel",
+          "how": "up",
+          "on": "Open"
+        },
+        {
+          "show": "off",
+          "on": "down",
+          "look": "Follow-up Cadence"
+        },
+        {
+          "show": "on",
+          "on": "Turn",
+          "look": "Follow-up Cadence"
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.322,
+      "dur": 3.834
+    },
+    {
+      "text": "Type how many days may pass. This one reminds them every three days.",
+      "do": [
+        {
+          "show": "days",
+          "on": "Type"
+        },
+        {
+          "ring": "Every",
+          "on": "days",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.956,
+      "dur": 4.008
+    },
+    {
+      "text": "Proof required means they attach a file each time, like a screenshot.",
+      "do": [
+        {
+          "ring": "Proof required",
+          "on": "Proof",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 14.764,
+      "dur": 4.016
+    },
+    {
+      "text": "The Deal Owner gets the reminder. You can add other people, too.",
+      "do": [
+        {
+          "ring": "Recipients",
+          "on": "Owner",
+          "up": 1,
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 19.58,
+      "dur": 3.541
+    },
+    {
+      "text": "Now publish the flow. The days start again each time someone logs a follow-up.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "end",
+          "on": "publish",
+          "how": "down",
+          "look": "Publish v1.1"
+        },
+        {
+          "ring": "Publish v1.1",
+          "on": "flow",
+          "pad": 5
+        }
+      ],
+      "at": 23.921,
+      "dur": 4.743
+    }
+  ]
+}

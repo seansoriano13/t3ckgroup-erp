@@ -1,0 +1,152 @@
+{
+  "module": "commission",
+  "number": "16.7",
+  "title": "Can I work out a commission by hand?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Computation",
+    "to": "/sors/commission?tab=computation"
+  },
+  "steps": [
+    "Open Commission, then the Computation tab. Finance, Super Admins, the Commission Management list and the Commission Final Approvers see it.",
+    "Press the box under Fill from an SOR. Search by SOR number, client or project, and pick it. It fills in the value, the client, the project type and the names.",
+    "No SOR yet? Type the contract value, VAT included, and the client. Then pick the Project type: it decides how the Sales part is split.",
+    "Under the fields, the picture shows how it splits. Press a department to look inside it, then a person. Zoom out goes back.",
+    "The name of the person you follow is under the picture. You can change it there.",
+    "Press All names and amounts to see everyone at once.",
+    "Press Save. It gets its own number and stays in Saved computations.",
+    "To print, press Save and print. Choose Formal for signing, or Colour with the picture.",
+    "Saving it pays nobody. The percentages in this video are samples."
+  ],
+  "end": 35.98,
+  "lines": [
+    {
+      "text": "Need to work out one commission by hand? Use the Computation tab.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.984,
+      "do": [
+        {
+          "show": "blank"
+        }
+      ]
+    },
+    {
+      "text": "Under Fill from an SOR, search for a number, a client, or a project. Then tap the one you want.",
+      "pause": 0.8,
+      "at": 5.134,
+      "dur": 6.203,
+      "do": [
+        {
+          "tap": "css:.sor-at",
+          "then": "search",
+          "on": "Fill",
+          "look": "css:.sor-at"
+        },
+        {
+          "ring": "css:.search-at",
+          "on": "number",
+          "pad": 3
+        },
+        {
+          "tap": "css:.found-at",
+          "then": "typed",
+          "on": "tap",
+          "look": "css:.value-at"
+        }
+      ]
+    },
+    {
+      "text": "It fills in the rest. No SOR yet? Type the contract value and the client yourself.",
+      "pause": 0.8,
+      "at": 12.137,
+      "dur": 5.968,
+      "do": [
+        {
+          "ring": [
+            "css:.value-at",
+            "css:.client-at"
+          ],
+          "on": "rest",
+          "pad": 5
+        },
+        {
+          "ring": "css:.value-at",
+          "on": "value",
+          "pad": 5
+        },
+        {
+          "ring": "css:.client-at",
+          "on": "client",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Below, see what each department gets. Tap one to look inside, then tap a person.",
+      "pause": 0.8,
+      "at": 18.905,
+      "dur": 5.025,
+      "do": [
+        {
+          "show": "pool",
+          "on": "Below",
+          "look": "css:.stage-at"
+        },
+        {
+          "tap": "css:.sales-at",
+          "then": "sales",
+          "on": "Tap",
+          "look": "css:.stage-at"
+        },
+        {
+          "tap": "css:.owner-at",
+          "then": "owner",
+          "on": "person",
+          "look": "css:.name-at"
+        }
+      ]
+    },
+    {
+      "text": "Their name is under the picture. To see everyone at once, tap All names and amounts.",
+      "pause": 0.8,
+      "at": 24.73,
+      "dur": 4.832,
+      "do": [
+        {
+          "ring": "css:.name-at",
+          "on": "name",
+          "pad": 5
+        },
+        {
+          "tap": "css:.all-at",
+          "then": "all",
+          "on": "tap",
+          "look": "css:.all-at"
+        }
+      ]
+    },
+    {
+      "text": "Then tap Save. It gets its own number. All the percentages here are samples.",
+      "pause": 1,
+      "at": 30.362,
+      "dur": 4.623,
+      "do": [
+        {
+          "tap": "css:.save-at",
+          "then": "saved",
+          "on": "Save"
+        },
+        {
+          "ring": "CC-*",
+          "on": "number",
+          "pad": 6
+        },
+        {
+          "wide": true,
+          "on": "percentages"
+        }
+      ]
+    }
+  ]
+}

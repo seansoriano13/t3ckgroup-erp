@@ -108,6 +108,17 @@ async function edgesOf(flowId) {
   return data || [];
 }
 
+/** The database's "still in use" refusal of a Stage deletion, in words. Any other error passes through. */
+function stageInUseError(error, stageName) {
+  if (error.code !== "23503") return error;
+  const text = `${error.message || ""} ${error.details || ""}`;
+  return new Error(
+    text.includes("sales_opportunities")
+      ? `"${stageName}" still has an SOR on it. Move the SOR to another Stage first, then delete this one.`
+      : `"${stageName}" is still in use: someone's access to a record lasts until this Stage. It can't be deleted yet.`,
+  );
+}
+
 /**
  * Issue #294 — every Assignment condition or task-creating action anywhere
  * in this flow whose `config.access.stageId` names the Stage about to be
@@ -894,24 +905,25 @@ export const salesFlowService = {
       );
     }
 
-    // Issue #294: any access window elsewhere in this flow that chose this
-    // Stage as its end Stage falls back to "calling Stage left" the instant
-    // it can no longer be reached — done before the Stage itself is gone, so
-    // the fallback can still name what it was pointing at.
-    await fallBackAccessWindowsTargeting(stageId, flow.id);
+    // The Stage goes first: the database refuses it while an SOR is still on it,
+    // and then nothing else about the flow may have changed.
+    const { error } = await supabase.from("flow_stages").delete().eq("id", stageId);
+    if (error) throw stageInUseError(error, stage.name);
 
     // The composite foreign keys in 0048 cascade the edges. Deleting them
-    // first anyway keeps the harness and the database agreeing on what a
-    // Stage deletion leaves behind, rather than depending on a cascade the
-    // fake database does not model.
+    // anyway keeps the harness and the database agreeing on what a Stage
+    // deletion leaves behind, rather than depending on a cascade the fake
+    // database does not model.
     const { error: edgeError } = await supabase
       .from("flow_edges")
       .delete()
       .or(`from_stage_id.eq.${stageId},to_stage_id.eq.${stageId}`);
     if (edgeError) throw edgeError;
 
-    const { error } = await supabase.from("flow_stages").delete().eq("id", stageId);
-    if (error) throw error;
+    // Issue #294: any access window elsewhere in this flow that chose this
+    // Stage as its end Stage falls back to "calling Stage left", now that it
+    // can no longer be reached.
+    await fallBackAccessWindowsTargeting(stageId, flow.id);
 
     systemAuditLogService.addSystemEvent(
       "FLOW_STAGE",

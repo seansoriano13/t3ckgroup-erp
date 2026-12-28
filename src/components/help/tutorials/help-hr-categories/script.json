@@ -1,0 +1,119 @@
+{
+  "module": "hr",
+  "number": "25.7",
+  "title": "How do I add a task or leave category?",
+  "level": "everyday",
+  "cover": 2,
+  "action": {
+    "label": "Open HR Management",
+    "to": "/hr/management"
+  },
+  "steps": [
+    "For tasks: in HR Management, open Categories Config and press Add Category.",
+    "Type a short Category ID and a description, and set the department. You can't change the ID later.",
+    "For leave: go to Settings, then HR & Schedule. Type the name under Leave categories and press Add.",
+    "A leave category you don't need? Press Deactivate. People can't choose it for new leave, and you can press Reactivate later.",
+    "A task category can be deleted only when no task uses it."
+  ],
+  "end": 27.85,
+  "lines": [
+    {
+      "text": "People pick a category when they log a task or file a leave. HR keeps both lists.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.438,
+      "do": [
+        {
+          "show": "page"
+        }
+      ]
+    },
+    {
+      "text": "For tasks, open this list, and choose Categories Config.",
+      "pause": 0.8,
+      "at": 6.588,
+      "dur": 3.414,
+      "do": [
+        {
+          "tap": "css:.views",
+          "then": "menu",
+          "on": "Open",
+          "look": "Employees"
+        },
+        {
+          "tap": "Categories Config",
+          "then": "tasks",
+          "on": "Categories"
+        }
+      ]
+    },
+    {
+      "text": "Tap Add Category. Give it a short ID, a description, and a department.",
+      "pause": 0.8,
+      "at": 10.802,
+      "dur": 4.39,
+      "do": [
+        {
+          "tap": "Add Category",
+          "then": "new",
+          "how": "up",
+          "on": "Add"
+        },
+        {
+          "show": "typed",
+          "on": "ID"
+        }
+      ]
+    },
+    {
+      "text": "For leave, go to Settings, then HR and Schedule.",
+      "pause": 0.8,
+      "at": 15.992,
+      "dur": 2.876,
+      "do": [
+        {
+          "show": "settings",
+          "how": "side",
+          "on": "Settings"
+        },
+        {
+          "ring": "css:.views",
+          "on": "HR",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "Type the name of the new category, and tap Add.",
+      "pause": 0.8,
+      "at": 19.668,
+      "dur": 2.536,
+      "do": [
+        {
+          "show": "name",
+          "on": "name",
+          "look": "css:.leavename"
+        },
+        {
+          "tap": "css:.addleave",
+          "then": "added",
+          "on": "Add",
+          "look": "Study Leave"
+        }
+      ]
+    },
+    {
+      "text": "Don't need one anymore? Tap Deactivate, and no one can choose it.",
+      "pause": 1,
+      "at": 23.004,
+      "dur": 3.842,
+      "do": [
+        {
+          "ring": "css:.off",
+          "on": "Deactivate",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

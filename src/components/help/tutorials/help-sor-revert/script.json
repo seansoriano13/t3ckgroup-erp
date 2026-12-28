@@ -1,0 +1,117 @@
+{
+  "module": "sors",
+  "number": "13.20",
+  "title": "I moved an SOR by mistake. How do I undo it?",
+  "level": "tricky",
+  "steps": [
+    "Press the Stage button, then Revert to last stage. The one who moved it, the Deal Owner and Super Admins can do this.",
+    "If nothing was made or done on the new stage yet, the SOR goes back right away.",
+    "People who got a task or a question from that move are told to disregard it.",
+    "If the stage already has a task, a tick or a file, it asks. Keep progress holds the work, so you can go on with it later. Remove progress closes it, but it still shows in History.",
+    "Did the move fill in the Date of Award or the Contract Date? Reverting clears it again.",
+    "It goes back one step only. To go back further, press the Stage button and pick an earlier stage, if there's a path to it."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 23.71,
+  "lines": [
+    {
+      "text": "You moved this sale by mistake. You can undo that.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.767,
+      "do": [
+        {
+          "show": "moved",
+          "look": "css:.stage-chip"
+        },
+        {
+          "ring": "css:.stage-chip",
+          "on": "mistake",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Tap the Stage button, then Revert to last stage.",
+      "pause": 0.8,
+      "at": 3.917,
+      "dur": 2.769,
+      "do": [
+        {
+          "tap": "css:.stage-chip",
+          "then": "ribbon",
+          "on": "Tap",
+          "look": "Revert to last stage"
+        },
+        {
+          "tap": "Revert to last stage",
+          "then": "back",
+          "on": "Revert",
+          "look": "css:.stage-chip"
+        }
+      ]
+    },
+    {
+      "text": "It's back where it was, as if you never moved it.",
+      "pause": 0.8,
+      "at": 7.486,
+      "dur": 2.482,
+      "do": [
+        {
+          "ring": "css:.stage-chip",
+          "on": "back",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Is there already a task or some work on that stage? Then it asks you first.",
+      "pause": 0.8,
+      "at": 10.768,
+      "dur": 4.3,
+      "do": [
+        {
+          "show": "ask",
+          "on": "asks",
+          "how": "up",
+          "look": "Revert out of*"
+        }
+      ]
+    },
+    {
+      "text": "Keep progress saves the work for later. Remove progress closes it.",
+      "pause": 0.8,
+      "at": 15.868,
+      "dur": 4.002,
+      "do": [
+        {
+          "ring": "css:.keep",
+          "on": "Keep",
+          "pad": 4
+        },
+        {
+          "ring": "css:.remove",
+          "on": "Remove",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "You can go back only one step this way.",
+      "pause": 1,
+      "at": 20.67,
+      "dur": 2.042,
+      "do": [
+        {
+          "show": "back",
+          "how": "down",
+          "on": "one",
+          "look": "css:.stage-chip"
+        }
+      ]
+    }
+  ]
+}

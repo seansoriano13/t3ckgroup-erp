@@ -1,0 +1,91 @@
+{
+  "module": "evaluation",
+  "number": "14.15",
+  "title": "It's a No-go. How do I close the deal?",
+  "level": "tricky",
+  "action": {
+    "label": "Open S0 Evaluation",
+    "to": "/costing-matrix"
+  },
+  "steps": [
+    "A No-go tells the deal's sales team, but the deal itself does not move.",
+    "The Deal Owner opens the evaluation, goes to Bid decision, and presses Move to Closed Lost.",
+    "Check the reason. The decider's own words are already in the note.",
+    "Press Mark as Lost. The deal moves to its Lost stage.",
+    "If you're not the Deal Owner, the card says who is."
+  ],
+  "end": 21.22,
+  "lines": [
+    {
+      "text": "The decider said No-go. The deal's sales team is told, but the deal stays open until someone closes it.",
+      "do": [
+        {
+          "show": "nogo"
+        },
+        {
+          "person": "Ana, deal owner",
+          "on": "team"
+        },
+        {
+          "ring": "css:.the-live",
+          "on": "stays",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 6.335
+    },
+    {
+      "text": "Only the Deal Owner can close it. Tap Move to Closed Lost.",
+      "do": [
+        {
+          "tap": "Move to Closed Lost",
+          "then": "why",
+          "how": "up",
+          "on": "Tap"
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.485,
+      "dur": 3.514
+    },
+    {
+      "text": "Pick the reason. The decider's words are already in the note, and you can change them.",
+      "do": [
+        {
+          "ring": "css:.reasons",
+          "on": "reason",
+          "pad": 6
+        },
+        {
+          "ring": "css:.the-note",
+          "on": "note",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 11.799,
+      "dur": 4.688
+    },
+    {
+      "text": "Tap Mark as Lost. The deal moves to Lost.",
+      "pause": 1.2,
+      "do": [
+        {
+          "tap": "css:.lose",
+          "then": "lost",
+          "how": "down",
+          "on": "Mark"
+        },
+        {
+          "ring": "css:.the-stage",
+          "on": "Lost",
+          "pad": 6
+        }
+      ],
+      "at": 17.287,
+      "dur": 2.729
+    }
+  ]
+}

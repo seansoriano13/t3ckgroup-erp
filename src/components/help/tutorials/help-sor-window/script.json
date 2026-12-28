@@ -1,0 +1,110 @@
+{
+  "module": "sors",
+  "number": "13.3",
+  "title": "What are all the tabs in an SOR?",
+  "level": "basic",
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "steps": [
+    "Summary: the stage it's in, what needs attention, the deal team and the key facts.",
+    "This stage: what to finish before it can move, and the tasks of the stage.",
+    "Products: the items, their quantity and price.",
+    "PMS: the buying side, from the S0 Evaluation to the purchase request.",
+    "History: every stage it went through. Commission: your own share.",
+    "Notes: talk with the team and share files. Type @ to call someone in."
+  ],
+  "end": 24.56,
+  "lines": [
+    {
+      "text": "You open an SOR, and there are many tabs. Here's what each one is for.",
+      "do": [
+        {
+          "show": "summary"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.46
+    },
+    {
+      "text": "Summary tells you the stage, and what needs attention.",
+      "do": [
+        {
+          "ring": "css:.stage-chip",
+          "on": "stage",
+          "pad": 5
+        },
+        {
+          "ring": [
+            "Needs attention",
+            "Nothing needs attention*"
+          ],
+          "on": "attention",
+          "pad": 8
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.61,
+      "dur": 2.797
+    },
+    {
+      "text": "This stage shows what you must finish before it can move on.",
+      "do": [
+        {
+          "show": "stage",
+          "how": "side",
+          "on": "This"
+        }
+      ],
+      "pause": 0.8,
+      "at": 9.207,
+      "dur": 3.174
+    },
+    {
+      "text": "Products lists the items and their prices. PMS is for the buying.",
+      "do": [
+        {
+          "show": "products",
+          "how": "side",
+          "on": "Products"
+        },
+        {
+          "ring": "css:.tab-pms",
+          "on": "PMS",
+          "pad": 4
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.181,
+      "dur": 4.053
+    },
+    {
+      "text": "History shows every stage it went through.",
+      "do": [
+        {
+          "show": "history",
+          "how": "side",
+          "on": "History"
+        }
+      ],
+      "pause": 0.8,
+      "at": 18.034,
+      "dur": 2.156
+    },
+    {
+      "text": "And in Notes, you talk with the team about this sale.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "notes",
+          "how": "up",
+          "on": "Notes"
+        }
+      ],
+      "at": 20.99,
+      "dur": 2.566
+    }
+  ]
+}

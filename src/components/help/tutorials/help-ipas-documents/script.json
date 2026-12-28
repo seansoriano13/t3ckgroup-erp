@@ -1,0 +1,120 @@
+{
+  "module": "ipas",
+  "number": "21.8",
+  "title": "How do I attach the documents of an order?",
+  "level": "everyday",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Open the IPAS, press Your move, then Attach in 5 · Documents. Or open 5 · Documents and press Edit section.",
+    "The documents under Needed before signing have a red star. The signing can't start without them.",
+    "Press Attach beside a document and pick the file. You can pick more than one.",
+    "For a paper that isn't in the list, press Add document.",
+    "Press Save all.",
+    "On a computer, each document in 5 · Documents also has two boxes: Purchasing has it, and Finance has it. Each department ticks its own. The ERP warns about empty boxes when the IPAS is filed."
+  ],
+  "end": 21.24,
+  "lines": [
+    {
+      "text": "An order needs its papers before it goes for signing.",
+      "do": [
+        {
+          "show": "record"
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.081
+    },
+    {
+      "text": "Tap Your move, then the button to attach the files.",
+      "do": [
+        {
+          "tap": "css:.bar",
+          "then": "move",
+          "how": "up",
+          "on": "Tap"
+        },
+        {
+          "tap": "css:.attach",
+          "then": "documents",
+          "how": "up",
+          "on": "button",
+          "look": "css:.first"
+        }
+      ],
+      "pause": 0.8,
+      "at": 4.231,
+      "dur": 2.643
+    },
+    {
+      "text": "The ones with a red star are needed.",
+      "do": [
+        {
+          "ring": "css:.first",
+          "on": "star",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 7.674,
+      "dur": 1.819
+    },
+    {
+      "text": "Tap Attach beside one, and pick the file.",
+      "do": [
+        {
+          "tap": "css:.pick",
+          "then": "attached",
+          "on": "Attach",
+          "look": "css:.first"
+        },
+        {
+          "ring": "css:.first",
+          "on": "file",
+          "pad": 2
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.293,
+      "dur": 2.413
+    },
+    {
+      "text": "Then tap Save all.",
+      "do": [
+        {
+          "tap": "css:.save",
+          "then": "saved",
+          "on": "Save",
+          "look": "css:.five"
+        }
+      ],
+      "pause": 0.8,
+      "at": 13.506,
+      "dur": 1.131
+    },
+    {
+      "text": "On a computer, each document also has two boxes, to tick who has the paper.",
+      "pause": 1,
+      "do": [
+        {
+          "rows": [
+            [
+              "Purchasing has it",
+              "Purchasing ticks this one"
+            ],
+            [
+              "Finance has it",
+              "Finance ticks this one"
+            ]
+          ],
+          "on": "boxes"
+        }
+      ],
+      "at": 15.437,
+      "dur": 4.799
+    }
+  ]
+}

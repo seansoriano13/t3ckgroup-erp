@@ -3,6 +3,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest"
 import toast from "react-hot-toast"
 import { useLogTaskHandlers } from "./useLogTaskHandlers"
 import { renderHookWithQuery } from "@/test/support"
+import { http, HttpResponse } from "msw"
+import { server } from "@/test/msw/server"
 import { db } from "@/test/db/store"
 import { waitForNetworkIdle } from "@/test/network"
 import { makeCategory, makeEmployee, makeHead, makeSuperAdmin } from "@/test/factories"
@@ -265,6 +267,26 @@ describe("useLogTaskHandlers", () => {
       expect(client.getQueryData(["dashboardTasks"])).toEqual([
         { id: "existing", taskDescription: "Was here" },
       ])
+    })
+  })
+
+  describe("a save the server never answered", () => {
+    const warning = "The server did not answer, so your task may already be saved. Check your task list before you log it again."
+
+    it.each([
+      ["the wait ran out", () => HttpResponse.error()],
+      ["the gateway gave up", () => new HttpResponse("upstream request timeout", { status: 504 })],
+    ])("warns that the task may already be saved when %s, and keeps the form", async (_name, respond) => {
+      server.use(http.post("*/rest/v1/tasks", respond))
+      const { result } = await mount()
+      await fill(result, { categoryId: category.category_id, taskDescription: "Replace the switch" })
+
+      await submit(result)
+
+      await waitFor(() => expect(toast.error).toHaveBeenCalledWith(warning, { duration: 12000 }))
+      expect(toast.error).not.toHaveBeenCalledWith("Database error: Could not save task.")
+      expect(onClose).not.toHaveBeenCalled()
+      expect(result.current.formData.taskDescription).toBe("Replace the switch")
     })
   })
 

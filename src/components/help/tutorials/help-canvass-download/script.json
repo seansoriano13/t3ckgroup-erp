@@ -1,0 +1,94 @@
+{
+  "module": "canvass",
+  "number": "19.7",
+  "title": "Can I print or download a Canvass?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Canvasses",
+    "to": "/purchasing/canvasses"
+  },
+  "steps": [
+    "The Canvass has no Print button for now.",
+    "You can download the list. Open Canvasses and use the search, the status buttons or Filters to keep only what you need.",
+    "Press the download button beside Filters. You get an Excel file of the rows you see.",
+    "It has the number, the request, the project, the Canvasser, the suppliers, the winners and the status. It has no prices."
+  ],
+  "end": 22.2,
+  "lines": [
+    {
+      "text": "Looking for a Print button in the Canvass? There isn't one for now.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.451,
+      "do": [
+        {
+          "show": "grid"
+        }
+      ]
+    },
+    {
+      "text": "But you can download the list. Open the Canvasses page.",
+      "pause": 0.8,
+      "at": 4.601,
+      "dur": 3.272,
+      "do": [
+        {
+          "show": "list",
+          "how": "side",
+          "on": "Open"
+        }
+      ]
+    },
+    {
+      "text": "Keep only what you need. For example, tap Needs winners.",
+      "pause": 0.8,
+      "at": 8.673,
+      "dur": 3.448,
+      "do": [
+        {
+          "tap": "css:.x-tab",
+          "then": "fewer",
+          "on": "tap",
+          "look": "css:.x-row"
+        }
+      ]
+    },
+    {
+      "text": "Then tap the download button. You get an Excel file of what you see here.",
+      "pause": 0.8,
+      "at": 12.921,
+      "dur": 3.861,
+      "do": [
+        {
+          "tap": "css:.x-down",
+          "on": "download"
+        }
+      ]
+    },
+    {
+      "text": "It counts the suppliers and the winners, but it shows no prices.",
+      "pause": 1,
+      "at": 17.582,
+      "dur": 3.621,
+      "do": [
+        {
+          "rows": [
+            [
+              "Suppliers",
+              "How many answered"
+            ],
+            [
+              "Winners",
+              "How many lines are decided"
+            ],
+            [
+              "Status",
+              "What it still needs"
+            ]
+          ],
+          "on": "counts"
+        }
+      ]
+    }
+  ]
+}

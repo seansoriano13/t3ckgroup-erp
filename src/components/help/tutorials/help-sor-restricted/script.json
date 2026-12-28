@@ -1,0 +1,118 @@
+{
+  "module": "sors",
+  "number": "13.25",
+  "title": "Why does it say This stage is restricted?",
+  "level": "tricky",
+  "steps": [
+    "Each Sales Flow can keep a stage for certain people only. It's a setting, not an error.",
+    "While the SOR is on that stage, you can still open it, but you can't move it.",
+    "In Notes, a line marks that stage as restricted. Its notes are hidden from you.",
+    "In History, you see only the dates of that stage and the word Restricted.",
+    "Do you need to read something there? Ask someone who can see the stage to mention you in Notes.",
+    "Does it need to move? Ask someone on the team who can see the stage, or a Super Admin."
+  ],
+  "action": {
+    "label": "Open SORS",
+    "to": "/sors"
+  },
+  "end": 26.18,
+  "lines": [
+    {
+      "text": "Your sale reached a stage that's restricted. So you can't move it from here.",
+      "do": [
+        {
+          "show": "sor",
+          "look": "css:.why"
+        },
+        {
+          "ring": "css:.why",
+          "on": "restricted",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.007
+    },
+    {
+      "text": "In Notes, that stage has only a line. The notes themselves are hidden from you.",
+      "do": [
+        {
+          "show": "notes",
+          "how": "up",
+          "on": "Notes"
+        },
+        {
+          "ring": "css:.hidden-notes",
+          "on": "line",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 5.157,
+      "dur": 4.436
+    },
+    {
+      "text": "It's not an error. Each Sales Flow can keep a stage for certain people only.",
+      "do": [
+        {
+          "rows": [
+            [
+              "Restricted stage",
+              "Only some people see inside"
+            ],
+            [
+              "You",
+              "Still see the rest of the sale"
+            ]
+          ],
+          "on": "keep",
+          "says": [
+            "keep",
+            "people"
+          ]
+        }
+      ],
+      "pause": 0.8,
+      "at": 10.393,
+      "dur": 4.446
+    },
+    {
+      "text": "Do you need something from that stage? Ask someone who can see it, to mention you in the Notes.",
+      "do": [
+        {
+          "person": "Hugo, Sales Director",
+          "show": "hugo",
+          "on": "Do"
+        },
+        {
+          "ring": "css:.asked",
+          "on": "mention",
+          "pad": 6
+        }
+      ],
+      "pause": 0.8,
+      "at": 15.639,
+      "dur": 4.808
+    },
+    {
+      "text": "Now you can read that stage. But someone else still has to move the sale.",
+      "pause": 1,
+      "do": [
+        {
+          "person": "Ana, Deal Owner",
+          "show": "read",
+          "how": "side",
+          "on": "read"
+        },
+        {
+          "ring": "css:.asked",
+          "on": "stage",
+          "pad": 6
+        }
+      ],
+      "at": 21.247,
+      "dur": 3.932
+    }
+  ]
+}
