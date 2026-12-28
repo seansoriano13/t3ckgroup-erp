@@ -2,7 +2,7 @@ import { useEffect, useSyncExternalStore } from 'react';
 
 /**
  * Calendar full screen. One flag says the page is in full screen: the app's side
- * menu, the page title and the day panel hide, and the Calendar fills the
+ * menu, the page title and the toolbar's day button hide, and the Calendar fills the
  * window. It never asks the browser for real full screen. Esc or the same button
  * turns it off. The side menu keeps its own (saved) collapsed setting, so it
  * comes back as it was.
