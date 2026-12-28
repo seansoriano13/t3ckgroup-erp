@@ -3,7 +3,7 @@
 New orders get their products by themselves. Orders stored before this change do
 not: you start that once, a few orders at a time. It only reads Odoo.
 
-Before you start, the migration `20270205110000_1988_retail_order_lines.sql` and
+Before you start, the migration `20270206110000_1988_retail_order_lines.sql` and
 the `odoo-sor-sync` function must both be live on the project. Do staging first.
 
 1. In the Supabase dashboard of the project, open **Project Settings, API keys**

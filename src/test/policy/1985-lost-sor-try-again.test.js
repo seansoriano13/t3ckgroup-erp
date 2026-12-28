@@ -11,7 +11,7 @@ import { MARKER, makeSor } from "./support/rows.js"
 
 const svc = () => serviceClient()
 // Other test files re-apply older guards, so this file applies the one it checks.
-const MIGRATION = readFileSync("supabase/migrations/20270205120000_1985_lost_sor_try_again.sql", "utf8")
+const MIGRATION = readFileSync("supabase/migrations/20270206120000_1985_lost_sor_try_again.sql", "utf8")
 const sorIds = []
 let saleTypeId, flowStageId
 
