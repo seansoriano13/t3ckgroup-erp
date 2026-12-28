@@ -637,7 +637,8 @@ export default function ApplyLeaveModal({ isOpen, onClose, onSuccess, showEmploy
     const filedOne = isLwop ? lwopService.applyLwopLeave : silService.applySilLeave;
     // Recording as absent files the LWOP on the employee's behalf, then marks it approved.
     const withRecording = (fn) => async (args) => {
-      const saved = await fn(args);
+      // `recorded` keeps the filing from asking HR for an approval it is about to have.
+      const saved = await fn(recording ? { ...args, recorded: true } : args);
       if (recording) {
         const groupId = Array.isArray(saved) ? saved[0]?.leave_group_id : saved?.leave_group_id;
         await lwopService.recordLwopLeaveAsApproved({ groupId, hrId: user.id });

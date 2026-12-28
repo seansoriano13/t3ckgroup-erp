@@ -132,7 +132,6 @@ export const silService = {
       data.id,
       `${employeeName || 'An employee'} applied for ${parsedHours} hrs SIL (${formatWindow(startTime, endTime)}) on ${date}.`,
       { event: 'SIL_LEAVE_APPLIED', employeeId },
-      employeeId,
     ).catch(console.error);
 
     return data;
@@ -224,7 +223,6 @@ export const silService = {
       leaveGroupId,
       `${employeeName || 'An employee'} applied for ${totalHours} hrs SIL (${rangeLabel}).`,
       { event: 'SIL_LEAVE_APPLIED', employeeId, leaveGroupId },
-      employeeId,
     ).catch(console.error);
 
     return data;

@@ -37,7 +37,7 @@ export const lwopService = {
   /**
    * Apply for LWOP on a single day with a time window (Employee).
    */
-  async applyLwopLeave({ employeeId, date, startTime, endTime, reason, categoryId, employeeName, attachments = [], headId }) {
+  async applyLwopLeave({ employeeId, date, startTime, endTime, reason, categoryId, employeeName, attachments = [], headId, recorded = false }) {
     await mealBreakService.refresh();
     const parsedHours = deriveLeaveHours(startTime, endTime);
     if (parsedHours <= 0) {
@@ -79,6 +79,7 @@ export const lwopService = {
           head_id: headId || null,
           head_status: headId ? 'PENDING' : 'APPROVED',
           company_id: companyId,
+          ...(recorded && { recorded_by_hr: true }),
         },
       ])
       .select()
@@ -91,7 +92,6 @@ export const lwopService = {
       data.id,
       `${employeeName || 'An employee'} applied for ${parsedHours} hrs LWOP (${formatWindow(startTime, endTime)}) on ${date}.`,
       { event: 'LWOP_LEAVE_APPLIED', employeeId },
-      employeeId,
     ).catch(console.error);
 
     return data;
@@ -102,7 +102,7 @@ export const lwopService = {
    * shared `leave_group_id`, like `silService.applySilLeaveRange`. `days` is
    * `[{ date, hours }]`; the apply form defaults each day to 8 hours.
    */
-  async applyLwopLeaveRange({ employeeId, days, reason, categoryId, employeeName, attachments = [], headId }) {
+  async applyLwopLeaveRange({ employeeId, days, reason, categoryId, employeeName, attachments = [], headId, recorded = false }) {
     // HR's meal windows decide each day's net hours, as on a single day.
     await mealBreakService.refresh();
     if (!Array.isArray(days) || days.length === 0) {
@@ -161,6 +161,7 @@ export const lwopService = {
         head_id: headId || null,
         head_status: headId ? 'PENDING' : 'APPROVED',
         company_id: companyId,
+        ...(recorded && { recorded_by_hr: true }),
       })))
       .select();
 
@@ -175,7 +176,6 @@ export const lwopService = {
       leaveGroupId,
       `${employeeName || 'An employee'} applied for ${totalHours} hrs LWOP (${rangeLabel}).`,
       { event: 'LWOP_LEAVE_APPLIED', employeeId, leaveGroupId },
-      employeeId,
     ).catch(console.error);
 
     return data;

@@ -818,7 +818,7 @@ function FlowCanvasInner() {
     ask({
       title: `Delete “${stage.name}”?`,
       description:
-        "Every move drawn to or from it goes too, along with its conditions and its actions. Deals already sitting on it keep the Stage name they were given.",
+        "Every move drawn to or from it goes too, along with its conditions and its actions. A Stage with an SOR still on it can't be deleted.",
       confirmLabel: "Delete Stage",
       tone: "destructive",
       onConfirm: () => {

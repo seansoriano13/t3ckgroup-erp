@@ -1,4 +1,5 @@
 /** Request approval in the Purchase Request window (#1494, spec #1493), drawn like the IPAS "Your move" card. */
+import { useEffect } from "react"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { screen, waitFor, within } from "@testing-library/react"
 import { renderWithProviders, setupUser } from "@/test/support"
@@ -40,6 +41,25 @@ describe("RequestApprovalRail", () => {
     expect(within(rail).queryByRole("button", { name: "Approve" })).not.toBeInTheDocument()
     expect(within(rail).queryByRole("button", { name: "Decline" })).not.toBeInTheDocument()
     expect(screen.getByText("The request body")).toBeInTheDocument()
+  })
+
+  it("mounts the body once, so what a link opened in it stays open", async () => {
+    stubProcurementQueueRpcs({ actorId: grace.id, approver: false })
+    let mounts = 0
+    function Body() {
+      useEffect(() => {
+        mounts += 1
+      }, [])
+      return <p>The request body</p>
+    }
+    renderWithProviders(
+      <RequestApprovalRail request={seedRequest()}>
+        <Body />
+      </RequestApprovalRail>,
+    )
+    await card()
+    expect(screen.getByText("The request body")).toBeInTheDocument()
+    expect(mounts).toBe(1)
   })
 
   it("shows only the body for a request opened before approval existed", async () => {

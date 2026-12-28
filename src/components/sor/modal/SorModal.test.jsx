@@ -146,5 +146,7 @@ describe("SorModal — delete (SA6)", () => {
 
     await waitFor(() => expect(invalidate).toHaveBeenCalledWith({ queryKey: ["deletedOpportunities"] }))
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["commissionDashboard"] })
+    // My work reads its SORs on its own, so it kept showing the deleted one until a reload.
+    expect(invalidate).toHaveBeenCalledWith({ queryKey: ["mySors"] })
   })
 })

@@ -68,7 +68,8 @@ import { refusal, useRefreshRequest } from "./requestHooks";
 const HINT = "text-xs text-muted-foreground";
 const LINER = "flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-border bg-muted/30 px-3 py-2";
 // Suppliers stop at 17rem each, so with few of them the line column takes the spare width.
-const COLUMNS = (count) => `minmax(13rem,1fr) repeat(${Math.max(count, 1)}, minmax(15rem,17rem))`;
+// With none yet there is only the line column, so a line never lands where a supplier would be.
+const COLUMNS = (count) => (count > 0 ? `minmax(13rem,1fr) repeat(${count}, minmax(15rem,17rem))` : "minmax(13rem,1fr)");
 const BRAND_LABEL = "Brand";
 
 /** The grid's scroll box. Its right edge fades while suppliers are still off-screen (the line column is frozen on the left). */
@@ -392,7 +393,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
   const { strip, suppliers, lines, canReadMoney } = grid;
   const supplierNameOf = (id) => suppliers.find((s) => s.id === id)?.name ?? "this supplier";
   const columns = COLUMNS(suppliers.length);
-  const width = `calc(15rem + ${Math.max(suppliers.length, 1)} * 17rem)`;
+  const width = suppliers.length > 0 ? `calc(15rem + ${suppliers.length} * 17rem)` : undefined;
 
   const savePrice = (line, supplier, unitPrice) => strict(() => canvassService.saveQuote(supplier.id, line.id, { unitPrice }));
   const saveQuote = (line, supplier, patch) => strict(() => canvassService.saveQuote(supplier.id, line.id, patch));
