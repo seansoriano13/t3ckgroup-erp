@@ -12,8 +12,8 @@ export default function MarkLostDialogHost({ opportunity, lostStages = [], isOpe
   const queryClient = useQueryClient();
 
   const markLost = useMutation({
-    mutationFn: ({ reasonCode, note, lostStageId }) =>
-      opportunityService.markLost(opportunity.id, reasonCode, note, lostStageId),
+    mutationFn: ({ reasonCode, note, lostStageId, tryAgainOn }) =>
+      opportunityService.markLost(opportunity.id, reasonCode, note, lostStageId, ...(tryAgainOn ? [tryAgainOn] : [])),
     onSuccess: () => {
       onClose();
       onDone?.();

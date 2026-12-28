@@ -3,6 +3,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle } from "../ui/dialog";
 import { Button } from "../ui/button";
 import { Textarea } from "../ui/textarea";
 import { RequiredMark } from "../ui/RequiredMark";
+import TryAgainPicker from "./TryAgainPicker";
+import { tryAgainDay } from "../../utils/tryAgain";
 import { cn } from "../../lib/utils";
 import { LOST_REASONS, LOST_REASON_OTHER } from "../../constants/sor";
 
@@ -20,6 +22,9 @@ export default function MarkLostDialog({ isOpen, lostStages = [], isPending = fa
   const [reasonCode, setReasonCode] = useState(initialReasonCode);
   const [note, setNote] = useState(initialNote);
   const [lostStageId, setLostStageId] = useState(null);
+  // #1985: optional. "Don't ask" is the start, so losing a deal works as before.
+  const [tryAgain, setTryAgain] = useState({ choice: "none", day: "" });
+  const tryAgainOn = tryAgainDay(tryAgain.choice, tryAgain.day);
 
   const mustPickStage = lostStages.length > 1;
   const trimmedNote = note.trim();
@@ -27,6 +32,7 @@ export default function MarkLostDialog({ isOpen, lostStages = [], isPending = fa
     Boolean(reasonCode) &&
     (reasonCode !== LOST_REASON_OTHER || trimmedNote.length > 0) &&
     (!mustPickStage || Boolean(lostStageId)) &&
+    (tryAgain.choice !== "day" || Boolean(tryAgainOn)) &&
     !isPending;
 
   return (
@@ -83,6 +89,11 @@ export default function MarkLostDialog({ isOpen, lostStages = [], isPending = fa
               ))}
             </div>
           )}
+          <TryAgainPicker
+            choice={tryAgain.choice}
+            day={tryAgain.day}
+            onChange={(choice, day) => setTryAgain({ choice, day })}
+          />
           {error && (
             <p role="alert" className="rounded-lg border border-red-9/30 bg-red-9/10 px-3 py-2 text-sm text-red-11">
               {error}
@@ -95,7 +106,7 @@ export default function MarkLostDialog({ isOpen, lostStages = [], isPending = fa
             <Button
               type="button"
               disabled={!canConfirm}
-              onClick={() => onConfirm({ reasonCode, note: trimmedNote || null, lostStageId })}
+              onClick={() => onConfirm({ reasonCode, note: trimmedNote || null, lostStageId, ...(tryAgainOn && { tryAgainOn }) })}
             >
               Mark as Lost
             </Button>

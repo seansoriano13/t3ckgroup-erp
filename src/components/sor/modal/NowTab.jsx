@@ -4,6 +4,7 @@ import { ListTodo } from "lucide-react";
 import StageChecklist from "../StageChecklist";
 import StageFieldsForm from "../StageFieldsForm";
 import FollowUpPanel from "../FollowUpPanel";
+import LostTryAgain from "../LostTryAgain";
 import PendingActionDecisions from "../PendingActionDecisions";
 import TaskRow from "./TaskRow";
 import { currentVisitTaskRows } from "../../../constants/sorTasks";
@@ -170,12 +171,17 @@ export default function NowTab({ ctx }) {
         </div>
       )}
 
-      {opportunity.lost_reason && (
-        <div className="rounded-xl border border-red-7 bg-red-9/5 px-3 py-2.5">
-          <p className="mb-1 text-label font-bold tracking-widest text-red-11 uppercase">Lost Reason</p>
-          <p className="text-sm text-foreground">{opportunity.lost_reason}</p>
-        </div>
-      )}
+      <LostTryAgain
+        opportunity={opportunity}
+        fallback={
+          opportunity.lost_reason && (
+            <div className="rounded-xl border border-red-7 bg-red-9/5 px-3 py-2.5">
+              <p className="mb-1 text-label font-bold tracking-widest text-red-11 uppercase">Lost Reason</p>
+              <p className="text-sm text-foreground">{opportunity.lost_reason}</p>
+            </div>
+          )
+        }
+      />
 
       <Section title="What blocks this stage">
         <StageChecklist

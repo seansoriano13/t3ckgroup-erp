@@ -51,6 +51,14 @@ export function useNavBadges(user) {
     staleTime: NAV_BADGE_STALE_MS,
   });
 
+  // Lost SORs to try again (#1985): the database says which are due for this person.
+  const { data: tryAgainDue = [], isSuccess: tryAgainRead } = useQuery({
+    queryKey: ["navTryAgain", user?.id],
+    queryFn: () => opportunityService.getTryAgainDue(),
+    enabled: !!user?.id,
+    staleTime: NAV_BADGE_STALE_MS,
+  });
+
   // IPAS For payment (#1190): the Payment Forecast view's rows, counted from the same cached
   // list and the same view rule, so the number equals the rows on open.
   // Only Payers see the count (#1223); every other reader still opens the view from the list page.
@@ -78,6 +86,7 @@ export function useNavBadges(user) {
   const isCounted =
     !user?.id ||
     (sorsRead &&
+      tryAgainRead &&
       (tasksRead || !(canSeeTaskApprovals || canSeeHr)) &&
       (ipasRead || !mayReadIpas) &&
       (engine.query.isSuccess || engine.mine.length === 0));
@@ -94,5 +103,6 @@ export function useNavBadges(user) {
     ipasSignoffs: waitingOf(...Object.values(IPAS_APPROVAL_TYPE_OF_SECTION)),
     ipasForPayment,
     mySors,
+    sorsToTryAgain: tryAgainDue.length,
   };
 }
