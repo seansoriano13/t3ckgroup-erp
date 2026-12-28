@@ -24,6 +24,8 @@ const UNKNOWN = null
  */
 const COMPUTED_FIELDS = {
   employees: { full_access: fullAccess },
+  // #2023: who may open the SOR is the database's question; the fake links whatever is linked.
+  commission_computations: { sor_link_id: (row) => row.opportunity_id ?? null },
   ipas: {
     // #928: the Odoo copy without line detail; each line keeps analytic and price_subtotal.
     ipas_list_copy: (row) => {

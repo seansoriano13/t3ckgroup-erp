@@ -455,7 +455,9 @@ create table if not exists public."commission_computations" (
   "updated_by" uuid,
   "updated_at" timestamp with time zone,
   "deleted_by" uuid,
-  "deleted_at" timestamp with time zone
+  "deleted_at" timestamp with time zone,
+  "opportunity_id" uuid,
+  "sor_reference" text
 );
 
 create table if not exists public."commission_cut_start" (
@@ -1248,7 +1250,18 @@ create table if not exists public."employees" (
   "hidden_nav_keys" text[] not null default '{}'::text[],
   "company_id" uuid,
   "is_issued_password" boolean not null default false,
-  "call_sign" text
+  "call_sign" text,
+  "has_sales_flow" boolean default false,
+  "has_retail_access" boolean default false,
+  "has_bug_report_access" boolean default false,
+  "has_purchasing_flow" boolean default false,
+  "has_finance_flow" boolean default false,
+  "has_logistics_flow" boolean default false,
+  "has_task_flow" boolean default true,
+  "can_manage_leaves" boolean default false,
+  "can_edit_sales_flows" boolean default false,
+  "is_hr" boolean default false,
+  "is_super_admin" boolean default false
 );
 
 create table if not exists public."facility_area_days" (
@@ -3965,6 +3978,7 @@ alter table commission_computation_events add constraint "commission_computation
 alter table commission_computation_events add constraint "commission_computation_events_computation_id_fkey" FOREIGN KEY (computation_id) REFERENCES commission_computations(id) ON DELETE CASCADE;
 alter table commission_computations add constraint "commission_computations_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table commission_computations add constraint "commission_computations_deleted_by_fkey" FOREIGN KEY (deleted_by) REFERENCES employees(id);
+alter table commission_computations add constraint "commission_computations_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE SET NULL;
 alter table commission_computations add constraint "commission_computations_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
 alter table commission_kpi_events add constraint "commission_kpi_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table commission_kpi_events add constraint "commission_kpi_events_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
@@ -4474,6 +4488,7 @@ CREATE INDEX bug_reports_created_at_idx ON public.bug_reports USING btree (creat
 CREATE UNIQUE INDEX calendar_venues_name_lower_key ON public.calendar_venues USING btree (lower(name));
 CREATE INDEX commission_change_log_sor_idx ON public.commission_change_log USING btree (opportunity_id, created_at DESC);
 CREATE INDEX commission_computation_events_idx ON public.commission_computation_events USING btree (computation_id, created_at DESC);
+CREATE INDEX commission_computations_opportunity_idx ON public.commission_computations USING btree (opportunity_id);
 CREATE INDEX commission_kpi_events_person_idx ON public.commission_kpi_events USING btree (employee_id, cycle_start, id);
 CREATE INDEX commission_negligence_case_events_case_idx ON public.commission_negligence_case_events USING btree (case_id, created_at);
 CREATE INDEX commission_negligence_case_files_case_idx ON public.commission_negligence_case_files USING btree (case_id);
@@ -14224,7 +14239,8 @@ AS $function$
     ('Pool rate', trim_scale(p.pool_percent)::text || '%', 7),
     ('Date collected', to_char(p.collected_on, 'FMMon FMDD, YYYY'), 8),
     ('Date released', to_char(p.released_on, 'FMMon FMDD, YYYY'), 9),
-    ('Note', p.note, 10)
+    ('Note', p.note, 10),
+    ('SOR', p.sor_reference, 11)
   ) f (field, value, place)
   union all
   select d.value ->> 'name', trim_scale((d.value ->> 'percent')::numeric)::text || '%', 100 * d.ordinality::integer
@@ -24354,6 +24370,62 @@ AS $function$
   end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._test_groups_to_switches()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+    begin
+      perform set_config('test.filling', 'on', true);
+      update public.employees set
+        has_sales_flow = 'sales' = any(new.full_rights),
+        has_retail_access = 'retail' = any(new.full_rights),
+        has_bug_report_access = 'bug_reports' = any(new.full_rights),
+        has_purchasing_flow = 'purchasing' = any(new.full_rights),
+        has_finance_flow = 'finance' = any(new.full_rights),
+        has_logistics_flow = 'logistics' = any(new.full_rights),
+        has_task_flow = 'task_flow' = any(new.full_rights),
+        can_manage_leaves = 'leave_management' = any(new.full_rights),
+        can_edit_sales_flows = 'flow_editor' = any(new.full_rights),
+        is_hr = 'hr' = any(new.full_rights),
+        is_super_admin = 'super_admin' = any(new.full_rights)
+      where id = new.employee_id;
+      perform set_config('test.filling', '', true);
+      return null;
+    end $function$
+;
+CREATE OR REPLACE FUNCTION public._test_switches_to_groups()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+    declare
+      v_new jsonb := jsonb_build_object('sales', coalesce(new.has_sales_flow, false), 'retail', coalesce(new.has_retail_access, false), 'bug_reports', coalesce(new.has_bug_report_access, false), 'purchasing', coalesce(new.has_purchasing_flow, false), 'finance', coalesce(new.has_finance_flow, false), 'logistics', coalesce(new.has_logistics_flow, false), 'task_flow', coalesce(new.has_task_flow, false), 'leave_management', coalesce(new.can_manage_leaves, false), 'flow_editor', coalesce(new.can_edit_sales_flows, false), 'hr', coalesce(new.is_hr, false), 'super_admin', coalesce(new.is_super_admin, false));
+      v_old jsonb := case when tg_op = 'UPDATE' then jsonb_build_object('sales', coalesce(old.has_sales_flow, false), 'retail', coalesce(old.has_retail_access, false), 'bug_reports', coalesce(old.has_bug_report_access, false), 'purchasing', coalesce(old.has_purchasing_flow, false), 'finance', coalesce(old.has_finance_flow, false), 'logistics', coalesce(old.has_logistics_flow, false), 'task_flow', coalesce(old.has_task_flow, false), 'leave_management', coalesce(old.can_manage_leaves, false), 'flow_editor', coalesce(old.can_edit_sales_flows, false), 'hr', coalesce(old.is_hr, false), 'super_admin', coalesce(old.is_super_admin, false)) else '{}' end;
+      v_on text[];
+      v_off text[];
+    begin
+      if coalesce(current_setting('test.filling', true), '') = 'on' then return null; end if;
+      select coalesce(array_agg(key) filter (where value = 'true' and v_old -> key is distinct from value), '{}'),
+             coalesce(array_agg(key) filter (where value = 'false' and v_old -> key = 'true'), '{}')
+        into v_on, v_off from jsonb_each(v_new);
+      if v_on = '{}' and v_off = '{}' then return null; end if;
+      if public.get_employee_id() is not null then
+        if tg_op = 'INSERT' and v_on = '{task_flow}' then return null; end if;
+        raise exception 'employees has no access switches: they are for fixtures only' using errcode = '42501';
+      end if;
+      perform set_config('access.copying', 'on', true);
+      insert into public.access_group_members (group_id, employee_id)
+        select id, new.id from public.access_groups where key = any(v_on) on conflict do nothing;
+      delete from public.access_group_members m using public.access_groups g
+        where g.id = m.group_id and g.key = any(v_off) and m.employee_id = new.id;
+      perform set_config('access.copying', '', true);
+      perform public._access_sync(new.id);
+      return null;
+    end $function$
+;
 CREATE OR REPLACE FUNCTION public._transmittal_actor_on_list(p_actor uuid, p_list_key text)
  RETURNS boolean
  LANGUAGE sql
@@ -31691,6 +31763,8 @@ declare
   v_old commission_computations;
   v_new commission_computations;
   v_changes jsonb;
+  v_sor public.sales_opportunities;
+  v_sor_id uuid := nullif(p_values ->> 'opportunityId', '')::uuid;
 begin
   if not public._commission_full_view(v_actor) then
     raise exception 'Only a Super Admin, the Commission Management list or Finance access can save a Commission Computation.' using errcode = '42501';
@@ -31716,6 +31790,25 @@ begin
   v_new.released_on := nullif(p_values ->> 'releasedOn', '')::date;
   v_new.note := nullif(btrim(coalesce(p_values ->> 'note', '')), '');
 
+  -- The SOR it was filled from. It is only ever added or swapped, never cleared: an app copy opened before
+  -- this sends no SOR, and a deleted SOR leaves no id to send. A copy takes the SOR of the one it came
+  -- from, also after that SOR was deleted. The reference is read here, never taken from the caller.
+  if p_id is null and nullif(p_values ->> 'copyOf', '') is not null then
+    select c.opportunity_id, c.sor_reference into v_new.opportunity_id, v_new.sor_reference
+      from commission_computations c where c.id = (p_values ->> 'copyOf')::uuid;
+  end if;
+  if v_sor_id is distinct from v_new.opportunity_id then
+    select * into v_sor from sales_opportunities where id = v_sor_id;
+    -- One that is gone altogether is passed over, so a form that still holds it can be saved.
+    if found then
+      if v_sor.is_deleted is true or not public._commission_may_see_sor(v_sor, v_actor) then
+        raise exception 'You can''t link that SOR. It was deleted, or you may not see it.' using errcode = '42501';
+      end if;
+      v_new.opportunity_id := v_sor.id;
+      v_new.sor_reference := coalesce(v_sor.sor_code, 'SOR-' || v_sor.serial_no);
+    end if;
+  end if;
+
   if v_new.client_name = '' then
     raise exception 'Give the client''s name.' using errcode = '22023';
   end if;
@@ -31733,9 +31826,11 @@ begin
 
   if p_id is null then
     insert into commission_computations (client_name, project_title, contract_value, project_type, vat_percent,
-      withholding_percent, pool_percent, departments, collected_on, released_on, note, created_by)
+      withholding_percent, pool_percent, departments, collected_on, released_on, note, created_by,
+      opportunity_id, sor_reference)
     values (v_new.client_name, v_new.project_title, v_new.contract_value, v_new.project_type, v_new.vat_percent,
-      v_new.withholding_percent, v_new.pool_percent, v_new.departments, v_new.collected_on, v_new.released_on, v_new.note, v_actor)
+      v_new.withholding_percent, v_new.pool_percent, v_new.departments, v_new.collected_on, v_new.released_on, v_new.note, v_actor,
+      v_new.opportunity_id, v_new.sor_reference)
     returning * into v_new;
     insert into commission_computation_events (computation_id, action, actor_id) values (v_new.id, 'created', v_actor);
     return v_new.id;
@@ -31755,7 +31850,8 @@ begin
      set client_name = v_new.client_name, project_title = v_new.project_title, contract_value = v_new.contract_value,
          project_type = v_new.project_type, vat_percent = v_new.vat_percent, withholding_percent = v_new.withholding_percent,
          pool_percent = v_new.pool_percent, departments = v_new.departments, collected_on = v_new.collected_on,
-         released_on = v_new.released_on, note = v_new.note, updated_by = v_actor, updated_at = now()
+         released_on = v_new.released_on, note = v_new.note,
+         opportunity_id = v_new.opportunity_id, sor_reference = v_new.sor_reference, updated_by = v_actor, updated_at = now()
    where id = p_id;
   insert into commission_computation_events (computation_id, action, changes, actor_id)
   values (p_id, 'changed', v_changes, v_actor);
@@ -54810,6 +54906,18 @@ AS $function$
     )
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.sor_link_id(p commission_computations)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select o.id from sales_opportunities o
+   where o.id = p.opportunity_id
+     and o.is_deleted is not true
+     and public.sor_access_level(o.id) in ('full', 'participant', 'locked');
+$function$
+;
 CREATE OR REPLACE FUNCTION public.sor_link_label(p_opportunity_id uuid)
  RETURNS text
  LANGUAGE sql
@@ -60747,6 +60855,7 @@ CREATE TRIGGER access_group_right_level BEFORE INSERT OR UPDATE ON public.access
 CREATE TRIGGER access_group_rights_changed AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_changed();
 CREATE TRIGGER access_group_rights_stamp AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_stamp();
 CREATE TRIGGER access_group_rights_super_admin_left AFTER DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_super_admin_guard();
+CREATE TRIGGER test_groups_to_switches AFTER INSERT OR UPDATE ON public.access_last_synced FOR EACH ROW EXECUTE FUNCTION _test_groups_to_switches();
 CREATE TRIGGER accreditation_document_types_group_2_guard BEFORE UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_group_2_guard();
 CREATE TRIGGER accreditation_document_types_history AFTER INSERT OR UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_document_types_history();
 CREATE TRIGGER accreditation_events_queue_email AFTER INSERT ON public.accreditation_events FOR EACH ROW EXECUTE FUNCTION _accreditation_email_on_event();
@@ -60889,6 +60998,7 @@ CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tend
 CREATE TRIGGER access_employee_deleted_super_admin_left AFTER UPDATE ON public.employees FOR EACH ROW WHEN (((new.is_deleted IS TRUE) AND (old.is_deleted IS NOT TRUE))) EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF is_deleted ON public.employees FOR EACH ROW WHEN ((old.is_deleted IS DISTINCT FROM new.is_deleted)) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
+CREATE TRIGGER test_switches_to_groups AFTER INSERT OR UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION _test_switches_to_groups();
 CREATE TRIGGER trg_employees_self_update_allowlist BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_self_update_allowlist();
 CREATE TRIGGER trg_prevent_privileged_flags_on_insert BEFORE INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_privileged_flags_on_insert();
 CREATE TRIGGER trg_prevent_role_escalation BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_role_escalation();

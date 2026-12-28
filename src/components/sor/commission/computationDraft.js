@@ -73,10 +73,15 @@ export const draftOf = (saved) => ({
   releasedOn: saved.releasedOn,
   note: saved.note,
   departments: saved.departments,
+  // Only one filled from an SOR has these (#2023).
+  ...(saved.sorReference && { opportunityId: saved.opportunityId, sorReference: saved.sorReference, sorLinkId: saved.sorLinkId }),
 });
 
-/** A copy to change and save as a new one: not collected or released yet. */
-export const duplicateOf = (draft) => ({ ...draft, collectedOn: "", releasedOn: "" });
+/**
+ * A copy to change and save as a new one: not collected or released yet. `copyOf` lets the database give it
+ * the SOR of the one it came from, also when that SOR has since been deleted.
+ */
+export const duplicateOf = (draft, copyOf) => ({ ...draft, collectedOn: "", releasedOn: "", copyOf });
 
 /** Fills the draft from an SOR of the ledger: its client, value, own rates and the people on it. */
 export function fillFromSor(draft, deal, splits) {
@@ -84,6 +89,11 @@ export function fillFromSor(draft, deal, splits) {
   const next = withProjectType(draft, projectType, splits);
   return {
     ...next,
+    // The SOR is remembered; its reference is written by the database when this is saved.
+    opportunityId: deal.id,
+    sorReference: null,
+    sorLinkId: null,
+    copyOf: undefined,
     clientName: deal.clientName ?? "",
     projectTitle: deal.projectTitle ?? "",
     contractValue: formatAmount(deal.contractValue),
