@@ -615,9 +615,10 @@ describe("a part marked paid outside keeps the whole it was cut from (#2028)", (
         await setSor(id, { expected_value: 20000 })
         await done(giveBack(id, "2026-04-20"))
         expect((await lineOn(may, id)).hold.contract).toBe(88888.88)
+        const whole = await copy()
         await run("update public.commission_release_lines set outside_whole = null where id = $1", [main.id])
         expect((await lineOn(may, id)).hold.contract).toBe(20000)
-        await run("update public.commission_release_lines set outside_whole = '{}' where id = $1", [main.id])
+        await run("update public.commission_release_lines set outside_whole = $2 where id = $1", [main.id, JSON.stringify(whole)])
         // Nothing in the app takes the mark back. If anything does, the copy goes with it.
         await run("update public.commission_release_lines set status = 'removed' where id = $1", [main.id])
         expect(await copy()).toBeNull()

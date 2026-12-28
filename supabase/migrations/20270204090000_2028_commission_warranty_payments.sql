@@ -12,15 +12,10 @@
 -- outside the app, never changes, so no line moves once it is paid. A payment recorded late, with an old day, waits for
 -- the next release like any other and comes after them.
 --
+-- Every part is cut from one whole: the figures of the first part that was fixed, on an Approved release or by marking it
+-- paid outside the app. commission_release_lines.outside_whole keeps them for the second.
+--
 -- One payment, and nothing kept back, give the figures they gave before. Safe to run twice.
-
--- What is recorded -----------------------------------------------------------------------------------------
-alter table public.commission_release_conditions disable trigger commission_release_conditions_locked;
-alter table public.commission_release_conditions drop constraint if exists commission_release_conditions_condition_check;
-alter table public.commission_release_conditions drop constraint if exists commission_release_conditions_check;
-alter table public.commission_release_conditions drop constraint if exists commission_release_conditions_amount_check;
-alter table public.commission_release_conditions drop constraint if exists commission_release_conditions_note_check;
-drop index if exists public.commission_release_conditions_current_key;
 
 create table if not exists public.commission_release_line_payments (
   payment_id uuid primary key references public.commission_release_conditions (id) on delete cascade,
@@ -31,6 +26,35 @@ comment on table public.commission_release_line_payments is
   'Which release line pays which payment of the part kept back for the warranty (#2028). A payment is on one line at most; one with no row waits for a release.';
 alter table public.commission_release_line_payments enable row level security;
 revoke all on public.commission_release_line_payments from public, anon, authenticated;
+
+-- Before #2028 a return could be undone after its line was marked paid outside the app. Which payment that line paid is
+-- then nowhere, and recording it again would pay it again. So this stops, before it changes anything.
+do $$
+declare
+  v_count integer;
+begin
+  select count(*) into v_count
+    from public.commission_release_lines l
+   where l.part = 'warranty' and l.status = 'paid_outside'
+     and not exists (select 1 from public.commission_release_line_payments p where p.line_id = l.id)
+     and not exists (select 1 from public.commission_release_conditions c
+                      where c.opportunity_id = l.opportunity_id and c.condition = 'warranty_return' and c.undone_at is null and c.amount > 0
+                        and not exists (select 1 from public.commission_release_line_payments p where p.payment_id = c.id));
+  if v_count > 0 then
+    raise exception '% warranty line(s) marked paid outside the app have no recorded payment, because it was undone since. Record what the client returned on those SORs again, then run this migration again.', v_count
+      using hint = 'They are the commission_release_lines with part = warranty and status = paid_outside whose SOR has no warranty_return that is not undone.';
+  end if;
+end;
+$$;
+
+-- What is recorded -----------------------------------------------------------------------------------------
+alter table public.commission_release_conditions disable trigger commission_release_conditions_locked;
+alter table public.commission_release_conditions drop constraint if exists commission_release_conditions_condition_check;
+alter table public.commission_release_conditions drop constraint if exists commission_release_conditions_check;
+alter table public.commission_release_conditions drop constraint if exists commission_release_conditions_amount_check;
+alter table public.commission_release_conditions drop constraint if exists commission_release_conditions_note_check;
+drop index if exists public.commission_release_conditions_current_key;
+
 drop trigger if exists commission_release_line_payments_locked on public.commission_release_line_payments;
 
 -- What was recorded the old way: "nothing came back" was a return of zero, and a return of a part closed the rest.
@@ -82,6 +106,21 @@ comment on column public.commission_release_conditions.note is
 drop index if exists public.commission_release_lines_one_release_key;
 create unique index commission_release_lines_one_release_key on public.commission_release_lines (opportunity_id)
   where part = 'main' and status in ('in_release', 'paid_outside');
+
+-- The whole an SOR's parts are cut from, as it was when this line was marked paid outside the app. Lines marked before
+-- #2028 have none, and are read from today's figures as before.
+alter table public.commission_release_lines add column if not exists outside_whole jsonb;
+alter table public.commission_release_lines drop constraint if exists commission_release_lines_outside_check;
+alter table public.commission_release_lines add constraint commission_release_lines_outside_check
+  check (outside_whole is null or status = 'paid_outside');
+comment on column public.commission_release_lines.outside_whole is
+  'The figures of the whole SOR when this line was marked paid outside the app, when a part is kept back (#2028). The other parts are cut from them.';
+
+alter table public.commission_release_events drop constraint if exists commission_release_events_action_check;
+alter table public.commission_release_events add constraint commission_release_events_action_check
+  check (action in ('created', 'joined', 'left', 'adjustment_set', 'adjustment_removed', 'adjustment_carried', 'held_back', 'paid_outside',
+                    'approved', 'approval_cleared', 'release_approved', 'released', 'cutoff_changed', 'final_approved', 'final_approval_cleared',
+                    'negligence_taken', 'payment_joined', 'payment_left'));
 
 -- One more argument, or another answer: the old one goes first.
 drop function if exists public.commission_undo_condition(uuid, text, text);
@@ -163,19 +202,13 @@ AS $function$
      where e.id = p_employee_id and not coalesce(e.is_deleted, false)
        and (exists (select 1 from public._access_held h
                     where h.employee_id = e.id and h.level = 'full' and h.right_key in ('super_admin'))
-            or case p_condition
-                 when 'full_collection' then exists (select 1 from public._access_held h
+            or case
+                 -- With what came back of the part kept back for the warranty (#1912), and that the rest will not (#2028).
+                 when p_condition in ('full_collection', 'finance_validation', 'warranty_return', 'warranty_closed') then exists (select 1 from public._access_held h
                     where h.employee_id = e.id and h.level = 'full' and h.right_key in ('finance'))
-                 when 'finance_validation' then exists (select 1 from public._access_held h
-                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('finance'))
-                 -- What came back of the part kept back for the warranty (#1912), and that the rest will not (#2028).
-                 when 'warranty_return' then exists (select 1 from public._access_held h
-                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('finance'))
-                 when 'warranty_closed' then exists (select 1 from public._access_held h
-                    where h.employee_id = e.id and h.level = 'full' and h.right_key in ('finance'))
-                 when 'hr_clearance' then exists (select 1 from public._access_held h
+                 when p_condition = 'hr_clearance' then exists (select 1 from public._access_held h
                     where h.employee_id = e.id and h.level = 'full' and h.right_key in ('hr'))
-                 when 'project_completion' then exists (
+                 when p_condition = 'project_completion' then exists (
                    select 1 from public._commission_sor_holders_on(p_opportunity_id, (now() at time zone 'Asia/Manila')::date) h
                      join commission_positions p on p.id = h.position_id
                      join commission_departments d on d.id = p.department_id and d.key = 'operations'
@@ -193,11 +226,9 @@ AS $function$
 begin
   if old.condition = 'warranty_return' then
     -- A payment can be put right until its own line is paid, whatever was paid before it.
+    -- _commission_release_place then takes it off the Draft's line.
     if public._commission_payment_fixed(old.id) then
       raise exception 'This payment is already paid, so it cannot be undone.' using errcode = 'AP409';
-    end if;
-    if tg_op = 'UPDATE' and new.undone_at is not null then
-      delete from commission_release_line_payments where payment_id = old.id;
     end if;
   -- That the rest will not come back moves no line, so it can always be undone.
   elsif old.condition <> 'warranty_closed' and public._commission_sor_released(old.opportunity_id) then
@@ -345,6 +376,11 @@ begin
        set undone_by = v_actor, undone_at = now(), undo_reason = v_reason
      where opportunity_id = p_opportunity_id and undone_at is null
        and (condition = 'warranty_closed' or (condition = 'warranty_return' and not public._commission_payment_fixed(id)));
+  -- With a payment undone, "the rest" is no longer what Finance closed, and the payment could not be recorded again.
+  elsif p_condition = 'warranty_return' then
+    update commission_release_conditions
+       set undone_by = v_actor, undone_at = now(), undo_reason = v_reason
+     where opportunity_id = p_opportunity_id and condition = 'warranty_closed' and undone_at is null;
   end if;
 
   perform public._commission_release_sync(p_opportunity_id, v_reason, v_actor, case when p_condition in ('warranty_return', 'warranty_closed') then 'warranty' end);
@@ -392,6 +428,13 @@ begin
   end if;
 
   v_amount := round(coalesce(p_amount, v_waits), 2);
+  -- Two people recording it at once wait for each other on the lock of the SOR, so the second one finds the first.
+  if exists (select 1 from commission_release_conditions
+              where opportunity_id = p_opportunity_id and condition = 'warranty_return' and undone_at is null
+                and collected_on = p_returned_on and amount = v_amount) then
+    raise exception 'A payment of % pesos on % is already recorded. If the client made two equal payments that day, record them as one payment with the total.',
+      to_char(v_amount, 'FM999,999,999,999,990.00'), to_char(p_returned_on, 'FMMon FMDD, YYYY') using errcode = '23505';
+  end if;
   -- Written this way round, so that NaN is refused too.
   if not (v_amount >= 0 and v_amount <= v_waits) or (v_amount = 0 and p_amount <> 0) then
     raise exception 'A payment must be more than zero, and not more than the % pesos that still wait.', to_char(v_waits, 'FM999,999,999,999,990.00') using errcode = '22023';
@@ -542,10 +585,23 @@ begin
       end if;
       if v_part = 'warranty' then
         select * into v_line from commission_release_lines where release_id = v_draft.id and opportunity_id = p_opportunity_id and part = 'warranty';
-        delete from commission_release_line_payments where line_id = v_line.id and payment_id <> all (v_payments);
-        insert into commission_release_line_payments (payment_id, line_id)
-        select x, v_line.id from unnest(v_payments) x
-         where not exists (select 1 from commission_release_line_payments where payment_id = x);
+        with gone as (
+          delete from commission_release_line_payments where line_id = v_line.id and payment_id <> all (v_payments) returning payment_id
+        ), come as (
+          insert into commission_release_line_payments (payment_id, line_id)
+          select x, v_line.id from unnest(v_payments) x
+           where not exists (select 1 from commission_release_line_payments where payment_id = x)
+          returning payment_id
+        ), moved as (
+          select payment_id, 'payment_left' as action, p_reason as reason from gone
+          union all
+          -- Those a line starts with are its own "joined".
+          select payment_id, 'payment_joined', null from come where v_changed = 0
+        )
+        insert into commission_release_events (release_id, opportunity_id, part, action, detail, reason, actor_id)
+        select v_draft.id, p_opportunity_id, v_part, m.action, jsonb_build_object('returnedOn', c.collected_on, 'amount', c.amount), m.reason, p_actor
+          from moved m join commission_release_conditions c on c.id = m.payment_id
+         order by c.collected_on, c.ticked_at, c.id;
         -- Approved for other payments than it has now. Each change adds or takes payments, never both, so the sum tells.
         if v_line.approved_at is not null and (v_line.approved_figures->'hold'->>'returned')::numeric is distinct from
              (select sum(amount) from commission_release_conditions where id = any (v_payments)) then
@@ -579,6 +635,12 @@ begin
     new.approved_by := null;
     new.approved_at := null;
     new.approved_figures := null;
+  end if;
+  -- The whole its amount was cut from, so that every other part is cut from it too. It goes when the mark goes (#2028).
+  if new.status <> 'paid_outside' then
+    new.outside_whole := null;
+  elsif old.status <> 'paid_outside' then
+    new.outside_whole := public._commission_release_line_copy(old)->'full';
   end if;
   -- Its payments wait for a release again. What is paid outside the app keeps them, so they are never paid twice (#2028).
   if new.status in ('held_back', 'removed') then
@@ -924,6 +986,25 @@ end;
 $function$;
 
 -- The figures of each part ---------------------------------------------------------------------------------
+CREATE OR REPLACE FUNCTION public._commission_fixed_whole(p_opportunity_id uuid, p_draft boolean DEFAULT true, p_but_line uuid DEFAULT NULL::uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  -- The whole that every part of an SOR is cut from: the copy of the first part that was fixed, by an Approved release or
+  -- by marking it paid outside the app. An approval on a Draft can be taken back, so it comes last, and only with p_draft.
+  -- Null while nothing is fixed.
+  select coalesce(l.outside_whole, l.approved_figures->'full')
+    from commission_release_lines l
+    join commission_releases r on r.id = l.release_id
+   where l.opportunity_id = p_opportunity_id and l.id is distinct from p_but_line
+     and (l.outside_whole is not null
+          or (l.status = 'in_release' and l.approved_figures ? 'full' and (p_draft or r.status <> 'draft')))
+   order by l.status = 'in_release' and r.status = 'draft', case when l.status = 'paid_outside' then l.acted_at else r.approved_at end, l.part
+   limit 1;
+$function$;
+
 CREATE OR REPLACE FUNCTION public._commission_hold_of(p_opportunity_id uuid)
  RETURNS TABLE(held numeric, returned numeric, returned_on date, contract numeric, state text)
  LANGUAGE sql
@@ -933,11 +1014,8 @@ AS $function$
   -- What the client keeps back of this SOR's contract, and all that came back of it so far. No row when nothing is kept
   -- back. 'waiting' and 'partly_returned' still wait for the client; 'returned' and 'not_returned' are finished.
   select c.amount, case when p.total is not null then p.total when x.id is not null then 0 end, p.last_on,
-         -- The contract value the first approved part was worked out from: a later change of it moves no part.
-         greatest(coalesce((select (l.approved_figures->'full'->>'contractValue')::numeric
-                              from commission_release_lines l join commission_releases r on r.id = l.release_id and r.status <> 'draft'
-                             where l.opportunity_id = o.id and l.status = 'in_release' and l.approved_figures ? 'full'
-                             order by r.approved_at limit 1), o.expected_value, 0), c.amount),
+         -- The contract value the first fixed part was worked out from: a later change of it moves no part.
+         greatest(coalesce((public._commission_fixed_whole(o.id, false)->>'contractValue')::numeric, o.expected_value, 0), c.amount),
          case when p.total is null then case when x.id is null then 'waiting' else 'not_returned' end
               when x.id is null and p.total < c.amount then 'partly_returned' else 'returned' end
     from commission_release_conditions c
@@ -995,14 +1073,9 @@ begin
     v_through := v_before + coalesce(v_on.amount, 0);
   end if;
 
-  -- All parts are cut from the same whole: once one is approved, its fixed copy is where the others come from.
+  -- All parts are cut from the same whole: once one is fixed, its copy is where the others come from.
   -- Without p_pin_draft an approval on a Draft does not count, to see whether what it was given for still stands.
-  select l.approved_figures->'full' into v_full
-    from commission_release_lines l
-    join commission_releases r on r.id = l.release_id
-   where l.opportunity_id = v_line.opportunity_id and l.id <> v_line.id and l.status = 'in_release'
-     and l.approved_figures ? 'full' and (p_pin_draft or r.status <> 'draft')
-   order by r.status = 'draft', r.approved_at, l.part limit 1;
+  v_full := public._commission_fixed_whole(v_line.opportunity_id, p_pin_draft, p_line_id);
   if v_full is null then
     v_full := public._commission_line_full_figures(p_line_id);
     if coalesce((v_full->>'unrated')::boolean, false) then
@@ -1056,6 +1129,9 @@ begin
 
   return v_full || jsonb_build_object(
     'part', v_line.part,
+    -- Full Collection can be undone and ticked again after a part was paid outside the app: its day is no part of the copy.
+    'collectedOn', (select c.collected_on from commission_release_conditions c
+                     where c.opportunity_id = v_line.opportunity_id and c.condition = 'full_collection' and c.undone_at is null),
     'hold', jsonb_build_object('held', v_hold.held, 'returned', case when v_line.part = 'warranty' then v_through - v_before else v_hold.returned end,
                                'returnedOn', case when v_line.part = 'warranty' then v_on.last_on else v_hold.returned_on end,
                                'contract', v_contract, 'percent', round(v_hold.held * 100 / v_contract, 2))
@@ -1435,14 +1511,12 @@ begin
                  where s->'employee'->>'id' = v_person::text
                 union all
                 select 2, s from jsonb_array_elements(p.entry->'positionShares') as s) x) mine on true
-      -- Paid in two parts: once one is approved both come from its fixed copy, whatever the SOR's figures are now (#1912).
+      -- Paid in parts: once one is fixed all come from its copy, whatever the SOR's figures are now (#1912, #2028).
       left join lateral (
         select coalesce((select sum((x->>'amount')::numeric)
-                           from jsonb_array_elements(l.approved_figures->'full'->'people') f cross join lateral jsonb_array_elements(f->'parts') x
+                           from jsonb_array_elements(w.whole->'people') f cross join lateral jsonb_array_elements(f->'parts') x
                           where f->'employee'->>'id' = v_person::text), 0) as exact
-          from commission_release_lines l
-         where l.opportunity_id = p.id and l.status = 'in_release' and l.approved_figures ? 'full'
-         order by l.part limit 1) fixed on true
+          from (select public._commission_fixed_whole(p.id) as whole) w where w.whole is not null) fixed on true
      where p.scope is not null and (p.entry is null or mine.parts is not null)
   ), on_release as materialized (
     select l.opportunity_id, l.id as line_id, l.part, p->'amount' as amount, p->'releaseAmount' as paid, public._commission_cuts_shown(p->'cuts') as cuts, r.status <> 'draft' as settled
@@ -1545,10 +1619,8 @@ begin
   select l.* into v_line from commission_release_lines l
    where l.opportunity_id = v_sor.id and l.part = 'main' and l.status = 'in_release';
   select * into v_hold from public._commission_hold_of(v_sor.id);
-  -- Every part is cut from the same whole, which each copy keeps.
-  v_copy := coalesce(v_line.approved_figures, (
-    select l.approved_figures from public._commission_warranty_lines(v_sor.id) w join commission_release_lines l on l.id = w.line_id
-     where l.approved_figures is not null order by w.n limit 1));
+  -- Every part is cut from the same whole, which the copy of the first fixed one keeps. With nothing kept back, the line's own.
+  v_copy := coalesce(public._commission_fixed_whole(v_sor.id), v_line.approved_figures);
   v_settled := coalesce((select r.status <> 'draft' from commission_releases r where r.id = v_line.release_id), false);
   -- What Management typed on a Draft can still change: the full view only.
   v_typed := v_settled or public._commission_full_view(v_viewer);
@@ -1557,7 +1629,7 @@ begin
   if public._commission_sor_pool(v_sor, coalesce(v_sor.contract_date, (now() at time zone 'Asia/Manila')::date)) is not null then
     v_split := public.commission_sor_breakdown(v_sor.id);
     if v_copy is not null then
-      v_split := public._commission_split_as_approved(v_split, coalesce(v_copy->'full', v_copy), v_viewer);
+      v_split := public._commission_split_as_approved(v_split, v_copy, v_viewer);
     end if;
     -- The cuts of the people whose share this viewer may see, and of nobody else.
     v_people := array(
@@ -1628,7 +1700,7 @@ begin
     'schedule', public._commission_sor_release(v_sor),
     -- Whether the amounts are fixed: its release is Approved or Released.
     'settled', v_settled,
-    -- Whether they come from the line's fixed copy, which a later change of a rate or holder does not move.
+    -- Whether they come from a line's fixed copy, which a later change of a rate or holder does not move.
     'fixed', v_copy is not null,
     'conditions', public._commission_sor_conditions(v_sor, v_viewer,
       public._commission_sees_releases(v_viewer) or public.sor_access_level(v_sor.id) in ('full', 'participant')),
@@ -1662,7 +1734,7 @@ begin
                          '_commission_line_approval_clear', '_commission_release_recheck_line', '_commission_payments_for',
                          '_commission_release_place', '_commission_release_line_leaving', '_commission_release_adjustments_carry',
                          '_approval_commission_line_apply', '_commission_part_release', '_commission_sor_release',
-                         '_commission_hold_of', '_commission_part_amount', '_commission_release_line_figures',
+                         '_commission_fixed_whole', '_commission_hold_of', '_commission_part_amount', '_commission_release_line_figures',
                          '_commission_warranty_share', '_commission_negligence_outcome_on', '_commission_negligence_outcome',
                          '_commission_warranty_history', '_commission_warranty', '_commission_sor_conditions')
   loop
