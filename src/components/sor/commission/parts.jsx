@@ -38,7 +38,8 @@ export function PeriodField({ value, onChange }) {
   return <SelectField aria-label="Period" value={value} onChange={onChange} options={DATE_PRESETS} className="data-[size=default]:h-8 min-w-[150px] text-xs font-semibold" />;
 }
 
-export function ProjectTypeSwitch({ value, onChange }) {
+/** `large` is for a form that is typed from top to bottom. */
+export function ProjectTypeSwitch({ value, onChange, large = false }) {
   return (
     <div className="grid grid-cols-3 gap-1 rounded-xl bg-muted p-1" role="radiogroup" aria-label="Project Type">
       {SPLIT_PROJECT_TYPES.map((p) => (
@@ -49,7 +50,7 @@ export function ProjectTypeSwitch({ value, onChange }) {
           variant="ghost"
           aria-checked={value === p.value}
           onClick={() => onChange(p.value)}
-          className={cn("h-8 rounded-lg text-xs font-medium", value === p.value ? "bg-card text-foreground shadow-xs hover:bg-card" : "text-muted-foreground")}
+          className={cn("rounded-lg font-medium", large ? "h-9 px-1 text-sm" : "h-8 text-xs", value === p.value ? "bg-card text-foreground shadow-xs hover:bg-card" : "text-muted-foreground")}
         >
           {p.label}
         </Button>

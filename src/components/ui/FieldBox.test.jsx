@@ -42,6 +42,16 @@ describe("FieldBox", () => {
     expect(screen.getByLabelText("Amount")).toHaveAttribute("id", "amt");
   });
 
+  it("plain writes the label in normal letters, with a hint after it", () => {
+    render(
+      <FieldBox plain bare label="Note" hint="optional">
+        <Input />
+      </FieldBox>,
+    );
+    expect(screen.getByLabelText(/^Note\s*optional$/)).toBe(screen.getByRole("textbox"));
+    expect(screen.getByText("Note")).not.toHaveClass("uppercase");
+  });
+
   it("inline wraps a checkbox row", () => {
     render(
       <FieldBox inline>
