@@ -140,12 +140,31 @@ describe("the expected number before the count is saved", () => {
             expect(line).not.toHaveProperty("quantity")
             expect(line).not.toHaveProperty("quantity_received")
             expect(line).not.toHaveProperty("over_claim_remark")
+            expect(line).not.toHaveProperty("box_quantity")
         }
         const refs = await rpc("warehouse", "transmittal_line_refs", { p_transmittal_id: slip.id })
         expect(refs.data).toHaveLength(2)
         expect(Object.keys(refs.data[0])).not.toContain("quantity")
         const own = await rpc("warehouse", "_transmittal_blind_line_ids", { p_employee: ids.warehouse })
         expect(own.error).toBeTruthy()
+    })
+
+    it("isn't on the Repair list either, until the count is saved", async () => {
+        const slip = await slipToCount()
+        const rated = await rpc("warehouse", "transmittal_rate", {
+            p_transmittal_id: slip.id, p_line_ratings: [{ line_id: slip.cutter, rating: "na", remark: "Bent" }],
+        })
+        expect(rated.error).toBeNull()
+        const item = async (who) => (await rpc(who, "repair_list")).data.find((r) => r.transmittal_id === slip.id)
+        const stored = (await linesOf(slip.id))[0].quantity
+
+        expect((await item("warehouse")).quantity).toBeNull()
+        const direct = await (await clientFor("warehouse")).from("repairs").select("quantity").eq("transmittal_line_id", slip.cutter)
+        expect(direct.data).toEqual([])
+        expect((await item("technical")).quantity).toBe(stored)
+
+        expect((await count("warehouse", slip, { cutter: stored })).error).toBeNull()
+        expect((await item("warehouse")).quantity).toBe(stored)
     })
 
     it("is read as before by the preparer, Technical and a preparer who is on the Warehouse list", async () => {

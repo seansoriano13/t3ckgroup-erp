@@ -140,7 +140,7 @@ create policy pms_handoff_events_read on public.pms_handoff_events
 -- It reads lines as the person writing the IPAS, who may be blind to them.
 alter function public.ipas_actual_checking_hand_guard() security definer;
 
--- The blind lines without their quantity (nor the over-quantity remark), and the counts saved on the named slips.
+-- The blind lines without their quantity (nor the boxes and the over-quantity remark, which give it away), and the counts saved on the named slips.
 -- With no ids: every line the caller is blind to, and no counts.
 create or replace function public.transmittal_blind_view(p_transmittal_ids uuid[] default null)
  returns jsonb language plpgsql stable security definer set search_path to 'public'
@@ -152,7 +152,7 @@ begin
   return jsonb_build_object(
     'lines', coalesce((
       select jsonb_agg(
-               (to_jsonb(l) - 'quantity' - 'quantity_received' - 'over_claim_remark')
+               (to_jsonb(l) - 'quantity' - 'quantity_received' - 'over_claim_remark' - 'box_quantity')
                || jsonb_build_object(
                     'quantity_hidden', true,
                     'wh_in_charge', (select jsonb_build_object('id', e.id, 'name', e.name) from public.employees e where e.id = l.wh_in_charge_id),
@@ -284,9 +284,9 @@ begin
      where e.id is distinct from v_actor
        and not coalesce(e.is_deleted, false)
        and (e.id = v_row.prepared_by
-            or e.id in (select i.created_by from public.ipas i where i.id = any(v_diff_ipas)))
-       and exists (select 1 from public._access_held h
-                    where h.employee_id = e.id and h.level = 'full' and h.right_key = 'purchasing');
+            or (e.id in (select i.created_by from public.ipas i where i.id = any(v_diff_ipas))
+                and exists (select 1 from public._access_held h
+                             where h.employee_id = e.id and h.level = 'full' and h.right_key = 'purchasing')));
   end if;
 
   return jsonb_build_object('id', p_transmittal_id, 'number', v_row.number, 'results', v_results);

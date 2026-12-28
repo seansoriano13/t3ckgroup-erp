@@ -118,9 +118,15 @@ grant select on public.repairs, public.repair_events, public.repair_photos to au
 grant all on public.repairs, public.repair_events, public.repair_photos to service_role;
 
 drop policy if exists repairs_read on public.repairs;
-create policy repairs_read on public.repairs for select to authenticated using (public.repair_can_read());
+-- An item of a line whose expected number the reader has yet to count (#2010) holds that number: repair_list leaves it out.
+create policy repairs_read on public.repairs for select to authenticated
+  using (public.repair_can_read()
+         and (transmittal_line_id is null or transmittal_line_id not in (select public.transmittal_blind_line_ids())));
 drop policy if exists repair_events_read on public.repair_events;
-create policy repair_events_read on public.repair_events for select to authenticated using (public.repair_can_read());
+create policy repair_events_read on public.repair_events for select to authenticated
+  using (public.repair_can_read()
+         and (kind <> 'line_changed' or transmittal_id is null
+              or transmittal_id not in (select public.transmittal_blind_slip_ids())));
 drop policy if exists repair_photos_read on public.repair_photos;
 create policy repair_photos_read on public.repair_photos for select to authenticated using (public.repair_can_read());
 
@@ -239,7 +245,9 @@ returns table (
   closed_by_name text, closed_at timestamptz, rated_good_at timestamptz, since timestamptz, added_by_name text
 ) language sql stable security definer set search_path = public as $$
   select r.id, r.transmittal_id, t.number, r.ipas_id, i.number, i.po_number,
-         r.opportunity_id, o.sales_reference, o.project_title, r.product, r.quantity, r.unit, r.fault,
+         r.opportunity_id, o.sales_reference, o.project_title, r.product,
+         case when r.transmittal_line_id is null or r.transmittal_line_id not in (select public.transmittal_blind_line_ids()) then r.quantity end,
+         r.unit, r.fault,
          r.holder_id, h.name, r.next_step, r.next_date, r.state, r.closing_note,
          c.name, r.closed_at, r.rated_good_at, r.since, a.name
     from public.repairs r

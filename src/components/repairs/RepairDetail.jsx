@@ -99,7 +99,7 @@ export default function RepairDetail({ item, canWrite }) {
             {item.fault}
           </Fact>
           <Fact label="Quantity">
-            {item.quantity} {item.unit}
+            {item.quantity == null ? "Count it first" : `${item.quantity} ${item.unit ?? ""}`}
           </Fact>
           <Fact label="Days waiting">{daysLabel(daysWaiting(item))}</Fact>
           <Fact label="For" wide>
