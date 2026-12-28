@@ -449,7 +449,8 @@ export default {
         line("Tap Sign, and confirm.", [{ tap: "css:.sign", then: "sure", on: "Sign" }, { ring: "css:.yes", on: "confirm", pad: 4 }]),
         line("Now the Check by list signs. That's two different people.", [{ person: "Cara, Check by list", on: "Now" }, { show: "one", how: "side", on: "Now", look: "css:.checks" }, { ring: "css:.checks", on: "two", pad: 4 }]),
         line("The person who made the slip can't be one of them.", []),
-        line("When the second one signs, the slip closes.", [{ person: "Ivy, Check by list", on: "second" }, { show: "two", how: "side", on: "second", look: "css:.second" }, { tap: "css:.second", then: "closed", on: "signs", look: "css:.chip" }, { ring: "css:.chip", on: "closes", pad: 5 }], { pause: 1 }),
+        line("When the second one signs, the slip closes.", [{ person: "Ivy, Check by list", on: "second" }, { show: "two", how: "side", on: "second", look: "css:.second" }, { tap: "css:.second", then: "closed", on: "signs", look: "css:.chip" }]),
+        line("Now it says Closed, and the person who made it gets a notice.", [{ ring: "css:.chip", on: "Closed", pad: 5 }], { pause: 1 }),
       ],
       async record({ open, shot }) {
         const id = await slip({ upTo: "inspected" })

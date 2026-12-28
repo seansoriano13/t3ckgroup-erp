@@ -14,9 +14,13 @@
     "The search looks at every date, not only the dates you picked.",
     "Press Filters to see only one marketplace, one salesperson, one shop or one income status."
   ],
+  "end": 23.4,
   "lines": [
     {
       "text": "Retail starts with three months. For other dates, tap here.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.272,
       "do": [
         {
           "show": "top"
@@ -31,6 +35,9 @@
     },
     {
       "text": "Pick This year, for example. Or tap Custom, and set your own dates.",
+      "pause": 0.8,
+      "at": 4.422,
+      "dur": 3.904,
       "do": [
         {
           "ring": "This year",
@@ -52,6 +59,9 @@
     },
     {
       "text": "Looking for one order? Copy its number from Shopee or Lazada, and paste it here.",
+      "pause": 0.8,
+      "at": 9.126,
+      "dur": 4.585,
       "do": [
         {
           "show": "searched",
@@ -67,6 +77,9 @@
     },
     {
       "text": "The search looks at every date, so it finds old orders too.",
+      "pause": 0.8,
+      "at": 14.511,
+      "dur": 3.31,
       "do": [
         {
           "show": "found",
@@ -83,6 +96,8 @@
     {
       "text": "With Filters, you see only one salesperson, or only one shop.",
       "pause": 1,
+      "at": 18.621,
+      "dur": 3.784,
       "do": [
         {
           "show": "clear",

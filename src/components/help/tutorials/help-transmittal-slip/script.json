@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "When goods come in, they get a slip. It's called a Transmittal.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.169,
       "do": [
         {
           "show": "list",
@@ -32,13 +29,13 @@
           "on": "slip",
           "pad": 2
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.169
     },
     {
       "text": "Open it to see what came in, how many, and from which order.",
-      "pause": 0.8,
-      "at": 4.319,
-      "dur": 3.156,
       "do": [
         {
           "tap": "css:.slip",
@@ -51,13 +48,13 @@
           "on": "what",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.319,
+      "dur": 3.156
     },
     {
       "text": "The bar at the bottom shows who must sign.",
-      "pause": 0.8,
-      "at": 8.275,
-      "dur": 2.045,
       "do": [
         {
           "tap": "css:.movebar",
@@ -66,13 +63,13 @@
           "on": "bar",
           "look": "Warehouse checking"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.275,
+      "dur": 2.045
     },
     {
       "text": "The Warehouse checks the goods, then releases them. Technical inspects them.",
-      "pause": 0.8,
-      "at": 11.12,
-      "dur": 4.202,
       "do": [
         {
           "ring": "css:.s0",
@@ -89,33 +86,36 @@
           "on": "Technical",
           "pad": 0
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.12,
+      "dur": 4.202
     },
     {
       "text": "Then someone records that they were received in Odoo.",
-      "pause": 0.8,
-      "at": 16.122,
-      "dur": 2.787,
       "do": [
         {
           "ring": "css:.s3",
           "on": "received",
           "pad": 0
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.122,
+      "dur": 2.787
     },
     {
       "text": "Last, two different people sign Check by, and the slip closes.",
       "pause": 1,
-      "at": 19.709,
-      "dur": 3.602,
       "do": [
         {
           "ring": "css:.s4",
           "on": "two",
           "pad": 0
         }
-      ]
+      ],
+      "at": 19.709,
+      "dur": 3.602
     }
   ]
 }

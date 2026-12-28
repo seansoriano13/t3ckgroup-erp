@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "You don't need this request anymore. Open it, and tap More.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.441,
       "do": [
         {
           "show": "page"
@@ -31,13 +28,13 @@
           "on": "More",
           "look": "css:.x-menu"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.441
     },
     {
       "text": "Tap Delete request, say why, and confirm.",
-      "pause": 0.8,
-      "at": 4.591,
-      "dur": 2.615,
       "do": [
         {
           "tap": "css:.x-delete",
@@ -57,13 +54,13 @@
           "how": "down",
           "on": "confirm"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.591,
+      "dur": 2.615
     },
     {
       "text": "Oh no, you still need it? Purchasing can bring it back.",
-      "pause": 0.8,
-      "at": 8.006,
-      "dur": 2.948,
       "do": [
         {
           "person": "Dan, in Purchasing",
@@ -74,13 +71,13 @@
           "how": "side",
           "on": "Purchasing"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.006,
+      "dur": 2.948
     },
     {
       "text": "They tap Deleted, then Restore. It comes back the way it was.",
-      "pause": 0.8,
-      "at": 11.754,
-      "dur": 3.677,
       "do": [
         {
           "tap": "css:.x-deleted",
@@ -95,13 +92,14 @@
           "on": "Restore",
           "look": "css:.x-row"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.754,
+      "dur": 3.677
     },
     {
       "text": "Was something already bought? Then the ERP won't delete it. Cancel the other items one by one instead.",
       "pause": 1,
-      "at": 16.231,
-      "dur": 6.408,
       "do": [
         {
           "show": "refused",
@@ -114,7 +112,9 @@
           "on": "delete",
           "pad": 6
         }
-      ]
+      ],
+      "at": 16.231,
+      "dur": 6.408
     }
   ]
 }

@@ -1,0 +1,79 @@
+{
+  "module": "opex",
+  "number": "24.9",
+  "title": "I made an OPEX Report by mistake. How do I delete it?",
+  "level": "tricky",
+  "action": {
+    "label": "Open OPEX Report",
+    "to": "/finance/opex"
+  },
+  "steps": [
+    "Open the report and press More, then Delete report.",
+    "Read the question, and press Delete report again.",
+    "The report leaves the list with everything that you typed in it.",
+    "Nothing changes in Odoo. You can start a report for the same S0 again later."
+  ],
+  "lines": [
+    {
+      "text": "Did you start a report for the wrong S0? You can delete it.",
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "ring": "css:.the-name",
+          "on": "wrong",
+          "pad": 6
+        }
+      ],
+      "say": "Did you start a report for the wrong S zero? You can delete it."
+    },
+    {
+      "text": "Tap More, then Delete report.",
+      "do": [
+        {
+          "tap": "More",
+          "then": "menu",
+          "on": "More"
+        },
+        {
+          "tap": "css:.pick-delete",
+          "then": "ask",
+          "on": "Delete",
+          "look": "css:.the-ask"
+        }
+      ]
+    },
+    {
+      "text": "The prices and costs that you typed in the report go with it.",
+      "do": [
+        {
+          "ring": "css:.the-ask",
+          "on": "prices",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "But nothing changes in Odoo. So tap Delete report.",
+      "do": [
+        {
+          "tap": "css:.confirm",
+          "then": "gone",
+          "how": "down",
+          "on": "Delete"
+        }
+      ]
+    },
+    {
+      "text": "It's gone from the list. If you need it after all, start it again.",
+      "pause": 1,
+      "do": [
+        {
+          "look": "S09044",
+          "on": "list"
+        }
+      ]
+    }
+  ]
+}

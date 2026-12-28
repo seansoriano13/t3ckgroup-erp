@@ -1,0 +1,78 @@
+{
+  "module": "opex",
+  "number": "24.7",
+  "title": "Why is the contract price off by a few centavos?",
+  "level": "tricky",
+  "action": {
+    "label": "Open OPEX Report",
+    "to": "/finance/opex"
+  },
+  "steps": [
+    "The report takes the price before VAT from Odoo and adds the VAT itself. The rounding can leave a few centavos.",
+    "Open Summary in the report.",
+    "Type the price in the contract over the one in the Contract price box. It saves when you leave the box.",
+    "It's marked as typed, and Odoo's price stays under it.",
+    "To go back to Odoo's price, clear the box."
+  ],
+  "lines": [
+    {
+      "text": "The contract says an even amount, but the report has a few centavos more.",
+      "do": [
+        {
+          "show": "top"
+        },
+        {
+          "ring": "css:.the-contract",
+          "on": "centavos",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "That's only rounding. The report takes the price before VAT, and adds the VAT itself.",
+      "do": []
+    },
+    {
+      "text": "To fix it, open Summary, and type the price that's in the contract.",
+      "do": [
+        {
+          "show": "summary",
+          "how": "up",
+          "on": "Summary",
+          "look": "css:.price-row"
+        },
+        {
+          "show": "typed",
+          "on": "type",
+          "look": "css:.price-row"
+        },
+        {
+          "ring": "css:.price-row",
+          "on": "contract",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "It's marked as typed now, and Odoo's price is still written under it.",
+      "do": [
+        {
+          "ring": "css:.price-row",
+          "on": "typed",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Want Odoo's price back? Just clear the box.",
+      "pause": 1,
+      "do": [
+        {
+          "ring": "css:.price-box",
+          "on": "clear",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

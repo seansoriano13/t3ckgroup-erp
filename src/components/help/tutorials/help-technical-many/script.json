@@ -1,0 +1,114 @@
+{
+  "module": "technical",
+  "number": "15.3",
+  "title": "Can I give one verdict to many products?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Technical",
+    "to": "/technical"
+  },
+  "steps": [
+    "Yes, on a PC or a tablet. On a phone, you give the verdicts one by one.",
+    "In Technical, press the deal. Tick the box of each product, or the box at the top for all of them.",
+    "Beside Set verdict, press Complies, Deviates or Not judged.",
+    "For Deviates, type one remark and press Set Deviates. Every ticked product gets that remark.",
+    "If some already have a verdict, the ERP asks first. Press Only the unjudged to leave those as they are, or All checked to change them too."
+  ],
+  "end": 25.85,
+  "lines": [
+    {
+      "text": "Do many products get the same verdict? On a PC, you can do them all at once.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.614,
+      "do": [
+        {
+          "show": "table"
+        },
+        {
+          "person": "Leo, technical",
+          "on": "PC"
+        }
+      ]
+    },
+    {
+      "text": "Open the deal, and tick the box of each product.",
+      "pause": 0.8,
+      "at": 5.764,
+      "dur": 2.796,
+      "do": [
+        {
+          "ring": "css:.boxes",
+          "on": "box",
+          "pad": 5
+        },
+        {
+          "show": "ticked",
+          "on": "each"
+        }
+      ]
+    },
+    {
+      "text": "Then choose the verdict at the top. Here, all three comply.",
+      "pause": 0.8,
+      "at": 9.36,
+      "dur": 3.457,
+      "do": [
+        {
+          "ring": "css:.bulk",
+          "on": "top",
+          "pad": 4
+        },
+        {
+          "tap": "css:.complies",
+          "then": "saved",
+          "on": "comply"
+        }
+      ]
+    },
+    {
+      "text": "Now all three say Complies.",
+      "pause": 0.8,
+      "at": 13.617,
+      "dur": 1.668,
+      "do": [
+        {
+          "ring": "css:.three",
+          "on": "three",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "If you choose Deviates, you type one remark, and every ticked product gets it.",
+      "pause": 0.8,
+      "at": 16.085,
+      "dur": 4.335,
+      "do": [
+        {
+          "show": "remark",
+          "how": "side",
+          "on": "Deviates"
+        },
+        {
+          "ring": "css:.ask",
+          "on": "remark",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "On a phone, there are no boxes. There you judge them one by one.",
+      "pause": 1,
+      "at": 21.22,
+      "dur": 3.633,
+      "do": [
+        {
+          "show": "phone",
+          "how": "side",
+          "on": "phone"
+        }
+      ]
+    }
+  ]
+}

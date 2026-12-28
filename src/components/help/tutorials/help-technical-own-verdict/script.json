@@ -1,0 +1,91 @@
+{
+  "module": "technical",
+  "number": "15.6",
+  "title": "I gave the verdict. Why can't I approve the evaluation?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Technical",
+    "to": "/technical"
+  },
+  "steps": [
+    "The Technical in-charge gives the verdict, so someone else approves it, even if you're on the approvers' list too.",
+    "Another person on the Evaluation of Specification list opens the deal in Technical and presses Approve the evaluation.",
+    "You can still approve the deals where someone else is the Technical in-charge.",
+    "If nobody else is on the list, ask a Super Admin to add someone in Settings, under Approvers."
+  ],
+  "lines": [
+    {
+      "text": "You're on the list of approvers. But for this deal, you don't get the button to approve.",
+      "do": [
+        {
+          "show": "leo"
+        },
+        {
+          "person": "Leo, technical",
+          "on": "approvers"
+        },
+        {
+          "ring": "css:.the-bar",
+          "on": "button",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "That's because you're its Technical in-charge. You gave the verdict yourself.",
+      "do": [
+        {
+          "ring": "You are the Technical in-charge*",
+          "on": "Technical",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Nobody approves their own verdict, so someone else on the list does it.",
+      "do": [
+        {
+          "show": "cara",
+          "how": "side",
+          "on": "someone"
+        },
+        {
+          "person": "Cara, approver",
+          "on": "someone"
+        },
+        {
+          "ring": "Approve the evaluation",
+          "on": "list",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Is nobody else on the list? Ask a Super Admin to add someone.",
+      "pause": 1,
+      "do": [
+        {
+          "rows": [
+            [
+              "The verdict",
+              "From the Technical in-charge"
+            ],
+            [
+              "The approval",
+              "From someone else on the list"
+            ],
+            [
+              "Nobody else on it?",
+              "Ask a Super Admin to add someone"
+            ]
+          ],
+          "says": [
+            "nobody",
+            "list",
+            "Ask"
+          ]
+        }
+      ]
+    }
+  ]
+}

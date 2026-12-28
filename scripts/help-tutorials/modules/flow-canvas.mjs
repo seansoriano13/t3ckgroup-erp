@@ -42,7 +42,7 @@ export const change = (work) =>
 /** A new stage between Registered and S0 Evaluation. */
 const siteVisit = () =>
   change(async ({ stage, add, move }) => {
-    const visit = await add("Site Visit", [215, 330])
+    const visit = await add("Site Visit", [130, 300])
     await move(await stage("Registered"), visit)
     await move(visit, await stage("S0 Evaluation"))
   })
@@ -57,8 +57,10 @@ export const canvas = async (open, ready = "Tidy layout") => {
 /** Brings one stage to a place on the screen, at a size that can be read, with the canvas's own buttons and scroll. */
 export const view = async (page, name, { x = 60, y = 462, size = 0.8 } = {}) => {
   const scale = () => page.locator(".react-flow__viewport").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a)
-  for (let i = 0; i < 25 && (await scale()) < size; i++) {
-    await page.locator(".react-flow__controls-zoomin").click()
+  for (let i = 0; i < 25; i++) {
+    const now = await scale()
+    if (now >= size * 0.91 && now <= size * 1.1) break
+    await page.locator(`.react-flow__controls-zoom${now < size ? "in" : "out"}`).click()
     await page.waitForTimeout(260)
   }
   await page.mouse.move(60, 740)
@@ -72,12 +74,13 @@ export const view = async (page, name, { x = 60, y = 462, size = 0.8 } = {}) => 
 /** Opens a stage's panel, on one of its tabs. */
 export const stagePanel = async (page, name, tab) => {
   await node(page, name).evaluate((el) => el.click())
-  await page.locator("aside").getByRole("button", { name: "Close Stage panel" }).waitFor()
-  if (tab) await page.locator("aside").getByText(tab, { exact: true }).first().click()
+  await page.locator("aside").last().getByRole("button", { name: "Close Stage panel" }).waitFor()
+  await page.locator("aside").last().evaluate((el) => (el.style.width = `${el.offsetWidth}px`)) // a recording doesn't know its limit
+  if (tab) await page.locator("aside").last().getByText(tab, { exact: true }).first().click()
   await page.waitForTimeout(700)
 }
 const closePanel = async (page) => {
-  await page.locator("aside").getByRole("button", { name: "Close Stage panel" }).click()
+  await page.locator("aside").last().getByRole("button", { name: "Close Stage panel" }).click()
   await page.waitForTimeout(500)
 }
 const moveTo = async (page, name) => {
@@ -132,7 +135,7 @@ export default {
         { text: "Each box is a stage. That's a step in the sale, like Registered.", do: [{ show: "stages", on: "box", look: "css:.reg" }, { ring: "css:.reg", on: "stage", pad: 4 }] },
         { text: "An arrow is a move. A sale can only go where an arrow goes.", do: [{ show: "arrow", on: "arrow", look: "css:.arrow" }, { ring: "css:.arrow", on: "move", pad: 10 }] },
         { text: "Under a stage, you see what must be done there, and what starts when a sale arrives.", do: [{ show: "under", on: "Under", look: "css:.under" }, { ring: "css:.under", on: "done", pad: 6 }] },
-        { text: "Tap a stage to see its settings.", pause: 1, do: [{ tap: "css:.won", then: "panel", how: "up", on: "Tap" }] },
+        { text: "Tap a stage to see its settings.", pause: 1, do: [{ tap: "css:.reg", then: "panel", how: "up", on: "Tap" }] },
       ],
       async record({ open, shot }) {
         await fresh({ draft: false })
@@ -152,11 +155,10 @@ export default {
         })
         await shot(page, "arrow")
         await page.evaluate(() => document.querySelector(".arrow").remove())
-        await view(page, "Awarded", { x: 20 })
-        await mark(page.locator(".react-flow__node-satellite").filter({ hasText: "Prepare the delivery" }).first(), "under")
-        await mark(node(page, "Awarded"), "won")
+        await view(page, "Registered", { x: 190 })
+        await mark(page.locator(".react-flow__node-satellite").filter({ hasText: "Client asked" }).first(), "under")
         await shot(page, "under")
-        await stagePanel(page, "Awarded")
+        await stagePanel(page, "Registered")
         await shot(page, "panel")
       },
     },
@@ -200,10 +202,12 @@ export default {
         await shot(page, "typed")
         await page.getByRole("button", { name: "Add", exact: true }).click()
         await node(page, "Site Visit").waitFor()
-        await view(page, "Site Visit", { x: 60, y: 470 })
+        await view(page, "Site Visit", { x: 60, y: 480 })
         await mark(node(page, "Site Visit"), "visit")
         await shot(page, "added")
-        const moves = () => page.locator("aside").getByText("Deals can move to")
+        await view(page, "Registered", { x: 40 })
+        await change(({ c }) => c.query("update flow_stages set pos_x = 130, pos_y = 300 where name = 'Site Visit'"))
+        const moves = () => page.locator("aside").last().getByText("Deals can move to")
         await stagePanel(page, "Registered")
         await scrollTo(moves(), 0.2)
         await shot(page, "before")
@@ -215,7 +219,7 @@ export default {
         await scrollTo(moves(), 0.2)
         await shot(page, "after")
         await closePanel(page)
-        await view(page, "Site Visit", { x: 60, y: 560 })
+        await view(page, "Registered", { x: 24, y: 462, size: 0.42 })
         await shot(page, "done")
       },
     },
@@ -244,10 +248,10 @@ export default {
         await fresh()
         await siteVisit()
         const page = await canvas(open)
-        await view(page, "Site Visit", { x: 60, y: 560 })
+        await view(page, "Registered", { x: 24, y: 462, size: 0.42 })
         await shot(page, "draft")
         await page.getByRole("button", { name: "Publish v1.1" }).click()
-        await inWindow(page).getByText("Added: Site Visit").waitFor()
+        await inWindow(page).getByText("Added: Site Visit", { exact: true }).waitFor()
         await mark(inWindow(page).getByText("Changes since the latest version").locator(".."), "changes")
         await shot(page, "window")
         await inWindow(page).getByPlaceholder("Why this version exists…").fill("Visit the site before we give a price")

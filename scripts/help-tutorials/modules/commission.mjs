@@ -151,7 +151,7 @@ export default {
       ],
       async record({ open, shot }) {
         await fresh()
-        const page = await open("ana", "/", "Ana")
+        const page = await open("ana", "/", "Needs me today")
         await page.waitForTimeout(1200)
         await mark(menu(page), "menu-at")
         await shot(page, "home")
@@ -249,7 +249,7 @@ export default {
             [id.ana, id.ella, release],
           )
         })
-        const page = await open("ana", "/", "Ana")
+        const page = await open("ana", "/", "Needs me today")
         await page.waitForTimeout(1000)
         await page.locator("header button").last().click()
         await page.getByText("Commission released").first().waitFor()

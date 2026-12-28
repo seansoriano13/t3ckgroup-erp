@@ -14,9 +14,13 @@
     "Write only the number after FEE and ORDER INCOME.",
     "Save it. In about 5 minutes, the order in Retail says OK, and its income counts."
   ],
+  "end": 27.31,
   "lines": [
     {
       "text": "This order has no income yet. You tell the ERP with an Income Note.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.543,
       "do": [
         {
           "show": "missing"
@@ -30,6 +34,9 @@
     },
     {
       "text": "You write it in Odoo. Open the order there, and add a To-Do.",
+      "pause": 0.8,
+      "at": 5.693,
+      "dur": 3.24,
       "do": [
         {
           "ring": "css:.odoo",
@@ -40,6 +47,9 @@
     },
     {
       "text": "Write the buyer's name, the order ID, the fee, and the order income. Each one gets its own line.",
+      "pause": 0.8,
+      "at": 9.733,
+      "dur": 5.777,
       "do": [
         {
           "rows": [
@@ -68,6 +78,9 @@
     },
     {
       "text": "Copy the numbers from Shopee or Lazada, and use the same words as in this sample.",
+      "pause": 0.8,
+      "at": 16.31,
+      "dur": 4.833,
       "do": [
         {
           "rows": [
@@ -97,6 +110,8 @@
     {
       "text": "Save it. In about five minutes, the order says OK here, and its income counts.",
       "pause": 1,
+      "at": 21.943,
+      "dur": 4.365,
       "do": [
         {
           "show": "ok",

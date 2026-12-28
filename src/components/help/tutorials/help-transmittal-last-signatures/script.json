@@ -123,7 +123,12 @@
           "tap": "css:.second",
           "then": "closed",
           "on": "signs",
-          "look": "first:Closed"
+          "look": "css:.chip"
+        },
+        {
+          "ring": "css:.chip",
+          "on": "closes",
+          "pad": 5
         }
       ],
       "at": 18.006,

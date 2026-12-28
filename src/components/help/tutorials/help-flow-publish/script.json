@@ -15,6 +15,7 @@
     "If Publish is gray, the list below it says what is missing, or there is nothing new to publish.",
     "To change the flow again, press Edit draft."
   ],
+  "end": 25.59,
   "lines": [
     {
       "text": "You changed a flow, but it's only a draft. Publish it to make it count.",
@@ -26,7 +27,10 @@
           "look": "Client Project · v1.1*",
           "on": "draft"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.848
     },
     {
       "text": "The button shows the next version number. Tap it.",
@@ -42,7 +46,10 @@
           "how": "up",
           "on": "Tap"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.998,
+      "dur": 2.664
     },
     {
       "text": "Check the list of changes, and write why, so others understand it.",
@@ -57,7 +64,10 @@
           "on": "write",
           "look": "css:input[placeholder^=Why]"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.462,
+      "dur": 3.775
     },
     {
       "text": "Tap Publish. New sales now follow this version.",
@@ -68,7 +78,10 @@
           "how": "up",
           "on": "Tap"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.037,
+      "dur": 2.858
     },
     {
       "text": "Sales already running stay as they are, unless you update them here.",
@@ -83,7 +96,10 @@
           "on": "stay",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.695,
+      "dur": 3.66
     },
     {
       "text": "The flow is locked again. To change it, tap Edit draft.",
@@ -100,7 +116,9 @@
           "on": "Edit",
           "pad": 5
         }
-      ]
+      ],
+      "at": 21.155,
+      "dur": 3.433
     }
   ]
 }

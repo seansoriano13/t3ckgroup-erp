@@ -41,6 +41,16 @@ export const access = (on) =>
     await c.query(on ? `insert into access_group_members (group_id, employee_id) select ${group}, ${who} on conflict do nothing` : `delete from access_group_members where group_id = ${group} and employee_id = ${who}`)
   })
 
+/** The order in its month, with the income in place: the screen "ok". `n` months back. */
+const okOrder = async (open, shot, number, n = 0) => {
+  const page = await retail(open)
+  await monthOf(page, "Shopee", n).click()
+  await page.waitForTimeout(500)
+  await mark(card(page, number).getByText("OK", { exact: true }), "badge")
+  await bring(page, card(page, number), 0.5, "order")
+  await shot(page, "ok")
+}
+
 /** Dots in place of every amount while a screen is kept, then the page gets its own words back. */
 const withoutAmounts = async (page, keep) => {
   await page.evaluate(() => {
@@ -160,7 +170,7 @@ export default {
         { text: "Pick This year, for example. Or tap Custom, and set your own dates.", do: [{ ring: "This year", on: "year", pad: 3 }, { tap: "Custom", then: "custom", on: "Custom", look: "css:.dates" }, { ring: "css:.dates", on: "own", pad: 6 }] },
         { text: "Looking for one order? Copy its number from Shopee or Lazada, and paste it here.", do: [{ show: "searched", on: "paste", look: "css:.search" }, { ring: "css:.search", on: "here", pad: 5 }] },
         { text: "The search looks at every date, so it finds old orders too.", do: [{ show: "found", on: "every", look: "css:.found" }, { ring: "css:.found", on: "old", pad: 4 }] },
-        { text: "With Filters, you see only one salesperson, or only one shop.", pause: 1, do: [{ show: "clear", on: "With", look: "css:.filters" }, { tap: "css:.filters", then: "filters", on: "Filters", look: ["css:.f0", "css:.f3"] }, { ring: ["css:.f0", "css:.f3"], on: "salesperson", pad: 6 }] },
+        { text: "With Filters, you see only one salesperson, or only one shop.", pause: 1, do: [{ show: "clear", on: "With", look: "css:.filters" }, { tap: "css:.filters", then: "filters", on: "Filters", look: ["All Marketplaces", "All Storefronts"] }, { ring: ["All Marketplaces", "All Storefronts"], on: "salesperson", pad: 6 }] },
       ],
       async record({ open, shot }) {
         await orders()
@@ -193,9 +203,6 @@ export default {
         await shot(page, "clear")
         await page.getByRole("button", { name: "Filters" }).click()
         await page.waitForTimeout(600)
-        const boxes = page.locator("[data-radix-popper-content-wrapper], [role=dialog]").last().getByRole("combobox")
-        const last = (await boxes.count()) - 1
-        for (const n of [0, last]) await mark(boxes.nth(n), n ? "f3" : "f0")
         await shot(page, "filters")
       },
     },
@@ -227,12 +234,154 @@ export default {
         await mark(card(page, "S91010").getByRole("link"), "odoo")
         await shot(page, "missing")
         await orders()
+        await okOrder(open, shot, "S91010")
+      },
+    },
+    "help-retail-missing-income": {
+      number: "17.4",
+      title: "Why does my order say Missing?",
+      level: "tricky",
+      action,
+      steps: [
+        "Missing means the ERP can't read an Order Income in the order's note in Odoo. Its income isn't in the total yet.",
+        "At the bottom of Retail, under Missing / Suspect income, press your name to see your orders.",
+        "On the order, press Open in Odoo, and open its To-Do.",
+        "Look for ORDER INCOME. After it, write only the number, with no other words.",
+        "Save it. In about 5 minutes, the order says OK.",
+      ],
+      lines: [
+        { text: "Missing means the ERP doesn't know how much Shopee or Lazada paid for this order.", do: [{ show: "order" }, { ring: "css:.badge", on: "Missing", pad: 5 }] },
+        { text: "So its income isn't in the total yet.", do: [{ show: "top", on: "income", look: "css:.income" }, { ring: "css:.missing", on: "total", pad: 4 }] },
+        { text: "To see all of yours, go to the bottom of Retail, and tap your name.", do: [{ show: "names", on: "bottom", look: "css:.name" }, { tap: "css:.name", then: "mine", on: "name", look: ["css:.name", "css:.first"] }] },
+        { text: "Open the order in Odoo, and check its note. Is there a number after Order Income?", do: [{ ring: "css:.odoo", on: "Open", pad: 6 }] },
+        { text: "Write only the number. With other words behind it, the ERP can't read it.", do: [{ rows: [["ORDER INCOME: 770", "The ERP can read this", "#2f9e44"], ["ORDER INCOME:", "The number is missing", "#c92a2f"], ["ORDER INCOME: 770 paid", "Too many words", "#c92a2f"]], on: "Write", says: ["Write", "number", "words"] }] },
+        { text: "Save the note. In about five minutes, the order says OK.", pause: 1, do: [{ show: "ok", on: "five", look: "css:.order" }, { ring: "css:.badge", on: "OK", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        const missing = { order_income: null, marketplace_fee: null }
+        await orders({ S91010: missing, S91007: missing })
+        const page = await retail(open)
+        await monthOf(page, "Shopee").click()
+        await page.waitForTimeout(500)
+        await mark(card(page, "S91010", "first").getByText("Missing", { exact: true }), "badge")
+        await bring(page, card(page, "S91010", "first"), 0.5)
+        await shot(page, "order")
+        await mark(page.getByText("Order Income", { exact: true }).first().locator("xpath=.."), "income")
+        await mark(page.getByText(/^Missing income:/).first(), "missing")
+        await scrollTo(page.getByText("Order Income", { exact: true }).first(), 0.4)
+        await shot(page, "top")
+        await monthOf(page, "Shopee").click()
+        await bring(page, page.getByRole("button", { name: /Ana Demo/ }).last(), 0.5, "name")
+        await shot(page, "names")
+        await chase(page)
+        await scrollTo(page.getByRole("button", { name: /Ana Demo/ }).last(), 0.3)
+        await mark(card(page, "S91010"), "first")
+        await mark(card(page, "S91010").getByRole("link"), "odoo")
+        await shot(page, "mine")
+        await orders({ S91007: missing })
+        await okOrder(open, shot, "S91010")
+      },
+    },
+    "help-retail-suspect-income": {
+      number: "17.5",
+      title: "Why does my order say Suspect?",
+      level: "tricky",
+      action,
+      steps: [
+        "Suspect means the numbers in the order's note can't be right. Its income isn't in the total.",
+        "It happens when the Order Income is more than the Order Amount, or the fee is as big as the whole Order Amount.",
+        "Often there is a typing mistake, or the note belongs to another order.",
+        "Under Missing / Suspect income, press your name, then Open in Odoo.",
+        "Compare the note with the order in Shopee or Lazada, and correct that same note. In about 5 minutes, the order says OK.",
+      ],
+      lines: [
+        { text: "Suspect means the numbers for this order can't be right.", do: [{ show: "order" }, { ring: "css:.badge", on: "Suspect", pad: 5 }] },
+        { text: "Its income is more than the whole order, or the fee is as big as the order.", do: [{ rows: [["Order Amount: 2,100", "What the order costs in Odoo"], ["Order Income: 18,000", "More than the order itself", "#c92a2f"], ["Fee: 2,100", "As big as the order", "#c92a2f"]], on: "income", says: ["income", "more", "fee"] }] },
+        { text: "Maybe someone typed a number wrong, or the note is for another order.", do: [{ show: "order", on: "someone", look: "css:.order" }] },
+        { text: "Open the order in Odoo, and compare its note with Shopee or Lazada.", do: [{ ring: "css:.odoo", on: "Open", pad: 6 }] },
+        { text: "Correct that same note. Don't add a second one.", do: [] },
+        { text: "In about five minutes, the order says OK, and its income counts.", pause: 1, do: [{ show: "ok", on: "five", look: "css:.order" }, { ring: "css:.badge", on: "OK", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        await orders({ S91007: { order_income: 18000 } })
+        const page = await retail(open)
+        await chase(page)
+        await mark(card(page, "S91007").getByText("Suspect", { exact: true }), "badge")
+        await mark(card(page, "S91007").getByRole("link"), "odoo")
+        await bring(page, card(page, "S91007"), 0.5, "order")
+        await shot(page, "order")
+        await orders()
+        await okOrder(open, shot, "S91007", 1)
+      },
+    },
+    "help-retail-same-order-id": {
+      number: "17.6",
+      title: "Why does it say two orders have the same Marketplace Order ID?",
+      level: "tricky",
+      action,
+      steps: [
+        "Two orders in Odoo have the same number from Shopee or Lazada. Often, one sale was entered twice.",
+        "Both orders count, so that income may be in the total twice.",
+        "Under Missing / Suspect income, press your name. The order says which other order has the same number.",
+        "Press Open in Odoo and compare the two orders.",
+        "If it is one sale, cancel the extra order in Odoo. If they are two sales, correct the ORDER ID in the wrong note.",
+        "In about 5 minutes, both leave this list.",
+      ],
+      lines: [
+        { text: "Every sale on Shopee or Lazada has its own number. But here, two orders have the same one.", do: [{ show: "pair" }, { ring: ["css:.id0", "css:.id1"], on: "same", pad: 5 }] },
+        { text: "Maybe one sale was typed into Odoo twice. Then its income also counts twice.", do: [] },
+        { text: "The line below tells you which other order it is.", do: [{ ring: "css:.note", on: "line", pad: 4 }] },
+        { text: "Open both in Odoo. If it's one sale, cancel the extra order there.", do: [{ ring: "css:.odoo", on: "Open", pad: 6 }] },
+        { text: "If they're two sales, one of the notes has the wrong order ID. Correct it.", do: [] },
+        { text: "In about five minutes, both are gone from this list.", pause: 1, do: [{ show: "gone", on: "five", look: "css:.empty" }, { ring: "Nothing to chase in this range", on: "gone", pad: 8 }] },
+      ],
+      async record({ open, shot }) {
+        await orders({ S91010: { marketplace_order_id: "2612SAMPLE12", amount: 1500, marketplace_fee: 180, order_income: 1290, ordered_at: at(-1, 11, 5), buyer_name: "Sample Buyer Lito" } })
+        const page = await retail(open)
+        await chase(page)
+        for (const [i, number] of ["S91010", "S91012"].entries()) await mark(card(page, number).getByRole("cell").nth(1).getByText("2612SAMPLE12").last(), `id${i}`)
+        await mark(card(page, "S91010").getByText(/^Same Marketplace Order ID as/), "note")
+        await mark(card(page, "S91010").getByRole("link"), "odoo")
+        await scrollTo(page.getByRole("button", { name: /Ana Demo/ }).last(), 0.3)
+        await shot(page, "pair")
+        await put("retail_orders set odoo_state = 'cancel' where odoo_so_number = $1", ["S91010"])
         const after = await retail(open)
-        await monthOf(after, "Shopee").click()
-        await after.waitForTimeout(500)
-        await mark(card(after, "S91010").getByText("OK", { exact: true }), "badge")
-        await bring(after, card(after, "S91010"), 0.5, "order")
-        await shot(after, "ok")
+        await bring(after, after.getByText("Nothing to chase in this range"), 0.6, "empty")
+        await shot(after, "gone")
+      },
+    },
+    "help-retail-order-not-here": {
+      number: "17.7",
+      title: "Why isn't my new order in Retail yet?",
+      level: "tricky",
+      action,
+      steps: [
+        "The ERP gets new orders from Odoo about every 5 minutes. Wait a little.",
+        "You don't have to refresh the page. A new order turns green for a moment when it comes in.",
+        "Still not there? In Odoo, the customer must be your Shopee or Lazada shop, not the buyer.",
+        "The order must also be confirmed. A quotation or a cancelled order isn't shown.",
+        "Check the dates and the filters at the top of Retail too.",
+      ],
+      lines: [
+        { text: "You just made an order in Odoo, and it isn't here yet. Give it a few minutes.", do: [{ show: "before" }] },
+        { text: "The ERP gets new orders from Odoo about every five minutes.", do: [] },
+        { text: "You don't have to refresh. The new order comes in by itself, and turns green for a moment.", do: [{ show: "arrived", on: "comes", look: "css:.new" }, { ring: "css:.new", on: "green", pad: 4 }] },
+        { text: "Still not there? In Odoo, the customer must be your Shopee or Lazada shop, and the order must be confirmed.", do: [{ rows: [["Customer", "The Shopee or Lazada shop, not the buyer"], ["Status", "Confirmed. A quotation doesn't count"]], on: "Odoo", says: ["customer", "confirmed"] }] },
+        { text: "Also check the dates and the filters at the top of Retail.", pause: 1, do: [{ show: "top", on: "check", look: "css:.range" }, { ring: "css:.range", on: "dates", pad: 5 }, { ring: "css:.filters", on: "filters", pad: 5 }] },
+      ],
+      async record({ open, shot }) {
+        await orders()
+        const page = await retail(open)
+        await mark(page.getByRole("combobox").first(), "range")
+        await mark(page.getByRole("button", { name: "Filters" }), "filters")
+        await shot(page, "top")
+        await monthOf(page, "Shopee").click()
+        await bring(page, monthOf(page, "Shopee"), 0.3)
+        await shot(page, "before")
+        await add(["S91013", "Shopee", "2612SAMPLE13", "Sample Buyer Wena", "Ana Demo", 0, 1300, 150, 1130])
+        await page.getByText("S91013").first().waitFor({ timeout: 9000 })
+        await mark(card(page, "S91013"), "new")
+        await shot(page, "arrived")
       },
     },
   }),

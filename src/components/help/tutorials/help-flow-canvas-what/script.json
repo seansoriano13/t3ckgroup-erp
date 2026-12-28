@@ -14,6 +14,7 @@
     "Under a stage, on the left, is what must be done before leaving it. On the right is what happens on arrival.",
     "Press a stage to open its settings. The page works on a phone, but it's easier on a computer."
   ],
+  "end": 27.39,
   "lines": [
     {
       "text": "The Flow Canvas is the map that every sale follows, from the first call to the end.",
@@ -25,7 +26,10 @@
           "look": "css:.react-flow__viewport .react-flow__node-stage",
           "on": "map"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.644
     },
     {
       "text": "Each Sale Type has its own flow. This one is Client Project.",
@@ -35,7 +39,10 @@
           "on": "own",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.794,
+      "dur": 3.677
     },
     {
       "text": "Each box is a stage. That's a step in the sale, like Registered.",
@@ -50,7 +57,10 @@
           "on": "stage",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 10.271,
+      "dur": 3.847
     },
     {
       "text": "An arrow is a move. A sale can only go where an arrow goes.",
@@ -65,7 +75,10 @@
           "on": "move",
           "pad": 10
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.918,
+      "dur": 3.759
     },
     {
       "text": "Under a stage, you see what must be done there, and what starts when a sale arrives.",
@@ -80,19 +93,24 @@
           "on": "done",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 19.477,
+      "dur": 4.367
     },
     {
       "text": "Tap a stage to see its settings.",
       "pause": 1,
       "do": [
         {
-          "tap": "css:.won",
+          "tap": "css:.reg",
           "then": "panel",
           "how": "up",
           "on": "Tap"
         }
-      ]
+      ],
+      "at": 24.644,
+      "dur": 1.744
     }
   ]
 }

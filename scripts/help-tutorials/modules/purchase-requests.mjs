@@ -11,9 +11,9 @@ const action = { label: "Open Purchase Requests", to: "/purchasing" }
 let S // what buying() made: the five deals and who is who
 
 /** The working day before today, so nothing on a screen says it was asked at night or on a Sunday. */
-const LAST = [1, 2, 3].find((n) => ![0, 6].includes(new Date(`${at(-n).slice(0, 10)}T12:00:00+08:00`).getUTCDay()))
+export const LAST = [1, 2, 3].find((n) => ![0, 6].includes(new Date(`${at(-n).slice(0, 10)}T12:00:00+08:00`).getUTCDay()))
 /** Puts everything on the requests in office hours, a few minutes apart, in the order it happened. */
-const officeHours = () =>
+export const officeHours = () =>
   db(async (c) => {
     for (const t of ["purchase_requests", "purchase_request_items"])
       await c.query(
@@ -28,7 +28,7 @@ const officeHours = () =>
   })
 
 /** No requests at all, and the notices and Odoo answers of an earlier video gone. */
-const clean = async () => {
+export const clean = async () => {
   for (const name of Object.keys(functions)) delete functions[name]
   await db(async (c) => {
     await wipeBuying(c)
@@ -39,20 +39,20 @@ const clean = async () => {
 const approve = (id, answer = "approved", reason = null) =>
   rpc("cara", "approval_answer", { p_type: "request_approval", p_record: id, p_step: "approve", p_answer: answer, p_reason: reason, p_detail: {}, p_seen_state: null })
 /** A request with no project, as `who` asks for it. */
-const ask = async (who, title, items, { yes = false, buyer = false } = {}) => {
+export const ask = async (who, title, items, { yes = false, buyer = false } = {}) => {
   const id = await rpc(who, "purchase_request_open", { p_title: title, p_items: items.map(([name, quantity, unit, description = ""]) => ({ name, quantity, unit, description })) })
   if (yes) await approve(id)
   if (buyer) await rpc("dan", "purchase_request_take", { p_request_id: id })
   return id
 }
-const TAPE = [
+export const TAPE = [
   ["Packing tape", 24, "roll", "Clear, 2 inches wide"],
   ["Shipping box", 50, "pc", "Medium"],
 ]
 /** Odoo's number for each product of the made-up deals. */
 const ODOO = { "Full body harness": 701, "Anchor point": 702, "Safety helmet": 703, "First aid cabinet": 704, Stretcher: 705 }
 /** The request of a deal, with Ana and Dan on it, its products known to Odoo, each at one status. */
-const dealRequest = async (deal, { yes = true, status = "not_checked", free = null } = {}) => {
+export const dealRequest = async (deal, { yes = true, status = "not_checked", free = null } = {}) => {
   const { id } = await db(async (c) => {
     await c.query("delete from sales_opportunity_items where opportunity_id = $1 and created_at > (select min(created_at) from sales_opportunity_items where opportunity_id = $1) + interval '5 minutes'", [S[deal]])
     for (const [name, number] of Object.entries(ODOO)) await c.query("update sales_opportunity_items set odoo_product_id = $1 where product_name = $2 and opportunity_id = $3", [number, name, S[deal]])
@@ -70,10 +70,10 @@ const dealRequest = async (deal, { yes = true, status = "not_checked", free = nu
   await officeHours()
   return id
 }
-const itemsOf = (id) => db(async (c) => Object.fromEntries((await c.query("select id, name from purchase_request_items where request_id = $1", [id])).rows.map((r) => [r.name, r.id])))
+export const itemsOf = (id) => db(async (c) => Object.fromEntries((await c.query("select id, name from purchase_request_items where request_id = $1", [id])).rows.map((r) => [r.name, r.id])))
 
 /** An order as the ERP reads it from Odoo. */
-const order = (name, supplier, lines, { state = "purchase", origin = "S90103" } = {}) => ({
+export const order = (name, supplier, lines, { state = "purchase", origin = "S90103" } = {}) => ({
   name,
   supplier,
   state,
@@ -84,7 +84,7 @@ const order = (name, supplier, lines, { state = "purchase", origin = "S90103" } 
   lines: lines.map(([product, quantity, received = 0], i) => ({ id: 91000 + i, product_id: ODOO[product] ?? 890 + i, product_name: product, quantity, received, price_unit: 1000 })),
 })
 /** Odoo with these orders in it: it suggests them, and attaching one does what the ERP's own server function does. */
-const odoo = (orders) => {
+export const odoo = (orders) => {
   const attach = async ({ itemIds, poNumber, orderEarly = false, orderEarlyReason = null }) => {
     const p0 = orders.find((o) => o.name === poNumber)
     if (!p0) return { success: false, message: `No Odoo purchase order found matching "${poNumber}".` }
@@ -121,13 +121,13 @@ const odoo = (orders) => {
 }
 
 /** The window of one request. */
-const openRequest = async (open, who, id) => {
+export const openRequest = async (open, who, id) => {
   const page = await open(who, `/purchasing?request=${id}`, "Requested Items")
   await page.getByText(/ of \d+ ready/).first().waitFor()
   await page.waitForTimeout(1500)
   return page
 }
-const again = async (page) => {
+export const again = async (page) => {
   await page.reload()
   await page.getByText(/ of \d+ ready/).first().waitFor()
   await page.waitForTimeout(1500)
@@ -136,11 +136,11 @@ const toTop = async (page) => {
   await scrollTo(inWindow(page).getByText(/^Requested Items/).first(), 0.32)
   await page.waitForTimeout(200)
 }
-const mark = (locator, name) => locator.evaluate((el, n) => el.classList.add(n), name)
+export const mark = (locator, name) => locator.evaluate((el, n) => el.classList.add(n), name)
 /** One item of the open request: its row, its details opened or closed, its status button. */
 const named = (name) => new RegExp(`^(Asked as: )?${name}$`)
-const row = (page, name) => inWindow(page).locator("[data-testid=requested-item]", { has: page.getByText(named(name)) }).first()
-const press = async (page, name) => {
+export const row = (page, name) => inWindow(page).locator("[data-testid=requested-item]", { has: page.getByText(named(name)) }).first()
+export const press = async (page, name) => {
   await row(page, name).getByText(named(name)).first().click()
   await page.waitForTimeout(800)
 }
@@ -154,13 +154,13 @@ const opened = async (page, name, share = 0.62) => {
 }
 const statusOf = (page, name) => inWindow(page).locator(`[aria-label='Change status of ${name}']`)
 /** The list of items, from its heading down. */
-const toList = async (page, key = "s0", share = 0.12) => {
+export const toList = async (page, key = "s0", share = 0.12) => {
   const section = inWindow(page).locator(`[data-testid=requested-section-${key}]`)
   await mark(section, "x-list")
   await scrollTo(section, share)
   await page.waitForTimeout(300)
 }
-const chat = async (page) => {
+export const chat = async (page) => {
   // A page opened again keeps its chat open.
   if (!(await page.locator("[data-testid=request-message]").count())) await inWindow(page).getByRole("button", { name: "Chat", exact: true }).click()
   await page.getByText(/^\d+ members?$/).first().waitFor()
@@ -173,11 +173,15 @@ const finished = (tutorials) =>
     Object.entries(tutorials).map(([key, { lines, ...rest }]) => [key, { ...rest, lines: lines.map((line) => (/\b[SP]0s?\b/.test(line.text) ? { ...line, say: line.text.replace(/\b([SP])0(s?)\b/g, "$1 zero$2") } : line)) }]),
   )
 
+/** The made-up business, for this module and for canvass.mjs. */
+export const start = async () => {
+  await seed()
+  S = await buying()
+  return S
+}
+
 export default {
-  async seed() {
-    await seed()
-    S = await buying()
-  },
+  seed: start,
   tutorials: finished({
     "help-ask-purchasing": {
       number: "18.1",
@@ -1189,7 +1193,7 @@ export default {
         await bell.getByRole("button", { name: /^Notifications/ }).first().click()
         await bell.getByText("Ordered early on your deal").first().waitFor()
         await bell.waitForTimeout(800)
-        await mark(bell.getByText("Ordered early on your deal").first().locator("xpath=ancestor::*[self::button or self::li or @role='button'][1]"), "x-notice")
+        await mark(bell.getByText("Ordered early on your deal").first().locator("xpath=.."), "x-notice")
         await shot(bell, "notice")
       },
     },
@@ -1211,7 +1215,7 @@ export default {
         { text: "Look at the item. Bought as tells you what the P0 really has.", do: [{ show: "item", on: "Look", look: "css:.x-item" }, { ring: "css:.x-as", on: "Bought", pad: 6 }] },
         { text: "Did you buy that one on purpose? Then leave it, and tell Sales.", do: [{ look: "css:.x-item", on: "leave" }] },
         { text: "If it's a mistake, tap Attach P0 again.", do: [{ tap: "css:.x-attach", then: "dialog", how: "up", on: "Attach", look: "css:.x-choose" }] },
-        { text: "Choose the order that lists this item. It takes the place of the wrong one.", pause: 1, do: [{ ring: "css:.x-mine", on: "lists", pad: 2 }, { show: "fixed", how: "down", on: "place", look: "css:.x-item" }] },
+        { text: "Choose the order that lists this item. It takes the place of the wrong one.", pause: 1, do: [{ ring: "css:.x-mine", on: "lists", pad: 2 }, { show: "fixed", how: "down", on: "place", look: "css:.x-p0" }, { ring: "css:.x-p0", on: "wrong", pad: 6 }] },
       ],
       async record({ open, shot }) {
         await clean()
@@ -1253,6 +1257,7 @@ export default {
         await page.waitForTimeout(6500)
         await officeHours()
         await show()
+        await mark(page.getByTestId("requested-item-po").first(), "x-p0")
         await shot(page, "fixed")
       },
     },
@@ -1284,10 +1289,11 @@ export default {
         const askWhy = async (reason) => {
           await more().click()
           await page.waitForTimeout(600)
-          await mark(page.getByRole("menuitem", { name: "Delete request" }), "x-delete")
-          await mark(page.getByRole("menu"), "x-menu")
+          const item = page.getByRole("button", { name: "Delete request" })
+          await mark(item, "x-delete")
+          await mark(item.locator("xpath=../.."), "x-menu")
           await shot(page, "menu")
-          await page.getByRole("menuitem", { name: "Delete request" }).click()
+          await item.click()
           await page.getByPlaceholder("One line, for the history").waitFor()
           await page.waitForTimeout(700)
           await mark(inWindow(page), "x-ask")

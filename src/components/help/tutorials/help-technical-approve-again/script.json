@@ -1,0 +1,99 @@
+{
+  "module": "technical",
+  "number": "15.7",
+  "title": "I approved the evaluation. Why does it wait for me again?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Technical",
+    "to": "/technical"
+  },
+  "steps": [
+    "Something changed after you approved, so your approval was cleared.",
+    "Open the deal in Technical. Beside Not approved, you can read what changed.",
+    "These changes clear it: a verdict, a remark, what the client asks for, what we offer, and a product added or removed.",
+    "Read the products again, and press Approve the evaluation if you still agree.",
+    "The bid can't be decided as a Go until it's approved again."
+  ],
+  "lines": [
+    {
+      "text": "You approved this evaluation, and now it waits for you again.",
+      "do": [
+        {
+          "show": "before",
+          "look": "css:.the-bar"
+        },
+        {
+          "person": "Cara, approver",
+          "on": "You"
+        },
+        {
+          "ring": "css:.the-bar",
+          "on": "approved",
+          "pad": 4
+        },
+        {
+          "show": "list",
+          "how": "side",
+          "on": "waits"
+        }
+      ]
+    },
+    {
+      "text": "Open the deal, and it tells you why. A verdict was changed after you approved.",
+      "do": [
+        {
+          "tap": "Rescue kit for the pier",
+          "then": "open",
+          "how": "up",
+          "on": "Open"
+        },
+        {
+          "ring": "The last approval was cleared*",
+          "on": "why",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Your approval was for the old verdict, so the ERP cleared it.",
+      "do": [
+        {
+          "ring": "css:.fourth",
+          "on": "verdict",
+          "pad": 0
+        }
+      ]
+    },
+    {
+      "text": "It's the same when the offer changes, or what the client asks for.",
+      "do": [
+        {
+          "show": "open",
+          "on": "offer",
+          "look": "css:.the-products"
+        },
+        {
+          "ring": "css:.the-products",
+          "on": "client",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Read it once more. If you still agree, tap Approve the evaluation.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "open",
+          "on": "Read"
+        },
+        {
+          "tap": "Approve the evaluation",
+          "then": "again",
+          "on": "Approve",
+          "look": "css:.the-bar"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,126 @@
+{
+  "module": "ipas",
+  "number": "21.19",
+  "title": "The supplier's bank account changed. What do I do?",
+  "level": "tricky",
+  "action": {
+    "label": "Open IPAS",
+    "to": "/purchasing/ipas"
+  },
+  "steps": [
+    "Purchasing types the bank details in 2 · Payments, with Edit section, and presses Save all.",
+    "If the Account # differs from the supplier's last IPAS, a red box says Account # changed.",
+    "Stop, and don't pay yet. Call the supplier on a number you already know, not on one from the new bill or email.",
+    "If it was a mistake, type the right account and save. The red box goes away.",
+    "If the supplier says the change is real, the red box stays, so the approver knows about it too.",
+    "An approval already given for 2 · Payments is cleared, so it is approved again with the new account."
+  ],
+  "end": 26.74,
+  "lines": [
+    {
+      "text": "You type the supplier's bank details, and save them.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.76,
+      "do": [
+        {
+          "show": "form",
+          "look": "css:.fields"
+        },
+        {
+          "ring": "css:.fields",
+          "on": "bank",
+          "pad": 6
+        },
+        {
+          "tap": "css:.save",
+          "then": "flagged",
+          "on": "save",
+          "look": "css:.bank"
+        }
+      ]
+    },
+    {
+      "text": "A red box says the account changed. It's not the one from the last order.",
+      "pause": 0.8,
+      "at": 3.91,
+      "dur": 4.06,
+      "do": [
+        {
+          "ring": "css:.red",
+          "on": "red",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Stop here. Someone may be trying to steal the payment.",
+      "pause": 0.8,
+      "at": 8.77,
+      "dur": 2.738,
+      "do": [
+        {
+          "look": "css:.bank",
+          "on": "Stop"
+        }
+      ]
+    },
+    {
+      "text": "Call the supplier, on a number you already know. Not the one on the new bill.",
+      "pause": 0.8,
+      "at": 12.308,
+      "dur": 4.047,
+      "do": [
+        {
+          "rows": [
+            [
+              "Yes",
+              "A number you used before"
+            ],
+            [
+              "No",
+              "The number on the new bill or email"
+            ]
+          ],
+          "on": "Call"
+        }
+      ]
+    },
+    {
+      "text": "Was it a mistake? Type the right account, and the red box goes away.",
+      "pause": 0.8,
+      "at": 17.155,
+      "dur": 3.885,
+      "do": [
+        {
+          "show": "fixed",
+          "on": "right",
+          "look": "css:.bank"
+        },
+        {
+          "ring": "css:.bank",
+          "on": "goes",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Is the change real? The box stays, so the approver sees it too.",
+      "pause": 1,
+      "at": 21.84,
+      "dur": 3.896,
+      "do": [
+        {
+          "show": "flagged",
+          "on": "real",
+          "look": "css:.bank"
+        },
+        {
+          "ring": "css:.red",
+          "on": "stays",
+          "pad": 2
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,92 @@
+{
+  "module": "canvass",
+  "number": "19.3",
+  "title": "How do I pick the winner?",
+  "level": "basic",
+  "action": {
+    "label": "Open Purchase Requests",
+    "to": "/purchasing"
+  },
+  "steps": [
+    "The lowest price on each product says Cheapest. You don't have to take it.",
+    "Press Pick under the price you want. Only Purchasing can.",
+    "Type why, then press Pick winner. A winner always needs a reason.",
+    "Pick one for every product. Each can have a different winner.",
+    "Changed your mind? Press Un-pick, or Pick another supplier."
+  ],
+  "lines": [
+    {
+      "text": "Three suppliers answered. The lowest price is marked Cheapest.",
+      "do": [
+        {
+          "show": "grid"
+        },
+        {
+          "ring": "css:.x-cheap",
+          "on": "Cheapest",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "You don't have to take the cheapest. Tap Pick under the one you want.",
+      "do": [
+        {
+          "show": "pick",
+          "on": "Tap",
+          "look": "css:.x-cell"
+        },
+        {
+          "tap": "css:.x-pick",
+          "then": "why",
+          "how": "up",
+          "on": "want",
+          "look": "css:.x-window"
+        }
+      ]
+    },
+    {
+      "text": "Say why, in one line. A winner always needs a reason.",
+      "do": [
+        {
+          "show": "typed",
+          "on": "Say",
+          "look": "css:.x-window"
+        }
+      ]
+    },
+    {
+      "text": "Tap Pick winner. It turns green, and your reason stays below.",
+      "do": [
+        {
+          "tap": "css:.x-save",
+          "then": "won",
+          "how": "down",
+          "on": "Tap",
+          "look": "css:.x-cell"
+        },
+        {
+          "ring": "css:.x-liner",
+          "on": "reason",
+          "pad": 2
+        }
+      ]
+    },
+    {
+      "text": "Now do the next product. Each one can have its own winner.",
+      "pause": 1,
+      "do": [
+        {
+          "show": "strip",
+          "on": "next",
+          "look": "css:.x-strip"
+        },
+        {
+          "ring": "css:.x-strip",
+          "on": "own",
+          "pad": 5
+        }
+      ]
+    }
+  ]
+}

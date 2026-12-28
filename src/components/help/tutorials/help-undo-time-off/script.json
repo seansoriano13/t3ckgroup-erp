@@ -94,6 +94,11 @@
       "pause": 1,
       "do": [
         {
+          "show": "again",
+          "on": "Tell",
+          "look": "css:.who"
+        },
+        {
           "ring": "css:.who",
           "on": "person",
           "pad": 6

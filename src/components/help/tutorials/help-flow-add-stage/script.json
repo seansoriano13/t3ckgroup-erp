@@ -15,6 +15,7 @@
     "On a computer, you can also drag from the dot on one stage to the dot on the next.",
     "Nothing changes for anyone until you publish."
   ],
+  "end": 24.81,
   "lines": [
     {
       "text": "A sale needs one more step, like a site visit. Add it as a stage.",
@@ -22,7 +23,10 @@
         {
           "show": "locked"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.941
     },
     {
       "text": "Tap Edit draft, and once more to confirm.",
@@ -39,7 +43,10 @@
           "how": "down",
           "on": "confirm"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.091,
+      "dur": 2.4
     },
     {
       "text": "Tap Add Stage, type its name, and tap Add.",
@@ -60,7 +67,10 @@
           "on": "tap",
           "look": "css:.visit"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.291,
+      "dur": 2.677
     },
     {
       "text": "Now open the stage before it. Under Deals can move to, pick the new one.",
@@ -85,7 +95,10 @@
           "on": "new",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 11.768,
+      "dur": 4.405
     },
     {
       "text": "Then open the new stage, and pick what comes next.",
@@ -102,7 +115,10 @@
           "up": 1,
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 16.973,
+      "dur": 2.752
     },
     {
       "text": "This is still a draft. It counts only after you publish it.",
@@ -119,7 +135,9 @@
           "on": "counts",
           "pad": 6
         }
-      ]
+      ],
+      "at": 20.525,
+      "dur": 3.284
     }
   ]
 }

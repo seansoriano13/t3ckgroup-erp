@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "You attached a P0, and a yellow notice shows up. What does it mean?",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.048,
       "do": [
         {
           "show": "warned"
@@ -30,26 +27,28 @@
           "on": "yellow",
           "pad": 4
         }
-      ]
+      ],
+      "say": "You attached a P zero, and a yellow notice shows up. What does it mean?",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.048
     },
     {
       "text": "This P0 has no line for the product they asked for. It may be the wrong one.",
-      "pause": 0.8,
-      "at": 5.198,
-      "dur": 4.584,
       "do": [
         {
           "ring": "css:.x-warned",
           "on": "no",
           "pad": 4
         }
-      ]
+      ],
+      "say": "This P zero has no line for the product they asked for. It may be the wrong one.",
+      "pause": 0.8,
+      "at": 5.198,
+      "dur": 4.584
     },
     {
       "text": "Look at the item. Bought as tells you what the P0 really has.",
-      "pause": 0.8,
-      "at": 10.582,
-      "dur": 3.71,
       "do": [
         {
           "show": "item",
@@ -61,25 +60,26 @@
           "on": "Bought",
           "pad": 6
         }
-      ]
+      ],
+      "say": "Look at the item. Bought as tells you what the P zero really has.",
+      "pause": 0.8,
+      "at": 10.582,
+      "dur": 3.71
     },
     {
       "text": "Did you buy that one on purpose? Then leave it, and tell Sales.",
-      "pause": 0.8,
-      "at": 15.092,
-      "dur": 3.307,
       "do": [
         {
           "look": "css:.x-item",
           "on": "leave"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.092,
+      "dur": 3.307
     },
     {
       "text": "If it's a mistake, tap Attach P0 again.",
-      "pause": 0.8,
-      "at": 19.199,
-      "dur": 2.772,
       "do": [
         {
           "tap": "css:.x-attach",
@@ -88,13 +88,15 @@
           "on": "Attach",
           "look": "css:.x-choose"
         }
-      ]
+      ],
+      "say": "If it's a mistake, tap Attach P zero again.",
+      "pause": 0.8,
+      "at": 19.199,
+      "dur": 2.772
     },
     {
       "text": "Choose the order that lists this item. It takes the place of the wrong one.",
       "pause": 1,
-      "at": 22.771,
-      "dur": 3.946,
       "do": [
         {
           "ring": "css:.x-mine",
@@ -105,9 +107,16 @@
           "show": "fixed",
           "how": "down",
           "on": "place",
-          "look": "css:.x-item"
+          "look": "css:.x-p0"
+        },
+        {
+          "ring": "css:.x-p0",
+          "on": "wrong",
+          "pad": 6
         }
-      ]
+      ],
+      "at": 22.771,
+      "dur": 3.946
     }
   ]
 }

@@ -852,7 +852,7 @@ export default {
         { text: "Open Request History, and tap the request.", do: [{ ring: "Request History", on: "History", pad: 6 }, { tap: "Ana Demo", then: "open", how: "up", on: "tap" }] },
         { text: "At the bottom, tap Undo decision. It asks you once more, so confirm it.", do: [{ tap: "Undo decision", then: "sure", on: "Undo", look: "css:.sure" }, { ring: "css:.sure", on: "confirm", pad: 6 }] },
         { text: "Now it's pending again, and the hours are back in the balance.", do: [{ show: "pending", how: "side", on: "pending", look: "Balance impact" }, { ring: "css:.balance", on: "balance", pad: 8 }] },
-        { text: "Tell the person, too. The ERP doesn't send them a notice.", pause: 1, do: [{ ring: "css:.who", on: "person", pad: 6 }] },
+        { text: "Tell the person, too. The ERP doesn't send them a notice.", pause: 1, do: [{ show: "again", on: "Tell", look: "css:.who" }, { ring: "css:.who", on: "person", pad: 6 }] },
       ],
       async record({ open, shot }) {
         await clear()
@@ -885,6 +885,7 @@ export default {
         await back.getByText("Ana Demo").last().click()
         await back.waitForTimeout(1500)
         await mark(inWindow(back).getByText("Ana Demo", { exact: true }).nth(1).locator("xpath=../.."), "who")
+        await shot(back, "again")
         await mark(back.getByText("Balance impact", { exact: true }).last().locator("xpath=ancestor::section[1]"), "balance")
         await scrollTo(back.getByText("Balance impact", { exact: true }).last(), 0.25)
         await back.waitForTimeout(400)

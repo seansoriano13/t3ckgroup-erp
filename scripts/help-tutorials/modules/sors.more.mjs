@@ -1,6 +1,6 @@
 import { functions } from "../../release-reels/recorder.mjs"
 import { inWindow, scrollTo, withNotice } from "../screen.mjs"
-import { at, db, pdf, people, put, remove, seed } from "../seed.mjs"
+import { at, db, pdf, people, put, remove, rpc, seed } from "../seed.mjs"
 import { asks, chip, fresh, goTab, mark, openSor, tab } from "./sors.mjs"
 
 const action = { label: "Open SORS", to: "/sors" }
@@ -128,7 +128,7 @@ export default {
       lines: [
         { text: "You tap the next stage, and nothing happens. Why?", do: [{ show: "sor" }, { tap: "css:.stage-chip", then: "ribbon", on: "tap", look: "css:.missing" }] },
         { text: "Read the line under the stages. It names what's still missing.", do: [{ ring: "css:.missing", on: "line", pad: 6 }] },
-        { text: "The same things are in Needs attention. Tap Go beside one.", do: [{ show: "sor", on: "same", look: "Needs attention" }, { tap: "first:css:.go", then: "stage", on: "Go", look: "Signed quotation" }] },
+        { text: "The same things are in Needs attention. Tap Go beside one.", do: [{ show: "sor", on: "same", look: "Needs attention" }, { tap: "css:.go", then: "stage", on: "Go", look: "Signed quotation" }] },
         { text: "It brings you to This stage. Finish each thing that's listed. Here, that's a file, and a box to tick.", do: [{ ring: "css:.file", on: "file", pad: 6 }, { ring: "css:.box", on: "box", pad: 6 }] },
         { text: "Now it says Clear to move.", do: [{ show: "clear", how: "up", on: "Now" }, { ring: "first:Clear to move", on: "Clear", pad: 6 }] },
         { text: "Tap the Stage button again. This time, the next stage works.", pause: 1, do: [{ tap: "css:.stage-chip", then: "open", on: "Tap", look: "Awarded" }, { tap: "Awarded", then: "moved", on: "works", look: "css:.stage-chip" }] },
@@ -138,7 +138,7 @@ export default {
         await asks(deals.S.bid, { conditions: [["attachment", "Signed quotation", { accepts: [] }], ["tickbox", "Prices checked with the supplier"]] })
         const page = await openSor(open, "ana", deals.clinic)
         await chip(page)
-        for (const go of await inWindow(page).getByRole("button", { name: /^Go/ }).all()) await mark(go, "go")
+        await mark(inWindow(page).getByRole("button", { name: /^Go/ }).first(), "go")
         await shot(page, "sor")
         await stages(page)
         await mark(page.getByText(/^Can't move on yet/), "missing")
@@ -265,17 +265,159 @@ export default {
         await refusal.waitFor()
         await mark(refusal, "refusal")
         await page.waitForTimeout(500)
+        await mark(box, "new-s0")
         await shot(page, "refused")
         await box.fill("S90120")
         await page.waitForTimeout(300)
+        await mark(box, "new-s0")
         await shot(page, "new")
-        const list = await open("ana", "/sors?scope=all", "Sample Harbor")
+        const list = await open("ana", "/sors?employee=ALL", "Sample Harbor")
         const search = list.getByPlaceholder(/^Search number/).first()
         await search.fill("S90101")
         await mark(search, "search")
         await list.waitForTimeout(1200)
         await shot(list, "found")
         odooAsBefore()
+      },
+    },
+    "help-sor-s0-tags": {
+      number: "13.18",
+      title: "What do Not checked and Gone from Odoo mean?",
+      level: "tricky",
+      steps: [
+        "To see the tag, press the pencil at the top of the SOR, and go down to Sales Reference.",
+        "In Odoo: Odoo has this S0.",
+        "Not checked: Odoo didn't answer when it was saved. The S0 is saved. Opening the SOR later checks it again.",
+        "Gone from Odoo: Odoo no longer has this number. Look in Odoo, because the quotation may have been deleted.",
+        "Is it gone for good? Press the small pencil and type the right S0. If there's a lock beside it, ask a Super Admin.",
+        "The red tag stays until the S0 is changed.",
+      ],
+      lines: [
+        { text: "Your S0 has an orange tag. Not checked.", do: [{ show: "unchecked", look: "css:.s0" }, { ring: "Not checked", on: "checked", pad: 6 }] },
+        { text: "It means Odoo didn't answer when it was saved. Your S0 is safe, so keep working.", do: [] },
+        { text: "Open the SOR again later. The ERP asks Odoo by itself, and the tag turns green.", do: [{ show: "found", how: "side", on: "asks", look: "css:.s0" }, { ring: "In Odoo", on: "green", pad: 6 }] },
+        { text: "Is the tag red? Gone from Odoo means Odoo no longer has this number.", do: [{ show: "gone", how: "side", on: "red", look: "css:.s0" }, { ring: "Gone from Odoo", on: "Gone", pad: 6 }] },
+        { text: "Look for the quotation in Odoo. Someone may have deleted it.", do: [] },
+        { text: "Then tap the small pencil, and type the right number.", pause: 1, do: [{ tap: "css:.s0-pencil", then: "typing", on: "pencil", look: "css:.new-s0" }, { ring: "css:.new-s0", on: "number", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        await put("sales_opportunities set sales_reference = 'S90105', sales_reference_odoo_state = 'not_checked', sales_reference_checked_at = null where id = $1", [deals.resort])
+        const show = async (state, name) => {
+          odoo(state)
+          const page = await openSor(open, "ana", deals.resort)
+          await reference(page)
+          await shot(page, name)
+          return page
+        }
+        await show("unreachable", "unchecked")
+        await show("found", "found")
+        const page = await show("not_found", "gone")
+        await page.getByRole("button", { name: "Edit S0" }).click()
+        await page.waitForTimeout(600)
+        const box = page.getByLabel("S0", { exact: true })
+        await box.fill("S90121")
+        await mark(box, "new-s0")
+        await atReference(page)
+        await shot(page, "typing")
+        odooAsBefore()
+      },
+    },
+    "help-sor-removed-product": {
+      number: "13.19",
+      title: "Why is a removed product still on my list?",
+      level: "tricky",
+      steps: [
+        "Removed from S0 means the product came from Odoo, but the S0 doesn't list it anymore.",
+        "It happens when someone takes it off the quotation in Odoo, or when the SOR gets another S0.",
+        "The ERP keeps it on the list, because someone may already have asked for it or ordered it. You can't delete it here.",
+        "It isn't counted in the Product Line Total or the Expected Value anymore.",
+        "Was it already asked for? Tell Purchasing. They see Removed from S0 on it too.",
+        "Do you still need it? Add it again in Odoo, then open the SOR. It comes in as a new line.",
+      ],
+      lines: [
+        { text: "This product is crossed out, but it's still on your list. Why?", do: [{ show: "products", look: "css:.gone" }, { ring: "css:.gone", on: "crossed", pad: 6 }] },
+        { text: "Removed from S0 means Odoo doesn't list it anymore.", do: [{ ring: "Removed from S0", on: "Removed", pad: 6 }] },
+        { text: "Someone took it off the quotation, or this SOR got another S0.", do: [] },
+        { text: "It stays here, because Purchasing may already be working on it. But it isn't counted in the total.", do: [{ ring: "css:.sum", on: "total", pad: 4 }] },
+        { text: "Was it already asked for? Tell Purchasing that you don't need it now.", do: [{ show: "products", on: "asked", look: "css:.gone" }] },
+        { text: "Or do you still need it? Add it again in Odoo, then open this SOR.", pause: 1, do: [{ show: "back", how: "side", on: "open", look: "css:.gone" }, { ring: "css:.again", on: "SOR", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        const line = (n, product_name, unit, quantity, unit_price) => ({ product_name, unit, quantity, unit_price, odoo_product_id: 9200 + n, odoo_line_id: 9300 + n })
+        const harness = line(1, "Full body harness", "pc", 12, 9500)
+        const rope = line(2, "Rescue rope 50 m", "roll", 6, 21000)
+        const bag = line(3, "Rope bag", "pc", 6, 1500)
+        const inOdoo = (...items) => rpc("ana", "sor_replace_items", { p_opportunity_id: deals.harbor, p_items: items })
+        await remove("sales_opportunity_items where opportunity_id = $1", [deals.harbor])
+        await inOdoo(harness, rope, bag)
+        await inOdoo(harness, bag)
+        const show = async (name) => {
+          const page = await openSor(open, "ana", deals.harbor, "Products")
+          const row = (words) => words.locator("xpath=ancestor::div[contains(@class, 'grid')][1]")
+          await mark(row(page.getByText("Removed from S0", { exact: true }).first()), "gone")
+          await mark(page.getByText("Product Line Total").first().locator("xpath=.."), "sum")
+          const ropes = page.getByText("Rescue rope 50 m", { exact: true })
+          if ((await ropes.count()) > 1) for (const one of await ropes.all()) if (!(await one.evaluate((el) => el.className.includes("line-through")))) await mark(row(one), "again")
+          await shot(page, name)
+        }
+        await show("products")
+        await inOdoo(harness, bag, line(4, "Rescue rope 50 m", "roll", 6, 21000))
+        await show("back")
+      },
+    },
+    "help-sor-revert": {
+      number: "13.20",
+      title: "I moved an SOR by mistake. How do I undo it?",
+      level: "tricky",
+      steps: [
+        "Press the Stage button, then Revert to last stage. The one who moved it, the Deal Owner and Super Admins can do this.",
+        "If nothing was made or done on the new stage yet, the SOR goes back right away.",
+        "People who got a task or a question from that move are told to disregard it.",
+        "If the stage already has a task, a tick or a file, it asks. Keep progress holds the work, so you can go on with it later. Remove progress closes it, but it still shows in History.",
+        "Did the move fill in the Date of Award or the Contract Date? Reverting clears it again.",
+        "It goes back one step only. To go back further, press the Stage button and pick an earlier stage, if there's a path to it.",
+      ],
+      lines: [
+        { text: "You moved this sale by mistake. You can undo that.", do: [{ show: "moved", look: "css:.stage-chip" }, { ring: "css:.stage-chip", on: "mistake", pad: 6 }] },
+        { text: "Tap the Stage button, then Revert to last stage.", do: [{ tap: "css:.stage-chip", then: "ribbon", on: "Tap", look: "Revert to last stage" }, { tap: "Revert to last stage", then: "back", on: "Revert", look: "css:.stage-chip" }] },
+        { text: "It's back where it was, as if you never moved it.", do: [{ ring: "css:.stage-chip", on: "back", pad: 6 }] },
+        { text: "Is there already a task or some work on that stage? Then it asks you first.", do: [{ show: "ask", on: "asks", how: "up", look: "Revert out of*" }] },
+        { text: "Keep progress saves the work for later. Remove progress closes it.", do: [{ ring: "css:.keep", on: "Keep", pad: 4 }, { ring: "css:.remove", on: "Remove", pad: 4 }] },
+        { text: "You can go back only one step this way.", pause: 1, do: [{ show: "back", how: "down", on: "one", look: "css:.stage-chip" }] },
+      ],
+      async record({ open, shot }) {
+        const deals = await fresh()
+        const page = await openSor(open, "ana", deals.harbor)
+        await stages(page)
+        await page.locator("li").filter({ hasText: /^S0 Evaluation$/ }).click()
+        await page.waitForTimeout(6500)
+        await chip(page)
+        await shot(page, "moved")
+        await stages(page)
+        await shot(page, "ribbon")
+        await page.getByRole("button", { name: "Revert to last stage" }).click()
+        await page.waitForTimeout(6500)
+        await chip(page)
+        await shot(page, "back")
+        await asks(deals.S.bid, { fields: [["Bid number of the client", "text"]] })
+        await db(async (c) => {
+          await c.query("set session_replication_role = replica")
+          await c.query(
+            `insert into public.sor_stage_field_values (opportunity_id, stage_visit_id, field_id, value, updated_by, updated_at)
+             select $1, v.id, f.id, '"SB-2026-14"', $2, $3 from public.sor_stage_visits v, public.flow_stage_fields f where v.opportunity_id = $1 and v.left_at is null and f.stage_id = $4`,
+            [deals.clinic, (await people(c)).ana, at(-1, 14), deals.S.bid],
+          )
+        })
+        const worked = await openSor(open, "ana", deals.clinic)
+        await stages(worked)
+        await worked.getByRole("button", { name: "Revert to last stage" }).click()
+        await worked.getByText(/^Revert out of/).waitFor()
+        await worked.waitForTimeout(900)
+        await mark(worked.getByRole("radio", { name: /^Keep progress/ }), "keep")
+        await mark(worked.getByRole("radio", { name: /^Remove progress/ }), "remove")
+        await shot(worked, "ask")
       },
     },
   }),

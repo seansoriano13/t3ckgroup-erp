@@ -1,5 +1,5 @@
 import { functions } from "../../release-reels/recorder.mjs"
-import { button, inWindow, scrollTo, withNotice } from "../screen.mjs"
+import { button, inWindow, scrollTo } from "../screen.mjs"
 import { at, db, seed } from "../seed.mjs"
 
 const action = { label: "Open OPEX Report", to: "/finance/opex" }
@@ -16,7 +16,7 @@ const ROPE = [line(1, "P09051", "Sample Rope Supply", "Safety rope 50 m", 20, 64
 const ANCHORS = (price) => line(3, "P09052", "Sample Metal Works", "Roof anchor", 16, price, { marks: price ? [] : ["zero price"] })
 const HELMETS = line(4, "P09053", "Sample Safety Store", "Safety helmet", 25, 1200, { marks: ["no tag"] })
 const expense = (analyticLineId, ago, description, amount, marketing) => ({
-  analyticLineId, date: day(-ago), description, account: marketing ? "Sample marketing account" : "Sample travel account", accountCode: marketing ? "602" : "601", amount, group: marketing ? "marketing" : "operation_admin",
+  analyticLineId, date: day(-ago), description, account: marketing ? "Marketing" : "Travel", accountCode: marketing ? "602" : "601", amount, group: marketing ? "marketing" : "operation_admin",
 })
 const EXPENSES = [expense(11, 20, "Van rental for the site visit", 7200), expense(12, 18, "Hotel for the install team", 11600), expense(13, 12, "Snacks for the office party", 3900), expense(14, 25, "Printed banner for the opening", 5200, true)]
 
@@ -275,7 +275,7 @@ export default {
         { text: "Was something paid in cash, so it isn't in Odoo? Tap More, then Add Typed cost.", do: [{ show: "top" }, { tap: "More", then: "menu", on: "More" }, { tap: "css:.pick-cost", then: "form", how: "up", on: "Add" }] },
         { text: "Type what it was, and how much. Then pick what it counts as.", do: [{ show: "typed", on: "Type", look: "css:.cost-what" }, { ring: "css:.cost-group", on: "pick", pad: 6 }] },
         { text: "Save it, and it counts right away. It's marked as typed.", do: [{ tap: "Save Typed cost", then: "saved", how: "down", on: "Save", look: "css:.new-cost" }, { ring: "css:.new-cost", on: "marked", pad: 4 }] },
-        { text: "Is it a P0 that's missing? Tap Add P0, and type its number.", do: [{ show: "menu", how: "side", on: "P0" }, { tap: "css:.pick-p0", then: "number", how: "up", on: "Add" }] },
+        { text: "Is it a P0 that's missing? Tap Add P0, and type its number.", do: [{ show: "again", how: "side", on: "P0" }, { tap: "css:.pick-p0", then: "number", how: "up", on: "Add" }] },
         { text: "The ERP asks Odoo first if that P0 exists. If it does, its items come in.", pause: 1, do: [{ tap: "Add P0", then: "added", how: "down", on: "asks", look: "css:.new-p0" }, { ring: "css:.new-p0", on: "items", pad: 4 }] },
       ],
       async record({ open, shot }) {
@@ -286,7 +286,6 @@ export default {
         await shot(page, "top")
         await more(page)
         await mark(page.getByRole("button", { name: "Add Typed cost" }).last(), "pick-cost")
-        await mark(page.getByRole("button", { name: "Add P0" }).last(), "pick-p0")
         await shot(page, "menu")
         await page.locator(".pick-cost").click()
         const what = inWindow(page).getByLabel("Description")
@@ -309,8 +308,12 @@ export default {
         await to(page, part(page, "Typed costs"), 0.1)
         await mark(inWindow(page).locator("li", { has: page.getByText("Barangay permit, paid in cash") }).last(), "new-cost")
         await shot(page, "saved")
+        await only(page, [])
+        await top(page)
         await more(page)
-        await page.getByRole("button", { name: "Add P0" }).last().click()
+        await mark(page.getByRole("button", { name: "Add P0" }).last(), "pick-p0")
+        await shot(page, "again")
+        await page.locator(".pick-p0").click()
         const number = inWindow(page).getByLabel("P0 number")
         await number.waitFor()
         await number.fill("P09053")
@@ -364,7 +367,7 @@ export default {
         await mark(ask, "the-ask")
         await mark(ask.getByRole("button", { name: "Leave out" }), "confirm")
         await shot(page, "ask")
-        await ask.getByLabel("Note (optional)").fill("Not for this project")
+        await ask.getByLabel("Note (optional)").fill("Not ours")
         await shot(page, "note")
         await ask.getByRole("button", { name: "Leave out" }).click()
         await page.getByText("Put back").waitFor()
@@ -406,6 +409,128 @@ export default {
         await page.waitForTimeout(900)
         await mark(helmet, "new-p0")
         await shot(page, "after")
+      },
+    },
+    "help-opex-centavos": {
+      number: "24.7",
+      title: "Why is the contract price off by a few centavos?",
+      level: "tricky",
+      action,
+      steps: [
+        "The report takes the price before VAT from Odoo and adds the VAT itself. The rounding can leave a few centavos.",
+        "Open Summary in the report.",
+        "Type the price in the contract over the one in the Contract price box. It saves when you leave the box.",
+        "It's marked as typed, and Odoo's price stays under it.",
+        "To go back to Odoo's price, clear the box.",
+      ],
+      lines: [
+        { text: "The contract says an even amount, but the report has a few centavos more.", do: [{ show: "top" }, { ring: "css:.the-contract", on: "centavos", pad: 6 }] },
+        { text: "That's only rounding. The report takes the price before VAT, and adds the VAT itself.", do: [] },
+        { text: "To fix it, open Summary, and type the price that's in the contract.", do: [{ show: "summary", how: "up", on: "Summary", look: "css:.price-row" }, { show: "typed", on: "type", look: "css:.price-row" }, { ring: "css:.price-row", on: "contract", pad: 4 }] },
+        { text: "It's marked as typed now, and Odoo's price is still written under it.", do: [{ ring: "css:.price-row", on: "typed", pad: 4 }] },
+        { text: "Want Odoo's price back? Just clear the box.", pause: 1, do: [{ ring: "css:.price-box", on: "clear", pad: 4 }] },
+      ],
+      async record({ open, shot }) {
+        await reports()
+        odoo({ contract: 640000.03 })
+        const page = await report(open)
+        await top(page)
+        await shot(page, "top")
+        await only(page, ["Summary"])
+        await to(page, part(page, "Summary"), 0.02)
+        const box = inWindow(page).getByLabel("Contract price", { exact: true }).first()
+        await mark(box, "price-box")
+        await box.evaluate((el) => el.closest("dl > div").classList.add("price-row"))
+        await shot(page, "summary")
+        await box.click()
+        await box.fill("640000.00")
+        await box.blur()
+        await page.getByText(/^Odoo's S0 says/).waitFor()
+        await page.waitForTimeout(900)
+        await mark(box, "price-box")
+        await box.evaluate((el) => el.closest("dl > div").classList.add("price-row"))
+        await shot(page, "typed")
+      },
+    },
+    "help-opex-odoo-down": {
+      number: "24.8",
+      title: "Odoo doesn't answer. Can I still use the report?",
+      level: "tricky",
+      action,
+      steps: [
+        "When Odoo can't be read, the report shows the figures that were saved the last time, with their date.",
+        "The P0 lines and the expenses come from Odoo, so they don't show until it answers.",
+        "Wait a minute, then press Try again.",
+        "The list of reports always shows the last saved figures, so it works without Odoo.",
+      ],
+      lines: [
+        { text: "A red box says that Odoo could not be read. Nothing is lost.", do: [{ show: "down" }, { ring: "css:.the-alert", on: "red", pad: 4 }] },
+        { text: "The figures on top are the ones that were saved the last time, and the date is here.", do: [{ ring: "Odoo could not be read. The figures*", on: "saved", pad: 6 }] },
+        { text: "The P0 lines and the expenses don't show for now, because they come from Odoo.", do: [{ show: "parts", how: "up", on: "lines" }] },
+        { text: "Wait a minute, then tap Try again.", do: [{ show: "down", how: "down", on: "Wait", look: "css:.the-alert" }, { tap: "Try again", then: "back", on: "Try" }] },
+        { text: "When Odoo answers, everything is fresh again.", pause: 1, do: [{ ring: "Read from Odoo*", on: "answers", pad: 6 }] },
+      ],
+      async record({ open, shot }) {
+        await reports()
+        let down = true
+        odoo({ down: () => down })
+        const page = await open("ella", `/finance/opex/${S0}`, "Try again")
+        await page.waitForTimeout(900)
+        await only(page, [])
+        await top(page)
+        await mark(inWindow(page).locator("[role=alert]").first(), "the-alert")
+        await shot(page, "down")
+        await to(page, part(page, "P0 lines"), 0.1)
+        await shot(page, "parts")
+        down = false
+        await to(page, inWindow(page).getByRole("button", { name: "Try again" }), 0.5)
+        await inWindow(page).getByRole("button", { name: "Try again" }).click()
+        await page.getByText(/^Read from Odoo/).waitFor()
+        await page.waitForTimeout(1200)
+        await only(page, [])
+        await top(page)
+        await shot(page, "back")
+      },
+    },
+    "help-opex-delete": {
+      number: "24.9",
+      title: "I made an OPEX Report by mistake. How do I delete it?",
+      level: "tricky",
+      action,
+      steps: [
+        "Open the report and press More, then Delete report.",
+        "Read the question, and press Delete report again.",
+        "The report leaves the list with everything that you typed in it.",
+        "Nothing changes in Odoo. You can start a report for the same S0 again later.",
+      ],
+      lines: [
+        { text: "Did you start a report for the wrong S0? You can delete it.", do: [{ show: "top" }, { ring: "css:.the-name", on: "wrong", pad: 6 }] },
+        { text: "Tap More, then Delete report.", do: [{ tap: "More", then: "menu", on: "More" }, { tap: "css:.pick-delete", then: "ask", on: "Delete", look: "css:.the-ask" }] },
+        { text: "The prices and costs that you typed in the report go with it.", do: [{ ring: "css:.the-ask", on: "prices", pad: 2 }] },
+        { text: "But nothing changes in Odoo. So tap Delete report.", do: [{ tap: "css:.confirm", then: "gone", how: "down", on: "Delete" }] },
+        { text: "It's gone from the list. If you need it after all, start it again.", pause: 1, do: [{ look: "S09044", on: "list" }] },
+      ],
+      async record({ open, shot }) {
+        await reports()
+        odoo()
+        const page = await report(open)
+        await top(page)
+        await mark(inWindow(page).getByText("Sample Harbor safety lines").first(), "the-name")
+        await shot(page, "top")
+        await more(page)
+        const pick = page.getByRole("button", { name: "Delete report" }).last()
+        await mark(pick, "pick-delete")
+        await shot(page, "menu")
+        await pick.click()
+        await page.waitForTimeout(700)
+        const ask = page.locator("[role=alertdialog], [role=dialog]").last()
+        await mark(ask, "the-ask")
+        await mark(ask.getByRole("button", { name: "Delete report" }), "confirm")
+        await shot(page, "ask")
+        await ask.getByRole("button", { name: "Delete report" }).click()
+        await page.getByText("Sample Harbor safety lines").first().waitFor({ state: "detached" })
+        await page.waitForTimeout(1500)
+        await shot(page, "gone")
       },
     },
   }),

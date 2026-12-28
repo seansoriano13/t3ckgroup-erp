@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "You tap the next stage, and nothing happens. Why?",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.778,
       "do": [
         {
           "show": "sor"
@@ -32,26 +29,26 @@
           "on": "tap",
           "look": "css:.missing"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.778
     },
     {
       "text": "Read the line under the stages. It names what's still missing.",
-      "pause": 0.8,
-      "at": 3.928,
-      "dur": 3.251,
       "do": [
         {
           "ring": "css:.missing",
           "on": "line",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 3.928,
+      "dur": 3.251
     },
     {
       "text": "The same things are in Needs attention. Tap Go beside one.",
-      "pause": 0.8,
-      "at": 7.979,
-      "dur": 3.365,
       "do": [
         {
           "show": "sor",
@@ -59,18 +56,18 @@
           "look": "Needs attention"
         },
         {
-          "tap": "first:css:.go",
+          "tap": "css:.go",
           "then": "stage",
           "on": "Go",
           "look": "Signed quotation"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 7.979,
+      "dur": 3.365
     },
     {
       "text": "It brings you to This stage. Finish each thing that's listed. Here, that's a file, and a box to tick.",
-      "pause": 0.8,
-      "at": 12.144,
-      "dur": 5.733,
       "do": [
         {
           "ring": "css:.file",
@@ -82,13 +79,13 @@
           "on": "box",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.144,
+      "dur": 5.733
     },
     {
       "text": "Now it says Clear to move.",
-      "pause": 0.8,
-      "at": 18.677,
-      "dur": 1.459,
       "do": [
         {
           "show": "clear",
@@ -100,13 +97,14 @@
           "on": "Clear",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 18.677,
+      "dur": 1.459
     },
     {
       "text": "Tap the Stage button again. This time, the next stage works.",
       "pause": 1,
-      "at": 20.936,
-      "dur": 3.496,
       "do": [
         {
           "tap": "css:.stage-chip",
@@ -120,7 +118,9 @@
           "on": "works",
           "look": "css:.stage-chip"
         }
-      ]
+      ],
+      "at": 20.936,
+      "dur": 3.496
     }
   ]
 }

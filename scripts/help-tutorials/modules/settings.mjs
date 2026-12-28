@@ -214,5 +214,161 @@ export default {
         })
       },
     },
+    "help-make-access-group": {
+      number: "26.4",
+      title: "How do I make a new Access Group?",
+      level: "everyday",
+      action: { label: "Open Access", to: "/settings?tab=access&view=group" },
+      steps: [
+        "Only a Super Admin can make one. In Settings, open Access and press By group.",
+        "Press New group.",
+        "Type its name, and a short description people will understand.",
+        "Turn on each right it should give, and press Save.",
+        "Under People in it, press Add person. They get the access right away.",
+      ],
+      lines: [
+        { text: "Does a team need its own mix of access? Make a group for it. Only a Super Admin can.", do: [{ show: "page" }] },
+        { text: "In Access, tap By group, then New group.", do: [{ tap: "By group", then: "bygroup", on: "By" }, { tap: "New group", then: "form", how: "up", on: "New" }] },
+        { text: "Type a name, and say in a few words what it's for.", do: [{ show: "named", on: "name", look: "Name*" }] },
+        { text: "Turn on what the group should open, and tap Save.", do: [{ show: "rights", on: "Turn", look: "css:.right-tasks" }, { ring: "css:.right-tasks", on: "open", pad: 0 }, { tap: "Save", then: "made", how: "down", on: "Save", look: "What Booth Team gives" }] },
+        { text: "Then tap Add person, for everyone who should be in it. They get the access at once.", pause: 1, do: [{ show: "empty", on: "Then", look: "People in it" }, { tap: "Add person", then: "names", on: "Add", look: "Leo Demo" }, { show: "people", on: "everyone", look: "css:.members" }] },
+      ],
+      async record({ open, shot }) {
+        await keeping(ACCESS_TABLES, async () => {
+          const page = await open("ivy", "/settings?tab=access", "Pick someone")
+          await shot(page, "page")
+          await page.getByText("By group", { exact: true }).click()
+          await page.waitForTimeout(700)
+          await shot(page, "bygroup")
+          await page.getByRole("button", { name: "New group" }).click()
+          await page.waitForTimeout(700)
+          await shot(page, "form")
+          const window = inWindow(page)
+          await window.locator("input").first().fill("Booth Team")
+          await window.getByRole("textbox").nth(1).fill("For the people who run our event booths")
+          await shot(page, "named")
+          await window.getByRole("switch", { name: "Sales" }).click()
+          await window.getByRole("switch", { name: "Task Flow" }).click()
+          await window.locator("li", { hasText: "Task Flow" }).evaluate((el) => el.classList.add("right-tasks"))
+          await scrollTo(window.getByText("Task Flow", { exact: true }), 0.7)
+          await shot(page, "rights")
+          await window.getByRole("button", { name: "Save" }).click()
+          await saved(page, "Access Group saved.")
+          await shot(page, "made")
+          const members = card(page, "access-group-people")
+          await scrollTo(members, 0.35)
+          await shot(page, "empty")
+          await members.getByText("Add person").click()
+          await page.waitForTimeout(600)
+          await shot(page, "names")
+          await choose(page, "Leo Demo")
+          await members.getByText("Add person").click()
+          await page.waitForTimeout(500)
+          await choose(page, "Gina Demo")
+          await saved(page, "Access saved.")
+          await page.keyboard.press("Escape")
+          await mark(members, "members")
+          await shot(page, "people")
+        })
+      },
+    },
+    "help-full-or-view-only": {
+      number: "26.5",
+      title: "What is the difference between Full access and View only?",
+      level: "everyday",
+      action: { label: "Open Access", to: "/settings?tab=access&view=group" },
+      steps: [
+        "Full access lets people open that part and work in it. View only lets them look, but not change anything.",
+        "Finance, Purchasing and Sales can be set to View only. The other rights are always Full access.",
+        "To change it, open the group in Access, By group. Press Edit, choose the level beside the right, and press Save. Only a Super Admin can.",
+        "If someone is in two groups that give the same right, the higher level counts.",
+      ],
+      lines: [
+        { text: "Should they work in it, or only look? Each right in a group has a level.", do: [{ show: "group" }, { ring: "Full access", on: "level", pad: 8 }] },
+        { text: "Full access means they can open it, and work in it. View only means they can look, but not change anything.", do: [{ rows: [["Full access", "Open it and work in it"], ["View only", "Look, but not change anything"]], says: ["Full", "View"], on: "Full" }] },
+        { text: "To change it, tap Edit.", do: [{ show: "group", on: "change", look: "What Sales Visitors gives" }, { tap: "Edit", then: "form", how: "up", on: "Edit" }] },
+        { text: "Pick View only beside the right, then save.", do: [{ show: "right", on: "Pick", look: "css:.level" }, { tap: "css:.level", then: "levels", on: "View", look: "View only" }, { show: "picked", on: "right", look: "css:.level" }, { tap: "Save", then: "after", how: "down", on: "save", look: "What Sales Visitors gives" }] },
+        { text: "Finance, Purchasing and Sales have this choice. The others are always Full access.", do: [{ ring: "View only", on: "choice", pad: 8 }] },
+        { text: "And if someone is in two groups, the higher level counts.", pause: 1, do: [{ show: "both", on: "two", look: "css:.rights" }, { ring: "css:.sales-right", on: "higher", pad: 0 }] },
+      ],
+      async record({ open, shot }) {
+        await keeping(ACCESS_TABLES, async () => {
+          const id = await db(people)
+          const group = await rpc("ivy", "access_save_group", { p_group: null, p_name: "Sales Visitors", p_description: "For people who follow our deals", p_rights: { sales: "full" } })
+          for (const who of ["ana", "leo"]) await rpc("ivy", "access_add_member", { p_employee: id[who], p_group: group })
+          const page = await open("ivy", `/settings?tab=access&view=group&group=${group}`, "What Sales Visitors gives")
+          await shot(page, "group")
+          await page.getByRole("button", { name: "Edit" }).click()
+          await page.waitForTimeout(700)
+          await shot(page, "form")
+          const window = inWindow(page)
+          const level = window.getByRole("combobox")
+          await mark(level, "level")
+          await scrollTo(level, 0.5)
+          await shot(page, "right")
+          await level.click()
+          await page.waitForTimeout(500)
+          await shot(page, "levels")
+          await page.getByRole("option", { name: "View only" }).click()
+          await page.waitForTimeout(500)
+          await mark(level, "level")
+          await shot(page, "picked")
+          await window.getByRole("button", { name: "Save" }).click()
+          await saved(page, "Access Group saved.")
+          await shot(page, "after")
+          const ana = await open("ivy", `/settings?tab=access&person=${id.ana}`, "What they can open")
+          const rights = card(ana, "access-rights")
+          await mark(rights, "rights")
+          await mark(rights.locator("li", { hasText: "Sales" }).first(), "sales-right")
+          await scrollTo(rights, 0.3)
+          await shot(ana, "both")
+        })
+      },
+    },
+    "help-approval-steps": {
+      number: "26.6",
+      title: "How do I change the steps of an approval?",
+      level: "everyday",
+      action: APPROVERS,
+      steps: [
+        "Only a Super Admin can. In Settings, open Approvers, and find the kind of approval, such as Overtime.",
+        "Turn on Two people if two of them must say yes to that step.",
+        "Turn off On to skip the step.",
+        "A faded switch is locked, because the ERP needs that step.",
+        "A change is for new requests only. The ones already waiting keep their old steps.",
+        "On S0 Evaluation approval, you can also choose if a no blocks the next move, or only warns.",
+      ],
+      lines: [
+        { text: "Must the head still approve overtime before HR? A Super Admin can change that, in Approvers.", do: [{ show: "page" }, { show: "overtime", on: "change", look: "css:.overtime" }] },
+        { text: "Each approval shows its steps, in order.", do: [{ ring: "css:.steps", on: "steps", pad: 4 }] },
+        { text: "Two people means two of them must say yes.", do: [{ ring: "css:.two", on: "Two", pad: 6 }] },
+        { text: "Turn this off, and the step is skipped. New requests go straight to HR.", do: [{ tap: "css:.on [role=switch]", then: "off", on: "off", look: "css:.overtime" }, { ring: "css:.hr-step", on: "HR", pad: 0 }] },
+        { text: "The faded switches are locked. The ERP needs those steps.", do: [{ ring: "css:.hr-step", on: "locked", pad: 0 }] },
+        { text: "Requests that are already waiting keep their old steps.", pause: 1, do: [{ look: "css:.overtime", on: "waiting" }] },
+      ],
+      async record({ open, shot }) {
+        await keeping(["approval_steps"], async () => {
+          const page = await open("ivy", "/settings?tab=approvers", "Heads and HR")
+          await shot(page, "page")
+          const entry = card(page, "approver-entry-overtime")
+          const head = card(page, "approval-step-overtime-head")
+          const marks = async () => {
+            await mark(entry, "overtime")
+            await mark(card(page, "approval-steps-overtime"), "steps")
+            await mark(card(page, "approval-step-overtime-hr"), "hr-step")
+            const on = head.getByRole("switch", { name: "Department head: on" })
+            await on.evaluate((el) => el.parentElement.classList.add("on"))
+            await head.getByRole("switch", { name: "Department head: two people" }).evaluate((el) => el.parentElement.classList.add("two"))
+          }
+          await marks()
+          await scrollTo(entry, 0.25)
+          await shot(page, "overtime")
+          await head.getByRole("switch", { name: "Department head: on" }).click()
+          await saved(page, /^Step saved/)
+          await marks()
+          await shot(page, "off")
+        })
+      },
+    },
   },
 }

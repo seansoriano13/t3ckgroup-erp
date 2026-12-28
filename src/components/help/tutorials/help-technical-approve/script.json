@@ -1,0 +1,117 @@
+{
+  "module": "technical",
+  "number": "15.4",
+  "title": "Approvers: how do I approve the evaluation?",
+  "level": "everyday",
+  "action": {
+    "label": "Open Technical",
+    "to": "/technical"
+  },
+  "steps": [
+    "In Technical, open Waiting for approval, and press the deal. You see it if you're on the Evaluation of Specification list.",
+    "Read what the client asks for, what we offer, and the verdict on each product.",
+    "Go down to Technical verdict for the result and the remarks.",
+    "At the top, press Approve the evaluation. One approval covers every product.",
+    "There is no Decline here. If you don't agree, talk to the Technical in-charge, who can change the verdict.",
+    "It also waits in All Approvals."
+  ],
+  "end": 26.23,
+  "lines": [
+    {
+      "text": "Technical has judged every product of this deal. Now it needs your approval.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.325,
+      "do": [
+        {
+          "show": "list"
+        },
+        {
+          "person": "Cara, approver",
+          "on": "your"
+        }
+      ]
+    },
+    {
+      "text": "Open Technical. Under Waiting for approval, tap the deal.",
+      "pause": 0.8,
+      "at": 5.475,
+      "dur": 3.394,
+      "do": [
+        {
+          "ring": "css:.to-approve",
+          "on": "Waiting",
+          "pad": 4
+        },
+        {
+          "tap": "Rescue kit for the pier",
+          "then": "open",
+          "how": "up",
+          "on": "tap"
+        }
+      ]
+    },
+    {
+      "text": "Read what they ask for, what we offer, and the verdict on each one.",
+      "pause": 0.8,
+      "at": 9.669,
+      "dur": 3.523,
+      "do": [
+        {
+          "ring": "css:.the-products",
+          "on": "ask",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Below, you see the result for the whole deal, and the remarks.",
+      "pause": 0.8,
+      "at": 13.992,
+      "dur": 3.19,
+      "do": [
+        {
+          "show": "below",
+          "on": "Below",
+          "look": "css:.the-verdict"
+        },
+        {
+          "ring": "css:.the-verdict",
+          "on": "result",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "Do you agree? Go back up, and tap Approve the evaluation.",
+      "pause": 0.8,
+      "at": 17.982,
+      "dur": 3.258,
+      "do": [
+        {
+          "show": "open",
+          "on": "up"
+        },
+        {
+          "tap": "Approve the evaluation",
+          "then": "approved",
+          "on": "Approve",
+          "look": "css:.the-bar"
+        }
+      ]
+    },
+    {
+      "text": "That's one approval for all the products, with your name on it.",
+      "pause": 1,
+      "at": 22.04,
+      "dur": 3.195,
+      "do": [
+        {
+          "ring": "css:.the-bar",
+          "on": "one",
+          "pad": 4
+        }
+      ]
+    }
+  ]
+}

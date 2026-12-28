@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "You type the S0, tap Save, and it refuses.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.949,
       "do": [
         {
           "show": "typed",
@@ -34,13 +31,13 @@
           "look": "css:.refusal"
         }
       ],
-      "say": "You type the S zero, tap Save, and it refuses."
+      "say": "You type the S zero, tap Save, and it refuses.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.949
     },
     {
       "text": "Read the message. It names the project and the client that already use this S0.",
-      "pause": 0.8,
-      "at": 4.099,
-      "dur": 4.953,
       "do": [
         {
           "ring": "css:.refusal",
@@ -48,13 +45,13 @@
           "pad": 6
         }
       ],
-      "say": "Read the message. It names the project and the client that already use this S zero."
+      "say": "Read the message. It names the project and the client that already use this S zero.",
+      "pause": 0.8,
+      "at": 4.099,
+      "dur": 4.953
     },
     {
       "text": "One S0 goes on one SOR only. So check the number in Odoo first.",
-      "pause": 0.8,
-      "at": 9.852,
-      "dur": 5.316,
       "do": [
         {
           "ring": "css:.new-s0",
@@ -62,13 +59,13 @@
           "pad": 6
         }
       ],
-      "say": "One S zero goes on one SOR only. So check the number in Odoo first."
+      "say": "One S zero goes on one SOR only. So check the number in Odoo first.",
+      "pause": 0.8,
+      "at": 9.852,
+      "dur": 5.316
     },
     {
       "text": "Is the number right? Then look for the other SOR in your List.",
-      "pause": 0.8,
-      "at": 15.968,
-      "dur": 3.683,
       "do": [
         {
           "show": "found",
@@ -81,20 +78,21 @@
           "on": "other",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.968,
+      "dur": 3.683
     },
     {
       "text": "If it's the same sale, registered twice, keep one, and delete the other.",
+      "do": [],
       "pause": 0.8,
       "at": 20.451,
-      "dur": 3.921,
-      "do": []
+      "dur": 3.921
     },
     {
       "text": "If they're two different sales, make a new quotation in Odoo, and use its number here.",
       "pause": 1,
-      "at": 25.172,
-      "dur": 4.795,
       "do": [
         {
           "show": "new",
@@ -107,7 +105,9 @@
           "on": "number",
           "pad": 6
         }
-      ]
+      ],
+      "at": 25.172,
+      "dur": 4.795
     }
   ]
 }
