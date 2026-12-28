@@ -150,6 +150,9 @@ export const SEED_TABLES = [
   "ipas_payments",
   // The proof files of each payment (#1211): point at ipas_payments above and employees.
   "ipas_payment_files",
+  // The day each order is expected, and who was already told (#2004).
+  "ipas_expected_arrivals",
+  "ipas_arrival_notices",
   // Asks for payment (#1188): point at ipas and employees above.
   "ipas_payment_asks",
   "ipas_charges",
