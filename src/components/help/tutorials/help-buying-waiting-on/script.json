@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Under the next move, a small line says who must do something.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.278,
       "do": [
         {
           "show": "ours"
@@ -30,20 +27,20 @@
           "on": "small",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.278
     },
     {
       "text": "Here, it's the General Manager. That's someone in our company, so it's ours.",
+      "do": [],
       "pause": 0.8,
       "at": 4.428,
-      "dur": 4.261,
-      "do": []
+      "dur": 4.261
     },
     {
       "text": "If it says waiting on supplier, forwarder or port, we can only wait.",
-      "pause": 0.8,
-      "at": 9.489,
-      "dur": 3.963,
       "do": [
         {
           "show": "theirs",
@@ -55,13 +52,13 @@
           "on": "supplier",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.489,
+      "dur": 3.963
     },
     {
       "text": "To see only what we must do, tap Filters, and pick Ours to move.",
-      "pause": 0.8,
-      "at": 14.252,
-      "dur": 3.837,
       "do": [
         {
           "show": "top",
@@ -85,13 +82,14 @@
           "on": "move",
           "pad": 3
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.252,
+      "dur": 3.837
     },
     {
       "text": "Late orders stay in that list, because someone must chase them.",
       "pause": 1,
-      "at": 18.889,
-      "dur": 3.289,
       "do": [
         {
           "show": "list",
@@ -104,7 +102,9 @@
           "on": "someone",
           "pad": 6
         }
-      ]
+      ],
+      "at": 18.889,
+      "dur": 3.289
     }
   ]
 }

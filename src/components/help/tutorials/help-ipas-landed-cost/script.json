@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "The Landed Cost is what the goods really cost, with the freight, the duties and the other charges.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 5.527,
       "do": [
         {
           "show": "costs"
@@ -30,39 +27,39 @@
           "on": "Cost",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.527
     },
     {
       "text": "Draft means it can still change.",
-      "pause": 0.8,
-      "at": 6.677,
-      "dur": 1.713,
       "do": [
         {
           "ring": "css:.draft",
           "on": "Draft",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 6.677,
+      "dur": 1.713
     },
     {
       "text": "The yellow box says what is still missing.",
-      "pause": 0.8,
-      "at": 9.19,
-      "dur": 2.058,
       "do": [
         {
           "ring": "css:.why",
           "on": "yellow",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.19,
+      "dur": 2.058
     },
     {
       "text": "When every cost is in, Purchasing opens Your move, and taps Mark Landed Cost final.",
-      "pause": 0.8,
-      "at": 12.048,
-      "dur": 5.279,
       "do": [
         {
           "show": "move",
@@ -77,20 +74,23 @@
           "on": "Mark",
           "look": "css:.title"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.048,
+      "dur": 5.279
     },
     {
       "text": "Now it's final, and the order can go for signing.",
       "pause": 1,
-      "at": 18.127,
-      "dur": 2.804,
       "do": [
         {
           "ring": "css:.draft",
           "on": "final",
           "pad": 4
         }
-      ]
+      ],
+      "at": 18.127,
+      "dur": 2.804
     }
   ]
 }

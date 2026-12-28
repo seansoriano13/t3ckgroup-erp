@@ -309,14 +309,14 @@ export default {
         "Pick the days: the last 7 to 90 days, or your own dates.",
         "Active people counts everyone who opened at least one page in those days.",
         "Up or Down compares it with the same number of days before.",
-        "Further down are the most used pages, each department, and who used the app. The person who was online last comes first. On a computer, you also see when that was.",
+        "Further down are the most used pages, each department, and who used the app. The person who was online last comes first, with the day and time.",
       ],
       lines: [
         { text: "Do people really use the ERP? In the Activity Log, pick Usage.", do: [{ show: "log" }, { tap: "css:.the-tabs", then: "menu", on: "Log" }, { tap: "css:.pick-usage", then: "usage", how: "side", on: "Usage" }] },
         { text: "Active people are all who opened a page in these days.", do: [{ ring: "css:.the-figure", on: "people", pad: 6 }] },
         { text: "You can pick other days here, up to ninety.", do: [{ ring: "css:.the-days", on: "days", pad: 6 }] },
         { text: "Scroll down to see which pages are used the most.", do: [{ show: "pages", how: "up", on: "down" }] },
-        { text: "Near the end is every person, and how many days they came. Whoever was online last comes first.", pause: 1, do: [{ show: "people", how: "up", on: "end" }, { ring: "css:.the-person", on: "days", pad: 0 }] },
+        { text: "Near the end is every person, and when they were last online. The latest one comes first.", pause: 1, do: [{ show: "people", how: "up", on: "end" }, { ring: "css:.the-person", on: "days", pad: 0 }] },
       ],
       async record({ open, shot }) {
         await history()

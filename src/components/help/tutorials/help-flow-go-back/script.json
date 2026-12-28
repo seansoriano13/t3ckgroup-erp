@@ -8,9 +8,9 @@
     "to": "/super-admin/flow-canvas"
   },
   "steps": [
-    "Do this on a computer. On a phone, the list of versions isn't within reach.",
     "On the Flow Canvas, press Edit draft if the flow is published.",
-    "In Versions, on the left, press the version you want. It opens for reading only.",
+    "On a computer, Versions is on the left. On a phone, press the small arrow under the buttons to open it.",
+    "Press the version you want. It opens for reading only.",
     "Press Revert to this version, then Revert. Your draft becomes a copy of it, and your unpublished changes are gone.",
     "Press Publish. It gets a new number, and no version is lost.",
     "The ERP refuses if the older version doesn't have a stage where SORs are now. Move those first."
@@ -18,7 +18,7 @@
   "end": 24.28,
   "lines": [
     {
-      "text": "Did a change turn out wrong? You can bring back an earlier version, on a computer.",
+      "text": "Did a change turn out wrong? You can bring back an earlier version.",
       "do": [
         {
           "show": "list"
@@ -28,10 +28,7 @@
           "on": "earlier",
           "pad": 4
         }
-      ],
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.4
+      ]
     },
     {
       "text": "In Versions, pick the one that worked. It opens, but nothing changes yet.",
@@ -42,10 +39,7 @@
           "on": "worked",
           "look": "css:.banner"
         }
-      ],
-      "pause": 0.8,
-      "at": 5.55,
-      "dur": 4.415
+      ]
     },
     {
       "text": "Tap Revert to this version, and then Revert.",
@@ -62,10 +56,7 @@
           "on": "then",
           "look": "css:.chip"
         }
-      ],
-      "pause": 0.8,
-      "at": 10.765,
-      "dur": 2.435
+      ]
     },
     {
       "text": "Your draft is now a copy of it. Changes that you didn't publish are gone.",
@@ -75,10 +66,7 @@
           "on": "draft",
           "pad": 6
         }
-      ],
-      "pause": 0.8,
-      "at": 14,
-      "dur": 4.099
+      ]
     },
     {
       "text": "Publish it. It gets a new number, and every older version stays in the list.",
@@ -94,9 +82,7 @@
           "on": "list",
           "pad": 4
         }
-      ],
-      "at": 18.899,
-      "dur": 4.376
+      ]
     }
   ]
 }

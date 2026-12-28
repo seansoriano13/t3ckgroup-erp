@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Suspect means the numbers for this order can't be right.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.91,
       "do": [
         {
           "show": "order"
@@ -30,13 +27,13 @@
           "on": "Suspect",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.91
     },
     {
       "text": "Its income is more than the whole order, or the fee is as big as the order.",
-      "pause": 0.8,
-      "at": 4.06,
-      "dur": 4.069,
       "do": [
         {
           "rows": [
@@ -62,46 +59,47 @@
             "fee"
           ]
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.06,
+      "dur": 4.069
     },
     {
       "text": "Maybe someone typed a number wrong, or the note is for another order.",
-      "pause": 0.8,
-      "at": 8.929,
-      "dur": 3.728,
       "do": [
         {
           "show": "order",
           "on": "someone",
           "look": "css:.order"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.929,
+      "dur": 3.728
     },
     {
       "text": "Open the order in Odoo, and compare its note with Shopee or Lazada.",
-      "pause": 0.8,
-      "at": 13.457,
-      "dur": 4.069,
       "do": [
         {
           "ring": "css:.odoo",
           "on": "Open",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.457,
+      "dur": 4.069
     },
     {
       "text": "Correct that same note. Don't add a second one.",
+      "do": [],
       "pause": 0.8,
       "at": 18.326,
-      "dur": 2.608,
-      "do": []
+      "dur": 2.608
     },
     {
       "text": "In about five minutes, the order says OK, and its income counts.",
       "pause": 1,
-      "at": 21.734,
-      "dur": 3.571,
       "do": [
         {
           "show": "ok",
@@ -113,7 +111,9 @@
           "on": "OK",
           "pad": 5
         }
-      ]
+      ],
+      "at": 21.734,
+      "dur": 3.571
     }
   ]
 }

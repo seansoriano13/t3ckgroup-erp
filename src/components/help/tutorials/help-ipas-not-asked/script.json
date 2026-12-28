@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "An order from abroad starts with the usual charges, so nobody forgets one.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.416,
       "do": [
         {
           "show": "queue",
@@ -32,13 +29,13 @@
           "on": "usual",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.416
     },
     {
       "text": "Tap Not asked yet. Each one needs an answer.",
-      "pause": 0.8,
-      "at": 5.566,
-      "dur": 2.637,
       "do": [
         {
           "tap": "css:.usual",
@@ -46,13 +43,13 @@
           "on": "Not",
           "look": "css:.usual"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.566,
+      "dur": 2.637
     },
     {
       "text": "Must it be paid? Ask for payment. Is it paid already? Record it.",
-      "pause": 0.8,
-      "at": 9.003,
-      "dur": 3.838,
       "do": [
         {
           "ring": "css:.ask",
@@ -64,13 +61,13 @@
           "on": "Record",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.003,
+      "dur": 3.838
     },
     {
       "text": "And if this order doesn't have that charge, tap Not needed.",
-      "pause": 0.8,
-      "at": 13.641,
-      "dur": 3.14,
       "do": [
         {
           "tap": "css:.drop",
@@ -78,13 +75,14 @@
           "on": "tap",
           "look": "css:.usual"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.641,
+      "dur": 3.14
     },
     {
       "text": "Don't leave them there. The signing waits until each one has an answer.",
       "pause": 1,
-      "at": 17.581,
-      "dur": 3.755,
       "do": [
         {
           "show": "move",
@@ -97,7 +95,9 @@
           "on": "waits",
           "pad": 2
         }
-      ]
+      ],
+      "at": 17.581,
+      "dur": 3.755
     }
   ]
 }

@@ -600,14 +600,14 @@ export default {
       action: { label: "Open Activity Log", to: "/super-admin/activity-log" },
       steps: [
         "Open Activity Log from the menu. HR sees HR Logs there.",
-        "Each line says what changed, when, who did it, and whose record it is. A phone cuts long lines, so use a computer to read them whole.",
+        "Each line says what changed, when, who did it, and whose record it is.",
         "Type a word in the search box to find a line.",
         "Press Filters to choose a kind of change, who did it, or the employee it's about.",
-        "To see who approved a leave, open that request in Time Off & Overtime. Its steps show the names.",
+        "Approved, declined and undone leave and overtime have a line too, with who answered.",
       ],
       lines: [
         { text: "Did someone's leave balance change, and you don't know why? Look in the Activity Log.", do: [{ show: "page" }] },
-        { text: "Each line says what changed, and when. A phone cuts long lines, but a computer shows them whole.", do: [{ ring: "css:.line", on: "line", pad: 3 }] },
+        { text: "Each line says what changed, and when.", do: [{ ring: "css:.line", on: "line", pad: 3 }] },
         { text: "It also says who did it, and for which employee.", do: [{ look: "css:.line", on: "who" }, { ring: ["css:.by", "css:.for"], on: "did", pad: 5 }] },
         { text: "Looking for one thing? Type a word in the search box.", do: [{ show: "found", on: "Type", look: "css:.search" }, { ring: "css:.search", on: "word", pad: 5 }] },
         { text: "Or tap Filters, to see the changes for one person only.", do: [{ show: "page", on: "Or" }, { tap: "Filters", then: "filters", on: "Filters", look: "css:.person" }, { ring: "css:.person", on: "one", pad: 8 }] },

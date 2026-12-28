@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "All the papers are approved, but the supplier is still waiting for approval.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.04,
       "do": [
         {
           "show": "record"
@@ -30,13 +27,13 @@
           "on": "waiting",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.04
     },
     {
       "text": "Tap the bar at the bottom. It tells you why. No approver is set.",
-      "pause": 0.8,
-      "at": 5.19,
-      "dur": 3.968,
       "do": [
         {
           "tap": "css:.movebar",
@@ -50,13 +47,13 @@
           "on": "why",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.19,
+      "dur": 3.968
     },
     {
       "text": "A Super Admin can fix this. In Settings, open Approvers.",
-      "pause": 0.8,
-      "at": 9.958,
-      "dur": 3.769,
       "do": [
         {
           "person": "Ivy, Super Admin",
@@ -73,13 +70,13 @@
           "on": "Approvers",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.958,
+      "dur": 3.769
     },
     {
       "text": "Under Supplier Accreditation, tap Add person, and pick a name.",
-      "pause": 0.8,
-      "at": 14.527,
-      "dur": 3.732,
       "do": [
         {
           "tap": "css:.add",
@@ -93,13 +90,14 @@
           "on": "name",
           "look": "css:.box"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 14.527,
+      "dur": 3.732
     },
     {
       "text": "Now that person can approve the supplier. Let them know it's waiting.",
       "pause": 1,
-      "at": 19.059,
-      "dur": 3.721,
       "do": [
         {
           "person": "Cara, approver",
@@ -116,7 +114,9 @@
           "on": "approve",
           "pad": 5
         }
-      ]
+      ],
+      "at": 19.059,
+      "dur": 3.721
     }
   ]
 }

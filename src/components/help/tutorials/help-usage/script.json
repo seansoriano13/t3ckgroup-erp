@@ -12,9 +12,9 @@
     "Pick the days: the last 7 to 90 days, or your own dates.",
     "Active people counts everyone who opened at least one page in those days.",
     "Up or Down compares it with the same number of days before.",
-    "Further down are the most used pages, each department, and who used the app. The person who was online last comes first. On a computer, you also see when that was."
+    "Further down are the most used pages, each department, and who used the app. The person who was online last comes first, with the day and time."
   ],
-  "end": 22.59,
+  "end": 21.93,
   "lines": [
     {
       "text": "Do people really use the ERP? In the Activity Log, pick Usage.",
@@ -78,10 +78,10 @@
       ]
     },
     {
-      "text": "Near the end is every person, and how many days they came. Whoever was online last comes first.",
+      "text": "Near the end is every person, and when they were last online. The latest one comes first.",
       "pause": 1,
       "at": 15.736,
-      "dur": 5.856,
+      "dur": 5.196,
       "do": [
         {
           "show": "people",

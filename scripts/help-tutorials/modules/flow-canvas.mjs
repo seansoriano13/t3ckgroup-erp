@@ -535,8 +535,7 @@ export default {
       level: "everyday",
       action,
       steps: [
-        "Do this on a computer. On a phone, the buttons cover a part of this page.",
-        "On the Flow Canvas, press Edit draft if the flow is published, then the shield button. If the Versions list is in the way, press its arrow to fold it.",
+        "On the Flow Canvas, press Edit draft if the flow is published, then the shield button. On a computer, if the Versions list is in the way, press its arrow to fold it.",
         "Under Always sees, press Add people. They can open every SOR of this Sale Type.",
         "Under Always edits, add the ones who may change them too. Put them in Always sees as well.",
         "Under Restricted Stages, untick a role to keep it out of one stage, or shut out a group.",
@@ -545,40 +544,41 @@ export default {
       ],
       lines: [
         { text: "Normally, only the Deal Team and the people a stage calls in can open a sale.", do: [{ show: "page" }] },
-        { text: "Should others see every sale of this type? On a computer, tap the shield.", do: [{ show: "bar", on: "computer", how: "side", look: "css:.shield" }, { tap: "css:.shield", then: "access", on: "shield", look: "css:.sees" }] },
+        { text: "Should others see every sale of this type? Tap the shield.", do: [{ tap: "css:.shield", then: "access", on: "shield", look: "css:.sees" }] },
         { text: "Under Always sees, add a person, a group, or a whole department.", do: [{ tap: "css:.sees", then: "list", on: "add", look: "css:.admin" }, { show: "added", on: "whole", look: "css:.chip" }, { ring: "css:.chip", on: "department", pad: 6 }] },
         { text: "Always edits lets them change the sale too. Put them in both lists.", do: [{ ring: "css:.edits", on: "edits", pad: 8 }] },
-        { text: "Beside it, untick a role to keep it out of one stage.", do: [{ show: "stages", on: "Beside", how: "side", look: "css:.roles" }, { ring: "css:.roles", on: "untick", pad: 6 }] },
-        { text: "This counts right away. You don't have to publish it.", pause: 1, do: [{ show: "added", on: "counts", how: "side", look: "css:.chip" }, { ring: "css:.chip", on: "away", pad: 6 }] },
+        { text: "Further down, untick a role to keep it out of one stage.", do: [{ show: "stages", on: "down", look: "css:.roles" }, { ring: "css:.roles", on: "untick", pad: 6 }] },
+        { text: "This counts right away. You don't have to publish it.", pause: 1, do: [{ show: "added", on: "counts", look: "css:.chip" }, { ring: "css:.chip", on: "away", pad: 6 }] },
       ],
       async record({ open, shot }) {
         await fresh()
-        const phone = await canvas(open)
-        await view(phone, "Registered")
-        await shot(phone, "page")
-        const page = await onPc(open)
-        await page.getByRole("button", { name: "Hide version history" }).click()
-        const shield = page.getByRole("button", { name: "Access settings" })
-        const bar = await shield.boundingBox()
-        await shot(await cut(page, { x: 1700 - 400, y: 90, width: 390, height: 844 }, { shield }), "bar")
-        if (bar.x < 1300) throw new Error("the shield is outside the cut")
-        await shield.click()
+        const page = await canvas(open)
+        await view(page, "Registered")
+        await named(page, "Access settings", "shield")
+        await shot(page, "page")
+        await page.getByRole("button", { name: "Access settings" }).click()
         const title = page.getByText("Always sees", { exact: true }).first()
         await title.waitFor()
+        await scrollTo(title, 0.12)
         await page.waitForTimeout(600)
-        const left = { x: (await title.boundingBox()).x - 24, y: 150, width: 390, height: 844 }
         const people = page.getByRole("button", { name: "Add people" }).first()
-        await shot(await cut(page, left, { sees: people }), "access")
+        await mark(people, "sees")
+        await shot(page, "access")
         await people.click()
         const admin = page.getByText("Everyone in ADMIN department")
         await admin.waitFor()
-        await shot(await cut(page, left, { admin }), "list")
+        await mark(admin, "admin")
+        await shot(page, "list")
         await admin.click()
         await page.waitForTimeout(1500)
-        await shot(await cut(page, left, { chip: admin.first().locator(".."), edits: page.getByText("Always edits", { exact: true }).locator("..") }), "added")
-        const stages = await page.getByText("Restricted Stages", { exact: true }).boundingBox()
+        await mark(admin.first().locator(".."), "chip")
+        await mark(page.getByText("Always edits", { exact: true }).locator(".."), "edits")
+        await shot(page, "added")
         const roles = page.getByText("Deal Owner", { exact: true }).first().locator("xpath=ancestor::li[1]").locator("div.flex-wrap").first()
-        await shot(await cut(page, { x: stages.x - 20, y: 150, width: 560, height: 844 }, { roles }), "stages")
+        await mark(roles, "roles")
+        await scrollTo(page.getByText("Restricted Stages", { exact: true }), 0.1)
+        await page.waitForTimeout(600)
+        await shot(page, "stages")
       },
     },
     "help-flow-follow-up": {
@@ -690,17 +690,17 @@ export default {
       level: "everyday",
       action,
       steps: [
-        "On the Flow Canvas, press the orange label with the version and the number of changes. Use a computer, because a phone cuts off part of the list.",
+        "On the Flow Canvas, press the orange label with the version and the number of changes.",
         "Added is new in your draft. Removed is gone from it. Changed is still there, but different.",
         "Press Publish to see the same list once more before it counts.",
-        "The Versions list on the left can also compare your draft with an older version.",
+        "The Versions list can also compare your draft with an older version. On a phone, press the small arrow under the buttons to open it.",
       ],
       lines: [
         { text: "You worked on a flow last week. What did you change since the live version?", do: [{ show: "page" }] },
-        { text: "On a computer, tap the orange label. It already counts the changes for you.", do: [{ show: "label", on: "computer", how: "side", look: "css:.label" }, { tap: "css:.label", then: "list", on: "orange", look: "css:.list" }] },
+        { text: "Tap the orange label. It already counts the changes for you.", do: [{ tap: "css:.label", then: "list", on: "orange", look: "css:.list" }] },
         { text: "Added means it's new in your draft.", do: [{ ring: "css:.added", on: "new", pad: 5 }] },
         { text: "Removed means it won't be there once you publish.", do: [{ ring: "css:.removed", on: "Removed", pad: 5 }] },
-        { text: "Under Versions, on the left, you can compare your draft with an older version, too.", pause: 1, do: [{ show: "versions", on: "Versions", how: "side", look: "css:.compare" }, { ring: "css:.compare", on: "compare", pad: 6 }] },
+        { text: "Under Versions, you can compare your draft with an older version, too.", pause: 1, do: [{ show: "versions", on: "Versions", look: "css:.compare" }, { ring: "css:.compare", on: "compare", pad: 6 }] },
       ],
       async record({ open, shot }) {
         await fresh({ versions: ["Bid papers come before the bid"] })
@@ -708,19 +708,25 @@ export default {
         await change(async ({ c, stage }) => c.query("delete from flow_edges where from_stage_id = $1 and to_stage_id = $2", [await stage("Registered"), await stage("Lost")]))
         const page = await canvas(open)
         await view(page, "Registered", { x: 24, size: 0.42 })
+        const label = page.getByText(/^Client Project · v1.2/)
+        await mark(label, "label")
         await shot(page, "page")
-        const pc = await onPc(open)
-        const label = pc.getByText(/^Client Project · v1.2/)
-        const bar = { x: (await label.boundingBox()).x - 24, y: 90, width: 390, height: 844 }
-        await shot(await cut(pc, bar, { label }), "label")
         await label.click()
-        const title = pc.getByText("Unpublished changes")
+        const title = page.getByText("Unpublished changes")
         await title.waitFor()
-        await pc.waitForTimeout(400)
-        const listBar = { ...bar, x: (await title.boundingBox()).x - 24 }
-        await shot(await cut(pc, listBar, { list: title, added: pc.getByText("Added: Site Visit", { exact: true }), removed: pc.getByText(/^Removed: Registered/) }), "list")
-        await pc.keyboard.press("Escape")
-        await shot(await cut(pc, RAIL, { compare: pc.getByRole("button", { name: "Compare v1.0 with draft" }) }), "versions")
+        await page.waitForTimeout(400)
+        await mark(title, "list")
+        await mark(page.getByText("Added: Site Visit", { exact: true }), "added")
+        await mark(page.getByText(/^Removed: Registered/), "removed")
+        await shot(page, "list")
+        await page.keyboard.press("Escape")
+        await page.getByRole("button", { name: "Show version history" }).click()
+        await page.waitForTimeout(900)
+        const compare = page.getByRole("button", { name: "Compare v1.0 with draft" })
+        await scrollTo(compare, 0.6)
+        await mark(compare, "compare")
+        await page.waitForTimeout(400)
+        await shot(page, "versions")
       },
     },
     "help-flow-copy": {
@@ -876,7 +882,7 @@ export default {
         "This flow has no Won Stage: press the stage where a deal is won, then Make it the win.",
         "Cannot be reached: draw a move to that stage.",
         "This flow has no Lost Stage is only a warning. You can publish, but Mark as Lost won't work.",
-        "To fix it, press the stage for lost sales, then Make it terminal. Under Deals here end as, press Won, then Lost, so it's saved.",
+        "To fix it, press the stage for lost sales, then Make it terminal. Then press Lost, under Deals here end as.",
         "Publish, and update the running SORs. Mark as Lost works on the new version.",
       ],
       lines: [
@@ -884,7 +890,7 @@ export default {
         { text: "Here, the flow has no Won Stage. That's where a sale counts as won.", do: [{ ring: "css:.blocker", on: "no", pad: 6 }] },
         { text: "Open that stage, and tap Make it the win.", do: [{ show: "won", on: "Open", how: "up", look: "css:.role" }, { tap: "Make it the win", then: "win", on: "win" }] },
         { text: "This label warns you that there's no Lost Stage. Without one, Mark as Lost doesn't work.", do: [{ show: "warning", on: "label", how: "down", look: "css:.nolost" }, { ring: "css:.nolost", on: "warns", pad: 6 }] },
-        { text: "Open the stage for lost sales, and tap Make it terminal. Then tap Won, and Lost.", do: [{ show: "lost", on: "Open", how: "up", look: "css:.role" }, { tap: "Make it terminal", then: "terminal", on: "terminal", look: "Deals here end as" }, { tap: "css:.endwon", then: "aswon", on: "Won" }, { tap: "css:.endlost", then: "aslost", on: "Lost" }] },
+        { text: "Open the stage for lost sales, and tap Make it terminal. Then tap Lost.", do: [{ show: "lost", on: "Open", how: "up", look: "css:.role" }, { tap: "Make it terminal", then: "terminal", on: "terminal", look: "Deals here end as" }, { tap: "css:.endlost", then: "aslost", on: "Then" }] },
         { text: "The label is gone, and you can publish.", pause: 1, do: [{ show: "ready", on: "gone", how: "down", look: "Publish v*" }, { ring: "Publish v*", on: "publish", pad: 5 }] },
       ],
       async record({ open, shot }) {
@@ -918,17 +924,14 @@ export default {
         await panel(page).getByText("Deals here end as").waitFor()
         await page.waitForTimeout(900)
         const ends = async () => {
-          await mark(panel(page).locator("button[aria-pressed]", { hasText: /^Won$/ }), "endwon")
           await mark(panel(page).locator("button[aria-pressed]", { hasText: /^Lost$/ }), "endlost")
         }
         await ends()
         await shot(page, "terminal")
-        for (const [name, screen] of [["Won", "aswon"], ["Lost", "aslost"]]) {
-          await panel(page).locator("button[aria-pressed]", { hasText: new RegExp(`^${name}$`) }).click()
-          await page.waitForTimeout(1300)
-          await ends()
-          await shot(page, screen)
-        }
+        await panel(page).locator("button[aria-pressed]", { hasText: /^Lost$/ }).click()
+        await page.waitForTimeout(1300)
+        await ends()
+        await shot(page, "aslost")
         await closePanel(page)
         await page.getByText("This flow has no Lost Stage.").first().waitFor({ state: "detached" })
         await shot(page, "ready")
@@ -940,17 +943,16 @@ export default {
       level: "tricky",
       action,
       steps: [
-        "The ERP refuses to delete a stage while SORs are at it. It says that something else still depends on this.",
+        "The ERP refuses to delete a stage while SORs are at it. It says that the stage still has an SOR on it.",
         "In SORS, find the ones at that stage, and move them to another stage first.",
         "Then press the stage on the Flow Canvas, press Delete Stage, and confirm.",
-        "Its arrows go too. Join the stages on both sides again, or you can't publish.",
-        "After a refused delete, check the stage's arrows. If they are gone, add them again under Deals can move to.",
+        "Once it is deleted, its arrows go too. Join the stages on both sides again, or you can't publish.",
         "The stage where deals are won can't be deleted. Make another stage the win first.",
         "Deleting a stage makes the next version a big one, like 2.0.",
       ],
       lines: [
         { text: "You want to delete a stage, but the ERP says no.", do: [{ show: "panel" }, { tap: "Delete Stage", then: "sure", how: "up", on: "delete" }, { tap: "css:.sure", then: "refused", how: "down", on: "no" }] },
-        { text: "It says that something still depends on it. That's a sale that is at this stage right now.", do: [{ ring: "Something else still depends*", on: "something", pad: 8 }] },
+        { text: "It tells you why. A sale is still at this stage right now.", do: [{ ring: "css:.why", on: "why", pad: 8 }] },
         { text: "Look in SORS for the ones at Bid Submitted, and move them to another stage.", do: [{ show: "sors", on: "Look", how: "side", look: "first:Sample Clinic" }, { ring: ["first:Sample Clinic", "first:Bid Submitted"], on: "ones", pad: 8 }] },
         { text: "Now delete the stage again. This time it's gone.", do: [{ show: "again", on: "delete", how: "side", look: "Delete Stage" }, { show: "gone", on: "gone", how: "down", look: "css:.blockers" }] },
         { text: "Its arrows are gone, too. Join the other stages again, or you can't publish.", pause: 1, do: [{ ring: "css:.blockers", on: "arrows", pad: 5 }] },
@@ -971,7 +973,7 @@ export default {
         let sure = await remove()
         await shot(page, "sure")
         await sure.click()
-        await page.getByText(/Something else still depends/).waitFor()
+        await mark(page.getByText(/still has an SOR on it/).last(), "why")
         await withNotice(page)
         await shot(page, "refused")
         const list = await open("ivy", "/sors?employee=ALL", "Sample Clinic")
@@ -999,15 +1001,15 @@ export default {
       level: "tricky",
       action,
       steps: [
-        "Do this on a computer. On a phone, the list of versions isn't within reach.",
         "On the Flow Canvas, press Edit draft if the flow is published.",
-        "In Versions, on the left, press the version you want. It opens for reading only.",
+        "On a computer, Versions is on the left. On a phone, press the small arrow under the buttons to open it.",
+        "Press the version you want. It opens for reading only.",
         "Press Revert to this version, then Revert. Your draft becomes a copy of it, and your unpublished changes are gone.",
         "Press Publish. It gets a new number, and no version is lost.",
         "The ERP refuses if the older version doesn't have a stage where SORs are now. Move those first.",
       ],
       lines: [
-        { text: "Did a change turn out wrong? You can bring back an earlier version, on a computer.", do: [{ show: "list" }, { ring: "css:.versions", on: "earlier", pad: 4 }] },
+        { text: "Did a change turn out wrong? You can bring back an earlier version.", do: [{ show: "list" }, { ring: "css:.versions", on: "earlier", pad: 4 }] },
         { text: "In Versions, pick the one that worked. It opens, but nothing changes yet.", do: [{ tap: "css:.older", then: "reading", on: "worked", look: "css:.banner" }] },
         { text: "Tap Revert to this version, and then Revert.", do: [{ tap: "css:.revert", then: "sure", on: "Revert", look: "css:.window" }, { tap: "css:.yes", then: "back", on: "then", look: "css:.chip" }] },
         { text: "Your draft is now a copy of it. Changes that you didn't publish are gone.", do: [{ ring: "css:.chip", on: "draft", pad: 6 }] },

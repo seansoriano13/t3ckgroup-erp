@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "You change someone's status, or lower their leave hours, and this warning comes up.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.429,
       "do": [
         {
           "show": "form",
@@ -32,51 +29,51 @@
           "on": "warning",
           "look": "Employee Has Upcoming*"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.429
     },
     {
       "text": "It means they already have approved leave coming up.",
-      "pause": 0.8,
-      "at": 5.579,
-      "dur": 2.49,
       "do": [
         {
           "ring": "Ben Demo still has*",
           "on": "approved",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.579,
+      "dur": 2.49
     },
     {
       "text": "Tap Save Anyway, and your change is saved. The leave stays approved.",
-      "pause": 0.8,
-      "at": 8.869,
-      "dur": 4.031,
       "do": [
         {
           "ring": "Save Anyway",
           "on": "Save",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.869,
+      "dur": 4.031
     },
     {
       "text": "Should the leave not push through? Then tap Cancel.",
-      "pause": 0.8,
-      "at": 13.7,
-      "dur": 2.629,
       "do": [
         {
           "tap": "first:Cancel",
           "on": "Cancel"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.7,
+      "dur": 2.629
     },
     {
       "text": "Open the leave in Request History, and tap Undo decision. You can then decline it.",
-      "pause": 0.8,
-      "at": 17.129,
-      "dur": 4.882,
       "do": [
         {
           "show": "leave",
@@ -88,13 +85,14 @@
           "on": "Undo",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 17.129,
+      "dur": 4.882
     },
     {
       "text": "After that, change the employee.",
       "pause": 1,
-      "at": 22.811,
-      "dur": 1.834,
       "do": [
         {
           "show": "form",
@@ -102,7 +100,9 @@
           "on": "change",
           "look": "Employment Status"
         }
-      ]
+      ],
+      "at": 22.811,
+      "dur": 1.834
     }
   ]
 }

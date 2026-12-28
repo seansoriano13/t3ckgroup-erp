@@ -17,9 +17,6 @@
   "lines": [
     {
       "text": "This order is red. It has been at the same step for too many days.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.725,
       "do": [
         {
           "show": "late"
@@ -29,13 +26,13 @@
           "on": "red",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.725
     },
     {
       "text": "This one has waited even longer, but it isn't late.",
-      "pause": 0.8,
-      "at": 4.875,
-      "dur": 2.794,
       "do": [
         {
           "show": "hold",
@@ -47,20 +44,20 @@
           "on": "longer",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.875,
+      "dur": 2.794
     },
     {
       "text": "It's On-Hold. Someone stopped it on purpose, so nobody has to chase it.",
+      "do": [],
       "pause": 0.8,
       "at": 8.469,
-      "dur": 4.152,
-      "do": []
+      "dur": 4.152
     },
     {
       "text": "To stop an order, open its IPAS. Tap More, and then Put On-Hold.",
-      "pause": 0.8,
-      "at": 13.421,
-      "dur": 4.012,
       "do": [
         {
           "show": "ipas",
@@ -78,13 +75,14 @@
           "on": "Put",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.421,
+      "dur": 4.012
     },
     {
       "text": "And if a step has no number of days in Settings, it's never late.",
       "pause": 1,
-      "at": 18.233,
-      "dur": 3.526,
       "do": [
         {
           "show": "settings",
@@ -99,7 +97,9 @@
           "on": "no",
           "pad": 0
         }
-      ]
+      ],
+      "at": 18.233,
+      "dur": 3.526
     }
   ]
 }

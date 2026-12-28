@@ -19,33 +19,30 @@
   "lines": [
     {
       "text": "Retail shows what we sold on Shopee and Lazada.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 2.671,
       "do": [
         {
           "show": "top"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 2.671
     },
     {
       "text": "Order Income is what they really paid out, after their fees.",
-      "pause": 0.8,
-      "at": 3.821,
-      "dur": 3.409,
       "do": [
         {
           "ring": "css:.income",
           "on": "Order",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 3.821,
+      "dur": 3.409
     },
     {
       "text": "Orders is how many sales there were. Here, for three months.",
-      "pause": 0.8,
-      "at": 8.03,
-      "dur": 3.274,
       "do": [
         {
           "ring": "css:.count",
@@ -57,13 +54,13 @@
           "on": "three",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.03,
+      "dur": 3.274
     },
     {
       "text": "Farther down, you can compare Shopee with Lazada.",
-      "pause": 0.8,
-      "at": 12.104,
-      "dur": 2.711,
       "do": [
         {
           "show": "shops",
@@ -75,13 +72,13 @@
           "on": "compare",
           "pad": 5
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.104,
+      "dur": 2.711
     },
     {
       "text": "To see the orders, tap a month. Each one shows its buyer and its income.",
-      "pause": 0.8,
-      "at": 15.615,
-      "dur": 4.202,
       "do": [
         {
           "show": "months",
@@ -99,14 +96,17 @@
           "on": "buyer",
           "pad": 4
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 15.615,
+      "dur": 4.202
     },
     {
       "text": "To see each order's fee too, open Retail on a computer.",
       "pause": 1,
+      "do": [],
       "at": 20.617,
-      "dur": 3.412,
-      "do": []
+      "dur": 3.412
     }
   ]
 }

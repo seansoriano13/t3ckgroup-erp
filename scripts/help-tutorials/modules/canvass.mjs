@@ -681,7 +681,7 @@ export default {
       action,
       steps: [
         "Prices show only to Purchasing, Finance, the Super Admin and those who may see the deal's costs.",
-        "You can still open the Canvass of a request you are on: open the request, press a product, then press its Canvass line.",
+        "You can still open the Canvass of a request you are on: open the request, press a product, then press its Canvass line. Pressing it on the Canvasses page works too.",
         "You see the suppliers, who quoted each product, the winner and the reason.",
         "The supplier's files are hidden too, because they show prices.",
         "Only Purchasing can change a Canvass. Ask the Buyer in the request's Chat.",
