@@ -1,0 +1,143 @@
+{
+  "module": "commission",
+  "number": "16.16",
+  "title": "What is my KPI Score, and can I question it?",
+  "level": "everyday",
+  "action": {
+    "label": "Open my commission",
+    "to": "/sors/commission/mine"
+  },
+  "steps": [
+    "Open Commission, press My commission, and scroll to KPI Score. It covers one half of the year: April to September, or October to March.",
+    "Half of the score comes from the grades on your tasks and Group Tasks. You need at least 5 grades before there is a score.",
+    "The other half is how many Group Tasks had your own part marked done by the Due Date. It counts once you have 3 with a Due Date.",
+    "The list below shows every task behind the score. A Due Date that was moved too late does not count: the old one does.",
+    "When the half year is over, you have 7 days to press Ask about this score. You can send one question.",
+    "A Commission Final Approver answers. They may keep your score or change it, and you read the reason.",
+    "After those 7 days the score is fixed. Later grades and tasks don't move it.",
+    "A head's score is not worked out by the app. A Commission Final Approver types it.",
+    "Scores count for commission from the half year that starts on April 1, 2027. Until then they are only shown. The numbers in this video are samples."
+  ],
+  "end": 35.8,
+  "lines": [
+    {
+      "text": "Your KPI Score shows how your half year went, out of one hundred. It's on My commission.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.933,
+      "do": [
+        {
+          "person": "Ben, warehouse"
+        },
+        {
+          "show": "score",
+          "look": "css:.kpi-at"
+        },
+        {
+          "ring": "css:.stat1-at",
+          "on": "hundred",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Half of it comes from the grades on your tasks.",
+      "pause": 0.8,
+      "at": 6.083,
+      "dur": 2.259,
+      "do": [
+        {
+          "ring": "css:.stat2-at",
+          "on": "grades",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "The other half is Group Tasks. Was your part marked done by the Due Date?",
+      "pause": 0.8,
+      "at": 9.142,
+      "dur": 4.001,
+      "do": [
+        {
+          "ring": "css:.stat3-at",
+          "on": "Group",
+          "pad": 6
+        }
+      ]
+    },
+    {
+      "text": "Below, you see every task behind it, and the one that was late.",
+      "pause": 0.8,
+      "at": 13.943,
+      "dur": 3.467,
+      "do": [
+        {
+          "show": "tasks",
+          "on": "Below",
+          "look": "css:.late-at"
+        },
+        {
+          "ring": "css:.late-at",
+          "on": "late",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "When the half year ends, you have seven days to ask about it. Say what looks wrong, and send it.",
+      "pause": 0.8,
+      "at": 18.21,
+      "dur": 5.102,
+      "do": [
+        {
+          "show": "over",
+          "on": "When",
+          "look": "Ask about this score"
+        },
+        {
+          "tap": "Ask about this score",
+          "then": "typed",
+          "on": "ask",
+          "look": "css:.ask-at"
+        },
+        {
+          "ring": "css:.ask-at",
+          "on": "wrong",
+          "pad": 5
+        },
+        {
+          "tap": "Send question",
+          "then": "sent",
+          "on": "send",
+          "look": "css:.asked-at"
+        }
+      ]
+    },
+    {
+      "text": "A Final Approver answers you. After those seven days, the score is fixed.",
+      "pause": 0.8,
+      "at": 24.112,
+      "dur": 4.456,
+      "do": [
+        {
+          "ring": "css:.asked-at",
+          "on": "answers",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "It counts for commission from April 2027. Until then, it's only shown.",
+      "pause": 1,
+      "at": 29.368,
+      "dur": 5.435,
+      "do": [
+        {
+          "wide": true,
+          "on": "counts"
+        }
+      ]
+    }
+  ]
+}

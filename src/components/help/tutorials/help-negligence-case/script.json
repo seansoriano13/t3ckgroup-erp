@@ -1,0 +1,203 @@
+{
+  "module": "commission",
+  "number": "16.17",
+  "title": "What happens in a Negligence Case?",
+  "level": "tricky",
+  "action": {
+    "label": "Open Commission",
+    "to": "/sors/commission?tab=projects"
+  },
+  "steps": [
+    "A Negligence Case is for one sale where someone's carelessness caused a problem. HR can file one, and so can the head of that department on the sale.",
+    "Open Commission, press the sale on the Projects tab, scroll to Negligence Cases, and press File a case.",
+    "Choose who it is about, the level, and the day it happened. Say what happened and attach at least one file as proof. Then press File case.",
+    "The person it is about is told at once and has 5 days to give their side. They can answer once, with files if they help.",
+    "After the answer, or after the 5 days, a Commission Final Approver decides the level or dismisses the case. A Critical one needs both Final Approvers.",
+    "A decided case takes a part off that person's commission on that sale only. A dismissed case changes nothing.",
+    "Co-workers don't see the case. Only the person named, whoever filed it, the head of that department on the sale, HR and those who manage commission do.",
+    "Filed by mistake? Whoever filed it can press Withdraw this case until it is decided.",
+    "Cases lower commission only from the half year that starts on April 1, 2027."
+  ],
+  "end": 37.28,
+  "lines": [
+    {
+      "text": "Did carelessness cause a problem on a sale? HR, or the head of that department, can file a case.",
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 5.955,
+      "do": [
+        {
+          "person": "Finn, HR"
+        },
+        {
+          "show": "sale"
+        },
+        {
+          "look": "css:.cases-at",
+          "on": "HR"
+        },
+        {
+          "tap": "File a case",
+          "then": "form",
+          "how": "up",
+          "on": "file"
+        }
+      ]
+    },
+    {
+      "text": "Say who it's about, how serious it was, and what happened. Then add proof.",
+      "pause": 0.8,
+      "at": 7.105,
+      "dur": 4.074,
+      "do": [
+        {
+          "show": "typed",
+          "on": "who",
+          "look": "css:.about-at"
+        },
+        {
+          "ring": "css:.about-at",
+          "on": "about",
+          "pad": 4
+        },
+        {
+          "ring": "css:.level-at",
+          "on": "serious",
+          "pad": 4
+        },
+        {
+          "ring": "css:.what-at",
+          "on": "happened",
+          "pad": 4
+        },
+        {
+          "ring": "css:.proof-at",
+          "on": "proof",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "The person gets a notice, and has five days to tell their side.",
+      "pause": 0.8,
+      "at": 11.979,
+      "dur": 3.566,
+      "do": [
+        {
+          "person": "Ben, warehouse"
+        },
+        {
+          "show": "case",
+          "how": "side",
+          "on": "person"
+        },
+        {
+          "ring": "css:.until-at",
+          "on": "five",
+          "pad": 5
+        }
+      ]
+    },
+    {
+      "text": "You can answer only once, so check it before you send it.",
+      "pause": 0.8,
+      "at": 16.345,
+      "dur": 2.904,
+      "do": [
+        {
+          "show": "answer",
+          "on": "answer",
+          "look": "css:.side-at"
+        },
+        {
+          "ring": "css:.side-at",
+          "on": "check",
+          "pad": 5
+        },
+        {
+          "tap": "Send my answer",
+          "then": "sure",
+          "how": "up",
+          "on": "send"
+        }
+      ]
+    },
+    {
+      "text": "Then a Final Approver reads both sides. They decide how serious it was, or dismiss it.",
+      "pause": 0.8,
+      "at": 20.049,
+      "dur": 5.242,
+      "do": [
+        {
+          "person": "Hugo, Final Approver"
+        },
+        {
+          "show": "both",
+          "how": "side",
+          "on": "reads",
+          "look": "css:.said-at"
+        },
+        {
+          "show": "decide",
+          "on": "decide",
+          "look": "css:.choice-at"
+        },
+        {
+          "ring": "Dismiss the case",
+          "on": "dismiss",
+          "pad": 4
+        }
+      ]
+    },
+    {
+      "text": "A decided case lowers that person's commission on this one sale. A dismissed one changes nothing.",
+      "pause": 0.8,
+      "at": 26.091,
+      "dur": 6.131,
+      "do": [
+        {
+          "rows": [
+            [
+              "Decided",
+              "A part comes off that person's commission, on this sale only"
+            ],
+            [
+              "Dismissed",
+              "Nothing changes"
+            ]
+          ],
+          "on": "decided",
+          "says": [
+            "decided",
+            "dismissed"
+          ]
+        }
+      ]
+    },
+    {
+      "text": "Only the people on the case can see it. Co-workers can't.",
+      "pause": 1,
+      "at": 33.022,
+      "dur": 3.259,
+      "do": [
+        {
+          "rows": [
+            [
+              "Can see it",
+              "The person named, whoever filed it, that department's head, HR and the Final Approvers"
+            ],
+            [
+              "Can't see it",
+              "Co-workers"
+            ]
+          ],
+          "on": "Only",
+          "says": [
+            "Only",
+            "Co-workers"
+          ]
+        }
+      ]
+    }
+  ]
+}

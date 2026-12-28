@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-28",
+        "time": "22:10",
+        "title": "Four more commission videos in Help",
+        "version": "1.118.1",
+        "changes": [
+            "KPI Score: where to see yours, what is behind it, and how to question it.",
+            "Negligence Case: who can file one, how to give your side, and what happens after.",
+            "Warranty hold: what to do when the client keeps a part of the payment until the warranty ends.",
+            "Sales target: where to see how far the company is, and what a miss changes."
+        ],
+        "link": "/help"
+    },
+    {
+        "date": "2026-12-28",
         "time": "20:43",
         "title": "Commission: the warranty money can come back in several payments",
         "version": "1.118.0",
