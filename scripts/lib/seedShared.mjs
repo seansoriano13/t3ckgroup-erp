@@ -190,6 +190,10 @@ export const SEED_TABLES = [
   "transmittal_messages",
   "pms_handoff_events",
   "pms_evidence",
+  // The Repair list (#2011): fed by transmittal_lines; photo rows hold storage paths, never the files.
+  "repairs",
+  "repair_events",
+  "repair_photos",
   // Packing List files on a slip (#1535): rows hold storage paths, never the files (same as pms_evidence).
   "transmittal_packing_files",
   // Packing Lists (retired in #1539): the saved rows stay, so the restore still carries them.

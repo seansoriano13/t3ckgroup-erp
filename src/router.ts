@@ -58,6 +58,7 @@ export type Path =
   | `/purchasing/transmittals/:id`
   | `/purchasing/transmittals/new`
   | `/release-notes`
+  | `/repairs`
   | `/reset-password`
   | `/retail`
   | `/settings`

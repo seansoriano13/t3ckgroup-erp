@@ -38,6 +38,7 @@ const TITLES = [
   ["/purchasing/transmittals", "Transmittals"],
   ["/purchasing", "Purchasing"],
   ["/release-notes", "Release Notes"],
+  ["/repairs", "Repairs"],
   ["/reset-password", "Reset Password"],
   ["/retail", "Retail"],
   ["/settings", "Settings"],
