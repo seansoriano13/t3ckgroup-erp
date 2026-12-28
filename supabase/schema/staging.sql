@@ -415,6 +415,26 @@ create table if not exists public."chat_user_archives" (
   "archived_at" timestamp with time zone default now()
 );
 
+create table if not exists public."client_companies" (
+  "id" uuid not null default gen_random_uuid(),
+  "name" text not null,
+  "odoo_partner_id" bigint,
+  "merged_into" uuid,
+  "merged_at" timestamp with time zone,
+  "merged_by" uuid,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."client_company_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "company_id" uuid not null,
+  "actor_id" uuid,
+  "event" text not null,
+  "content" text not null,
+  "details" jsonb not null default '{}'::jsonb,
+  "created_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."commission_change_log" (
   "id" uuid not null default gen_random_uuid(),
   "subject" text not null,
@@ -2479,6 +2499,17 @@ create table if not exists public."request_units" (
   "updated_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."retail_order_lines" (
+  "id" uuid not null default gen_random_uuid(),
+  "created_at" timestamp with time zone not null default now(),
+  "retail_order_id" uuid not null,
+  "odoo_line_id" integer not null,
+  "odoo_product_id" integer not null,
+  "product_name" text not null,
+  "quantity" numeric not null,
+  "unit_price" numeric not null default 0
+);
+
 create table if not exists public."retail_orders" (
   "id" uuid not null default gen_random_uuid(),
   "created_at" timestamp with time zone not null default now(),
@@ -2497,7 +2528,9 @@ create table if not exists public."retail_orders" (
   "source" text not null default 'sync'::text,
   "marketplace_order_id" text,
   "marketplace_fee" numeric,
-  "order_income" numeric
+  "order_income" numeric,
+  "lines_tried_on" date,
+  "lines_due_on" date default ((now() AT TIME ZONE 'Asia/Manila'::text))::date
 );
 
 create table if not exists public."revenue_activity_logs" (
@@ -2591,7 +2624,8 @@ create table if not exists public."sales_opportunities" (
   "sales_reference_checked_at" timestamp with time zone,
   "archived_at" timestamp with time zone,
   "archived_by" uuid,
-  "try_again_on" date
+  "try_again_on" date,
+  "client_company_id" uuid
 );
 
 create table if not exists public."sales_opportunity_items" (
@@ -3210,6 +3244,8 @@ alter table calendar_venues add constraint "calendar_venues_pkey" PRIMARY KEY (i
 alter table categories add constraint "categories_pkey" PRIMARY KEY (id);
 alter table chat_read_receipts add constraint "chat_read_receipts_pkey" PRIMARY KEY (user_id, entity_type, entity_id);
 alter table chat_user_archives add constraint "chat_user_archives_pkey" PRIMARY KEY (user_id, entity_type, entity_id);
+alter table client_companies add constraint "client_companies_pkey" PRIMARY KEY (id);
+alter table client_company_events add constraint "client_company_events_pkey" PRIMARY KEY (id);
 alter table commission_change_log add constraint "commission_change_log_pkey" PRIMARY KEY (id);
 alter table commission_computation_events add constraint "commission_computation_events_pkey" PRIMARY KEY (id);
 alter table commission_computations add constraint "commission_computations_pkey" PRIMARY KEY (id);
@@ -3377,6 +3413,7 @@ alter table request_canvass_suppliers add constraint "request_canvass_suppliers_
 alter table request_canvass_winners add constraint "request_canvass_winners_pkey" PRIMARY KEY (item_id);
 alter table request_canvasses add constraint "request_canvasses_pkey" PRIMARY KEY (id);
 alter table request_units add constraint "request_units_pkey" PRIMARY KEY (id);
+alter table retail_order_lines add constraint "retail_order_lines_pkey" PRIMARY KEY (id);
 alter table retail_orders add constraint "retail_orders_pkey" PRIMARY KEY (id);
 alter table revenue_activity_logs add constraint "revenue_activity_logs_pkey" PRIMARY KEY (id);
 alter table sale_types add constraint "sale_types_pkey" PRIMARY KEY (id);
@@ -3544,6 +3581,7 @@ alter table approvals add constraint "approvals_state_check" CHECK ((state = ANY
 alter table bug_report_notes add constraint "bug_report_notes_kind_check" CHECK ((kind = ANY (ARRAY['note'::text, 'resolved'::text, 'reopened'::text])));
 alter table bug_reports add constraint "bug_reports_description_not_blank" CHECK ((length(bug_report_trim(description)) > 0));
 alter table chat_read_receipts add constraint "chat_read_receipts_entity_type_check" CHECK ((entity_type = ANY (ARRAY['TASK'::text, 'SALES'::text, 'COMMITTEE_TASK'::text, 'GROUP_TASK'::text])));
+alter table client_companies add constraint "client_companies_not_into_itself" CHECK ((merged_into IS DISTINCT FROM id));
 alter table commission_change_log add constraint "commission_change_log_subject_check" CHECK ((subject = ANY (ARRAY['position_holders'::text, 'sor_departments'::text, 'manager_position'::text, 'grade_points'::text, 'kpi_bands'::text, 'cut_start'::text, 'negligence_rates'::text, 'sales_target'::text, 'sales_target_bands'::text])));
 alter table commission_computation_events add constraint "commission_computation_events_action_check" CHECK ((action = ANY (ARRAY['created'::text, 'changed'::text, 'deleted'::text])));
 alter table commission_computations add constraint "commission_computations_contract_value_check" CHECK ((contract_value > (0)::numeric));
@@ -4009,6 +4047,10 @@ alter table bug_reports add constraint "bug_reports_resolved_by_fkey" FOREIGN KE
 alter table categories add constraint "categories_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
 alter table chat_read_receipts add constraint "chat_read_receipts_user_id_fkey" FOREIGN KEY (user_id) REFERENCES employees(id);
 alter table chat_user_archives add constraint "chat_user_archives_user_id_fkey" FOREIGN KEY (user_id) REFERENCES employees(id);
+alter table client_companies add constraint "client_companies_merged_by_fkey" FOREIGN KEY (merged_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table client_companies add constraint "client_companies_merged_into_fkey" FOREIGN KEY (merged_into) REFERENCES client_companies(id);
+alter table client_company_events add constraint "client_company_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table client_company_events add constraint "client_company_events_company_id_fkey" FOREIGN KEY (company_id) REFERENCES client_companies(id) ON DELETE CASCADE;
 alter table commission_change_log add constraint "commission_change_log_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table commission_change_log add constraint "commission_change_log_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
 alter table commission_computation_events add constraint "commission_computation_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
@@ -4340,6 +4382,7 @@ alter table request_canvass_winners add constraint "request_canvass_winners_quot
 alter table request_canvasses add constraint "request_canvasses_canvasser_id_fkey" FOREIGN KEY (canvasser_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table request_canvasses add constraint "request_canvasses_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table request_canvasses add constraint "request_canvasses_request_id_fkey" FOREIGN KEY (request_id) REFERENCES purchase_requests(id) ON DELETE CASCADE;
+alter table retail_order_lines add constraint "retail_order_lines_retail_order_id_fkey" FOREIGN KEY (retail_order_id) REFERENCES retail_orders(id) ON DELETE CASCADE;
 alter table revenue_activity_logs add constraint "revenue_activity_logs_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
 alter table sale_types add constraint "sale_types_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table sales_custom_templates add constraint "sales_custom_templates_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id);
@@ -4349,6 +4392,7 @@ alter table sales_flows add constraint "sales_flows_locked_by_fkey" FOREIGN KEY 
 alter table sales_flows add constraint "sales_flows_sale_type_id_fkey" FOREIGN KEY (sale_type_id) REFERENCES sale_types(id) ON DELETE CASCADE;
 alter table sales_flows add constraint "sales_flows_won_stage_fkey" FOREIGN KEY (won_stage_id) REFERENCES flow_stages(id) ON DELETE RESTRICT;
 alter table sales_opportunities add constraint "sales_opportunities_archived_by_fkey" FOREIGN KEY (archived_by) REFERENCES employees(id);
+alter table sales_opportunities add constraint "sales_opportunities_client_company_id_fkey" FOREIGN KEY (client_company_id) REFERENCES client_companies(id);
 alter table sales_opportunities add constraint "sales_opportunities_closing_sales_id_fkey" FOREIGN KEY (closing_sales_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table sales_opportunities add constraint "sales_opportunities_deal_owner_id_fkey" FOREIGN KEY (deal_owner_id) REFERENCES employees(id);
 alter table sales_opportunities add constraint "sales_opportunities_deleted_by_fkey" FOREIGN KEY (deleted_by) REFERENCES employees(id);
@@ -4530,6 +4574,10 @@ CREATE INDEX approvals_waiting ON public.approvals USING btree (type_key, opened
 CREATE INDEX bug_report_notes_report_idx ON public.bug_report_notes USING btree (report_id, created_at);
 CREATE INDEX bug_reports_created_at_idx ON public.bug_reports USING btree (created_at DESC);
 CREATE UNIQUE INDEX calendar_venues_name_lower_key ON public.calendar_venues USING btree (lower(name));
+CREATE INDEX client_companies_merged_into_idx ON public.client_companies USING btree (merged_into) WHERE (merged_into IS NOT NULL);
+CREATE UNIQUE INDEX client_companies_partner_key ON public.client_companies USING btree (odoo_partner_id) WHERE (odoo_partner_id IS NOT NULL);
+CREATE UNIQUE INDEX client_companies_typed_name_key ON public.client_companies USING btree (name) WHERE (odoo_partner_id IS NULL);
+CREATE INDEX client_company_events_company_idx ON public.client_company_events USING btree (company_id, created_at);
 CREATE INDEX commission_change_log_sor_idx ON public.commission_change_log USING btree (opportunity_id, created_at DESC);
 CREATE INDEX commission_computation_events_idx ON public.commission_computation_events USING btree (computation_id, created_at DESC);
 CREATE INDEX commission_computations_opportunity_idx ON public.commission_computations USING btree (opportunity_id);
@@ -4746,11 +4794,14 @@ CREATE INDEX request_canvass_suppliers_canvass_idx ON public.request_canvass_sup
 CREATE UNIQUE INDEX request_canvass_suppliers_name_key ON public.request_canvass_suppliers USING btree (canvass_id, lower(btrim(supplier_name)));
 CREATE UNIQUE INDEX request_units_label_key ON public.request_units USING btree (lower(btrim(label)));
 CREATE INDEX request_units_sort_idx ON public.request_units USING btree (sort);
+CREATE UNIQUE INDEX retail_order_lines_order_line_key ON public.retail_order_lines USING btree (retail_order_id, odoo_line_id);
+CREATE INDEX retail_orders_lines_due_idx ON public.retail_orders USING btree (lines_due_on) WHERE (lines_due_on IS NOT NULL);
 CREATE UNIQUE INDEX retail_orders_odoo_so_id_key ON public.retail_orders USING btree (odoo_so_id);
 CREATE INDEX retail_orders_ordered_at_idx ON public.retail_orders USING btree (ordered_at DESC);
 CREATE UNIQUE INDEX sale_types_live_name_key ON public.sale_types USING btree (lower(btrim(name))) WHERE (archived_at IS NULL);
 CREATE UNIQUE INDEX sale_types_system_key_key ON public.sale_types USING btree (system_key) WHERE (system_key IS NOT NULL);
 CREATE INDEX sales_opportunities_active_idx ON public.sales_opportunities USING btree (is_deleted, status);
+CREATE INDEX sales_opportunities_client_company_idx ON public.sales_opportunities USING btree (client_company_id) WHERE (client_company_id IS NOT NULL);
 CREATE INDEX sales_opportunities_closing_sales_idx ON public.sales_opportunities USING btree (closing_sales_id);
 CREATE INDEX sales_opportunities_deal_owner_idx ON public.sales_opportunities USING btree (deal_owner_id);
 CREATE INDEX sales_opportunities_flow_snapshot_idx ON public.sales_opportunities USING btree (flow_snapshot_id) WHERE (flow_snapshot_id IS NOT NULL);
@@ -4867,6 +4918,8 @@ alter table public."calendar_venues" enable row level security;
 alter table public."categories" enable row level security;
 alter table public."chat_read_receipts" enable row level security;
 alter table public."chat_user_archives" enable row level security;
+alter table public."client_companies" enable row level security;
+alter table public."client_company_events" enable row level security;
 alter table public."commission_change_log" enable row level security;
 alter table public."commission_computation_events" enable row level security;
 alter table public."commission_computations" enable row level security;
@@ -5034,6 +5087,7 @@ alter table public."request_canvass_suppliers" enable row level security;
 alter table public."request_canvass_winners" enable row level security;
 alter table public."request_canvasses" enable row level security;
 alter table public."request_units" enable row level security;
+alter table public."retail_order_lines" enable row level security;
 alter table public."retail_orders" enable row level security;
 alter table public."revenue_activity_logs" enable row level security;
 alter table public."sale_types" enable row level security;
@@ -6936,6 +6990,13 @@ create policy "request_units_update" on public."request_units"
   to authenticated
   using ((has_purchasing_access() OR COALESCE(is_super_admin(), false)))
   with check ((has_purchasing_access() OR COALESCE(is_super_admin(), false)));
+create policy "Retail order readers can view its lines" on public."retail_order_lines"
+  as permissive
+  for select
+  to authenticated
+  using ((EXISTS ( SELECT 1
+   FROM retail_orders o
+  WHERE (o.id = retail_order_lines.retail_order_id))));
 create policy "Retail handlers can view retail orders" on public."retail_orders"
   as permissive
   for select
@@ -14149,6 +14210,77 @@ begin
     perform public.canvass_fill_from_winner(v_item, p_supplier_id);
   end loop;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._client_company_for(p_name text, p_partner bigint, p_actor uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_row client_companies;
+  v_id uuid;
+begin
+  if nullif(btrim(p_name), '') is null then
+    return null;
+  end if;
+  loop
+    if p_partner is not null then
+      select * into v_row from client_companies c where c.odoo_partner_id = p_partner for share;
+    else
+      select * into v_row from client_companies c where c.odoo_partner_id is null and c.name = p_name for share;
+    end if;
+    exit when found;
+    insert into client_companies (name, odoo_partner_id) values (p_name, p_partner)
+    on conflict do nothing
+    returning id into v_id;
+    if v_id is not null then
+      insert into client_company_events (company_id, actor_id, event, content)
+      values (v_id, p_actor, 'created', 'Client record made for ' || p_name || '.');
+      return v_id;
+    end if;
+  end loop;
+  while v_row.merged_into is not null loop
+    select * into v_row from client_companies c where c.id = v_row.merged_into for share;
+  end loop;
+  return v_row.id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._client_name_key(p_name text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select regexp_replace(
+           btrim(regexp_replace(regexp_replace(lower(p_name), '[.,]', ' ', 'g'), '\s+', ' ', 'g')),
+           '( (inc|incorporated|corp|corporation))+$', '')
+$function$
+;
+CREATE OR REPLACE FUNCTION public._client_sor_retention(p_opportunity_id uuid)
+ RETURNS TABLE(release_date date, amount_left numeric, is_open boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select d.day,
+         case when h.state in ('waiting', 'partly_returned') then h.held - coalesce(h.returned, 0) end,
+         case when h.state is null then d.day is not null else h.state in ('waiting', 'partly_returned') end
+    from (select 1) one
+    left join lateral (
+      select case when (val.value #>> '{}') ~ '^\d{4}-\d{2}-\d{2}$' then (val.value #>> '{}')::date end as day
+        from public.sor_stage_field_values val
+        join public.flow_stage_fields f on f.id = val.field_id and f.show_on_calendar and f.archived_at is null
+        join public.flow_stages s on s.id = f.stage_id
+        join public.sor_stage_visits vis on vis.id = val.stage_visit_id and vis.undone_at is null
+       where val.opportunity_id = p_opportunity_id
+         and (s.name ilike '%retention%' or f.label ilike '%retention%')
+       order by val.updated_at desc, val.id
+       limit 1
+    ) d on true
+    left join lateral public._commission_hold_of(p_opportunity_id) h on true
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._commission_blockers_kpi(p_release_id uuid, p_people uuid[], p_inputs jsonb)
@@ -30514,6 +30646,284 @@ AS $function$
   update public.employees
   set is_issued_password = false
   where email = auth.jwt() ->> 'email';
+$function$
+;
+CREATE OR REPLACE FUNCTION public.client_company_merge(p_loser uuid, p_winner uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_loser client_companies;
+  v_winner client_companies;
+  v_sors uuid[];
+  v_content text;
+begin
+  if v_me is null or not coalesce(public.is_super_admin(), false) then
+    raise exception 'Only a Super Admin can merge client records.' using errcode = '42501';
+  end if;
+  if p_loser = p_winner then
+    raise exception 'A record cannot be merged into itself.' using errcode = '22023';
+  end if;
+  -- Always in this order: the SORs by id, then the two records by id.
+  perform 1 from sales_opportunities where client_company_id = p_loser order by id for no key update;
+  perform 1 from client_companies where id in (p_loser, p_winner) order by id for update;
+  select * into v_loser from client_companies where id = p_loser;
+  select * into v_winner from client_companies where id = p_winner;
+  if v_loser.id is null or v_winner.id is null then
+    raise exception 'That client record was not found.' using errcode = 'P0002';
+  end if;
+  if v_loser.merged_into is not null or v_winner.merged_into is not null then
+    raise exception 'That client record was already merged. Open the client again.' using errcode = '22023';
+  end if;
+
+  perform set_config('app.client_company_merge', 'on', true);
+  with moved as (
+    update sales_opportunities set client_company_id = p_winner where client_company_id = p_loser returning id
+  )
+  select coalesce(array_agg(id order by id), '{}') into v_sors from moved;
+  perform set_config('app.client_company_merge', '', true);
+
+  -- Records merged into the loser earlier now point straight at the winner.
+  update client_companies set merged_into = p_winner where merged_into = p_loser;
+  update client_companies set merged_into = p_winner, merged_at = now(), merged_by = v_me where id = p_loser;
+
+  v_content := format('%s was merged into %s. %s moved.', v_loser.name, v_winner.name,
+                      case when cardinality(v_sors) = 1 then '1 SOR' else cardinality(v_sors) || ' SORs' end);
+  insert into client_company_events (company_id, actor_id, event, content, details)
+  values (p_loser, v_me, 'merged_away', v_content, jsonb_build_object('into', p_winner, 'sors', v_sors)),
+         (p_winner, v_me, 'merged_in', v_content, jsonb_build_object('from', p_loser, 'sors', v_sors));
+  insert into system_audit_logs (author_id, entity_type, entity_id, content, type, metadata)
+  values (v_me, 'CLIENT_COMPANY', p_winner::text, v_content, 'SYSTEM',
+          jsonb_build_object('event', 'CLIENT_MERGED', 'from', p_loser, 'to', p_winner, 'employeeId', v_me));
+  return p_winner;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.client_company_options()
+ RETURNS TABLE(id uuid, name text, odoo_partner_id bigint, sor_count integer)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+begin
+  if not coalesce(public.is_super_admin(), false) then
+    raise exception 'Only a Super Admin can merge client records.' using errcode = '42501';
+  end if;
+  return query
+  select c.id, c.name, c.odoo_partner_id,
+         (select count(*) from sales_opportunities o
+           where o.client_company_id = c.id and not coalesce(o.is_deleted, false))::integer
+    from client_companies c
+   where c.merged_into is null
+     and exists (select 1 from sales_opportunities o
+                  where o.client_company_id = c.id and not coalesce(o.is_deleted, false))
+   order by c.name, c.id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.client_company_page(p_company_id uuid, p_list text DEFAULT 'open'::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+declare
+  v_me uuid := public.get_employee_id();
+  v_super boolean := coalesce(public.is_super_admin(), false);
+  v_money boolean;
+  v_costing boolean;
+  v_company client_companies;
+  v_size integer := least(greatest(coalesce(p_page_size, 10), 1), 50);
+  v_page integer := greatest(coalesce(p_page, 1), 1);
+  v_ids uuid[];
+  v_rows jsonb;
+  v_result jsonb;
+begin
+  if v_me is null or not exists (select 1 from employees e where e.id = v_me and e.is_deleted is not true) then
+    return null;
+  end if;
+  if p_list is null or p_list not in ('open', 'won', 'lost', 'delivered', 'deliveries', 'collections', 'retention') then
+    raise exception 'Unknown list.' using errcode = '22023';
+  end if;
+  select * into v_company from client_companies c where c.id = p_company_id;
+  if not found then
+    return null;
+  end if;
+  while v_company.merged_into is not null loop
+    select * into v_company from client_companies c where c.id = v_company.merged_into;
+  end loop;
+
+  v_money := coalesce(public.commission_full_view(), false);
+  v_costing := public.costing_on_list('final_acquire') or public.costing_on_list('evaluation');
+
+  select coalesce(array_agg(o.id), '{}') into v_ids
+    from sales_opportunities o
+   cross join lateral (
+     select public._sor_access_level_as(o.id, v_me, v_super, v_costing) as level offset 0
+   ) a
+   where o.client_company_id = v_company.id
+     and not coalesce(o.is_deleted, false)
+     and not coalesce(o.is_scratch, false)
+     and not coalesce(o.is_retail, false)
+     and a.level in ('full', 'participant');
+
+  if cardinality(v_ids) = 0 and not v_super then
+    return null;
+  end if;
+  if v_company.id <> p_company_id then
+    return jsonb_build_object('movedTo', v_company.id);
+  end if;
+
+  with deadlines as materialized (
+    -- The client's delivery deadline, and the day the SOR went on from the Stage that carries it.
+    select d.opportunity_id,
+           (d.due_at at time zone 'Asia/Manila')::date as due_day,
+           (select (v.left_at at time zone 'Asia/Manila')::date
+              from sor_stage_visits v
+             where v.opportunity_id = d.opportunity_id
+               and v.undone_at is null
+               and v.entered_at = d.due_at - make_interval(days => d.days)
+               and v.left_at is not null
+               and v.revert_choice is null
+               -- Sent back is not delivered.
+               and not exists (select 1 from sor_stage_visits n
+                                where n.opportunity_id = v.opportunity_id and n.undone_at is null
+                                  and n.sequence = v.sequence + 1 and n.return_choice is not null)
+             limit 1) as left_day
+      from public.sor_delivery_deadlines(v_ids) d
+     where d.due_at is not null
+  ),
+  base as materialized (
+    select o.id, o.sor_code, o.sales_reference, o.project_title, o.contact_person, o.status, o.registered_at,
+           o.lost_reason, o.lost_reason_code,
+           coalesce(fs.name, o.status) as stage_name,
+           public._sor_access_level_as(o.id, v_me, v_super, v_costing) = 'full' as is_full,
+           o.expected_value,
+           public._commission_is_lost(o) as lost,
+           public._commission_is_past_won(o) and not public._commission_is_lost(o) as won,
+           dl.due_day,
+           dl.left_day,
+           coalesce(o.status in ('COLLECTION', 'CLOSED_WON', 'RETENTION') and o.flow_snapshot_id is null, false)
+             or coalesce(fs.is_terminal and fs.terminal_outcome = 'won', false) as closed_won,
+           r.release_date,
+           r.amount_left,
+           coalesce(r.is_open, false) as retention_open,
+           exists (select 1 from commission_release_conditions c
+                    where c.opportunity_id = o.id and c.condition = 'full_collection' and c.undone_at is null) as collected
+      from sales_opportunities o
+      left join flow_stages fs on fs.id = o.flow_stage_id
+      left join deadlines dl on dl.opportunity_id = o.id
+      cross join lateral public._client_sor_retention(o.id) r
+     where o.id = any (v_ids)
+  ),
+  sors as materialized (
+    select b.*,
+           b.won and (b.left_day is not null or b.closed_won or b.release_date is not null) as delivered
+      from base b
+  ),
+  listed as materialized (
+    select l.name as list, s.*,
+           case
+             when l.name = 'retention' then case when v_money then s.amount_left end
+             when s.is_full then s.expected_value
+           end as amount
+      from sors s
+     cross join lateral (
+       values ('open', not s.won and not s.lost),
+              ('won', s.won),
+              ('lost', s.lost),
+              ('delivered', s.delivered),
+              ('deliveries', s.won and not s.delivered),
+              -- Money still to come in is shown only to those who see the SOR's value.
+              ('collections', s.won and s.is_full and not s.collected),
+              ('retention', not s.lost and s.is_full and s.retention_open)
+     ) as l(name, is_in)
+     where l.is_in
+  ),
+  totals as (
+    select n.name,
+           count(l.id)::integer as count,
+           sum(l.amount) as amount,
+           (count(l.id) - count(l.amount))::integer as hidden
+      from unnest(array['open', 'won', 'lost', 'delivered', 'deliveries', 'collections', 'retention']) as n(name)
+      left join listed l on l.list = n.name
+     group by n.name
+  ),
+  page as (
+    select l.*, row_number() over (
+             order by
+               case when p_list = 'deliveries' then l.due_day when p_list = 'retention' then l.release_date end asc nulls last,
+               case when p_list = 'delivered' then l.left_day end desc nulls last,
+               l.registered_at desc, l.id) as n
+      from listed l
+     where l.list = p_list
+  )
+  select jsonb_build_object(
+    'company', jsonb_build_object('id', v_company.id, 'name', v_company.name,
+                                  'odooPartnerId', v_company.odoo_partner_id),
+    'sorCount', cardinality(v_ids),
+    'totals', (select jsonb_object_agg(t.name, jsonb_build_object('count', t.count, 'amount', t.amount, 'hidden', t.hidden))
+                 from totals t),
+    'contacts', coalesce((
+      select jsonb_agg(jsonb_build_object('name', c.name, 'sorCount', c.n) order by c.last desc, c.name)
+        from (select btrim(s.contact_person) as name, count(*) as n, max(s.registered_at) as last
+                from sors s
+               where nullif(btrim(s.contact_person), '') is not null
+               group by 1
+               order by 3 desc
+               limit 20) c), '[]'::jsonb),
+    'rows', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', p.id,
+               'sorCode', p.sor_code,
+               'salesReference', p.sales_reference,
+               'projectTitle', p.project_title,
+               'stageName', p.stage_name,
+               'amount', p.amount,
+               'lostReason', p.lost_reason,
+               'lostReasonCode', p.lost_reason_code,
+               'deadline', p.due_day,
+               'deliveredOn', case when p.delivered then p.left_day end,
+               'releaseDate', p.release_date) order by p.n)
+        from page p
+       where p.n > (v_page - 1) * v_size and p.n <= v_page * v_size), '[]'::jsonb)
+  ) into v_result;
+
+  -- The newest timeline line the caller may read, on any of these SORs.
+  v_result := v_result || jsonb_build_object('lastActivity', (
+    select jsonb_build_object('at', l.created_at, 'text', l.content, 'by', e.name,
+                              'sorId', o.id, 'sorCode', o.sor_code)
+      from public.sor_logs_for_sors(v_ids) l
+      join sales_opportunities o on o.id = l.opportunity_id
+      left join employees e on e.id = l.author_id
+     order by l.created_at desc, l.id
+     limit 1));
+
+  if v_super then
+    v_result := v_result || jsonb_build_object(
+      'duplicates', coalesce((
+        select jsonb_agg(jsonb_build_object('id', c.id, 'name', c.name, 'odooPartnerId', c.odoo_partner_id,
+                                            'sorCount', n.count) order by c.name, c.id)
+          from client_companies c
+         cross join lateral (
+           select count(*) as count from sales_opportunities o
+            where o.client_company_id = c.id and not coalesce(o.is_deleted, false)) n
+         where c.id <> v_company.id and c.merged_into is null and n.count > 0
+           and public._client_name_key(c.name) = public._client_name_key(v_company.name)), '[]'::jsonb),
+      'history', coalesce((
+        select jsonb_agg(jsonb_build_object('at', h.created_at, 'content', h.content, 'by', e.name)
+                         order by h.created_at desc, h.id)
+          from client_company_events h
+          left join employees e on e.id = h.actor_id
+         where h.company_id = v_company.id), '[]'::jsonb));
+  end if;
+  return v_result;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.close_stage_participant_windows()
@@ -53171,6 +53581,21 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.retail_orders_lines_due_again()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO ''
+AS $function$
+begin
+  if new.amount is distinct from old.amount
+     or new.odoo_state is distinct from old.odoo_state
+     or new.odoo_so_id is distinct from old.odoo_so_id then
+    new.lines_due_on := (now() at time zone 'Asia/Manila')::date;
+  end if;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.retire_company_form(p_form_id uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -53378,6 +53803,58 @@ begin
         and tl.sor_item_id = any (v_ids)
     )
   );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.save_retail_order_lines(p_order_id uuid, p_lines jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO ''
+AS $function$
+declare
+  v_today date := (now() at time zone 'Asia/Manila')::date;
+  v_number text;
+  v_before text;
+  v_after text;
+  v_has_lines boolean;
+begin
+  -- The row lock keeps two runs from replacing one order's lines at once.
+  select o.odoo_so_number into v_number from public.retail_orders o where o.id = p_order_id for update;
+  if not found then
+    return;
+  end if;
+
+  select string_agg(l.quantity::float8 || ' x ' || l.product_name || ' at ' || l.unit_price::float8, ', ' order by l.odoo_line_id)
+    into v_before from public.retail_order_lines l where l.retail_order_id = p_order_id;
+
+  if p_lines is not null then
+    delete from public.retail_order_lines where retail_order_id = p_order_id;
+    insert into public.retail_order_lines
+      (retail_order_id, odoo_line_id, odoo_product_id, product_name, quantity, unit_price)
+    select p_order_id, x.odoo_line_id, x.odoo_product_id, x.product_name, x.quantity, x.unit_price
+      from jsonb_to_recordset(p_lines)
+        as x(odoo_line_id integer, odoo_product_id integer, product_name text, quantity numeric, unit_price numeric);
+  end if;
+
+  select string_agg(l.quantity::float8 || ' x ' || l.product_name || ' at ' || l.unit_price::float8, ', ' order by l.odoo_line_id)
+    into v_after from public.retail_order_lines l where l.retail_order_id = p_order_id;
+  v_has_lines := v_after is not null;
+
+  update public.retail_orders
+     set lines_tried_on = v_today,
+         lines_due_on = case when v_has_lines then null else v_today + 1 end
+   where id = p_order_id;
+
+  if v_before is distinct from v_after then
+    insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+    values (
+      null, 'SYSTEM', 'RETAIL_ORDER', p_order_id::text,
+      'Products on ' || v_number || ' read from Odoo: was ' || coalesce(v_before, 'no product')
+        || ', now ' || coalesce(v_after, 'no product') || '.',
+      jsonb_build_object('from', v_before, 'to', v_after)
+    );
+  end if;
 end;
 $function$
 ;
@@ -56512,38 +56989,17 @@ AS $function$
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_participant_record(p_opportunity_id uuid)
- RETURNS TABLE(id uuid, opportunity_no text, client_name text, contact_person text, project_title text, project_type text, sales_reference text, status text, lost_reason text, registration_date date, expected_award_date date, po_date date, lead_source text, lead_source_detail text, itb_number text, itb_exempt boolean, is_scratch boolean, sale_type_id uuid, flow_stage_id uuid, flow_snapshot_id uuid, registered_by uuid, deal_owner_id uuid, closing_sales_id uuid, support_sales_1_id uuid, support_sales_2_id uuid, sales_director_id uuid)
+ RETURNS TABLE(id uuid, opportunity_no text, client_name text, contact_person text, project_title text, project_type text, sales_reference text, status text, lost_reason text, registration_date date, expected_award_date date, po_date date, lead_source text, lead_source_detail text, itb_number text, itb_exempt boolean, is_scratch boolean, sale_type_id uuid, flow_stage_id uuid, flow_snapshot_id uuid, registered_by uuid, deal_owner_id uuid, closing_sales_id uuid, support_sales_1_id uuid, support_sales_2_id uuid, sales_director_id uuid, client_company_id uuid)
  LANGUAGE sql
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
   select
-    o.id,
-    o.opportunity_no,
-    o.client_name,
-    o.contact_person,
-    o.project_title,
-    o.project_type,
-    o.sales_reference,
-    o.status,
-    o.lost_reason,
-    o.registration_date,
-    o.expected_award_date,
-    o.po_date,
-    o.lead_source,
-    o.lead_source_detail,
-    o.itb_number,
-    o.itb_exempt,
-    o.is_scratch,
-    o.sale_type_id,
-    o.flow_stage_id,
-    o.flow_snapshot_id,
-    o.registered_by,
-    o.deal_owner_id,
-    o.closing_sales_id,
-    o.support_sales_1_id,
-    o.support_sales_2_id,
-    o.sales_director_id
+    o.id, o.opportunity_no, o.client_name, o.contact_person, o.project_title, o.project_type, o.sales_reference,
+    o.status, o.lost_reason, o.registration_date, o.expected_award_date, o.po_date, o.lead_source,
+    o.lead_source_detail, o.itb_number, o.itb_exempt, o.is_scratch, o.sale_type_id, o.flow_stage_id,
+    o.flow_snapshot_id, o.registered_by, o.deal_owner_id, o.closing_sales_id, o.support_sales_1_id,
+    o.support_sales_2_id, o.sales_director_id, o.client_company_id
   from public.sales_opportunities o
   where o.id = p_opportunity_id
     and public.sor_access_level(p_opportunity_id) in ('full', 'participant')
@@ -57964,6 +58420,31 @@ begin
     'Sales opportunity for ' || v_opp.client_name || ' ' || lower(v_text), 'SYSTEM', v_meta);
 
   return to_jsonb(v_opp);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_set_client_company()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'UPDATE' and coalesce(current_setting('app.client_company_merge', true), '') = 'on' then
+    return new;
+  end if;
+  if coalesce(new.is_retail, false) or coalesce(new.is_scratch, false) then
+    new.client_company_id := null;
+  elsif tg_op = 'INSERT'
+        or old.client_company_id is null
+        or new.client_name is distinct from old.client_name
+        or new.odoo_partner_id is distinct from old.odoo_partner_id then
+    new.client_company_id := public._client_company_for(new.client_name, new.odoo_partner_id, public.get_employee_id());
+  else
+    -- Nobody types this column.
+    new.client_company_id := old.client_company_id;
+  end if;
+  return new;
 end;
 $function$
 ;
@@ -62150,6 +62631,7 @@ CREATE TRIGGER trg_request_canvasses_keep_number BEFORE UPDATE ON public.request
 CREATE TRIGGER request_units_keep_one BEFORE UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_keep_one();
 CREATE TRIGGER request_units_touch BEFORE INSERT OR UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_touch();
 CREATE TRIGGER retail_orders_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION retail_orders_broadcast_change();
+CREATE TRIGGER retail_orders_lines_due_again BEFORE UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION retail_orders_lines_due_again();
 CREATE TRIGGER trg_retail_orders_updated_at BEFORE UPDATE ON public.retail_orders FOR EACH ROW EXECUTE FUNCTION set_retail_orders_updated_at();
 CREATE TRIGGER commission_release_sor_changed AFTER UPDATE OF contract_date, expected_value, is_deleted, is_scratch, is_retail, status, flow_stage_id, flow_snapshot_id, sale_type_id, project_type, deal_owner_id, closing_sales_id, support_sales_1_id, support_sales_2_id, sales_director_id ON public.sales_opportunities FOR EACH ROW WHEN (((old.contract_date IS DISTINCT FROM new.contract_date) OR (old.expected_value IS DISTINCT FROM new.expected_value) OR (old.is_deleted IS DISTINCT FROM new.is_deleted) OR (old.is_scratch IS DISTINCT FROM new.is_scratch) OR (old.is_retail IS DISTINCT FROM new.is_retail) OR (old.status IS DISTINCT FROM new.status) OR (old.flow_stage_id IS DISTINCT FROM new.flow_stage_id) OR (old.flow_snapshot_id IS DISTINCT FROM new.flow_snapshot_id) OR (old.sale_type_id IS DISTINCT FROM new.sale_type_id) OR (old.project_type IS DISTINCT FROM new.project_type) OR (old.deal_owner_id IS DISTINCT FROM new.deal_owner_id) OR (old.closing_sales_id IS DISTINCT FROM new.closing_sales_id) OR (old.support_sales_1_id IS DISTINCT FROM new.support_sales_1_id) OR (old.support_sales_2_id IS DISTINCT FROM new.support_sales_2_id) OR (old.sales_director_id IS DISTINCT FROM new.sales_director_id))) EXECUTE FUNCTION _commission_release_sor_changed();
 CREATE TRIGGER purchase_request_sor_status_notify AFTER UPDATE OF is_deleted, flow_stage_id ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION _purchase_request_sor_status_notify();
@@ -62168,6 +62650,7 @@ CREATE TRIGGER trg_sales_opportunities_require_sales_ref BEFORE INSERT OR UPDATE
 CREATE TRIGGER trg_sales_opportunities_s0_guard BEFORE INSERT OR UPDATE OF sales_reference, sales_reference_odoo_state, sales_reference_checked_at, is_deleted ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_guard_sales_reference();
 CREATE TRIGGER trg_sor_require_live_sale_type BEFORE INSERT OR UPDATE OF sale_type_id ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_require_live_sale_type();
 CREATE TRIGGER zz_sor_keep_try_again BEFORE INSERT OR UPDATE ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_keep_try_again();
+CREATE TRIGGER zz_sor_set_client_company BEFORE INSERT OR UPDATE ON public.sales_opportunities FOR EACH ROW EXECUTE FUNCTION sor_set_client_company();
 CREATE TRIGGER trg_sales_opportunity_items_touch BEFORE UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION sales_opportunity_items_touch();
 CREATE TRIGGER trg_sor_items_recalc AFTER INSERT OR DELETE OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION sor_recalc_expected_value();
 CREATE TRIGGER trg_sor_line_sync_request_item AFTER INSERT OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION trg_sor_line_sync_request_item();
