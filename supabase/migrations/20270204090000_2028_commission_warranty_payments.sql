@@ -15,7 +15,6 @@
 -- One payment, and nothing kept back, give the figures they gave before. Safe to run twice.
 
 -- What is recorded -----------------------------------------------------------------------------------------
-drop trigger if exists commission_release_line_payments_locked on public.commission_release_line_payments;
 alter table public.commission_release_conditions disable trigger commission_release_conditions_locked;
 alter table public.commission_release_conditions drop constraint if exists commission_release_conditions_condition_check;
 alter table public.commission_release_conditions drop constraint if exists commission_release_conditions_check;
@@ -32,6 +31,7 @@ comment on table public.commission_release_line_payments is
   'Which release line pays which payment of the part kept back for the warranty (#2028). A payment is on one line at most; one with no row waits for a release.';
 alter table public.commission_release_line_payments enable row level security;
 revoke all on public.commission_release_line_payments from public, anon, authenticated;
+drop trigger if exists commission_release_line_payments_locked on public.commission_release_line_payments;
 
 -- What was recorded the old way: "nothing came back" was a return of zero, and a return of a part closed the rest.
 update public.commission_release_conditions t
