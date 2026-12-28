@@ -19,9 +19,6 @@
   "lines": [
     {
       "text": "You want to delete a stage, but the ERP says no.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 3.137,
       "do": [
         {
           "show": "panel"
@@ -38,26 +35,26 @@
           "how": "down",
           "on": "no"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 3.137
     },
     {
       "text": "It tells you why. A sale is still at this stage right now.",
-      "pause": 0.8,
-      "at": 4.287,
-      "dur": 3.152,
       "do": [
         {
           "ring": "css:.why",
           "on": "why",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 4.287,
+      "dur": 3.152
     },
     {
       "text": "Look in SORS for the ones at Bid Submitted, and move them to another stage.",
-      "pause": 0.8,
-      "at": 8.239,
-      "dur": 4.068,
       "do": [
         {
           "show": "sors",
@@ -73,13 +70,13 @@
           "on": "ones",
           "pad": 8
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 8.239,
+      "dur": 4.068
     },
     {
       "text": "Now delete the stage again. This time it's gone.",
-      "pause": 0.8,
-      "at": 13.107,
-      "dur": 2.754,
       "do": [
         {
           "show": "again",
@@ -93,20 +90,23 @@
           "how": "down",
           "look": "css:.blockers"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 13.107,
+      "dur": 2.754
     },
     {
       "text": "Its arrows are gone, too. Join the other stages again, or you can't publish.",
       "pause": 1,
-      "at": 16.661,
-      "dur": 4.451,
       "do": [
         {
           "ring": "css:.blockers",
           "on": "arrows",
           "pad": 5
         }
-      ]
+      ],
+      "at": 16.661,
+      "dur": 4.451
     }
   ]
 }

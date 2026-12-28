@@ -58,7 +58,7 @@ export const canvas = async (open, ready = "Tidy layout") => {
   return page
 }
 /** Brings one stage to a place on the screen, at a size that can be read, with the canvas's own buttons and scroll. */
-export const view = async (page, name, { x = 60, y = 462, size = 0.8 } = {}) => {
+export const view = async (page, name, { x = 60, y = 505, size = 0.8 } = {}) => {
   const scale = () => page.locator(".react-flow__viewport").evaluate((el) => new DOMMatrix(getComputedStyle(el).transform).a)
   for (let i = 0; i < 25; i++) {
     const now = await scale()
@@ -264,7 +264,7 @@ export default {
         await shot(page, "typed")
         await page.getByRole("button", { name: "Add", exact: true }).click()
         await node(page, "Site Visit").waitFor()
-        await view(page, "Site Visit", { x: 60, y: 480 })
+        await view(page, "Site Visit", { x: 60, y: 505 })
         await mark(node(page, "Site Visit"), "visit")
         await shot(page, "added")
         await view(page, "Registered", { x: 40 })
@@ -281,7 +281,7 @@ export default {
         await scrollTo(moves(), 0.02)
         await shot(page, "after")
         await closePanel(page)
-        await view(page, "Registered", { x: 24, y: 462, size: 0.42 })
+        await view(page, "Registered", { x: 24, y: 505, size: 0.42 })
         await shot(page, "done")
       },
     },
@@ -310,7 +310,7 @@ export default {
         await fresh()
         await siteVisit()
         const page = await canvas(open)
-        await view(page, "Registered", { x: 24, y: 462, size: 0.42 })
+        await view(page, "Registered", { x: 24, y: 505, size: 0.42 })
         await shot(page, "draft")
         await page.getByRole("button", { name: "Publish v1.1" }).click()
         await inWindow(page).getByText("Added: Site Visit", { exact: true }).waitFor()

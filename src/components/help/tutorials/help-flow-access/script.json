@@ -8,15 +8,14 @@
     "to": "/super-admin/flow-canvas"
   },
   "steps": [
-    "Do this on a computer. On a phone, the buttons cover a part of this page.",
-    "On the Flow Canvas, press Edit draft if the flow is published, then the shield button. If the Versions list is in the way, press its arrow to fold it.",
+    "On the Flow Canvas, press Edit draft if the flow is published, then the shield button. On a computer, if the Versions list is in the way, press its arrow to fold it.",
     "Under Always sees, press Add people. They can open every SOR of this Sale Type.",
     "Under Always edits, add the ones who may change them too. Put them in Always sees as well.",
     "Under Restricted Stages, untick a role to keep it out of one stage, or shut out a group.",
     "It counts as soon as it's saved. It doesn't wait for Publish.",
     "The Deal Team of an SOR always sees it, so you don't need to add them."
   ],
-  "end": 27.13,
+  "end": 26.67,
   "lines": [
     {
       "text": "Normally, only the Deal Team and the people a stage calls in can open a sale.",
@@ -30,14 +29,8 @@
       "dur": 4.794
     },
     {
-      "text": "Should others see every sale of this type? On a computer, tap the shield.",
+      "text": "Should others see every sale of this type? Tap the shield.",
       "do": [
-        {
-          "show": "bar",
-          "on": "computer",
-          "how": "side",
-          "look": "css:.shield"
-        },
         {
           "tap": "css:.shield",
           "then": "access",
@@ -47,7 +40,7 @@
       ],
       "pause": 0.8,
       "at": 5.944,
-      "dur": 3.751
+      "dur": 3.003
     },
     {
       "text": "Under Always sees, add a person, a group, or a whole department.",
@@ -70,7 +63,7 @@
         }
       ],
       "pause": 0.8,
-      "at": 10.495,
+      "at": 9.747,
       "dur": 3.753
     },
     {
@@ -83,16 +76,15 @@
         }
       ],
       "pause": 0.8,
-      "at": 15.048,
+      "at": 14.3,
       "dur": 3.783
     },
     {
-      "text": "Beside it, untick a role to keep it out of one stage.",
+      "text": "Further down, untick a role to keep it out of one stage.",
       "do": [
         {
           "show": "stages",
-          "on": "Beside",
-          "how": "side",
+          "on": "down",
           "look": "css:.roles"
         },
         {
@@ -102,8 +94,8 @@
         }
       ],
       "pause": 0.8,
-      "at": 19.631,
-      "dur": 2.995
+      "at": 18.883,
+      "dur": 3.287
     },
     {
       "text": "This counts right away. You don't have to publish it.",
@@ -112,7 +104,6 @@
         {
           "show": "added",
           "on": "counts",
-          "how": "side",
           "look": "css:.chip"
         },
         {
@@ -121,7 +112,7 @@
           "pad": 6
         }
       ],
-      "at": 23.426,
+      "at": 22.97,
       "dur": 2.701
     }
   ]
