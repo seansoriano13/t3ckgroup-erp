@@ -16,6 +16,7 @@ const TITLES = [
   ["/approvals", "Approvals"],
   ["/bug-reports", "Bug Reports"],
   ["/calendar", "Calendar"],
+  ["/check-papers", "Check your papers"],
   ["/costing-matrix", "S0 Evaluation"],
   ["/technical", "Technical"],
   ["/files", "Files"],

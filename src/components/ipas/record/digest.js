@@ -25,6 +25,7 @@ import { filingChecklist, fileRulesOf, missingDocumentsByPart } from "@/utils/ip
 import { FILING_STATUS, SIGNOFF_STATUS, isLandedCostFinal } from "@/utils/ipasSignoffs";
 import { notAskedYetNames, paidCharges } from "@/utils/ipasPaymentQueue";
 import { formatDay } from "@/utils/ipasPayments";
+import { knownRate, likelyPaymentTypo } from "@/utils/likelyTypo";
 import { forexRate, LANDED_COST_MARK_LABEL, landedCostMarkLabel, landedCostOpenAsks, landedCostWhy } from "@/utils/landedCost";
 import { formatDate } from "@/utils/formatDate.js";
 import { filingWaitsOn, gatesFor } from "./gates";
@@ -90,7 +91,13 @@ export function digestIpas(ipas, signerLists = null) {
 
   // The money summary and section 1's approval warning read the same figures (#603).
   const figures = ipasFigures(ipas);
-  const bill = billCheckView(figures);
+  const rate = knownRate(ipas);
+  const bill = billCheckView(figures, { rate });
+  // Said under "Overpaid by" (#2008).
+  money.overpaidHint =
+    figures.overpaidBy > 0
+      ? likelyPaymentTypo({ amounts: (ipas.payments ?? []).map((payment) => Number(payment.amount)), order: figures.amount, currency: figures.currency, rate })
+      : null;
   // Compliance Requirements (#1257): the line near the top, and Filing's warning while open.
   const complianceView = complianceViewOfIpas(ipas);
   const compliance = { view: complianceView, warning: open ? complianceWarning(complianceView) : null };

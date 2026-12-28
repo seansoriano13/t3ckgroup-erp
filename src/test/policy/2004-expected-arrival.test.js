@@ -73,7 +73,7 @@ beforeAll(async () => {
         if (error) throw error
     }
     for (const [who, key] of [["technical", "s1_approved"], ["technical", "transmittal_warehouse"], ["warehouse", "transmittal_warehouse"]]) {
-        const { data, error } = await svc().from("ipas_signer_lists").insert({ list_key: key, employee_id: ids[who] }).select("id").single()
+        const { data, error } = await svc().from("ipas_signer_lists").upsert({ list_key: key, employee_id: ids[who] }, { onConflict: "list_key,employee_id" }).select("id").single()
         if (error) throw error
         lists.push(data.id)
     }

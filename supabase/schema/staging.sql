@@ -1750,6 +1750,44 @@ create table if not exists public."ipas_options" (
   "system_key" text
 );
 
+create table if not exists public."ipas_paper_check_answers" (
+  "id" uuid not null default gen_random_uuid(),
+  "check_id" uuid not null,
+  "ipas_id" uuid not null,
+  "try_no" integer not null,
+  "fact_key" text not null,
+  "their_value" text not null,
+  "result" text not null,
+  "correct_by" text,
+  "note" text,
+  "set_by" uuid,
+  "set_at" timestamp with time zone,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."ipas_paper_check_limits" (
+  "ip_address" text not null,
+  "window_start" timestamp with time zone not null default now(),
+  "request_count" integer not null default 0,
+  "wrong_count" integer not null default 0
+);
+
+create table if not exists public."ipas_paper_checks" (
+  "id" uuid not null default gen_random_uuid(),
+  "ipas_id" uuid not null,
+  "version" integer not null,
+  "token_hash" text not null,
+  "facts" jsonb not null,
+  "state" text not null default 'sent'::text,
+  "tries_used" integer not null default 0,
+  "expires_at" timestamp with time zone not null default (now() + '14 days'::interval),
+  "created_by" uuid,
+  "created_at" timestamp with time zone not null default now(),
+  "answered_at" timestamp with time zone,
+  "cancelled_by" uuid,
+  "cancelled_at" timestamp with time zone
+);
+
 create table if not exists public."ipas_payment_asks" (
   "id" uuid not null default gen_random_uuid(),
   "ipas_id" uuid not null,
@@ -3438,6 +3476,9 @@ alter table ipas_expected_arrivals add constraint "ipas_expected_arrivals_pkey" 
 alter table ipas_file_rules add constraint "ipas_file_rules_pkey" PRIMARY KEY (id);
 alter table ipas_messages add constraint "ipas_messages_pkey" PRIMARY KEY (id);
 alter table ipas_options add constraint "ipas_options_pkey" PRIMARY KEY (id);
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_pkey" PRIMARY KEY (id);
+alter table ipas_paper_check_limits add constraint "ipas_paper_check_limits_pkey" PRIMARY KEY (ip_address);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_pkey" PRIMARY KEY (id);
 alter table ipas_payment_asks add constraint "ipas_payment_asks_pkey" PRIMARY KEY (id);
 alter table ipas_payment_files add constraint "ipas_payment_files_pkey" PRIMARY KEY (id);
 alter table ipas_payments add constraint "ipas_payments_pkey" PRIMARY KEY (id);
@@ -3581,6 +3622,9 @@ alter table flow_snapshots add constraint "flow_snapshots_version_unique" UNIQUE
 alter table flow_stages add constraint "flow_stages_flow_scoped_key" UNIQUE (flow_id, id);
 alter table ipas add constraint "ipas_number_key" UNIQUE (number);
 alter table ipas_compliance_requirements add constraint "ipas_compliance_requirements_ipas_kind_key" UNIQUE (ipas_id, kind_id);
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_check_id_try_no_fact_key_key" UNIQUE (check_id, try_no, fact_key);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_ipas_id_version_key" UNIQUE (ipas_id, version);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_token_hash_key" UNIQUE (token_hash);
 alter table ipas_signer_lists add constraint "ipas_signer_lists_key_employee_key" UNIQUE (list_key, employee_id);
 alter table ipas_sors add constraint "ipas_sors_ipas_opportunity_key" UNIQUE (ipas_id, opportunity_id);
 alter table lwop_leaves add constraint "lwop_leaves_verification_token_key" UNIQUE (verification_token);
@@ -3913,6 +3957,9 @@ alter table ipas_options add constraint "ipas_options_list_chk" CHECK ((list = A
 alter table ipas_options add constraint "ipas_options_required_before_chk" CHECK (((required_before IS NULL) OR ((list = 'document_kind'::text) AND (required_before = ANY (ARRAY[1, 3, 6])))));
 alter table ipas_options add constraint "ipas_options_system_key_list_chk" CHECK (((system_key IS NULL) OR (list = 'document_kind'::text)));
 alter table ipas_options add constraint "ipas_options_used_for_chk" CHECK (((used_for IS NULL) OR (used_for = ANY (ARRAY['documentation'::text, 'filing'::text, 'both'::text]))));
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_correct_by_check" CHECK ((correct_by = ANY (ARRAY['us'::text, 'supplier'::text])));
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_result_check" CHECK ((result = ANY (ARRAY['match'::text, 'different'::text])));
+alter table ipas_paper_checks add constraint "ipas_paper_checks_state_check" CHECK ((state = ANY (ARRAY['sent'::text, 'answered'::text, 'cancelled'::text])));
 alter table ipas_payment_asks add constraint "ipas_payment_asks_amount_chk" CHECK ((amount > (0)::numeric));
 alter table ipas_payment_asks add constraint "ipas_payment_asks_charge_chk" CHECK ((((purpose = 'charge'::text) AND (charge_kind_id IS NOT NULL) AND (currency IS NOT NULL)) OR ((purpose <> 'charge'::text) AND (charge_kind_id IS NULL) AND ((currency IS NULL) OR (currency = 'PHP'::text)))));
 alter table ipas_payment_asks add constraint "ipas_payment_asks_closed_chk" CHECK (((closed_at IS NULL) = (closed_reason IS NULL)));
@@ -4364,6 +4411,12 @@ alter table ipas_expected_arrivals add constraint "ipas_expected_arrivals_change
 alter table ipas_expected_arrivals add constraint "ipas_expected_arrivals_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_messages add constraint "ipas_messages_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
 alter table ipas_messages add constraint "ipas_messages_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_check_id_fkey" FOREIGN KEY (check_id) REFERENCES ipas_paper_checks(id) ON DELETE CASCADE;
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
+alter table ipas_paper_check_answers add constraint "ipas_paper_check_answers_set_by_fkey" FOREIGN KEY (set_by) REFERENCES employees(id);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_cancelled_by_fkey" FOREIGN KEY (cancelled_by) REFERENCES employees(id);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
+alter table ipas_paper_checks add constraint "ipas_paper_checks_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE CASCADE;
 alter table ipas_payment_asks add constraint "ipas_payment_asks_asked_by_fkey" FOREIGN KEY (asked_by) REFERENCES employees(id);
 alter table ipas_payment_asks add constraint "ipas_payment_asks_charge_kind_id_fkey" FOREIGN KEY (charge_kind_id) REFERENCES ipas_options(id);
 alter table ipas_payment_asks add constraint "ipas_payment_asks_closed_by_fkey" FOREIGN KEY (closed_by) REFERENCES employees(id);
@@ -4823,6 +4876,8 @@ CREATE INDEX ipas_messages_ipas_id_idx ON public.ipas_messages USING btree (ipas
 CREATE UNIQUE INDEX ipas_options_list_label_key ON public.ipas_options USING btree (list, lower(btrim(label)));
 CREATE INDEX ipas_options_list_sort_idx ON public.ipas_options USING btree (list, sort);
 CREATE UNIQUE INDEX ipas_options_system_key_key ON public.ipas_options USING btree (system_key) WHERE (system_key IS NOT NULL);
+CREATE INDEX ipas_paper_check_answers_ipas ON public.ipas_paper_check_answers USING btree (ipas_id);
+CREATE UNIQUE INDEX ipas_paper_checks_one_open ON public.ipas_paper_checks USING btree (ipas_id) WHERE (state = 'sent'::text);
 CREATE INDEX ipas_payment_asks_asked_by_idx ON public.ipas_payment_asks USING btree (asked_by);
 CREATE INDEX ipas_payment_asks_charge_kind_id_idx ON public.ipas_payment_asks USING btree (charge_kind_id);
 CREATE INDEX ipas_payment_asks_closed_by_idx ON public.ipas_payment_asks USING btree (closed_by);
@@ -5163,6 +5218,9 @@ alter table public."ipas_expected_arrivals" enable row level security;
 alter table public."ipas_file_rules" enable row level security;
 alter table public."ipas_messages" enable row level security;
 alter table public."ipas_options" enable row level security;
+alter table public."ipas_paper_check_answers" enable row level security;
+alter table public."ipas_paper_check_limits" enable row level security;
+alter table public."ipas_paper_checks" enable row level security;
 alter table public."ipas_payment_asks" enable row level security;
 alter table public."ipas_payment_files" enable row level security;
 alter table public."ipas_payments" enable row level security;
@@ -6464,6 +6522,16 @@ create policy "ipas_options_update" on public."ipas_options"
   to authenticated
   using ((has_purchasing_access() OR COALESCE(is_super_admin(), false)))
   with check ((has_purchasing_access() OR COALESCE(is_super_admin(), false)));
+create policy "ipas_paper_check_answers_read" on public."ipas_paper_check_answers"
+  as permissive
+  for select
+  to authenticated
+  using (ipas_can_read());
+create policy "ipas_paper_checks_read" on public."ipas_paper_checks"
+  as permissive
+  for select
+  to authenticated
+  using (ipas_can_read());
 create policy "ipas_payment_asks_read" on public."ipas_payment_asks"
   as permissive
   for select
@@ -22033,6 +22101,112 @@ begin
   v_amount := coalesce(v.pi_qt_amount, v_total);
   return v_amount is not null and v_paid > 0 and v_paid >= v_amount;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_paper_fact_label(p_key text)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case
+    when p_key = 'consignee_name' then 'Consignee name'
+    when p_key = 'consignee_address' then 'Consignee address'
+    when p_key ~ '^product:[1-9][0-9]{0,2}$' then 'Product ' || split_part(p_key, ':', 2)
+    when p_key ~ '^quantity:[1-9][0-9]{0,2}$' then 'Quantity of product ' || split_part(p_key, ':', 2)
+    when p_key = 'weight' then 'Total weight (kg)'
+    when p_key = 'invoice_no' then 'Invoice number'
+    when p_key = 'packing_list_no' then 'Packing list number'
+    when p_key = 'waybill_no' then 'Bill of lading or waybill number'
+  end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_paper_gate(p_token text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = supplier_paper_check_open and _submit).
+declare
+  v_ip text := public._accreditation_client_ip();
+  v_limit public.ipas_paper_check_limits;
+  v_check public.ipas_paper_checks;
+begin
+  insert into ipas_paper_check_limits (ip_address) values (v_ip) on conflict (ip_address) do nothing;
+  select * into v_limit from ipas_paper_check_limits where ip_address = v_ip for update;
+  if v_limit.window_start < now() - interval '1 minute' then
+    v_limit.window_start := now();
+    v_limit.request_count := 0;
+    v_limit.wrong_count := 0;
+  end if;
+  if v_limit.request_count >= 60 or v_limit.wrong_count >= 10 then
+    return jsonb_build_object('ok', false, 'reason', 'rate_limited');
+  end if;
+
+  select * into v_check from ipas_paper_checks
+   where token_hash = encode(sha256(convert_to(coalesce(p_token, ''), 'UTF8')), 'hex')
+     for update;
+
+  update ipas_paper_check_limits
+     set window_start = v_limit.window_start,
+         request_count = v_limit.request_count + 1,
+         wrong_count = v_limit.wrong_count + case when v_check.id is null then 1 else 0 end
+   where ip_address = v_ip;
+
+  if v_check.id is null or v_check.state <> 'sent' or v_check.expires_at <= now()
+     or not exists (select 1 from ipas where id = v_check.ipas_id and state = 'open') then
+    return jsonb_build_object('ok', false, 'reason', 'closed');
+  end if;
+  return jsonb_build_object('ok', true, 'check_id', v_check.id);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_paper_norm(p_key text, p_value text)
+ RETURNS text
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+declare
+  v text := regexp_replace(lower(btrim(coalesce(p_value, ''))), '([0-9]),(?=[0-9]{3}([^0-9]|$))', '\1', 'g');
+  v_number text;
+begin
+  if p_key = 'weight' or p_key like 'quantity:%' then
+    v_number := regexp_replace(v, '\s', '', 'g');
+    v_number := regexp_replace(
+      v_number,
+      case when p_key = 'weight' then '(kgs?|kilos?|kilograms?)\.?$' else '(pcs?|pieces?|units?|sets?|ea)\.?$' end,
+      '');
+    if v_number ~ '^([0-9]+(\.[0-9]*)?|\.[0-9]+)$' then
+      return trim_scale(v_number::numeric)::text;
+    end if;
+  end if;
+  -- A trailing ".0" is formatting.
+  v := regexp_replace(v, '([0-9])\.0+(?![0-9])', '\1', 'g');
+  -- A dot stays only between two digits.
+  v := regexp_replace(v, '\.(?![0-9])', '', 'g');
+  v := regexp_replace(v, '(^|[^0-9])\.', '\1', 'g');
+  return regexp_replace(v, '[^[:alnum:].]+', '', 'g');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._ipas_paper_public_facts(p_check_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = supplier_paper_check_open and _submit).
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'key', f.fact ->> 'key',
+           'label', public._ipas_paper_fact_label(f.fact ->> 'key'),
+           'result', a.result) order by f.ord), '[]'::jsonb)
+    from ipas_paper_checks c
+    cross join lateral jsonb_array_elements(c.facts) with ordinality as f(fact, ord)
+    left join ipas_paper_check_answers a
+      on a.check_id = c.id and a.try_no = c.tries_used and a.fact_key = f.fact ->> 'key'
+   where c.id = p_check_id;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._ipas_payers_notify_ask()
@@ -44454,6 +44628,130 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.ipas_paper_check_cancel(p_check_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_purchasing_writer('ipas_paper_check_cancel');
+  v_row public.ipas_paper_checks;
+begin
+  select * into v_row from ipas_paper_checks where id = p_check_id;
+  if v_row.id is null then
+    raise exception 'ipas_paper_check_cancel: no such link' using errcode = '22023';
+  end if;
+  perform public._ipas_lock_open('ipas_paper_check_cancel', v_row.ipas_id);
+  update ipas_paper_checks set state = 'cancelled', cancelled_by = v_actor, cancelled_at = now()
+   where id = p_check_id and state = 'sent' and expires_at > now();
+  if not found then
+    raise exception 'ipas_paper_check_cancel: this link is already closed' using errcode = '22023';
+  end if;
+  perform public._ipas_write_event(v_row.ipas_id, v_actor, 'paper_check_cancelled',
+    jsonb_build_object('version', v_row.version));
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_paper_check_create(p_ipas_id uuid, p_facts jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_purchasing_writer('ipas_paper_check_create');
+  v_ipas public.ipas := public._ipas_lock_open('ipas_paper_check_create', p_ipas_id);
+  v_facts jsonb;
+  v_token text := encode(extensions.gen_random_bytes(32), 'hex');
+  v_row public.ipas_paper_checks;
+  v_old public.ipas_paper_checks;
+begin
+  if jsonb_typeof(p_facts) is distinct from 'array' or jsonb_array_length(p_facts) = 0 then
+    raise exception 'ipas_paper_check_create: pick at least one thing to ask' using errcode = '22023';
+  end if;
+  if jsonb_array_length(p_facts) > 100 then
+    raise exception 'ipas_paper_check_create: ask 100 things at most' using errcode = '22023';
+  end if;
+  if exists (
+    select 1 from jsonb_array_elements(p_facts) f
+     where public._ipas_paper_fact_label(f ->> 'key') is null
+        or public._ipas_paper_norm(f ->> 'key', f ->> 'expected') = ''
+        or length(f ->> 'expected') > 500
+  ) then
+    raise exception 'ipas_paper_check_create: type our value for every thing you ask' using errcode = '22023';
+  end if;
+  if (select count(distinct f ->> 'key') from jsonb_array_elements(p_facts) f) <> jsonb_array_length(p_facts) then
+    raise exception 'ipas_paper_check_create: the same thing is asked twice' using errcode = '22023';
+  end if;
+  select jsonb_agg(jsonb_build_object('key', f.fact ->> 'key', 'expected', btrim(f.fact ->> 'expected')) order by f.ord)
+    into v_facts
+    from jsonb_array_elements(p_facts) with ordinality as f(fact, ord);
+
+  update ipas_paper_checks set state = 'cancelled', cancelled_by = v_actor, cancelled_at = now()
+   where ipas_id = p_ipas_id and state = 'sent'
+   returning * into v_old;
+  if v_old.id is not null and v_old.expires_at > now() then
+    perform public._ipas_write_event(p_ipas_id, v_actor, 'paper_check_cancelled',
+      jsonb_build_object('version', v_old.version, 'replaced', true));
+  end if;
+
+  insert into ipas_paper_checks (ipas_id, version, token_hash, facts, created_by)
+  values (
+    p_ipas_id,
+    (select coalesce(max(version), 0) + 1 from ipas_paper_checks where ipas_id = p_ipas_id),
+    encode(sha256(convert_to(v_token, 'UTF8')), 'hex'),
+    v_facts,
+    v_actor)
+  returning * into v_row;
+
+  perform public._ipas_write_event(p_ipas_id, v_actor, 'paper_check_sent', jsonb_build_object(
+    'version', v_row.version,
+    'facts', (select jsonb_agg(public._ipas_paper_fact_label(f ->> 'key')) from jsonb_array_elements(v_facts) f)));
+
+  return jsonb_build_object('check_id', v_row.id, 'token', v_token, 'expires_at', v_row.expires_at);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ipas_paper_check_set_correction(p_answer_id uuid, p_correct_by text, p_note text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor uuid := public._ipas_purchasing_writer('ipas_paper_check_set_correction');
+  v_row public.ipas_paper_check_answers;
+  v_note text := nullif(btrim(coalesce(p_note, '')), '');
+begin
+  select * into v_row from ipas_paper_check_answers where id = p_answer_id;
+  if v_row.id is null then
+    raise exception 'ipas_paper_check_set_correction: no such answer' using errcode = '22023';
+  end if;
+  perform public._ipas_lock_open('ipas_paper_check_set_correction', v_row.ipas_id);
+  if p_correct_by is not null and p_correct_by not in ('us', 'supplier') then
+    raise exception 'ipas_paper_check_set_correction: pick Us or The supplier' using errcode = '22023';
+  end if;
+  if length(v_note) > 500 then
+    raise exception 'ipas_paper_check_set_correction: keep the note under 500 characters' using errcode = '22023';
+  end if;
+  if v_row.result <> 'different'
+     or v_row.try_no <> (select tries_used from ipas_paper_checks where id = v_row.check_id) then
+    raise exception 'ipas_paper_check_set_correction: only a Different answer of the latest try needs correcting' using errcode = '22023';
+  end if;
+  if v_row.correct_by is not distinct from p_correct_by and v_row.note is not distinct from v_note then
+    return;
+  end if;
+  update ipas_paper_check_answers
+     set correct_by = p_correct_by, note = v_note, set_by = v_actor, set_at = now()
+   where id = p_answer_id;
+  perform public._ipas_write_event(v_row.ipas_id, v_actor, 'paper_check_correction_set', jsonb_build_object(
+    'label', public._ipas_paper_fact_label(v_row.fact_key),
+    'from', v_row.correct_by, 'to', p_correct_by,
+    'note_from', v_row.note, 'note', v_note));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.ipas_payments_paid_before_approval()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -49142,6 +49440,112 @@ begin
   get diagnostics v_n = row_count;
   return v_n;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.paid_not_here_rows()
+ RETURNS TABLE(ipas_id uuid, ipas_number text, po_number text, supplier text, sors jsonb, first_paid_on date, days_waited integer, expected_on date, status text, on_hold boolean, missing jsonb, paid_amount numeric, order_amount numeric, currency text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The same readers as the Purchasing Dashboard; amounts only to those who can open an IPAS.
+  with gate as (
+    select (
+      coalesce(public.can_view_purchasing(), false)
+      or coalesce(public.can_view_finance(), false)
+      or coalesce(public.is_super_admin(), false)
+    ) as ok,
+    coalesce(public.ipas_can_read(), false) as money
+  ),
+  paid as (
+    select p.ipas_id, min(p.paid_on) as first_on, sum(p.amount) as total
+      from public.ipas_payments p
+     group by p.ipas_id
+  ),
+  orders as (
+    select i.*, paid.first_on, paid.total as paid_total, gate.money,
+           case when jsonb_typeof(i.odoo_copy -> 'lines') = 'array' then i.odoo_copy -> 'lines' else '[]'::jsonb end as po_lines
+      from public.ipas i
+      join paid on paid.ipas_id = i.id
+      cross join gate
+     where gate.ok
+       and i.state = 'open'
+       -- Delivered or Done counts as here. A Direct delivery never passes our Warehouse, so only its Status says so.
+       and not public._ipas_has_arrived(i.status, i.status_before_payment, i.delivered_on)
+  ),
+  -- What submitted, uncancelled Transmittals have brought in, per PO line. A typed quantity received
+  -- counts at once; else the quantity counts when the slip's checking stage is complete. NA does not.
+  received as (
+    select tl.ipas_id, tl.odoo_po_line_id as line_id,
+           sum(coalesce(
+             tl.quantity_received,
+             case when exists (
+               select 1 from public.transmittal_stages s
+                where s.transmittal_id = t.id
+                  and s.stage = case when t.check_technical then 'technical_inspection' else 'warehouse_checking' end
+                  and s.completed_at is not null
+             ) then tl.quantity end,
+             0
+           )) as quantity
+      from public.transmittal_lines tl
+      join public.transmittals t on t.id = tl.transmittal_id
+     where tl.ipas_id in (select o.id from orders o)
+       and t.state not in ('draft', 'cancelled')
+       and coalesce(tl.tech_rating, tl.wh_rating) is distinct from 'na'
+     group by tl.ipas_id, tl.odoo_po_line_id
+  ),
+  -- The PO lines with goods on them. The stored P0 copy does not say which lines are services, so
+  -- every line with a quantity counts.
+  po_lines as (
+    select o.id as ipas_id, l.position, (l.line ->> 'line_id')::integer as line_id,
+           l.line ->> 'name' as name, l.line ->> 'unit' as unit,
+           nullif(l.line ->> 'quantity', '')::numeric as ordered
+      from orders o
+      cross join lateral jsonb_array_elements(o.po_lines) with ordinality as l(line, position)
+  ),
+  goods as (
+    select p.ipas_id,
+           count(*) as line_count,
+           jsonb_agg(
+             jsonb_build_object(
+               'line_id', p.line_id, 'name', p.name, 'unit', p.unit, 'ordered', p.ordered,
+               'received', coalesce(r.quantity, 0), 'missing', p.ordered - coalesce(r.quantity, 0))
+             order by p.position
+           ) filter (where p.ordered > coalesce(r.quantity, 0)) as missing
+      from po_lines p
+      left join received r on r.ipas_id = p.ipas_id and r.line_id = p.line_id
+     where p.ordered > 0
+     group by p.ipas_id
+  )
+  select o.id, o.number, o.po_number,
+         o.odoo_copy -> 'supplier' ->> 'name',
+         coalesce((
+           select jsonb_agg(jsonb_build_object('id', s.opportunity_id, 'reference', coalesce(so.sales_reference, so.sor_code))
+                            order by so.sales_reference nulls last, so.sor_code)
+             from public.ipas_sors s
+             join public.sales_opportunities so on so.id = s.opportunity_id
+            where s.ipas_id = o.id
+         ), '[]'::jsonb),
+         o.first_on,
+         greatest(0, (now() at time zone 'Asia/Manila')::date - o.first_on),
+         o.expected_on,
+         o.status,
+         coalesce(o.on_hold, false),
+         coalesce(g.missing, '[]'::jsonb),
+         case when o.money then o.paid_total end,
+         -- The order amount as the IPAS shows it (ipasFigures): P.I/QT Amount, else the P0 total,
+         -- else its line subtotals.
+         case when o.money then coalesce(
+           o.pi_qt_amount,
+           nullif(o.odoo_copy -> 'po' ->> 'amount_total', '')::numeric,
+           (select sum(nullif(l ->> 'price_subtotal', '')::numeric) from jsonb_array_elements(o.po_lines) as l)
+         ) end,
+         case when o.money then o.odoo_copy -> 'po' ->> 'currency' end
+    from orders o
+    left join goods g on g.ipas_id = o.id
+   -- Off the list once every line is here. With no lines on the copy, nothing says it is.
+   where g.ipas_id is null or g.missing is not null
+   order by 7 desc, o.number
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.pms_evidence_guard()
@@ -59182,6 +59586,96 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.supplier_paper_check_open(p_token text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._ipas_paper_gate(p_token);
+  v_id uuid := (v_gate ->> 'check_id')::uuid;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  return (
+    select jsonb_build_object(
+             'ok', true,
+             'company', coalesce(nullif(btrim(i.entity_override), ''), public._ipas_odoo_value(i.odoo_copy, 'entity'), 'T3CKGROUP'),
+             'po_number', i.po_number,
+             'tries_left', 3 - c.tries_used,
+             'facts', public._ipas_paper_public_facts(c.id))
+      from ipas_paper_checks c
+      join ipas i on i.id = c.ipas_id
+     where c.id = v_id);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.supplier_paper_check_submit(p_token text, p_answers jsonb)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_gate jsonb := public._ipas_paper_gate(p_token);
+  v_check public.ipas_paper_checks;
+  v_ipas public.ipas;
+  v_try integer;
+  v_total integer;
+  v_different integer;
+  v_done boolean;
+begin
+  -- The caller is the holder of the token.
+  if not (v_gate ->> 'ok')::boolean then
+    return v_gate;
+  end if;
+  select * into v_check from ipas_paper_checks where id = (v_gate ->> 'check_id')::uuid;
+
+  -- A blank or oversized box uses up no try.
+  if jsonb_typeof(p_answers) is distinct from 'object' or exists (
+    select 1 from jsonb_array_elements(v_check.facts) f
+     where btrim(coalesce(p_answers ->> (f ->> 'key'), '')) = ''
+        or length(p_answers ->> (f ->> 'key')) > 500
+  ) then
+    return jsonb_build_object('ok', false, 'reason', 'incomplete');
+  end if;
+
+  v_try := v_check.tries_used + 1;
+  insert into ipas_paper_check_answers (check_id, ipas_id, try_no, fact_key, their_value, result)
+  select v_check.id, v_check.ipas_id, v_try, f ->> 'key', btrim(p_answers ->> (f ->> 'key')),
+         case when public._ipas_paper_norm(f ->> 'key', p_answers ->> (f ->> 'key'))
+                 = public._ipas_paper_norm(f ->> 'key', f ->> 'expected')
+              then 'match' else 'different' end
+    from jsonb_array_elements(v_check.facts) f;
+
+  select count(*), count(*) filter (where result = 'different') into v_total, v_different
+    from ipas_paper_check_answers where check_id = v_check.id and try_no = v_try;
+  v_done := v_different = 0 or v_try >= 3;
+
+  update ipas_paper_checks
+     set tries_used = v_try, answered_at = now(), state = case when v_done then 'answered' else 'sent' end
+   where id = v_check.id;
+
+  perform public._ipas_write_event(v_check.ipas_id, null, 'paper_check_answered',
+    jsonb_build_object('version', v_check.version, 'try', v_try, 'total', v_total, 'different', v_different));
+
+  select * into v_ipas from ipas where id = v_check.ipas_id;
+  perform public._ipas_account_notify(
+    v_ipas, array[v_check.created_by], null, 'IPAS_PAPERS_ANSWERED', 'The supplier checked the papers',
+    case when v_different = 0 then 'everything matches.'
+         else v_different || ' of ' || v_total || case when v_different = 1 then ' is different.' else ' are different.' end end);
+
+  return jsonb_build_object(
+    'ok', true,
+    'done', v_done,
+    'tries_left', case when v_done then 0 else 3 - v_try end,
+    'facts', public._ipas_paper_public_facts(v_check.id));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.task_activity_visible(p_activity_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -59590,6 +60084,66 @@ BEGIN
 
     RETURN v_metadata;
 END;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.total_needed_rows()
+ RETURNS TABLE(item_id uuid, product_id integer, product_name text, unit text, quantity numeric, status text, request_id uuid, request_number text, request_title text, sor_reference text, project_title text, needed_on date, date_kind text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The same readers as the Purchasing Dashboard.
+  with gate as (
+    select (
+      coalesce(public.can_view_purchasing(), false)
+      or coalesce(public.can_view_finance(), false)
+      or coalesce(public.is_super_admin(), false)
+    ) as ok
+  ),
+  items as (
+    select i.id, i.odoo_product_id, i.name, nullif(btrim(i.unit), '') as unit, i.status,
+           r.id as request_id, r.pr_number, r.title,
+           -- A Direct request may name the SOR it is for.
+           coalesce(r.opportunity_id, r.for_opportunity_id) as sor_id,
+           r.opportunity_id as own_sor_id,
+           -- Less what is already on a confirmed P0 or has arrived. These figures belong to the
+           -- attached P0: undoing Purchased clears the P0 number and leaves them behind.
+           i.quantity - case when nullif(btrim(i.po_number), '') is null then 0 else greatest(
+             case when i.po_state = 'confirmed' then coalesce(i.po_ordered, 0) else 0 end,
+             coalesce(i.po_received, 0),
+             coalesce(i.odoo_received_qty, 0),
+             0
+           ) end as still
+      from public.purchase_request_items i
+      join public.purchase_requests r on r.id = i.request_id
+      cross join gate
+     where gate.ok
+       and i.status in ('to_purchase', 'still_canvassing')
+       and r.deleted_at is null
+       and r.approval_state is distinct from 'declined'
+  ),
+  sors as (
+    select o.id, o.sales_reference, o.sor_code, o.project_title, o.date_of_delivery
+      from public.sales_opportunities o
+     where o.id in (select sor_id from items)
+       and not o.is_deleted and not o.is_scratch
+  ),
+  deadlines as (
+    select d.opportunity_id, (d.due_at at time zone 'Asia/Manila')::date as due_on
+      from public.sor_delivery_deadlines((select array_agg(id) from sors)) d
+  )
+  select i.id, i.odoo_product_id, i.name, i.unit, i.still, i.status,
+         i.request_id, i.pr_number, i.title,
+         coalesce(s.sales_reference, s.sor_code), s.project_title,
+         coalesce(s.date_of_delivery, d.due_on),
+         case when s.date_of_delivery is not null then 'needed_by'
+              when d.due_on is not null then 'deadline' end
+    from items i
+    left join sors s on s.id = i.sor_id
+    left join deadlines d on d.opportunity_id = s.id
+   -- A project request whose SOR is deleted or a test copy is not bought for.
+   where i.still > 0
+     and (i.own_sor_id is null or s.id is not null)
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.transmittal_attach_evidence(p_stage_id uuid, p_kind text, p_path text, p_file_name text, p_mime text, p_size bigint)

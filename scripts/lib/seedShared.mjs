@@ -427,6 +427,12 @@ export const SEED_EXCLUDED_TABLES = {
     "Suppliers' bank account numbers (#245). Narrow read policy by design (Purchasing, Finance, Super Admins and the section 1 and 3 approvers), and a local stack or a colleague's seed has no business carrying real account numbers. Type fresh ones locally on an IPAS.",
   ipas_account_checks:
     "Checks of suppliers' bank accounts (#2003), holding the account number. Same reason as ipas_bank_details: no real numbers in a local stack or a seed.",
+  ipas_paper_checks:
+    "Supplier paper check links (#2007): the hashes of live links to outsiders and our values as sent. Make a fresh link locally.",
+  ipas_paper_check_answers:
+    "Supplier paper check answers (#2007): belongs to ipas_paper_checks, which the seed leaves out.",
+  ipas_paper_check_limits:
+    "The paper check's brake (#2007): visitors' addresses, kept only to slow down misuse. Nothing to copy.",
   transmittal_settings:
     "The blind count switch (#2010): one row the migration inserts itself, like ipas_file_rules.",
   ipas_file_rules:

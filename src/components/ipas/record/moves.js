@@ -24,8 +24,8 @@ import { hintFor } from "./moveCopy";
  *   run(from)  `from` is { key, origin } where the move was started; the page
  *            passes it to the mutation so a failure shows at its origin
  */
-function move(key, section, { kind, icon, label, verb, confirm = true, run, warning = null }, digest) {
-  return { key, section, kind, icon, label, verb, confirm, run, warning, hint: hintFor(key, digest) };
+function move(key, section, { kind, icon, label, verb, confirm = true, run, warning = null, warningHint = null }, digest) {
+  return { key, section, kind, icon, label, verb, confirm, run, warning, warningHint, hint: hintFor(key, digest) };
 }
 
 const FILING = ipasSectionNo(IPAS_FILING_SECTION);
@@ -65,6 +65,7 @@ export function movesFor(ctx, digest) {
           run: (from) => on.approve(section, from),
           // Section 1 vouches for the payment: say a supplier bill mismatch or blank P.I here. It warns, never blocks.
           warning: section === 1 ? (digest.bill?.warning ?? null) : null,
+          warningHint: section === 1 ? (digest.bill?.hint ?? null) : null,
         }, digest),
       );
     }
