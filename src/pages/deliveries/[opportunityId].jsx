@@ -50,8 +50,8 @@ function AddExtra({ onAdd }) {
   };
   return (
     <form onSubmit={submit} className="flex items-center gap-2" aria-label="Add something else">
-      <Input aria-label="Something else to bring" placeholder="Something else to bring" className="h-11 flex-1 text-base" value={name} onChange={(e) => setName(e.target.value)} />
-      <Input aria-label="How many" inputMode="decimal" className="h-11 w-16 text-center text-base" value={qty} onChange={(e) => setQty(e.target.value)} />
+      <Input aria-label="Something else to bring" placeholder="Something else to bring" containerClassName="min-w-0 flex-1" className="h-11 text-base" value={name} onChange={(e) => setName(e.target.value)} />
+      <Input aria-label="How many" inputMode="decimal" containerClassName="w-16 shrink-0" className="h-11 text-center text-base" value={qty} onChange={(e) => setQty(e.target.value)} />
       <Button type="submit" variant="outline" className="size-11 shrink-0" aria-label="Add it" disabled={!ready}>
         <Plus size={18} />
       </Button>
