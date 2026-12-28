@@ -8,6 +8,7 @@ import { useRecordParam } from "../../../hooks/useRecordParam";
 import { canReadSorRegister, getPermissionContext } from "../../../utils/permissions";
 import { linkFor } from "../../../utils/purchasingDashboard";
 import PaidNotHere from "./_components/PaidNotHere";
+import TotalNeeded from "./_components/TotalNeeded";
 import Tracker from "./_components/Tracker";
 import { useTrackerFilters } from "./_components/useTrackerFilters";
 
@@ -15,6 +16,7 @@ import { useTrackerFilters } from "./_components/useTrackerFilters";
 const VIEWS = [
   { value: "tracker", label: "By project" },
   { value: "paid-not-here", label: "Paid but not here" },
+  { value: "total-needed", label: "Total needed" },
 ];
 
 /**
@@ -25,7 +27,7 @@ const VIEWS = [
  * Request picked from it opens here (`?request=`, like the Purchase Requests
  * list); every other record opens the place that owns it. The old
  * `/purchasing/order-monitoring` redirects here, and a leftover `?tab=` is ignored.
- * Paid but not here (#2005) is a second view beside the tracker.
+ * Paid but not here (#2005) and Total needed (#2006) are views beside the tracker.
  */
 function PurchasingDashboard({ canOpenSor }) {
   const navigate = useNavigate();
@@ -57,6 +59,7 @@ function PurchasingDashboard({ canOpenSor }) {
   };
 
   if (view === "paid-not-here") return <PaidNotHere tabs={tabs} />;
+  if (view === "total-needed") return <TotalNeeded tabs={tabs} onOpenRequest={open} />;
   return (
     <Tracker filters={filters} handlers={{ onOpenRow: openRow, onOpenOrder: openOrder, onOpenSor: openSor, canOpenSor }} suspended={Boolean(recordId)} tabs={tabs} />
   );
