@@ -172,9 +172,52 @@ describe("filling from an SOR", () => {
     await pick(user, "SOR-0001 · Sample Company");
     press("Save");
     await screen.findByRole("heading", { name: /CC-0003/ });
+    expect(commissionComputationService.save.mock.calls[0][1]).toMatchObject({ opportunityId: "d1" });
     press("New");
     await screen.findByRole("heading", { name: "New computation" });
     expect(sor()).toHaveTextContent("Choose an SOR");
+  });
+});
+
+describe("the SOR a saved computation was filled from", () => {
+  const open = () => renderTab("?tab=computation&computation=c1");
+  const filled = (over) => commissionComputationService.list.mockResolvedValue([record({ opportunityId: "d1", sorReference: "SOR-0001", sorLinkId: "d1", ...over })]);
+
+  it("links to it for someone who may open it, also after a field is changed by hand", async () => {
+    filled();
+    commissionComputationService.save.mockResolvedValue("c1");
+    open();
+    expect(await screen.findByRole("link", { name: "SOR-0001" })).toHaveAttribute("href", "/sors?record=d1");
+    type(/^Client/, "Renamed Company");
+    press("Save changes");
+    await waitFor(() => expect(commissionComputationService.save).toHaveBeenCalled());
+    expect(commissionComputationService.save.mock.calls[0][1]).toMatchObject({ clientName: "Renamed Company", opportunityId: "d1" });
+  });
+
+  it("shows the reference alone when there is no link", async () => {
+    filled({ sorLinkId: null });
+    open();
+    expect(await screen.findByText("SOR-0001")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "SOR-0001" })).not.toBeInTheDocument();
+  });
+
+  it("shows nothing for one saved without an SOR", async () => {
+    open();
+    await screen.findByRole("heading", { name: /CC-0003/ });
+    expect(screen.queryByText("Filled from")).not.toBeInTheDocument();
+  });
+
+  it("is kept by Duplicate", async () => {
+    filled({ opportunityId: null, sorLinkId: null });
+    commissionComputationService.save.mockResolvedValue("c2");
+    open();
+    await screen.findByRole("heading", { name: /CC-0003/ });
+    press("Duplicate");
+    await screen.findByRole("heading", { name: /New computation/ });
+    expect(screen.getByText("SOR-0001")).toBeInTheDocument();
+    press("Save");
+    await waitFor(() => expect(commissionComputationService.save).toHaveBeenCalled());
+    expect(commissionComputationService.save.mock.calls[0]).toEqual([null, expect.objectContaining({ copyOf: "c1" })]);
   });
 });
 
