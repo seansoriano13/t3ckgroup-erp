@@ -17,25 +17,19 @@ import { Button } from "./components/ui/button"
 import { TooltipProvider } from "./components/ui/Tooltip"
 import { initErrorTracking, reportRenderError } from "./lib/errorTracking"
 import { layerZ } from "./lib/layers"
-import { isOnlyBackgroundLoading } from "./lib/lazyWindow"
+import { isWindowError } from "./lib/lazyWindow"
+import { reloadOncePerMinute, repairRememberedMisses } from "./lib/staleAssets"
 
 initErrorTracking()
 
-// Auto-reload when dynamic chunk imports fail due to new deployments
-// At most once a minute, so a file that is really gone cannot loop forever.
-window.addEventListener("vite:preloadError", () => {
-  // A quiet background fetch of window code (lib/lazyWindow) failed: nobody
-  // clicked anything, so the page stays. The window loads again when opened.
-  if (isOnlyBackgroundLoading()) return
-  try {
-    const key = "preloadErrorReloadAt"
-    const last = Number(window.sessionStorage.getItem(key) || 0)
-    if (Date.now() - last < 60000) return
-    window.sessionStorage.setItem(key, String(Date.now()))
-    window.location.reload()
-  } catch {
-    // Storage is not available: do not reload.
-  }
+// A page's code file would not load: usually a new release replaced it, sometimes the
+// browser only remembers it as missing. Put right what it remembers, then reload.
+window.addEventListener("vite:preloadError", (event) => {
+  // A turn later, so a window's own load (lib/lazyWindow) has claimed its error.
+  setTimeout(() => {
+    if (isWindowError(event.payload)) return
+    repairRememberedMisses(event.payload).then(() => reloadOncePerMinute())
+  }, 0)
 })
 
 const queryClient = new QueryClient({
