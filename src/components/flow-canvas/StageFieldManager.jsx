@@ -29,6 +29,7 @@ const emptyDraft = () => ({
   help: "",
   isRequired: true,
   showOnCalendar: false,
+  retentionRelease: false,
   source: "sor",
   sorField: SOR_STAGE_FIELD_KEYS[0],
   fieldType: "text",
@@ -43,6 +44,7 @@ function draftFromField(field) {
     help: field.help || "",
     isRequired: field.is_required,
     showOnCalendar: Boolean(field.show_on_calendar),
+    retentionRelease: Boolean(field.retention_release),
     source: field.source,
     sorField: field.sor_field || SOR_STAGE_FIELD_KEYS[0],
     fieldType: field.field_type || "text",
@@ -66,6 +68,8 @@ function payloadFrom(draft) {
     isRequired: draft.isRequired,
     // Only a custom date field can sit on the Calendar (#1197).
     showOnCalendar: draft.source === "custom" && draft.fieldType === "date" && draft.showOnCalendar,
+    // The date retention money can be collected (#1986).
+    retentionRelease: draft.source === "custom" && draft.fieldType === "date" && draft.retentionRelease,
     showWhen: draft.showWhenFieldId ? { field_id: draft.showWhenFieldId, value: draft.showWhenValue } : null,
   };
 }
@@ -139,7 +143,7 @@ export default function StageFieldManager({ stageId, disabled = false }) {
           label: payload.label,
           help: payload.help,
           isRequired: payload.isRequired,
-          ...(field.source === "custom" && field.field_type === "date" ? { showOnCalendar: payload.showOnCalendar } : {}),
+          ...(field.source === "custom" && field.field_type === "date" ? { showOnCalendar: payload.showOnCalendar, retentionRelease: payload.retentionRelease } : {}),
           showWhen: payload.showWhen,
           // `update` refuses `options` on anything but a custom choice field
           // — only send it when that's what's being edited.
@@ -343,6 +347,22 @@ export default function StageFieldManager({ stageId, disabled = false }) {
             aria-label="Show on Calendar"
             checked={draft.showOnCalendar}
             onCheckedChange={(v) => setDraft((d) => ({ ...d, showOnCalendar: v }))}
+          />
+        </FieldBox>
+      )}
+
+      {draft.source === "custom" && draft.fieldType === "date" && (
+        <FieldBox inline className="flex items-center justify-between gap-3 rounded-xl border border-border bg-muted/30 p-3">
+          <span className="min-w-0">
+            <span className="block text-sm font-semibold text-foreground">Retention release date</span>
+            <span className="block text-xs leading-snug text-muted-foreground">
+              The SOR asks who collects the retention money, and reminds them around this date.
+            </span>
+          </span>
+          <Switch
+            aria-label="Retention release date"
+            checked={draft.retentionRelease}
+            onCheckedChange={(v) => setDraft((d) => ({ ...d, retentionRelease: v }))}
           />
         </FieldBox>
       )}

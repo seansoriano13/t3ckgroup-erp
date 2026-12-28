@@ -1120,7 +1120,9 @@ _Avoid_: Retention (unqualified — it is ambiguous between the money and the st
 The day an SOR's warranty period ends, so its Retention Money can be collected.
 Typed on the SOR while it sits at the Retention stage, as a date Stage Field its
 Sales Flow defines; optional, so it never blocks a move. It shows on the
-Calendar, to those who can read the SOR.
+Calendar, to those who can read the SOR. The Flow marks which field it is. One person is named to collect the
+money and is reminded 30 days before, on the day and each week after, until it is collected. Where the SOR has a
+Warranty Hold, what Finance records there as returned counts as collected.
 _Avoid_: Warranty date, Retention date (unqualified)
 
 **Liquidated Damages**:
