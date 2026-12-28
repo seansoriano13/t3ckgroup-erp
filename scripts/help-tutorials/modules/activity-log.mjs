@@ -316,7 +316,7 @@ export default {
         { text: "Active people are all who opened a page in these days.", do: [{ ring: "css:.the-figure", on: "people", pad: 6 }] },
         { text: "You can pick other days here, up to ninety.", do: [{ ring: "css:.the-days", on: "days", pad: 6 }] },
         { text: "Scroll down to see which pages are used the most.", do: [{ show: "pages", how: "up", on: "down" }] },
-        { text: "Near the end is every person, and when they were last online. The latest one comes first.", pause: 1, do: [{ show: "people", how: "up", on: "end" }, { ring: "css:.the-person", on: "days", pad: 0 }] },
+        { text: "Near the end is every person, and when they were last online. The latest one comes first.", pause: 1, do: [{ show: "people", how: "up", on: "end" }, { ring: "css:.the-person", on: "when", pad: 0 }] },
       ],
       async record({ open, shot }) {
         await history()

@@ -18,9 +18,6 @@
   "lines": [
     {
       "text": "Do people really use the ERP? In the Activity Log, pick Usage.",
-      "pause": 0.8,
-      "at": 0.35,
-      "dur": 4.296,
       "do": [
         {
           "show": "log"
@@ -36,52 +33,53 @@
           "how": "side",
           "on": "Usage"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 0.35,
+      "dur": 4.296
     },
     {
       "text": "Active people are all who opened a page in these days.",
-      "pause": 0.8,
-      "at": 5.446,
-      "dur": 2.917,
       "do": [
         {
           "ring": "css:.the-figure",
           "on": "people",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 5.446,
+      "dur": 2.917
     },
     {
       "text": "You can pick other days here, up to ninety.",
-      "pause": 0.8,
-      "at": 9.163,
-      "dur": 2.282,
       "do": [
         {
           "ring": "css:.the-days",
           "on": "days",
           "pad": 6
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 9.163,
+      "dur": 2.282
     },
     {
       "text": "Scroll down to see which pages are used the most.",
-      "pause": 0.8,
-      "at": 12.245,
-      "dur": 2.691,
       "do": [
         {
           "show": "pages",
           "how": "up",
           "on": "down"
         }
-      ]
+      ],
+      "pause": 0.8,
+      "at": 12.245,
+      "dur": 2.691
     },
     {
       "text": "Near the end is every person, and when they were last online. The latest one comes first.",
       "pause": 1,
-      "at": 15.736,
-      "dur": 5.196,
       "do": [
         {
           "show": "people",
@@ -90,10 +88,12 @@
         },
         {
           "ring": "css:.the-person",
-          "on": "days",
+          "on": "when",
           "pad": 0
         }
-      ]
+      ],
+      "at": 15.736,
+      "dur": 5.196
     }
   ]
 }
