@@ -17336,7 +17336,7 @@ begin
   v_missing := public._commission_sor_missing(p_sor);
 
   with ticks as (
-    select t.*,
+    select t.id, t.opportunity_id, t.condition, t.collected_on, t.ticked_by, t.ticked_at, t.undone_by, t.undone_at, t.undo_reason,
            jsonb_build_object('id', b.id, 'name', b.name) as by_json,
            case when u.id is not null then jsonb_build_object('id', u.id, 'name', u.name) end as undone_by_json
       from commission_release_conditions t
