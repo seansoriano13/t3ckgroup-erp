@@ -143,6 +143,7 @@ declare
   v_task public.committee_tasks;
   v_from uuid;
   v_to_name text;
+  v_message text;
 begin
   select * into v_task from public.committee_tasks where id = p_group_task_id for update;
   if v_task.id is null or v_actor is null or not public.committee_task_visible(p_group_task_id) then
@@ -182,12 +183,13 @@ begin
    where a.id = v_actor;
 
   if p_evaluator_id is distinct from v_actor then
+    v_message := case when v_task.status = 'AWAITING_EVALUATION'
+                      then format('"%s" is done and waiting for you to rate it.', v_task.title)
+                      else format('You will rate "%s" when its members are done.', v_task.title) end;
     insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
     values (p_evaluator_id, v_actor, 'GROUP_TASK_AWAITING_EVALUATION',
             'You now rate a group task',
-            case when v_task.status = 'AWAITING_EVALUATION'
-                 then format('"%s" is done and waiting for you to rate it.', v_task.title)
-                 else format('You will rate "%s" when its members are done.', v_task.title) end,
+            v_message,
             p_group_task_id::text);
   end if;
 

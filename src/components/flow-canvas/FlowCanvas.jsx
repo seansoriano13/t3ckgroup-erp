@@ -176,6 +176,17 @@ const defaultEdgeOptions = {
  * every question about where a satellite sits is asked of flowCanvasLayout.js,
  * so this component can never disagree with either about the answer.
  */
+/** Ref for the toolbar: keeps its height on the canvas around it as --flow-toolbar. */
+function shareToolbarHeight(toolbar) {
+  const canvas = toolbar?.parentElement;
+  if (!canvas || typeof ResizeObserver === "undefined") return undefined;
+  const share = () => canvas.style.setProperty("--flow-toolbar", `${toolbar.offsetHeight}px`);
+  share();
+  const observer = new ResizeObserver(share);
+  observer.observe(toolbar);
+  return () => observer.disconnect();
+}
+
 export default function FlowCanvas() {
   const existingContext = useContext(FlowDataContext);
   const content = (
@@ -1291,7 +1302,7 @@ function FlowCanvasInner() {
 
       {/* ── Version-viewing banner (issue #193) ────────────────────────── */}
       {flow && viewingSnapshot && (
-        <div className="pointer-events-none absolute inset-x-0 top-[4.25rem] z-30 flex justify-center px-3 max-lg:top-[7.75rem] 2xl:top-3">
+        <div className="pointer-events-none absolute inset-x-0 top-[4.25rem] z-30 flex justify-center px-3 max-lg:top-[var(--flow-toolbar,7.75rem)] 2xl:top-3">
           <div className="pointer-events-auto flex items-center gap-2.5 rounded-2xl bg-card/95 px-4 py-2 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
             <div className="flex items-center gap-2">
               <span className={`rounded-md bg-blue-500/15 px-1.5 py-0.5 ${CAPTION_BASE} tracking-wider text-blue-600 dark:text-blue-400`}>
@@ -1342,18 +1353,20 @@ function FlowCanvasInner() {
           stageNameFor={stageNameFor}
           onViewVersion={setViewingSnapshot}
           viewingSnapshotId={viewingSnapshot?.id}
+          accessOpen={accessOpen}
         />
       )}
 
       {/* ── Toolbar ─────────────────────────────────────────────────────── */}
-      {/* Below 1024px the two toolbars wrap onto two rows instead of covering each other. */}
-      <div className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 max-lg:gap-x-2">
+      {/* Below 1024px the two toolbars wrap onto two rows instead of covering each other. On a phone they take
+          more rows still, so what sits under them starts at their measured height (--flow-toolbar). */}
+      <div ref={shareToolbarHeight} className="pointer-events-none absolute inset-x-0 top-0 z-20 flex flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 max-lg:gap-x-2">
         <div className="pointer-events-auto flex min-w-0 items-center gap-1.5 rounded-2xl max-lg:max-w-full max-lg:flex-wrap bg-card/85 p-1.5 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
           <div className="flex size-8 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary">
             <Workflow size={16} strokeWidth={2.5} />
           </div>
 
-          <div className="flex items-center gap-1">
+          <div className="flex items-center gap-1 max-lg:flex-wrap">
             {loadingTypes ? (
               <span className="px-2 text-xs font-semibold text-muted-foreground">Loading…</span>
             ) : toolbarMode === "rename" ? (

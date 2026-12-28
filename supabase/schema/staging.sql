@@ -10901,10 +10901,17 @@ AS $function$
 declare
   v_type text := tg_argv[0];
   v_group uuid;
+  v_recorded boolean;
 begin
-  for v_group in select distinct n.leave_group_id from newrows n loop
+  -- Only lwop_leaves has recorded_by_hr. HR files such a leave already approved, so nobody is asked; from anyone else
+  -- the mark means nothing and the notice goes out as usual.
+  for v_group, v_recorded in
+    select n.leave_group_id, bool_and(coalesce((to_jsonb(n)->>'recorded_by_hr')::boolean, false))
+      from newrows n group by n.leave_group_id
+  loop
     begin
-      perform public._approval_ensure(v_type, v_group, true);
+      perform public._approval_ensure(v_type, v_group,
+        not (v_recorded and (coalesce(public.is_hr(), false) or coalesce(public.is_super_admin(), false))));
     exception when sqlstate 'AP403' then raise;
       when others then
       perform public._approval_log_error(v_type, v_group, 'ask', sqlerrm, sqlstate);
@@ -15737,6 +15744,56 @@ begin
      and i.odoo_product_id is not null
      and NEW.data->'products'->(i.odoo_product_id::text)->>'type' = 'product'
      and coalesce((NEW.data->'products'->(i.odoo_product_id::text)->>'free')::numeric, 0) < i.quantity;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._hr_log_time_off_answer()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: a trigger function; EXECUTE is revoked from anon and authenticated below.
+declare
+  v_a public.approvals;
+  v_card jsonb;
+  v_entity text;
+  v_what text;
+  v_who text;
+begin
+  select * into v_a from public.approvals where id = new.approval_id;
+  v_entity := case v_a.type_key
+    when 'sil_leave' then 'SIL_LEAVE'
+    when 'lwop_leave' then 'LWOP_LEAVE'
+    when 'offset_leave' then 'OFFSET_LEAVE'
+    when 'overtime' then 'OVERTIME'
+    when 'undertime' then 'UNDERTIME'
+  end;
+  if v_entity is null then
+    return null;
+  end if;
+
+  v_card := public._approval_card(v_a.type_key, v_a.record_id);
+  v_what := coalesce(v_card->>'title', v_a.type_key) || ' for ' || coalesce(v_card->>'person_name', 'an employee')
+            || coalesce(' (' || (v_card->>'ref') || ')', '');
+  v_who := case when new.step_key = 'head' then 'the department head' else 'HR' end;
+
+  if tg_op = 'INSERT' then
+    insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+    values (new.answered_by, 'APPROVAL', v_entity, v_a.record_id::text,
+            v_what || ' was ' || new.answer || ' by ' || v_who || '.'
+              || case when nullif(btrim(new.reason), '') is not null then ' Note: ' || btrim(new.reason) else '' end,
+            jsonb_build_object('event', v_entity || '_DECISION', 'status', upper(new.answer), 'step', new.step_key,
+                               'employeeId', v_card->>'person_id'));
+  else
+    insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+    values (new.cleared_by, 'SYSTEM', v_entity, v_a.record_id::text,
+            v_what || ': the answer of ' || v_who || ' was taken back (it was ' || new.answer || '). Reason: '
+              || new.cleared_reason,
+            jsonb_build_object('event', v_entity || '_DECISION_UNDONE', 'previousStatus', upper(new.answer),
+                               'step', new.step_key, 'employeeId', v_card->>'person_id'));
+  end if;
   return null;
 end;
 $function$
@@ -35293,6 +35350,7 @@ declare
   v_task public.committee_tasks;
   v_from uuid;
   v_to_name text;
+  v_message text;
 begin
   select * into v_task from public.committee_tasks where id = p_group_task_id for update;
   if v_task.id is null or v_actor is null or not public.committee_task_visible(p_group_task_id) then
@@ -35332,12 +35390,13 @@ begin
    where a.id = v_actor;
 
   if p_evaluator_id is distinct from v_actor then
+    v_message := case when v_task.status = 'AWAITING_EVALUATION'
+                      then format('"%s" is done and waiting for you to rate it.', v_task.title)
+                      else format('You will rate "%s" when its members are done.', v_task.title) end;
     insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
     values (p_evaluator_id, v_actor, 'GROUP_TASK_AWAITING_EVALUATION',
             'You now rate a group task',
-            case when v_task.status = 'AWAITING_EVALUATION'
-                 then format('"%s" is done and waiting for you to rate it.', v_task.title)
-                 else format('You will rate "%s" when its members are done.', v_task.title) end,
+            v_message,
             p_group_task_id::text);
   end if;
 
@@ -55190,6 +55249,8 @@ CREATE TRIGGER approval_observe_accreditation AFTER UPDATE OF status ON public.a
 CREATE TRIGGER activity_general_settings_touch BEFORE UPDATE ON public.activity_general_settings FOR EACH ROW EXECUTE FUNCTION activity_general_settings_touch();
 CREATE TRIGGER trg_activity_templates_touch BEFORE UPDATE ON public.activity_templates FOR EACH ROW EXECUTE FUNCTION activity_templates_touch();
 CREATE TRIGGER activity_type_settings_guard BEFORE UPDATE ON public.activity_type_settings FOR EACH ROW EXECUTE FUNCTION activity_type_settings_guard();
+CREATE TRIGGER approval_answers_hr_log_given AFTER INSERT ON public.approval_answers FOR EACH ROW WHEN (((new.answered_by IS NOT NULL) AND (NOT (new.detail ? 'filled_in'::text)) AND (NOT (new.detail ? 'via'::text)))) EXECUTE FUNCTION _hr_log_time_off_answer();
+CREATE TRIGGER approval_answers_hr_log_taken_back AFTER UPDATE OF cleared_at ON public.approval_answers FOR EACH ROW WHEN (((old.cleared_at IS NULL) AND (new.cleared_at IS NOT NULL) AND (new.cleared_by IS NOT NULL) AND (new.cleared_reason IS DISTINCT FROM 'changed'::text))) EXECUTE FUNCTION _hr_log_time_off_answer();
 CREATE TRIGGER approval_steps_guard BEFORE UPDATE ON public.approval_steps FOR EACH ROW EXECUTE FUNCTION _approval_step_guard();
 CREATE TRIGGER approvals_broadcast_change_trigger AFTER UPDATE ON public.approvals FOR EACH ROW WHEN (((old.state IS DISTINCT FROM new.state) OR (old.current_step IS DISTINCT FROM new.current_step))) EXECUTE FUNCTION approvals_broadcast_change();
 CREATE TRIGGER chat_read_receipts_one_name BEFORE INSERT OR UPDATE ON public.chat_read_receipts FOR EACH ROW EXECUTE FUNCTION chat_reads_one_name();

@@ -171,6 +171,7 @@ export default function DetailsTab({ ctx }) {
   const { isSuperAdmin } = getPermissionContext(user);
   const {
     opportunity,
+    isFlowDeal,
     isEditing,
     editForm,
     setEditForm,
@@ -203,7 +204,8 @@ export default function DetailsTab({ ctx }) {
               <div className="p-5 bg-gradient-to-b from-muted/40 to-transparent">
                 <div className="flex items-center justify-between gap-2 mb-2">
                   <span className="text-label font-bold tracking-widest text-muted-foreground uppercase">Expected Value</span>
-                  {opportunity.status && <StatusBadge status={opportunity.status} />}
+                  {/* An SOR on a Sales Flow shows its Stage in the header; its old pipeline status says something else. */}
+                  {!isFlowDeal && opportunity.status && <StatusBadge status={opportunity.status} />}
                 </div>
                 {isEditing ? (
                   <div>

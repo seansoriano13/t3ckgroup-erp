@@ -86,7 +86,7 @@ export default function YourMoveCard({ status, next, lead, steps, className, foc
   const hidden = steps.length - focused.length;
 
   return (
-    <section aria-labelledby={headingId} className={cn("overflow-hidden rounded-2xl border border-border bg-card", className)}>
+    <section aria-labelledby={headingId} className={cn("shrink-0 overflow-hidden rounded-2xl border border-border bg-card", className)}>
       <div className="space-y-3 p-4">
         <h2 id={headingId} className="text-label font-bold uppercase tracking-wider text-muted-foreground">Your move</h2>
         <p className="text-[15px] font-bold leading-snug text-foreground">{status}</p>

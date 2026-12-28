@@ -160,6 +160,8 @@ describe("On-Hold (#597)", () => {
     expect(standing.group).toBe("waiting_on_others");
     expect(standing.next.label).toBe("On-Hold");
     expect(standing.next.step).toBe("on_hold");
+    // Our own staff may have stopped it, so it does not name the supplier.
+    expect(standing.next.owner).toBe("held");
   });
 
   it("never counts as late, even past an ageing rule it would otherwise break", () => {

@@ -135,7 +135,7 @@ export default function FlowAccessPanel({
     flowMutation.mutate({ alwaysSees, alwaysEdits, journeyViewers, ...patch });
 
   return (
-    <div className="absolute inset-0 z-10 overflow-y-auto bg-mauve-3 px-4 pb-10 pt-20">
+    <div className="absolute inset-0 z-10 overflow-y-auto bg-mauve-3 px-4 pb-10 pt-20 max-lg:top-[var(--flow-toolbar,7.75rem)] max-lg:pt-3">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-4">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0">

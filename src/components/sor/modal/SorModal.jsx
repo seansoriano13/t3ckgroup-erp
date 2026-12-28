@@ -897,6 +897,7 @@ export default function SorModal({
 
   const tabCtx = {
     reloadEditItems,
+    isFlowDeal,
     opportunity,
     id,
     accessLevel,

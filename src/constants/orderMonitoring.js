@@ -59,7 +59,8 @@ export const ORDER_GROUP_LABELS = {
 
 /**
  * Who owes the next thing. Everyone inside the company is "us"; only the
- * supplier, forwarder and port are OTHERS.
+ * supplier, forwarder and port are OTHERS. HELD is an order put On-Hold: it waits
+ * for whoever takes it off hold, which may be either.
  */
 export const ORDER_OWNER = {
   PURCHASING: "purchasing",
@@ -72,6 +73,7 @@ export const ORDER_OWNER = {
   SECTION_3_APPROVERS: "section_3_approvers",
   SIGNERS: "signers",
   OTHERS: "others",
+  HELD: "held",
 };
 
 export const ORDER_OWNER_LABELS = {
@@ -85,4 +87,5 @@ export const ORDER_OWNER_LABELS = {
   [ORDER_OWNER.SECTION_3_APPROVERS]: IPAS_SIGNER_LIST_LABELS[IPAS_SIGNER_LIST.S6_APPROVED],
   [ORDER_OWNER.SIGNERS]: `Section ${ipasSectionNo(IPAS_FILING_SECTION)} signers`,
   [ORDER_OWNER.OTHERS]: "Supplier, forwarder or port",
+  [ORDER_OWNER.HELD]: "Someone to take it off hold",
 };

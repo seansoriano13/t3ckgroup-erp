@@ -31,6 +31,7 @@ export default function FlowVersionRail({
   stageNameFor,
   onViewVersion,
   viewingSnapshotId,
+  accessOpen = false,
 }) {
   // Below 1024px the rail starts collapsed so it does not cover the canvas.
   const [open, setOpen] = useState(() => !window.matchMedia(BELOW_LAPTOP_QUERY).matches);
@@ -114,7 +115,7 @@ export default function FlowVersionRail({
         size="icon"
         onClick={() => setOpen(true)}
         aria-label="Show version history"
-        className="pointer-events-auto absolute left-4 top-[4.25rem] z-20 max-lg:top-[7.75rem] rounded-xl bg-card/85 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md hover:bg-card hover:text-foreground"
+        className={cn("pointer-events-auto absolute left-4 top-[4.25rem] z-20 max-lg:top-[var(--flow-toolbar,7.75rem)] rounded-xl bg-card/85 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md hover:bg-card hover:text-foreground", accessOpen && "max-lg:hidden")}
       >
         <ChevronRight size={14} className="text-muted-foreground" />
       </Button>
@@ -126,7 +127,7 @@ export default function FlowVersionRail({
 
   return (
     <>
-      <div className="pointer-events-auto absolute left-4 top-[4.25rem] z-20 max-lg:top-[7.75rem] flex max-h-[calc(100%-6rem)] max-lg:max-h-[calc(100%-9.5rem)] w-80 max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl bg-card/90 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md">
+      <div className={cn("pointer-events-auto absolute left-4 top-[4.25rem] z-20 max-lg:top-[var(--flow-toolbar,7.75rem)] flex max-h-[calc(100%-6rem)] max-lg:max-h-[calc(100%-var(--flow-toolbar,7.75rem)-1rem)] w-80 max-w-[calc(100%-2rem)] flex-col overflow-hidden rounded-2xl bg-card/90 shadow-[0_1px_2px_rgba(0,0,0,0.04),0_12px_28px_-18px_rgba(0,0,0,0.4)] backdrop-blur-md", accessOpen && "max-lg:hidden")}>
         <div className="flex items-center justify-between border-b border-border/80 px-4 py-3">
           <p className="text-xs font-black uppercase tracking-widest text-muted-foreground">Versions</p>
           <Button
@@ -459,7 +460,7 @@ export function FlowVersionStatusChip({ flow, saleTypeName, versionPreview, sale
       </Button>
       {open && canShowChanges && (
         <div
-          className="popover-enter absolute right-0 top-full z-popover mt-2 w-84 rounded-2xl bg-popover p-3.5 shadow-2xl ring-1 ring-mauve-6"
+          className="popover-enter absolute right-0 top-full z-popover mt-2 w-84 max-md:left-0 max-md:right-auto max-md:w-[min(21rem,calc(100vw-5rem))] rounded-2xl bg-popover p-3.5 shadow-2xl ring-1 ring-mauve-6"
           style={{ "--popover-origin": "top right" }}
         >
           <div className="flex items-center justify-between border-b border-border pb-2 mb-2.5">

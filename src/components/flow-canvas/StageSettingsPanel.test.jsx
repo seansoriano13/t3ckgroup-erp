@@ -59,9 +59,13 @@ describe("StageSettingsPanel", () => {
         onSetTerminalOutcome={onSetTerminalOutcome}
       />,
     );
-    expect(screen.getByRole("button", { name: "Lost" })).toHaveAttribute("aria-pressed", "true");
+    // Nothing is saved yet, so nothing looks picked, and Lost saves on the first press.
+    expect(screen.getByRole("button", { name: "Lost" })).toHaveAttribute("aria-pressed", "false");
+    expect(screen.getByText(/Nothing is picked yet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Lost" }));
+    expect(onSetTerminalOutcome).toHaveBeenLastCalledWith("lost");
     fireEvent.click(screen.getByRole("button", { name: "Won" }));
-    expect(onSetTerminalOutcome).toHaveBeenCalledWith("won");
+    expect(onSetTerminalOutcome).toHaveBeenLastCalledWith("won");
   });
 
   it("saves who to tell when an SOR gets here, keeping the Purchasing choice apart from the people", () => {
