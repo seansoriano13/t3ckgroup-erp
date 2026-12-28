@@ -1,7 +1,8 @@
 import StatusBadge from "../../StatusBadge";
 import DetailGrid from "../../record/DetailGrid";
-import { NEVER_RELEASED, RELEASE_STATUS, formatContractDate, missingLabel, releaseName, waitingReasons } from "./commissionView";
+import { NEVER_RELEASED, RELEASE_STATUS, formatContractDate, formatPercent, missingLabel, releaseName, waitingReasons } from "./commissionView";
 import { cycleName } from "./kpiView";
+import { WARRANTY_HELP, warrantyBadge } from "./warrantyView";
 
 const NOT_YET = <span className="text-muted-foreground">Not yet</span>;
 
@@ -30,6 +31,14 @@ export function ReleaseDatesList({ view, withCycle = false, className }) {
   // With no Contract Date there is no cycle and no release to name.
   if (contractDate || !schedule || schedule.paidOutside) facts.push({ label: schedule?.release && !schedule.onRelease ? "Expected release" : "Release", value: <ReleaseName schedule={schedule} /> });
   if (withCycle && start) facts.push({ label: "Commission Cycle", help: `Contract Dates from ${formatContractDate(start)} to ${formatContractDate(end)}.`, value: cycleName({ start, end }) });
+  const hold = view.conditions?.warrantyHold;
+  if (hold) {
+    facts.push({
+      label: "Warranty Hold",
+      help: `${WARRANTY_HELP} It is ${formatPercent(hold.percent)} of the contract.`,
+      value: hold.state === "returned" ? <ReleaseName schedule={hold.schedule} expected /> : `${formatPercent(hold.percent)}, ${warrantyBadge(hold).label.toLowerCase()}`,
+    });
+  }
   return <DetailGrid items={facts} min="8.5rem" className={className} />;
 }
 

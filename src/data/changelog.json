@@ -14,6 +14,7 @@
       "A release is paid only after both Commission Final Approvers approve it, and only to employees who are Regular on that day.",
       "Everyone gets a KPI Score for each half of the year, from task grades and Group Tasks done on time. You can see what it is based on and question it for 7 days after the half ends.",
       "A head or HR can file a Negligence Case on an SOR with proof. The person named has 5 days to answer before it is decided.",
+      "When a client keeps back part of a contract until the warranty ends, Finance can record it with the Full Collection tick. The rest of the commission is paid on time. The same part of every share waits, and joins the next release after the client returns the money.",
       "KPI Scores and Negligence Cases lower commission only from the half that starts on April 1, 2027, and the yearly sales target from the May 2028 release. Every cut shows its reason.",
       "Super Admins: set the two Commission Final Approvers in Settings > Approvers, and type the KPI table, negligence rates and sales target on the Formula tab."
     ],

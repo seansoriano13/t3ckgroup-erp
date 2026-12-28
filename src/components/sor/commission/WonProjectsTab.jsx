@@ -15,6 +15,7 @@ import { Tooltip } from "../../ui/Tooltip";
 import { formatContractDate, lateReason, paidIfRegular } from "./commissionView";
 import { openSorWindow } from "./openSorWindow";
 import { ReleaseName } from "./ReleaseFacts";
+import { neverCame, paidInAll } from "./warrantyView";
 
 const LIST_HELP = "Every project with a PO date. Open one to see its commission. Your own amount is the only one shown to you.";
 const FULL_HELP = "Every project with a PO date. Open one to see its commission.";
@@ -23,10 +24,14 @@ const FULL_HELP = "Every project with a PO date. Open one to see its commission.
 function OwnAmount({ mine, unrated }) {
   if (unrated) return <span className="text-muted-foreground" title="There is no Commission Rate for its PO date yet.">No rate yet</span>;
   if (!mine) return <span className="text-muted-foreground">No share</span>;
-  const cut = mine.paid !== mine.amount;
+  // With a part kept back for the warranty (#1912), both parts together.
+  const { warranty } = mine;
+  const paid = paidInAll(mine);
+  const cut = Math.abs(paid - mine.amount) >= 0.005;
+  const later = warranty?.waits > 0 && neverCame(warranty) === 0 && !warranty.settled ? `${formatPHP(warranty.paid)} of it comes later, from the part kept back for the warranty.` : "";
   return (
-    <span className="font-medium text-foreground tabular-nums" title={cut ? `${formatPHP(mine.amount)} before it was lowered. Open the project to see why.` : paidIfRegular()}>
-      {formatPHP(mine.paid)}
+    <span className="font-medium text-foreground tabular-nums" title={[cut ? `${formatPHP(mine.amount)} before it was lowered. Open the project to see why.` : paidIfRegular(), later].filter(Boolean).join(" ")}>
+      {formatPHP(paid)}
     </span>
   );
 }

@@ -11,7 +11,10 @@ import { cutName, formatContractDate, partLabel } from "./commissionView";
 import { ReleaseDatesList } from "./ReleaseFacts";
 import { openSorWindow } from "./openSorWindow";
 import { useSorCommission } from "./useSorCommission";
+import { WARRANTY_HELP, warrantyNote } from "./warrantyView";
 import CommissionZoom from "./zoom/CommissionZoom";
+
+const cutTitle = ({ cuts }) => cuts.map((cut) => `${cutName(cut)}: less ${formatPHP(cut.amount)}`).join("\n");
 
 /** How this SOR's amount came about, read only when its row is opened. */
 function HowItCameAbout({ opportunityId, employeeId }) {
@@ -66,9 +69,17 @@ export default function ShareRow({ row, employeeId }) {
         <TableCell className="text-right font-medium tabular-nums text-foreground">
           {formatPHP(row.amount)}
           {row.cut && (
-            <span className="block text-xs font-normal text-amber-11" title={row.cut.cuts.map((cut) => `${cutName(cut)}: less ${formatPHP(cut.amount)}`).join("\n")}>
-              {formatPHP(row.cut.paid)} after cuts
+            <span className="block text-xs font-normal text-amber-11" title={cutTitle(row.cut)}>
+              {formatPHP(row.cut.paid)} {row.warranty ? "now, after cuts" : "after cuts"}
             </span>
+          )}
+          {row.warranty && (
+            <>
+              {!row.cut && <span className="block text-xs font-normal text-muted-foreground">{formatPHP(row.warranty.now)} now</span>}
+              <span className={cn("block text-xs font-normal", row.warranty.cut ? "text-amber-11" : "text-muted-foreground")} title={row.warranty.cut ? cutTitle(row.warranty.cut) : WARRANTY_HELP}>
+                {warrantyNote({ ...row.warranty, paid: row.warranty.cut?.paid ?? row.warranty.comesBack })}
+              </span>
+            </>
           )}
         </TableCell>
       </TableRow>

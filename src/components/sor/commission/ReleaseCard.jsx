@@ -12,11 +12,12 @@ import { Input } from "../../ui/input";
 import PageLoading from "../../ui/PageLoading";
 import { APPROVE_CLASS } from "../../ui/approveClass";
 import StatusBadge from "../../StatusBadge";
-import { CONFIRMATION_STATE, cutName, formatContractDate, partLabel, releaseCycle, releaseName } from "./commissionView";
+import { CONFIRMATION_STATE, cutName, formatContractDate, formatPercent, partLabel, releaseCycle, releaseName } from "./commissionView";
 import ConfirmationHistory from "./ConfirmationHistory";
 import DepartmentTotals from "./DepartmentTotals";
 import ChargeWords from "./negligence/ChargeWords";
 import { refreshCommission } from "./refreshCommission";
+import { WARRANTY_HELP } from "./warrantyView";
 
 /** The person's answer: Received (final) or Not received with a note. */
 function Confirm({ releaseId, total }) {
@@ -111,6 +112,13 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
               <p className="text-sm font-medium text-foreground">{line.clientName}</p>
               <p className="text-xs text-muted-foreground">{[line.sorNo, line.projectTitle].filter(Boolean).join(" · ")}</p>
               <p className="text-xs text-muted-foreground">{line.parts.map(partLabel).join(", ")}</p>
+              {line.split && (
+                <p title={WARRANTY_HELP} className="text-xs text-muted-foreground">
+                  {line.part === "warranty"
+                    ? `The part kept back for the warranty (${formatPercent(line.heldPercent)} of the contract)`
+                    : `${formatPHP(line.split.waits)} of ${formatPHP(line.split.full)} is kept back for the warranty (${formatPercent(line.heldPercent)} of the contract)`}
+                </p>
+              )}
               {line.cuts?.length > 0 && (
                 <>
                   <p className="text-xs text-muted-foreground">Before cuts: {formatPHP(line.share)}</p>
@@ -124,7 +132,7 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
           </li>
         ))}
         {data.charges?.map((charge) => (
-          <li key={charge.caseId} className="flex items-baseline justify-between gap-3 py-2.5">
+          <li key={`${charge.caseId}-${charge.paidOn.kind}-${charge.paidOn.year}`} className="flex items-baseline justify-between gap-3 py-2.5">
             <ChargeWords charge={charge} mine={data.isMine} />
             <p className="shrink-0 font-mono text-sm tabular-nums text-amber-11">−{formatPHP(charge.taken)}</p>
           </li>

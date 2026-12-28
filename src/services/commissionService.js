@@ -412,12 +412,24 @@ async function getSorReleaseConditions(opportunityId) {
   return data;
 }
 
-/** Ticks one Release Condition; the database says who may. Full Collection needs its date. */
-async function tickReleaseCondition(opportunityId, condition, collectedOn = null) {
+/** Ticks one Release Condition; the database says who may. Full Collection needs its date, and takes what the client keeps back for the warranty (#1912). */
+async function tickReleaseCondition(opportunityId, condition, collectedOn = null, heldBack = null) {
   const { error } = await supabase.rpc("commission_tick_condition", {
     p_opportunity_id: opportunityId,
     p_condition: condition,
     p_collected_on: collectedOn,
+    ...(heldBack != null && { p_held_back: heldBack }),
+  });
+  if (error) throw error;
+}
+
+/** What came back of the part kept back for the warranty: `amount` null for all of it, 0 for nothing. Less than all needs a `reason`. */
+async function recordWarrantyReturn(opportunityId, { returnedOn, amount = null, reason = null }) {
+  const { error } = await supabase.rpc("commission_record_warranty_return", {
+    p_opportunity_id: opportunityId,
+    p_returned_on: returnedOn,
+    p_amount: amount,
+    p_reason: reason,
   });
   if (error) throw error;
 }
@@ -614,6 +626,7 @@ export const commissionService = {
   listCommissionChanges,
   getSorReleaseConditions,
   tickReleaseCondition,
+  recordWarrantyReturn,
   undoReleaseCondition,
   getReleaseReadiness,
   getReleases,

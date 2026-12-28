@@ -429,6 +429,10 @@ describe("the migration", () => {
             await db.query("alter table public.commission_releases drop column collection_cutoff")
             // The commit-time checks a later migration (#1901) adds would hold the table: run them now.
             await db.query("set constraints all immediate")
+            // As it was when this migration ran: an SOR had one line on a release (#1912 gave it one for each part).
+            await db.query("drop function public._commission_release_takes_sor(public.commission_releases, uuid, text)")
+            await db.query("drop function public._commission_sor_release(public.sales_opportunities, text)")
+            await db.query("create unique index on public.commission_release_lines (release_id, opportunity_id)")
             const migration = readFileSync(MIGRATION, "utf8")
             await db.query(migration)
             await db.query(migration)

@@ -23,6 +23,7 @@ import KpiScore from "./KpiScore";
 import TaskSummary from "./TaskSummary";
 import { Pager, Segmented } from "./parts";
 import { paidIfRegular } from "./commissionView";
+import { neverCame } from "./warrantyView";
 
 const PAGE_SIZE = 10;
 
@@ -35,6 +36,10 @@ const departmentTotals = (rows) => {
   return [...totals].map(([name, amount]) => ({ name, amount }));
 };
 
+/** What a row pays in all: the first part and the part kept back for the warranty (#1912), each after its own cuts. */
+const paidOf = ({ amount, cut, warranty }) =>
+  (cut ? cut.paid : warranty ? warranty.now : amount) + (warranty ? (warranty.cut ? warranty.cut.paid : warranty.comesBack) : 0);
+
 /** The person's Commission Shares per SOR, Realized or Projected: their amounts and their department's total. */
 function Shares({ data }) {
   const [scope, setScope] = useState("realized");
@@ -45,8 +50,9 @@ function Shares({ data }) {
     queryFn: () => commissionService.getPersonEmployment(employeeId),
   });
   const rows = data[scope];
-  const total = rows.reduce((sum, row) => sum + row.amount, 0);
-  const paid = rows.reduce((sum, row) => sum + (row.cut ? row.cut.paid : row.amount), 0);
+  const total = rows.reduce((sum, row) => sum + row.amount - neverCame(row.warranty), 0);
+  const paid = rows.reduce((sum, row) => sum + paidOf(row), 0);
+  const waits = rows.reduce((sum, row) => sum + (row.warranty?.state === "waiting" ? row.warranty.waits : 0), 0);
   const safePage = Math.min(page, Math.max(0, Math.ceil(rows.length / PAGE_SIZE) - 1));
 
   return (
@@ -56,7 +62,7 @@ function Shares({ data }) {
           <h2 className="text-sm font-semibold text-foreground">Commission Shares</h2>
           <Tooltip content={`Live figures. A release fixes the amounts that are paid. ${paidIfRegular(data.isMine)}`}>
             <p tabIndex={0} className="w-fit rounded-sm text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-              An estimate · {formatPHP(total)} in all{rows.some((row) => row.cut) && `, ${formatPHP(paid)} after cuts`}
+              An estimate · {formatPHP(total)} in all{rows.some((row) => row.cut || row.warranty?.cut) && `, ${formatPHP(paid)} after cuts`}{waits > 0 && `, of which ${formatPHP(waits)} waits for the warranty`}
             </p>
           </Tooltip>
           {employment && !employment.regular && (
@@ -78,8 +84,8 @@ function Shares({ data }) {
           }}
         />
       </div>
-      {data.charges?.map((charge) => (
-        <p key={charge.caseId} role="status" className="text-xs break-words text-amber-11">
+      {data.charges?.map((charge, i) => (
+        <p key={`${charge.caseId}-${i}`} role="status" className="text-xs break-words text-amber-11">
           {formatPHP(charge.amount)} will be taken from {data.isMine ? "your" : "their"} next release that has cuts, for a Negligence Case on {charge.sorNo}. {charge.reason}
         </p>
       ))}

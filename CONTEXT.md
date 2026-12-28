@@ -423,7 +423,7 @@ The last day a client's payment counts for a Commission Release: 30 April for Ma
 _Avoid_: Deadline, Cutoff period
 
 **Commission Release**:
-One of the company's two yearly releases of commission, May and November, plus a one-time 2026 catch-up. Holds one line per project whose Release Conditions are all met, whose Commission Cycle has reached its release, and whose Full Collection date is on or before the Collection Cut-off. Only an employee who is Regular on the day the release is approved is paid; the company keeps anyone else's share. The **Commission Final Approvers**, 101 and 201, both approve the whole release. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.
+One of the company's two yearly releases of commission, May and November, plus a one-time 2026 catch-up. Holds one line per project (and one for a returned **Warranty Hold**) whose Release Conditions are all met, whose Commission Cycle has reached its release, and whose Full Collection date is on or before the Collection Cut-off. Only an employee who is Regular on the day the release is approved is paid; the company keeps anyone else's share. The **Commission Final Approvers**, 101 and 201, both approve the whole release. Moves Draft → Approved → Released; approving keeps a fixed copy of each line's figures, so later rate changes never move them.
 _Avoid_: Payout, Disbursement, Payroll
 
 **Release Conditions**:
@@ -443,7 +443,7 @@ A recorded fault on one SOR that takes a part off the commission of the person a
 _Avoid_: Penalty (alone), Violation, Offense
 
 **Warranty Hold** (on paper, "Retention"):
-The part of a contract the client keeps back until the warranty ends. An SOR counts as fully collected without it. The same part of each person's commission waits, and joins the first release after the client returns the money.
+The part of a contract the client keeps back until the warranty ends: the client's **Retention Money**, as it stands when Finance ticks Full Collection. An SOR counts as fully collected without it. The same part of each person's commission waits, and joins the first release whose Collection Cut-off the return meets, as a line of its own: an SOR is on a release at most once for each of its two parts. The two are cut from one whole, so they add up to the full share; being Regular, the KPI Score and the other cuts are read again for the later one. Finance records what came back; for less than all of it, with a reason, and only what came back is paid.
 _Avoid_: Retention (alone: it is also a Stage), Commission retention
 
 **Sales Target Deduction**:
@@ -1105,7 +1105,8 @@ _Avoid_: Verification, Vetting
 **Retention Money**:
 Between 1% and 5% withheld from **every progress payment** as warranty cover,
 released only after the warranty period lapses. Distinct from the **Retention
-stage**, which is the deal waiting out that period.
+stage**, which is the deal waiting out that period. The commission on it waits as
+a **Warranty Hold**.
 _Avoid_: Retention (unqualified — it is ambiguous between the money and the stage)
 
 **Retention release date**:

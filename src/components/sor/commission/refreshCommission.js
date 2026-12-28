@@ -19,7 +19,7 @@ const FIGURES = ["commissionDashboard", ...CUTS, NOT_REGULAR];
 
 const MOVED_BY = {
   // A Release Condition, or a line's approval (which is its Management Approval).
-  conditions: ["commissionConditions", "commissionSorView", WON_PROJECTS, "commissionReadiness", "commissionReleases", "commissionRelease", NOT_REGULAR, RELEASE_APPROVAL],
+  conditions: ["commissionConditions", "commissionSorView", WON_PROJECTS, "commissionPerson", "commissionReadiness", "commissionReleases", "commissionRelease", NOT_REGULAR, RELEASE_APPROVAL],
   // A release made, approved or marked Released, or its cut-off moved. The SORs still waiting move with it.
   release: ["commissionRelease", "commissionReleases", "commissionFollowUp", "commissionReadiness", "commissionConditions", "commissionSorView", WON_PROJECTS, NOT_REGULAR, RELEASE_APPROVAL],
   confirmation: ["commissionReleaseCard", "commissionConfirmations"],
