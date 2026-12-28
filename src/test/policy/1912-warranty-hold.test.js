@@ -312,12 +312,13 @@ describe("joining a release", () => {
         await approveWholeRelease(may, FIRST, SECOND)
         await done(giveBack(inTime, "2026-10-31"))
         await done(giveBack(late, "2026-11-01"))
-        expect((await conditions("dealOwner", inTime)).warrantyHold.schedule).toMatchObject({ onRelease: false, release: { kind: "november", year: 2026 } })
+        // Until the catch-up is made, what came back in 2026 is expected on it, as any SOR collected in 2026 is.
+        expect((await conditions("dealOwner", inTime)).warrantyHold.schedule).toMatchObject({ onRelease: false, release: { kind: "catch_up", year: 2026 } })
         const november = await draft("november")
         expect((await linesOf(november)).map((l) => l.opportunity_id)).toEqual([inTime])
         expect(await partsOf(inTime)).toEqual([{ release_id: may, part: "main", status: "in_release" }, { release_id: november, part: "warranty", status: "in_release" }])
         expect((await conditions("dealOwner", inTime)).warrantyHold.schedule).toMatchObject({ onRelease: true, release: { id: november } })
-        expect((await conditions("dealOwner", late)).warrantyHold.schedule).toMatchObject({ onRelease: false, release: { kind: "may", year: 2027 } })
+        expect((await conditions("dealOwner", late)).warrantyHold.schedule).toMatchObject({ onRelease: false, release: { kind: "catch_up", year: 2026 } })
         expect((await conditions("dealOwner", never)).warrantyHold.schedule).toMatchObject({ onRelease: false, release: null, waiting: ["warranty"] })
         // The cut-off moves it, both ways.
         await done(call("superAdmin", "commission_set_release_cutoff", { p_release_id: november, p_cutoff: "2026-11-01" }))
