@@ -6,7 +6,8 @@ import { Dialog as DialogPrimitive } from "@base-ui/react/dialog";
 import { cn } from "@/lib/utils";
 import { layerClass } from "@/lib/layers";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft, XIcon } from "lucide-react";
+import { XIcon } from "lucide-react";
+import StepBackButton from "@/components/ui/StepBackButton";
 import { useWindow, useWindowRoot, WindowContext } from "@/hooks/useWindow";
 
 function Dialog({ onOpenChange, ...props }) {
@@ -89,10 +90,7 @@ function DialogContent({
         {...props}
       >
         {step && showCloseButton && (
-          <DialogPrimitive.Close render={<Button variant="outline" size="sm" className="gap-1.5 self-start justify-self-start" />}>
-            <ArrowLeft />
-            Back to {step}
-          </DialogPrimitive.Close>
+          <DialogPrimitive.Close render={<StepBackButton step={step} className="self-start justify-self-start" />} />
         )}
         {children}
         {showCloseButton && (

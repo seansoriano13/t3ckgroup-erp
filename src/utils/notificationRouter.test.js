@@ -147,7 +147,8 @@ describe("handleNotificationRoute", () => {
       expect(dispatched).toEqual([])
     })
 
-    it("opens the task details for an assignment", () => {
+    // One step: going to the page first would drop unsaved work unasked and put the list behind the record.
+    it("opens the task details for an assignment, in one step", () => {
       handleNotificationRoute(
         { type: "GROUP_ASSIGNED", reference_id: "ct-2" },
         employee,
@@ -155,9 +156,8 @@ describe("handleNotificationRoute", () => {
         onClose,
       )
 
-      expect(dispatched).toEqual([
-        { type: "OPEN_ENTITY_DETAILS", detail: { id: "ct-2", type: "GROUP_TASK" } },
-      ])
+      expect(navigate.mock.calls).toEqual([["/group-tasks?open=group-task:ct-2"]])
+      expect(dispatched).toEqual([])
     })
 
     it("opens the task details when a member finishes or HR is needed", () => {
@@ -174,7 +174,10 @@ describe("handleNotificationRoute", () => {
         onClose,
       )
 
-      expect(dispatched.map((e) => e.detail.id)).toEqual(["ct-3", "ct-4"])
+      expect(navigate.mock.calls.map(([to]) => to)).toEqual([
+        "/group-tasks?open=group-task:ct-3",
+        "/group-tasks?open=group-task:ct-4",
+      ])
     })
   })
 

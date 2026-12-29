@@ -1,7 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { screen, waitFor, within } from "@testing-library/react";
-import { MemoryRouter, Route, Routes, useLocation, useNavigate } from "react-router";
+import { MemoryRouter, Route, Routes, useLocation } from "react-router";
 import IpasDetailPage from "@/pages/purchasing/ipas/[id]";
+import RecordTrail from "@/components/record/RecordTrail";
+import { RecordBackButton } from "@/components/record/recordBack";
 import { renderWithProviders, setupUser } from "@/test/support";
 import { makeEmployee } from "@/test/factories";
 import { db } from "@/test/db/store";
@@ -41,11 +43,10 @@ function ipasRow(supplier = SUPPLIER) {
 
 function Record() {
   const location = useLocation();
-  const navigate = useNavigate();
   return (
     <>
       <p>The accreditation record {location.pathname}</p>
-      <button onClick={() => navigate(location.state?.returnTo?.path ?? "/")}>Back</button>
+      <RecordBackButton />
     </>
   );
 }
@@ -57,6 +58,7 @@ function renderDetail(id) {
         <Route path="/purchasing/ipas/:id" element={<IpasDetailPage />} />
         <Route path="/purchasing/accreditations/:id" element={<Record />} />
       </Routes>
+      <RecordTrail />
     </MemoryRouter>,
   );
 }
@@ -106,7 +108,7 @@ describe("the accreditation pill on the IPAS record", () => {
     expect(await screen.findByText(/A renewal is being checked/)).toBeInTheDocument()
   })
 
-  it("opens the accreditation record for a reader, and Close there returns to the IPAS", async () => {
+  it("opens the accreditation record for a reader, and Back there returns to the IPAS", async () => {
     const row = ipasRow();
     answer({ state: "accredited", valid_until: "2027-03-05", accreditation_id: "acc-1" });
     const user = setupUser();
@@ -115,7 +117,7 @@ describe("the accreditation pill on the IPAS record", () => {
     await user.click(await within(await record()).findByRole("link", { name: "Accredited" }));
     expect(screen.getByText("The accreditation record /purchasing/accreditations/acc-1")).toBeInTheDocument();
 
-    await user.click(screen.getByRole("button", { name: "Back" }));
+    await user.click(screen.getByRole("button", { name: /^Back to IPAS/ }));
     expect(await record()).toBeInTheDocument();
   });
 

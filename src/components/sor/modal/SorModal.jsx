@@ -632,7 +632,7 @@ export default function SorModal({
     })();
   }, [isOpen, id, opportunity?.sales_reference, queryClient]);
 
-  useUnsavedRecordWork(isOpen && isEditing, "SOR changes");
+  useUnsavedRecordWork(isOpen && isEditing, "Discard your changes to this SOR?");
 
   const contentRef = useRef(null);
   // ←/→ step to siblingIds' neighbour, skipped while a text field is focused

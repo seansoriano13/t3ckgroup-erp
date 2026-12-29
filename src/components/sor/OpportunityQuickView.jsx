@@ -10,7 +10,6 @@ import { Button } from "../ui/button";
 import StatusBadge from "../StatusBadge";
 import PageLoading from "@/components/ui/PageLoading";
 import Spinner from "../ui/Spinner";
-import { RecordBackButton, RecordOnScreen } from "@/components/record/recordBack";
 import { sorCodeOf } from "@/utils/sorCode";
 
 /**
@@ -110,12 +109,11 @@ export default function OpportunityQuickView({
 
   return (
     <>
-    {isOpen && opportunity && <RecordOnScreen name={sorCodeOf(opportunity) || opportunity.project_title} />}
     <SlideOver
+      recordName={opportunity ? sorCodeOf(opportunity) || opportunity.project_title : undefined}
       record={isOpen ? (isLoading ? LOADING_RECORD : opportunity) : null}
       icon={Briefcase}
       crumb="SORs"
-      headerActions={() => <RecordBackButton />}
       identity={identity}
       onClose={onClose}
       onOpenFull={isLoading ? undefined : onViewFullDetails}
