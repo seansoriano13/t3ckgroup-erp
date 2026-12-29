@@ -40132,15 +40132,6 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.costing_subject_matrix(p_subject uuid)
- RETURNS uuid
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-  select id from public.costing_matrices where opportunity_id = p_subject or (opportunity_id is null and id = p_subject)
-$function$
-;
 CREATE OR REPLACE FUNCTION public.costing_still_time(p_opportunity_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -40168,6 +40159,15 @@ begin
     'can_type', v_live.verdict is distinct from 'go'
   );
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_subject_matrix(p_subject uuid)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select id from public.costing_matrices where opportunity_id = p_subject or (opportunity_id is null and id = p_subject)
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.costing_supplier_answer_guard()
