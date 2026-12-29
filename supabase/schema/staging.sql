@@ -2540,6 +2540,39 @@ create table if not exists public."request_canvass_backups" (
   "marked_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."request_canvass_cleared_winners" (
+  "item_id" uuid not null,
+  "supplier_id" uuid not null,
+  "reason" text
+);
+
+create table if not exists public."request_canvass_covered_files" (
+  "canvass_id" uuid not null,
+  "attachments" jsonb not null
+);
+
+create table if not exists public."request_canvass_covered_lines" (
+  "message_id" uuid not null,
+  "canvass_id" uuid not null,
+  "content" text not null,
+  "metadata" jsonb
+);
+
+create table if not exists public."request_canvass_covered_offers" (
+  "quote_id" uuid not null,
+  "source_link" text,
+  "brochure" jsonb not null default '[]'::jsonb
+);
+
+create table if not exists public."request_canvass_covered_suppliers" (
+  "supplier_id" uuid not null,
+  "canvass_id" uuid not null,
+  "letter_no" integer not null,
+  "supplier_name" text,
+  "odoo_supplier_id" integer,
+  "sort_order" integer
+);
+
 create table if not exists public."request_canvass_line_unlocks" (
   "id" uuid not null default gen_random_uuid(),
   "item_id" uuid not null,
@@ -2614,7 +2647,10 @@ create table if not exists public."request_canvasses" (
   "attachments" jsonb not null default '[]'::jsonb,
   "created_by" uuid,
   "created_at" timestamp with time zone not null default now(),
-  "updated_at" timestamp with time zone not null default now()
+  "updated_at" timestamp with time zone not null default now(),
+  "covered" boolean not null default false,
+  "names_revealed_at" timestamp with time zone,
+  "first_winner_at" timestamp with time zone
 );
 
 create table if not exists public."request_units" (
@@ -3552,6 +3588,11 @@ alter table repair_events add constraint "repair_events_pkey" PRIMARY KEY (id);
 alter table repair_photos add constraint "repair_photos_pkey" PRIMARY KEY (id);
 alter table repairs add constraint "repairs_pkey" PRIMARY KEY (id);
 alter table request_canvass_backups add constraint "request_canvass_backups_pkey" PRIMARY KEY (item_id);
+alter table request_canvass_cleared_winners add constraint "request_canvass_cleared_winners_pkey" PRIMARY KEY (item_id);
+alter table request_canvass_covered_files add constraint "request_canvass_covered_files_pkey" PRIMARY KEY (canvass_id);
+alter table request_canvass_covered_lines add constraint "request_canvass_covered_lines_pkey" PRIMARY KEY (message_id);
+alter table request_canvass_covered_offers add constraint "request_canvass_covered_offers_pkey" PRIMARY KEY (quote_id);
+alter table request_canvass_covered_suppliers add constraint "request_canvass_covered_suppliers_pkey" PRIMARY KEY (supplier_id);
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_pkey" PRIMARY KEY (id);
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_pkey" PRIMARY KEY (canvass_id);
 alter table request_canvass_quote_prices add constraint "request_canvass_quote_prices_pkey" PRIMARY KEY (quote_id);
@@ -4576,6 +4617,13 @@ alter table repairs add constraint "repairs_transmittal_id_fkey" FOREIGN KEY (tr
 alter table request_canvass_backups add constraint "request_canvass_backups_item_id_fkey" FOREIGN KEY (item_id) REFERENCES purchase_request_items(id) ON DELETE CASCADE;
 alter table request_canvass_backups add constraint "request_canvass_backups_marked_by_fkey" FOREIGN KEY (marked_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table request_canvass_backups add constraint "request_canvass_backups_quote_fkey" FOREIGN KEY (supplier_id, item_id) REFERENCES request_canvass_quotes(supplier_id, item_id) ON UPDATE CASCADE ON DELETE CASCADE;
+alter table request_canvass_cleared_winners add constraint "request_canvass_cleared_winners_item_id_fkey" FOREIGN KEY (item_id) REFERENCES purchase_request_items(id) ON DELETE CASCADE;
+alter table request_canvass_covered_files add constraint "request_canvass_covered_files_canvass_id_fkey" FOREIGN KEY (canvass_id) REFERENCES request_canvasses(id) ON DELETE CASCADE;
+alter table request_canvass_covered_lines add constraint "request_canvass_covered_lines_canvass_id_fkey" FOREIGN KEY (canvass_id) REFERENCES request_canvasses(id) ON DELETE CASCADE;
+alter table request_canvass_covered_lines add constraint "request_canvass_covered_lines_message_id_fkey" FOREIGN KEY (message_id) REFERENCES purchase_request_messages(id) ON DELETE CASCADE;
+alter table request_canvass_covered_offers add constraint "request_canvass_covered_offers_quote_id_fkey" FOREIGN KEY (quote_id) REFERENCES request_canvass_quotes(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
+alter table request_canvass_covered_suppliers add constraint "request_canvass_covered_suppliers_canvass_id_fkey" FOREIGN KEY (canvass_id) REFERENCES request_canvasses(id) ON DELETE CASCADE;
+alter table request_canvass_covered_suppliers add constraint "request_canvass_covered_suppliers_supplier_id_fkey" FOREIGN KEY (supplier_id) REFERENCES request_canvass_suppliers(id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED;
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_item_id_fkey" FOREIGN KEY (item_id) REFERENCES purchase_request_items(id) ON DELETE CASCADE;
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
@@ -4760,6 +4808,8 @@ alter table meeting_request_days add constraint "meeting_request_days_meeting_ch
 alter table meeting_request_days add constraint "meeting_request_days_venue_clash" TRIGGER DEFERRABLE INITIALLY DEFERRED;
 alter table meeting_requests add constraint "meeting_requests_meeting_days_check" TRIGGER DEFERRABLE INITIALLY DEFERRED;
 alter table meeting_requests add constraint "meeting_requests_venue_clash" TRIGGER DEFERRABLE INITIALLY DEFERRED;
+alter table purchase_request_items add constraint "trg_purchase_request_items_zz_canvass_reveal" TRIGGER DEFERRABLE INITIALLY DEFERRED;
+alter table request_canvass_winners add constraint "trg_request_canvass_winners_zz_reveal" TRIGGER DEFERRABLE INITIALLY DEFERRED;
 
 -- ============================================================
 -- Indexes (excluding those backing constraints)
@@ -5311,6 +5361,11 @@ alter table public."repair_events" enable row level security;
 alter table public."repair_photos" enable row level security;
 alter table public."repairs" enable row level security;
 alter table public."request_canvass_backups" enable row level security;
+alter table public."request_canvass_cleared_winners" enable row level security;
+alter table public."request_canvass_covered_files" enable row level security;
+alter table public."request_canvass_covered_lines" enable row level security;
+alter table public."request_canvass_covered_offers" enable row level security;
+alter table public."request_canvass_covered_suppliers" enable row level security;
 alter table public."request_canvass_line_unlocks" enable row level security;
 alter table public."request_canvass_no_other_supplier" enable row level security;
 alter table public."request_canvass_quote_prices" enable row level security;
@@ -14482,6 +14537,110 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._canvass_cover(p_canvass_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_canvass public.request_canvasses;
+  v_line    record;
+  v_name    record;
+  v_content text;
+  v_meta    jsonb;
+  v_key     text;
+  v_value   text;
+  v_no      integer;
+begin
+  select * into v_canvass from public.request_canvasses where id = p_canvass_id for update;
+  perform set_config('canvass.cover_move', 'on', true);
+
+  -- A supplier covered before keeps its letter; the rest are shuffled after them.
+  select coalesce(max(c.letter_no), 0) into v_no
+    from public.request_canvass_covered_suppliers c where c.canvass_id = p_canvass_id;
+  insert into public.request_canvass_covered_suppliers (supplier_id, canvass_id, letter_no)
+  select s.id, p_canvass_id, v_no + (row_number() over (order by gen_random_uuid()))::integer
+    from public.request_canvass_suppliers s
+   where s.canvass_id = p_canvass_id
+     and not exists (select 1 from public.request_canvass_covered_suppliers c where c.supplier_id = s.id);
+  update public.request_canvass_covered_suppliers c
+     set supplier_name = s.supplier_name, odoo_supplier_id = s.odoo_supplier_id, sort_order = s.sort_order
+    from public.request_canvass_suppliers s
+   where s.id = c.supplier_id and c.canvass_id = p_canvass_id;
+
+  -- History lines already written that name a supplier say the letter until the names show.
+  for v_line in
+    select m.id, m.content, m.metadata from public.purchase_request_messages m
+     where m.request_id = v_canvass.request_id
+       and m.metadata ->> 'event' in ('canvass_lead_time', 'canvass_backup', 'canvass_cover')
+  loop
+    v_content := v_line.content;
+    v_meta := v_line.metadata;
+    if v_meta ->> 'event' = 'canvass_cover' then
+      v_content := v_canvass.number || ': supplier names were shown before.';
+    else
+      if v_meta ->> 'event' = 'canvass_lead_time' then
+        -- By id, so a line from before a rename says the letter too.
+        v_content := regexp_replace(v_content, '(lead time of ).*?( (is|changed from) )',
+          '\1' || coalesce((select public._canvass_letter(c.letter_no) from public.request_canvass_covered_suppliers c
+                             where c.supplier_id::text = v_meta ->> 'supplier_id'), 'a supplier') || '\2');
+      end if;
+      for v_name in
+        select c.supplier_name as name, public._canvass_letter(c.letter_no) as letter
+          from public.request_canvass_covered_suppliers c
+         where c.canvass_id = p_canvass_id and c.supplier_name is not null
+         order by length(c.supplier_name) desc
+      loop
+        v_content := replace(v_content, v_name.name, v_name.letter);
+      end loop;
+      foreach v_key in array array['from', 'to'] loop
+        v_value := v_meta ->> v_key;
+        if v_meta ->> 'event' = 'canvass_backup' and v_value is not null then
+          v_value := coalesce((select public._canvass_letter(c.letter_no) from public.request_canvass_covered_suppliers c
+                                where c.canvass_id = p_canvass_id and c.supplier_name = v_value), 'a supplier');
+          -- A supplier since removed or renamed.
+          if v_value = 'a supplier' then
+            v_content := replace(v_content, v_meta ->> v_key, v_value);
+          end if;
+          v_meta := jsonb_set(v_meta, array[v_key], to_jsonb(v_value));
+        end if;
+      end loop;
+    end if;
+    if v_content is distinct from v_line.content or v_meta is distinct from v_line.metadata then
+      insert into public.request_canvass_covered_lines (message_id, canvass_id, content, metadata)
+      values (v_line.id, p_canvass_id, v_line.content, v_line.metadata);
+      update public.purchase_request_messages set content = v_content, metadata = v_meta where id = v_line.id;
+    end if;
+  end loop;
+
+  insert into public.request_canvass_covered_offers (quote_id, source_link, brochure)
+  select q.id, q.source_link, q.brochure from public.request_canvass_quotes q
+   where q.canvass_id = p_canvass_id and (q.source_link is not null or q.brochure <> '[]'::jsonb)
+  on conflict (quote_id) do update set source_link = excluded.source_link, brochure = excluded.brochure;
+  update public.request_canvass_quotes set source_link = null, brochure = '[]'::jsonb
+   where canvass_id = p_canvass_id and (source_link is not null or brochure <> '[]'::jsonb);
+
+  if v_canvass.attachments <> '[]'::jsonb then
+    insert into public.request_canvass_covered_files (canvass_id, attachments)
+    values (p_canvass_id, v_canvass.attachments)
+    on conflict (canvass_id) do update set attachments = excluded.attachments;
+  end if;
+
+  -- Two passes: a typed name may itself read like a letter. The columns stand in letter order, so
+  -- their order says nothing about who was typed first.
+  update public.request_canvass_suppliers set supplier_name = 'covering ' || id::text, odoo_supplier_id = null
+   where canvass_id = p_canvass_id;
+  update public.request_canvass_suppliers s
+     set supplier_name = public._canvass_letter(c.letter_no), sort_order = c.letter_no
+    from public.request_canvass_covered_suppliers c
+   where c.supplier_id = s.id and s.canvass_id = p_canvass_id;
+
+  update public.request_canvasses set covered = true, attachments = '[]'::jsonb where id = p_canvass_id;
+  perform set_config('canvass.cover_move', '', true);
+end
+$function$
+;
 CREATE OR REPLACE FUNCTION public._canvass_drop_backup(p_item_id uuid, p_supplier_id uuid, p_why text)
  RETURNS void
  LANGUAGE plpgsql
@@ -14494,6 +14653,15 @@ begin
    where item_id = p_item_id and (p_supplier_id is null or supplier_id = p_supplier_id);
   perform set_config('canvass.backup_drop', '', true);
 end
+$function$
+;
+CREATE OR REPLACE FUNCTION public._canvass_is_covered(p_canvass_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select coalesce((select c.covered from public.request_canvasses c where c.id = p_canvass_id), false)
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._canvass_item_component(p_requested_item_id uuid)
@@ -14524,6 +14692,25 @@ AS $function$
   end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._canvass_letter(p_no integer)
+ RETURNS text
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select 'Supplier ' || case when p_no <= 26 then chr(64 + p_no)
+                             else chr(64 + (p_no - 1) / 26) || chr(65 + (p_no - 1) % 26) end
+$function$
+;
+CREATE OR REPLACE FUNCTION public._canvass_moving()
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select coalesce(current_setting('canvass.cover_move', true), '') = 'on'
+$function$
+;
 CREATE OR REPLACE FUNCTION public._canvass_refill_winners(p_supplier_id uuid, p_item_id uuid DEFAULT NULL::uuid)
  RETURNS void
  LANGUAGE plpgsql
@@ -14543,6 +14730,93 @@ begin
     perform public.canvass_fill_from_winner(v_item, p_supplier_id);
   end loop;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._canvass_uncover(p_canvass_id uuid, p_by_winners boolean)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_canvass public.request_canvasses;
+  v_actor   uuid := public.get_employee_id();
+  v_row     record;
+  v_name    text;
+  v_n       integer;
+  v_key     text;
+  v_supplier uuid;
+begin
+  select * into v_canvass from public.request_canvasses where id = p_canvass_id for update;
+  if v_canvass.id is null or not v_canvass.covered then
+    return;
+  end if;
+  select string_agg(public._canvass_letter(c.letter_no) || ' is ' || c.supplier_name, ', ' order by c.letter_no)
+    into v_key
+    from public.request_canvass_covered_suppliers c
+    join public.request_canvass_suppliers s on s.id = c.supplier_id
+   where c.canvass_id = p_canvass_id;
+
+  perform set_config('canvass.cover_move', 'on', true);
+  update public.request_canvass_suppliers set supplier_name = 'covering ' || id::text where canvass_id = p_canvass_id;
+  for v_row in
+    select c.* from public.request_canvass_covered_suppliers c
+      join public.request_canvass_suppliers s on s.id = c.supplier_id
+     where c.canvass_id = p_canvass_id order by c.letter_no
+  loop
+    -- Someone who couldn't see a name may have added it again.
+    v_name := v_row.supplier_name;
+    v_n := 1;
+    while exists (select 1 from public.request_canvass_suppliers s
+                   where s.canvass_id = p_canvass_id and lower(btrim(s.supplier_name)) = lower(btrim(v_name))) loop
+      v_n := v_n + 1;
+      v_name := v_row.supplier_name || ' (' || v_n || ')';
+    end loop;
+    update public.request_canvass_suppliers
+       set supplier_name = v_name, odoo_supplier_id = v_row.odoo_supplier_id, sort_order = v_row.sort_order
+     where id = v_row.supplier_id;
+  end loop;
+
+  update public.request_canvass_quotes q
+     set source_link = o.source_link, brochure = o.brochure
+    from public.request_canvass_covered_offers o
+   where o.quote_id = q.id and q.canvass_id = p_canvass_id;
+  delete from public.request_canvass_covered_offers o
+   using public.request_canvass_quotes q where q.id = o.quote_id and q.canvass_id = p_canvass_id;
+
+  update public.purchase_request_messages m
+     set content = l.content, metadata = l.metadata
+    from public.request_canvass_covered_lines l
+   where l.message_id = m.id and l.canvass_id = p_canvass_id;
+  delete from public.request_canvass_covered_lines where canvass_id = p_canvass_id;
+
+  update public.request_canvasses c
+     set covered = false,
+         names_revealed_at = case when p_by_winners then now() else c.names_revealed_at end,
+         attachments = coalesce((select f.attachments from public.request_canvass_covered_files f where f.canvass_id = c.id), c.attachments)
+   where c.id = p_canvass_id;
+  delete from public.request_canvass_covered_files where canvass_id = p_canvass_id;
+  perform set_config('canvass.cover_move', '', true);
+
+  -- The winners' files can reach their Components now. Only for someone who may write the Canvass.
+  if public.canvass_can_write() then
+    for v_supplier in select s.id from public.request_canvass_suppliers s where s.canvass_id = p_canvass_id order by s.id loop
+      perform public._canvass_refill_winners(v_supplier);
+    end loop;
+  end if;
+
+  if v_actor is not null then
+    perform public._purchase_request_post_event(
+      v_canvass.request_id,
+      v_actor,
+      case when p_by_winners
+        then format('%s: every line has a winner, so the supplier names are shown.', v_canvass.number)
+        else format('%s: supplier names shown before every line had a winner.', v_canvass.number)
+      end || coalesce(' ' || v_key || '.', ''),
+      jsonb_build_object('event', 'canvass_cover', 'covered', false, 'by_winners', p_by_winners)
+    );
+  end if;
+end
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._commission_blockers_kpi(p_release_id uuid, p_people uuid[], p_inputs jsonb)
@@ -25470,11 +25744,13 @@ CREATE OR REPLACE FUNCTION public._supplier_canvass_rows(p_supplier integer)
 AS $function$
   select s.* from public.request_canvass_suppliers s
    where s.odoo_supplier_id = p_supplier
+     and not public._canvass_is_covered(s.canvass_id)
   union all
   select s.* from public.supplier_name_links l
     join public.request_canvass_suppliers s
       on s.odoo_supplier_id is null and public._supplier_name_key(s.supplier_name) = l.name_key
    where l.odoo_supplier_id = p_supplier
+     and not public._canvass_is_covered(s.canvass_id)
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._supplier_name_key(p_name text)
@@ -30456,6 +30732,51 @@ AS $function$
   where c.id = p_component_id
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.canvass_covered_offer_clear(p_quote_id uuid, p_quote jsonb)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  update public.request_canvass_covered_offers o
+     set source_link = case when p_quote ? 'source_link' and nullif(btrim(coalesce(p_quote ->> 'source_link', '')), '') is null
+                            then null else o.source_link end,
+         brochure = case when p_quote ? 'brochure' and coalesce(p_quote -> 'brochure', '[]'::jsonb) in ('[]'::jsonb, 'null'::jsonb)
+                         then '[]'::jsonb else o.brochure end
+    from public.request_canvass_quotes q
+    join public.request_canvass_suppliers s on s.id = q.supplier_id
+   where o.quote_id = p_quote_id and q.id = o.quote_id
+     and s.created_by = public.get_employee_id()
+     and public.canvass_can_write() and public.canvass_can_read(q.canvass_id);
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.canvass_covered_own(p_canvass_id uuid)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with mine as (
+    select c.supplier_id, c.supplier_name, c.odoo_supplier_id, public._canvass_letter(c.letter_no) as letter
+      from public.request_canvass_covered_suppliers c
+      join public.request_canvass_suppliers s on s.id = c.supplier_id
+     where c.canvass_id = p_canvass_id
+       and public._canvass_is_covered(p_canvass_id)
+       and public.canvass_can_read(p_canvass_id)
+       and s.created_by = public.get_employee_id()
+  )
+  select jsonb_build_object(
+    'suppliers', coalesce((select jsonb_agg(to_jsonb(m)) from mine m), '[]'::jsonb),
+    'offers', coalesce((
+      select jsonb_agg(jsonb_build_object('quote_id', o.quote_id, 'source_link', o.source_link, 'brochure', o.brochure))
+        from public.request_canvass_covered_offers o
+        join public.request_canvass_quotes q on q.id = o.quote_id
+        join mine m on m.supplier_id = q.supplier_id), '[]'::jsonb)
+  )
+$function$
+;
 CREATE OR REPLACE FUNCTION public.canvass_fill_from_winner(p_item_id uuid, p_supplier_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -30896,6 +31217,11 @@ begin
     remarks     = case when p_quote ? 'remarks' then excluded.remarks else request_canvass_quotes.remarks end
   returning * into v_quote;
 
+  -- (#2000) A link or file taken off a covered Canvass.
+  if public._canvass_is_covered(v_canvass) then
+    perform public.canvass_covered_offer_clear(v_quote.id, p_quote);
+  end if;
+
   -- The price row is money: the table refuses a caller who may not read it, so only a money
   -- reader writes it.
   if public.canvass_can_read_money(v_canvass) then
@@ -30906,6 +31232,51 @@ begin
   end if;
 
   return to_jsonb(v_quote);
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.canvass_set_cover(p_canvass_id uuid, p_covered boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor   uuid := public.get_employee_id();
+  v_canvass public.request_canvasses;
+begin
+  if v_actor is null then
+    raise exception 'canvass_set_cover: sign in first' using errcode = '42501';
+  end if;
+  if p_covered is null then
+    raise exception 'canvass_set_cover: say on or off' using errcode = '22023';
+  end if;
+  select * into v_canvass from public.request_canvasses where id = p_canvass_id for update;
+  if v_canvass.id is null then
+    raise exception 'canvass_set_cover: not found' using errcode = 'P0002';
+  end if;
+  if not (public.canvass_can_write() and public.canvass_can_read(p_canvass_id)) then
+    raise exception 'Only Purchasing covers and shows the supplier names.' using errcode = '42501';
+  end if;
+  if v_canvass.covered = p_covered then
+    return jsonb_build_object('canvass_id', p_canvass_id, 'covered', p_covered);
+  end if;
+
+  perform pg_advisory_xact_lock(hashtext('canvass_cover:' || p_canvass_id::text));
+  if p_covered then
+    if v_canvass.first_winner_at is not null then
+      raise exception 'Names can only be covered before the first winner is picked.' using errcode = '22023';
+    end if;
+    perform public._canvass_cover(p_canvass_id);
+    perform public._purchase_request_post_event(
+      v_canvass.request_id, v_actor,
+      format('%s: supplier names covered until every line has a winner.', v_canvass.number),
+      jsonb_build_object('event', 'canvass_cover', 'covered', true)
+    );
+  else
+    perform public._canvass_uncover(p_canvass_id, false);
+  end if;
+  return jsonb_build_object('canvass_id', p_canvass_id, 'covered', p_covered);
 end
 $function$
 ;
@@ -30933,6 +31304,7 @@ AS $function$
       on s.odoo_supplier_id is null and l.name_key = public._supplier_name_key(s.supplier_name)
    where s.canvass_id = p_canvass_id
      and public.canvass_can_read(p_canvass_id)
+     and not public._canvass_is_covered(p_canvass_id)
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.canvass_suppliers_covered(p_canvass_id uuid)
@@ -53955,6 +54327,56 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_quotes_cover()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_link  boolean;
+  v_files boolean;
+  v_quote uuid;
+  v_owner uuid;
+begin
+  if public._canvass_moving() then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and new.canvass_id <> old.canvass_id
+     and (public._canvass_is_covered(old.canvass_id) or public._canvass_is_covered(new.canvass_id)) then
+    raise exception 'A quote stays on its Canvass.' using errcode = '42501';
+  end if;
+  if not public._canvass_is_covered(new.canvass_id) then
+    return new;
+  end if;
+  v_link := nullif(btrim(coalesce(new.source_link, '')), '') is not null;
+  v_files := coalesce(new.brochure, '[]'::jsonb) <> '[]'::jsonb;
+  if not v_link and not v_files then
+    new.source_link := null;
+    return new;
+  end if;
+
+  select s.created_by into v_owner from public.request_canvass_suppliers s where s.id = new.supplier_id;
+  if auth.uid() is not null and (public.get_employee_id() is null or v_owner is distinct from public.get_employee_id()) then
+    raise exception 'Only the person who added this supplier can give its link and files while names are covered.'
+      using errcode = '42501';
+  end if;
+
+  -- An upsert comes here before it knows the quote is already there.
+  select q.id into v_quote from public.request_canvass_quotes q
+   where q.supplier_id = new.supplier_id and q.item_id = new.item_id;
+  insert into public.request_canvass_covered_offers (quote_id, source_link, brochure)
+  values (coalesce(v_quote, new.id), case when v_link then new.source_link end, coalesce(new.brochure, '[]'::jsonb))
+  on conflict (quote_id) do update set
+    source_link = case when v_link then excluded.source_link else request_canvass_covered_offers.source_link end,
+    brochure    = case when v_files then excluded.brochure else request_canvass_covered_offers.brochure end;
+
+  new.source_link := null;
+  new.brochure := '[]'::jsonb;
+  return new;
+end
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_quotes_drop_backup()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -53976,7 +54398,8 @@ AS $function$
 declare
   v_item uuid := case when tg_op = 'DELETE' then old.item_id else new.item_id end;
 begin
-  if not public.canvass_lock_applies()
+  if public._canvass_moving() -- (#2000) covering moves links and files
+     or not public.canvass_lock_applies()
      or not exists (select 1 from public.purchase_request_items where id = v_item)
      or not public.canvass_item_is_locked(v_item) then
     return coalesce(new, old);
@@ -54006,11 +54429,50 @@ CREATE OR REPLACE FUNCTION public.request_canvass_quotes_refill_winner()
  SET search_path TO 'public'
 AS $function$
 begin
-  if new.description is distinct from old.description or new.brochure is distinct from old.brochure then
+  if not public._canvass_moving() and (new.description is distinct from old.description or new.brochure is distinct from old.brochure) then
     perform public._canvass_refill_winners(new.supplier_id, new.item_id);
   end if;
   return null;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_reveal_when_done()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_item    uuid;
+  v_request uuid;
+  v_canvass uuid;
+begin
+  if tg_table_name = 'request_canvass_winners' then
+    v_item := new.item_id;
+    select i.request_id into v_request from public.purchase_request_items i where i.id = v_item;
+  else
+    v_request := case when tg_op = 'DELETE' then old.request_id else new.request_id end;
+  end if;
+  select c.id into v_canvass from public.request_canvasses c where c.request_id = v_request and c.covered;
+  if v_canvass is null then
+    return null;
+  end if;
+  -- A line can have a winner unless it is cancelled, cannot be sourced, or is bought and locked.
+  if exists (
+       select 1 from public.request_canvass_winners w
+         join public.purchase_request_items i on i.id = w.item_id
+        where i.request_id = v_request and i.status <> 'cancelled')
+     and not exists (
+       select 1 from public.purchase_request_items i
+        where i.request_id = v_request
+          and i.status not in ('cancelled', 'cannot_source')
+          and not public.canvass_item_is_locked(i.id)
+          and not exists (select 1 from public.request_canvass_winners w where w.item_id = i.id))
+  then
+    perform public._canvass_uncover(v_canvass, true);
+  end if;
+  return null;
+end
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.request_canvass_supplier_prices_check_rate()
@@ -54058,6 +54520,74 @@ begin
      where p.supplier_id = new.id and p.comparison_rate is not null
   ) then
     raise exception 'Clear the comparison rate before changing a supplier to PHP.' using errcode = '23514';
+  end if;
+  return new;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_cover()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me     uuid := public.get_employee_id();
+  v_secret public.request_canvass_covered_suppliers;
+  v_no     integer;
+begin
+  if public._canvass_moving() then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' and new.canvass_id <> old.canvass_id
+     and (public._canvass_is_covered(old.canvass_id) or public._canvass_is_covered(new.canvass_id)) then
+    raise exception 'A supplier stays on its Canvass.' using errcode = '42501';
+  end if;
+  -- A blank name is left for the table's own rules to refuse.
+  if not public._canvass_is_covered(new.canvass_id) or nullif(btrim(new.supplier_name), '') is null then
+    return new;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    if new.supplier_name is not distinct from old.supplier_name
+       and new.odoo_supplier_id is not distinct from old.odoo_supplier_id then
+      return new;
+    end if;
+    select * into v_secret from public.request_canvass_covered_suppliers where supplier_id = old.id;
+    if auth.uid() is not null and (v_me is null or old.created_by is distinct from v_me) then
+      raise exception 'Only the person who added this supplier can change who it is while names are covered.'
+        using errcode = '42501';
+    end if;
+  end if;
+
+  -- Said only about the caller's own names, so it gives away nobody else's.
+  if exists (
+    select 1 from public.request_canvass_covered_suppliers c
+      join public.request_canvass_suppliers s on s.id = c.supplier_id
+     where c.canvass_id = new.canvass_id and s.id <> new.id and s.created_by = v_me
+       and lower(btrim(c.supplier_name)) = lower(btrim(new.supplier_name))
+  ) then
+    raise exception 'That supplier is already on this Canvass.' using errcode = '23505';
+  end if;
+
+  if tg_op = 'UPDATE' then
+    update public.request_canvass_covered_suppliers
+       set supplier_name = case when new.supplier_name is distinct from old.supplier_name then new.supplier_name else supplier_name end,
+           odoo_supplier_id = case when new.supplier_name is distinct from old.supplier_name then new.odoo_supplier_id
+                                   else coalesce(new.odoo_supplier_id, odoo_supplier_id) end
+     where supplier_id = old.id;
+    new.supplier_name := old.supplier_name;
+    new.odoo_supplier_id := old.odoo_supplier_id;
+  else
+    perform pg_advisory_xact_lock(hashtext('canvass_cover:' || new.canvass_id::text));
+    select coalesce(max(letter_no), 0) + 1 into v_no
+      from public.request_canvass_covered_suppliers where canvass_id = new.canvass_id;
+    insert into public.request_canvass_covered_suppliers
+      (supplier_id, canvass_id, letter_no, supplier_name, odoo_supplier_id, sort_order)
+    values (new.id, new.canvass_id, v_no, new.supplier_name, new.odoo_supplier_id, new.sort_order);
+    new.supplier_name := public._canvass_letter(v_no);
+    new.odoo_supplier_id := null;
+    new.sort_order := v_no;
   end if;
   return new;
 end
@@ -54209,6 +54739,64 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_winners_change_reason()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_item    public.purchase_request_items;
+  v_canvass public.request_canvasses;
+  v_before_supplier uuid;
+  v_before_reason   text;
+begin
+  select * into v_item from public.purchase_request_items
+   where id = case when tg_op = 'DELETE' then old.item_id else new.item_id end;
+  if v_item.id is null then
+    return coalesce(new, old);
+  end if;
+  select * into v_canvass from public.request_canvasses where request_id = v_item.request_id;
+  if v_canvass.id is null or v_canvass.names_revealed_at is null then
+    return coalesce(new, old);
+  end if;
+
+  if tg_op = 'DELETE' then
+    insert into public.request_canvass_cleared_winners (item_id, supplier_id, reason)
+    values (old.item_id, old.supplier_id, old.reason)
+    on conflict (item_id) do update set supplier_id = excluded.supplier_id, reason = excluded.reason;
+    return old;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    v_before_supplier := old.supplier_id;
+    v_before_reason := old.reason;
+  elsif not exists (select 1 from public.request_canvass_winners w where w.item_id = new.item_id) then
+    select c.supplier_id, c.reason into v_before_supplier, v_before_reason
+      from public.request_canvass_cleared_winners c where c.item_id = new.item_id;
+  end if;
+  if v_before_supplier is null or v_before_supplier = new.supplier_id then
+    return new;
+  end if;
+  if lower(btrim(coalesce(new.reason, ''))) in ('', lower(btrim(coalesce(v_before_reason, '')))) then
+    raise exception 'The supplier names were already shown. Give a new reason for changing the winner.'
+      using errcode = '22023';
+  end if;
+  if public.get_employee_id() is not null then
+    perform public._purchase_request_post_event(
+      v_item.request_id, public.get_employee_id(),
+      format('%s: winner changed from %s to %s. %s', v_item.name,
+        coalesce((select supplier_name from public.request_canvass_suppliers where id = v_before_supplier), 'a removed supplier'),
+        (select supplier_name from public.request_canvass_suppliers where id = new.supplier_id),
+        btrim(new.reason)),
+      jsonb_build_object('event', 'canvass_winner_changed', 'item_id', v_item.id)
+    );
+  end if;
+  delete from public.request_canvass_cleared_winners where item_id = new.item_id;
+  return new;
+end
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_winners_drop_backup()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -54235,6 +54823,22 @@ begin
   if tg_op = 'INSERT' or new.supplier_id is distinct from old.supplier_id then
     perform public.canvass_fill_from_winner(new.item_id, new.supplier_id);
   end if;
+  return null;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_winners_first()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  perform set_config('canvass.cover_move', 'on', true);
+  update public.request_canvasses c set first_winner_at = now()
+    from public.purchase_request_items i
+   where i.id = new.item_id and c.request_id = i.request_id and c.first_winner_at is null;
+  perform set_config('canvass.cover_move', '', true);
   return null;
 end
 $function$
@@ -54329,6 +54933,33 @@ begin
       (select r.buyer_id from public.purchase_requests r where r.id = new.request_id),
       new.created_by
     );
+  end if;
+  return new;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvasses_cover_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if public._canvass_moving() then
+    return new;
+  end if;
+  if tg_op = 'INSERT' then
+    new.covered := false;
+    new.names_revealed_at := null;
+    new.first_winner_at := null;
+    return new;
+  end if;
+  if (new.covered, new.names_revealed_at, new.first_winner_at)
+     is distinct from (old.covered, old.names_revealed_at, old.first_winner_at) then
+    raise exception 'Names are covered and shown from the Canvass''s own button.' using errcode = '42501';
+  end if;
+  if old.covered and new.attachments is distinct from old.attachments then
+    raise exception 'The files are closed while the supplier names are covered.' using errcode = '42501';
   end if;
   return new;
 end
@@ -60120,6 +60751,7 @@ begin
    where s.odoo_supplier_id is null
      and public._supplier_name_key(s.supplier_name) = v_key
      and public.canvass_can_read(s.canvass_id)
+     and not public._canvass_is_covered(s.canvass_id)
    order by s.created_at desc
    limit 1;
   if v_typed is null then
@@ -64601,6 +65233,7 @@ CREATE TRIGGER purchase_request_items_refuse_deleted BEFORE INSERT OR DELETE OR 
 CREATE TRIGGER trg_purchase_request_item_ask_yours AFTER INSERT ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_item_ask_yours();
 CREATE TRIGGER trg_purchase_request_item_ask_yours_on_p0 AFTER UPDATE OF po_number, bought_product_id ON public.purchase_request_items FOR EACH ROW WHEN (((new.bought_product_id IS NOT NULL) AND ((old.po_number IS DISTINCT FROM new.po_number) OR (old.bought_product_id IS DISTINCT FROM new.bought_product_id)))) EXECUTE FUNCTION trg_purchase_request_item_ask_yours_on_p0();
 CREATE TRIGGER trg_purchase_request_items_clear_s0_still_lists BEFORE UPDATE OF removed_from_s0 ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_items_clear_s0_still_lists();
+CREATE CONSTRAINT TRIGGER trg_purchase_request_items_zz_canvass_reveal AFTER DELETE OR UPDATE ON public.purchase_request_items DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION request_canvass_reveal_when_done();
 CREATE TRIGGER purchase_request_messages_broadcast_change_trigger AFTER INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION purchase_request_messages_broadcast_change();
 CREATE TRIGGER purchase_request_messages_buy_anyway BEFORE INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _purchase_request_message_buy_anyway();
 CREATE TRIGGER purchase_request_messages_notify AFTER INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _purchase_request_message_notify();
@@ -64625,6 +65258,7 @@ CREATE TRIGGER trg_request_canvass_quote_prices_mark_canvassing AFTER INSERT OR 
 CREATE TRIGGER trg_request_canvass_quote_prices_refill_winner AFTER INSERT OR UPDATE OF unit_price ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_refill_winner();
 CREATE TRIGGER trg_request_canvass_quote_prices_touch BEFORE UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
 CREATE TRIGGER trg_request_canvass_quotes_check_line BEFORE INSERT OR UPDATE OF item_id, canvass_id ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_check_line();
+CREATE TRIGGER trg_request_canvass_quotes_cover BEFORE INSERT OR UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_cover();
 CREATE TRIGGER trg_request_canvass_quotes_guard_locked BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_guard_locked();
 CREATE TRIGGER trg_request_canvass_quotes_refill_winner AFTER UPDATE OF description, brochure ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_refill_winner();
 CREATE TRIGGER trg_request_canvass_quotes_touch BEFORE UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
@@ -64632,6 +65266,7 @@ CREATE TRIGGER trg_request_canvass_quotes_zz_drop_backup BEFORE DELETE ON public
 CREATE TRIGGER trg_request_canvass_supplier_prices_check_rate BEFORE INSERT OR UPDATE ON public.request_canvass_supplier_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_supplier_prices_check_rate();
 CREATE TRIGGER trg_request_canvass_supplier_prices_refill_winner AFTER INSERT OR UPDATE OF comparison_rate ON public.request_canvass_supplier_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_supplier_prices_refill_winner();
 CREATE TRIGGER trg_request_canvass_suppliers_check_currency BEFORE UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_check_currency();
+CREATE TRIGGER trg_request_canvass_suppliers_cover BEFORE INSERT OR UPDATE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_cover();
 CREATE TRIGGER trg_request_canvass_suppliers_keep_created_by BEFORE UPDATE OF created_by ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_keep_created_by();
 CREATE TRIGGER trg_request_canvass_suppliers_keep_winners_covered BEFORE DELETE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_keep_winners_covered();
 CREATE TRIGGER trg_request_canvass_suppliers_lead_time_history AFTER INSERT OR UPDATE OF lead_time, lead_time_days ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_lead_time_history();
@@ -64641,9 +65276,13 @@ CREATE TRIGGER trg_request_canvass_suppliers_touch BEFORE UPDATE ON public.reque
 CREATE TRIGGER trg_request_canvass_suppliers_zz_drop_backup BEFORE DELETE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_drop_backup();
 CREATE TRIGGER trg_request_canvass_winners_drop_backup AFTER INSERT OR DELETE OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_drop_backup();
 CREATE TRIGGER trg_request_canvass_winners_fill AFTER INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_fill();
+CREATE TRIGGER trg_request_canvass_winners_first AFTER INSERT ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_first();
 CREATE TRIGGER trg_request_canvass_winners_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_guard();
+CREATE TRIGGER trg_request_canvass_winners_reason_change BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_change_reason();
 CREATE TRIGGER trg_request_canvass_winners_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_stamp();
+CREATE CONSTRAINT TRIGGER trg_request_canvass_winners_zz_reveal AFTER INSERT OR UPDATE ON public.request_canvass_winners DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION request_canvass_reveal_when_done();
 CREATE TRIGGER trg_request_canvasses_assign_number BEFORE INSERT ON public.request_canvasses FOR EACH ROW EXECUTE FUNCTION request_canvasses_assign_number();
+CREATE TRIGGER trg_request_canvasses_cover_guard BEFORE INSERT OR UPDATE ON public.request_canvasses FOR EACH ROW EXECUTE FUNCTION request_canvasses_cover_guard();
 CREATE TRIGGER trg_request_canvasses_keep_number BEFORE UPDATE ON public.request_canvasses FOR EACH ROW EXECUTE FUNCTION request_canvasses_keep_number();
 CREATE TRIGGER request_units_keep_one BEFORE UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_keep_one();
 CREATE TRIGGER request_units_touch BEFORE INSERT OR UPDATE ON public.request_units FOR EACH ROW EXECUTE FUNCTION request_units_touch();
