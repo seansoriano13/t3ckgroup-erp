@@ -11,8 +11,8 @@ import { compareSuppliers } from "../../utils/canvassCompare";
 import { formatAmount } from "../../utils/canvassGrid";
 
 const HINT = "text-xs text-muted-foreground";
-// The field's name, then the two suppliers. The header and every row share it, so they line up.
-const COLUMNS = "grid grid-cols-[5.5rem_minmax(0,1fr)_minmax(0,1fr)] gap-x-3 px-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]";
+// The field's name, then the two suppliers; on a phone the name takes its own row. The header and every row share it.
+const COLUMNS = "grid grid-cols-2 gap-x-3 px-3 sm:grid-cols-[9rem_minmax(0,1fr)_minmax(0,1fr)]";
 const BETTER = { price: "Better price", leadTime: "Shorter" };
 
 const count = (n, noun) => `${n} ${noun}${n === 1 ? "" : "s"}`;
@@ -34,7 +34,7 @@ function Value({ field, value }) {
 function Row({ field, suppliers, quoted, badges }) {
   return (
     <div role="row" className={cn(COLUMNS, "border-t border-border py-2 text-sm text-foreground")}>
-      <div role="rowheader" className={cn(HINT, "font-medium")}>{field.label}</div>
+      <div role="rowheader" className={cn(HINT, "font-medium max-sm:col-span-2")}>{field.label}</div>
       {suppliers.map((supplier, i) => (
         <div key={supplier.id} role="cell" aria-label={`${field.label}, ${supplier.name}`} className="min-w-0 break-words">
           {quoted && !quoted[i] ? <span className="text-muted-foreground">—</span> : <Value field={field} value={field.values[i]} />}
@@ -133,8 +133,8 @@ export default function CanvassCompare({ grid, onClose }) {
 
       <Total comparison={comparison} canReadMoney={grid.canReadMoney} />
 
-      <div className={cn(COLUMNS, "sticky top-0 z-10 shrink-0 items-center bg-background py-1")}>
-        <span className={cn(HINT, "font-medium")}>Compare</span>
+      <div className={cn(COLUMNS, "sticky top-0 z-10 shrink-0 items-center bg-popover py-1")}>
+        <span className={cn(HINT, "font-medium max-sm:hidden")}>Compare</span>
         {[first, second].map((id, side) => (
           <SelectField
             key={side}
@@ -181,7 +181,7 @@ export default function CanvassCompare({ grid, onClose }) {
           <Block key={line.id} title={line.item.name} detail={`${line.item.quantity} ${line.item.unit ?? ""}`.trim()}>
             {!(line.quoted[0] && line.quoted[1]) && (
               <div role="row" className={cn(COLUMNS, "border-t border-border py-2 text-sm")}>
-                <div role="rowheader" className={cn(HINT, "font-medium")}>Quoted</div>
+                <div role="rowheader" className={cn(HINT, "font-medium max-sm:col-span-2")}>Quoted</div>
                 {suppliers.map((supplier, i) => (
                   <div key={supplier.id} role="cell" aria-label={`Quoted, ${supplier.name}`}>
                     {line.quoted[i] ? "Yes" : <StatusBadge label="Not quoted" theme="amber" />}
