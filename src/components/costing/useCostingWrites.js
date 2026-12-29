@@ -2,6 +2,7 @@ import { useCallback, useMemo, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { employeeService } from "../../services/employeeService";
+import { costingMatrixService } from "../../services/costingMatrixService";
 import { DEAL_TEAM_ROLES } from "../../utils/resolvePeople";
 import { costingKeys } from "./costingKeys";
 import { refusalMessage } from "./gridFormat";
@@ -61,6 +62,16 @@ export const isTechnicalEmployee = (employee) => String(employee?.subDepartment 
 /** The Compliance Officer is an Admin employee (#1582), the same trimmed, any-case rule the database checks. */
 export const isAdminEmployee = (employee) => String(employee?.subDepartment ?? "").trim().toLowerCase() === "admin";
 
+const NO_HOLDERS = [];
+
+/** The Admin employees, today's Compliance Officer Position Holders first under a heading of their own (#1595). */
+function positionHoldersFirst(admins, holderIds) {
+  const holders = admins.filter((o) => holderIds.includes(o.value));
+  if (holders.length === 0) return admins;
+  const others = admins.filter((o) => !holderIds.includes(o.value));
+  return [...holders.map((o) => ({ ...o, group: "Position Holder" })), ...others.map((o) => ({ ...o, group: "Others in Admin" }))];
+}
+
 /**
  * Who can be named incharge, and what to call them (#268): the Sales in-charge is picked from the
  * SOR's Deal Team and the Purchasing in-charge from people with Purchasing access, which is what
@@ -74,6 +85,14 @@ export function useInchargeOptions(opportunity) {
     staleTime: 5 * 60_000,
     retry: false,
   });
+  // Without the holders the picker is still right, only in plain order.
+  const { data: holderIds = NO_HOLDERS } = useQuery({
+    queryKey: costingKeys.complianceOfficerHolders(opportunity?.id),
+    queryFn: () => costingMatrixService.getComplianceOfficerHolders(opportunity.id),
+    enabled: !!opportunity?.id,
+    staleTime: 5 * 60_000,
+    retry: false,
+  });
 
   return useMemo(() => {
     const team = dealTeamIds(opportunity);
@@ -82,8 +101,8 @@ export function useInchargeOptions(opportunity) {
       salesOptions: employees.filter((e) => team.has(e.id)).map(option),
       purchasingOptions: employees.filter(isPurchaserRow).map(option),
       technicalOptions: employees.filter(isTechnicalEmployee).map(option),
-      complianceOfficerOptions: employees.filter(isAdminEmployee).map(option),
+      complianceOfficerOptions: positionHoldersFirst(employees.filter(isAdminEmployee).map(option), holderIds),
       nameOf: (id) => employees.find((e) => e.id === id)?.name ?? null,
     };
-  }, [employees, opportunity]);
+  }, [employees, opportunity, holderIds]);
 }
