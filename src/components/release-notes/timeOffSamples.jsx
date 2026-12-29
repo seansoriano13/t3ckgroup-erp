@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button"
 import { manilaDate, manilaToday, parseManilaDate } from "@/lib/manilaDate.js"
 import CalendarMonth from "@/components/calendar/CalendarMonth"
 import CalendarGantt from "@/components/calendar/CalendarGantt"
-import DayRail from "@/components/calendar/DayRail"
+import CalendarDay from "@/components/calendar/CalendarDay"
 import EntryDetail from "@/components/calendar/EntryDetail"
 import { KindKey, LayoutSwitch, NavArrows } from "@/components/calendar/calendarParts.jsx"
 import { DEFAULT_LAYERS, visibleEntries } from "@/components/calendar/entryKinds.jsx"
@@ -125,18 +125,26 @@ export function CalendarSample() {
   const { today, entries, open, detail } = useSampleCalendar()
   const [layout, setLayout] = useState("calendar")
   const [anchor, setAnchor] = useState(today)
+  const [day, setDay] = useState(false)
   const weeks = 2
   const gantt = layout === "gantt"
+  const view = day ? "day" : layout
   return (
     <SampleAuthProvider user={VIEWER}>
       <div className="flex min-w-0 flex-col gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          <LayoutSwitch layout={layout} onChange={setLayout} />
-          <h2 className="min-w-40 text-xl font-black tracking-tight">{layoutTitle(layout, anchor, weeks)}</h2>
+          {day ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => setDay(false)}>
+              Back to the month
+            </Button>
+          ) : (
+            <LayoutSwitch layout={layout} onChange={setLayout} />
+          )}
+          <h2 className="min-w-40 text-xl font-black tracking-tight">{layoutTitle(view, anchor, weeks)}</h2>
           <NavArrows
-            unit={gantt ? "week" : "month"}
-            onPrev={() => setAnchor(shiftDate(layout, anchor, -1))}
-            onNext={() => setAnchor(shiftDate(layout, anchor, 1))}
+            unit={day ? "day" : gantt ? "week" : "month"}
+            onPrev={() => setAnchor(shiftDate(view, anchor, -1))}
+            onNext={() => setAnchor(shiftDate(view, anchor, 1))}
             onToday={() => setAnchor(today)}
           />
         </div>
@@ -151,19 +159,22 @@ export function CalendarSample() {
             onOpenEntry={open}
             onPickSlot={pickSlot}
           />
+        ) : day ? (
+          <CalendarDay ymd={anchor} entries={entries} layers={DEFAULT_LAYERS} venues={VENUES} onOpenEntry={open} onPickSlot={pickSlot} />
         ) : (
-          <div className="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_20rem]">
-            <CalendarMonth
-              anchor={anchor}
-              entries={entries}
-              todayYmd={today}
-              selectedYmd={anchor}
-              onSelectDay={setAnchor}
-              onOpenEntry={open}
-              loading={null}
-            />
-            <DayRail ymd={anchor} entries={entries} layers={DEFAULT_LAYERS} venues={VENUES} todayYmd={today} onOpenEntry={open} onPickSlot={pickSlot} />
-          </div>
+          <CalendarMonth
+            anchor={anchor}
+            entries={entries}
+            todayYmd={today}
+            selectedYmd={anchor}
+            onSelectDay={setAnchor}
+            onOpenDay={(ymd) => {
+              setAnchor(ymd)
+              setDay(true)
+            }}
+            onOpenEntry={open}
+            loading={null}
+          />
         )}
         <KindKey />
       </div>
@@ -176,9 +187,7 @@ export function MeetingRequestSample() {
   const { today, entries, open, detail } = useSampleCalendar()
   return (
     <SampleAuthProvider user={VIEWER}>
-      <div className="max-w-sm">
-        <DayRail ymd={today} entries={entries} layers={DEFAULT_LAYERS} venues={VENUES} todayYmd={today} onOpenEntry={open} onPickSlot={pickSlot} />
-      </div>
+      <CalendarDay ymd={today} entries={entries} layers={DEFAULT_LAYERS} venues={VENUES} onOpenEntry={open} onPickSlot={pickSlot} />
       {detail}
     </SampleAuthProvider>
   )

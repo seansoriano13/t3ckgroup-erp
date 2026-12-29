@@ -148,7 +148,7 @@ export const SECTIONS = [
         id: "calendar-easier",
         kind: "change",
         title: "The Calendar is easier to read",
-        body: "Titles stay readable in the Month and Gantt views, and stay inside their day. The day panel gives the title more room and shows the date once. An open entry shows its status at the top, and its buttons stay at the bottom. Try it below: switch between the views and open an entry.",
+        body: "Titles stay readable in the Month and Gantt views, and stay inside their day. A day opens as a page of its own. An open entry shows its status at the top, and its buttons stay at the bottom. Try it below: switch between the views and open an entry.",
         who: ["Everyone"],
         sample: "calendar",
       },

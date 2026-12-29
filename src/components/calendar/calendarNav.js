@@ -2,8 +2,8 @@ import { addDays, addMonths, format } from 'date-fns';
 import { manilaDate, manilaToday, parseManilaDate, weekGrid } from '@/lib/manilaDate.js';
 import { monthRange } from './monthWeeks.js';
 
-/** The Calendar's two layouts: the month with a day rail, and the Gantt chart. */
-export const LAYOUTS = ['calendar', 'gantt'];
+/** The Calendar's views: the month, the Gantt chart, and one day as a full page. */
+export const LAYOUTS = ['calendar', 'gantt', 'day'];
 
 /** How many weeks the Gantt shows. */
 export const GANTT_WEEKS = [2, 4];
@@ -39,21 +39,26 @@ export function layoutRange(layout, date, weeks = GANTT_WEEKS[0]) {
     const days = ganttDays(date, weeks);
     return { from: days[0].ymd, to: days[days.length - 1].ymd };
   }
-  return monthRange(date);
+  const month = monthRange(date);
+  if (layout !== 'day') return month;
+  // The day also draws what runs past midnight from the day before, which can sit outside the month's grid.
+  const before = manilaDate(addDays(parseManilaDate(date), -1));
+  return before < month.from ? { ...month, from: before } : month;
 }
 
-/** Move the selected date one step (previous = -1, next = +1): a month, or a week on the Gantt. */
+/** Move the selected date one step (previous = -1, next = +1): a month, a week on the Gantt, or a day. */
 export function shiftDate(layout, date, by) {
   const base = parseManilaDate(date);
   if (layout === 'gantt') return manilaDate(addDays(base, 7 * by));
+  if (layout === 'day') return manilaDate(addDays(base, by));
   return manilaDate(addMonths(base, by));
 }
 
-/** The toolbar title: "October 2026", or "Oct 19 to Nov 1, 2026" on the Gantt. */
+/** The toolbar title: "October 2026", "Oct 19 to Nov 1, 2026" on the Gantt, or a day's "Wednesday, October 21, 2026". */
 export function layoutTitle(layout, date, weeks = GANTT_WEEKS[0]) {
   if (layout === 'gantt') {
     const days = ganttDays(date, weeks);
     return `${format(days[0].date, 'MMM d')} to ${format(days[days.length - 1].date, 'MMM d, yyyy')}`;
   }
-  return format(parseManilaDate(date), 'MMMM yyyy');
+  return format(parseManilaDate(date), layout === 'day' ? 'EEEE, MMMM d, yyyy' : 'MMMM yyyy');
 }

@@ -163,11 +163,11 @@ describe("Due Dates on the Calendar", () => {
     window.removeEventListener(OPEN_ENTITY_EVENT, opened);
   });
 
-  it("lists it in the day panel", async () => {
+  it("lists it on the day page", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByRole("button", { name: /^[A-Z][a-z]{2} · [A-Z][a-z]{2} \d+/ }));
-    const rail = await screen.findByTestId("day-rail");
+    const rail = await screen.findByTestId("calendar-day");
     const section = await within(rail).findByRole("region", { name: "Due Dates" });
     expect(within(section).getByText("Trade show stand")).toBeInTheDocument();
   });

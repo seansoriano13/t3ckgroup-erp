@@ -1,6 +1,6 @@
 /**
  * The Compliance Officer starts as the Compliance Officer Position Holder (#1595, spec #1579).
- * 20270206100000_1595_compliance_officer_starts_as_holder.sql
+ * 20270206110000_1595_compliance_officer_starts_as_holder.sql
  *
  *   ipasSigner, warehouse   Admin sub-department: may be named
  *   logistics               not Admin: may hold the Position, never named

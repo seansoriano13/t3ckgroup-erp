@@ -7,8 +7,18 @@ const withQuery = (path, params) => {
   return text ? `${path}?${text}` : path;
 };
 
-/** My Tasks, filtered by status and/or employee. */
-export const tasksHref = ({ status, employee } = {}) => withQuery("/tasks", { status, employee });
+/**
+ * My Tasks, filtered. `report` (the month picker's range) keeps only the tasks
+ * the Accomplishment Report counted; the other values narrow them further.
+ */
+export const tasksHref = ({ status, employee, department, subDepartment, report } = {}) =>
+  withQuery("/tasks", {
+    report: report && `${report.startDate}_${report.endDate}`,
+    status,
+    employee,
+    department,
+    subDepartment,
+  });
 
 /** The SOR Register, filtered by employee and/or stage. */
 export const sorsHref = ({ employee, status } = {}) => withQuery("/sors", { employee, status });

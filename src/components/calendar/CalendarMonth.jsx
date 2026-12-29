@@ -50,8 +50,8 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
             data-day={day.ymd}
             data-testid={`day-${day.ymd}`}
             tabIndex={selected ? 0 : -1}
-            // A click only picks the day, so the arrow keys keep working. The day panel opens from "+N more" or the toolbar's day button.
-            onClick={() => onSelectDay?.(day.ymd)}
+            // A click (or Enter) opens the day; the arrow keys only pick one.
+            onClick={() => (onOpenDay ?? onSelectDay)?.(day.ymd)}
             aria-label={`${format(day.date, 'EEEE, MMMM d')}, ${count} on the Calendar`}
             aria-pressed={selected}
             className={cn(
@@ -130,7 +130,7 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                   data-testid="month-line"
                   data-pending={e.status === 'PENDING' || undefined}
                   // The title wins the room: the line is clipped to its own day, the time shows only on a weekday
-                  // from the laptop band up (the day panel always has it), and the repeat mark steps aside when the
+                  // from the laptop band up (the day page always has it), and the repeat mark steps aside when the
                   // line is narrow (it stays for a screen reader). A line that also carries a Status needs a wider
                   // line before it shows its time.
                   className={cn(
@@ -160,10 +160,7 @@ function Week({ fill, week, entries, selectedYmd, todayYmd, onSelectDay, onOpenD
                 <Button
                   variant="link"
                   tabIndex={-1}
-                  onClick={() => {
-                    onSelectDay?.(day.ymd);
-                    onOpenDay?.(day.ymd);
-                  }}
+                  onClick={() => (onOpenDay ?? onSelectDay)?.(day.ymd)}
                   className="pointer-events-auto h-5 justify-start px-1 text-xs font-semibold text-muted-foreground"
                 >
                   +{extra} more
@@ -199,10 +196,10 @@ const SLIDE = {
  * the selected day (← → a day, ↑ ↓ a week) once a day has focus.
  *
  *   fill         stretch the weeks to the height the parent gives (full screen)
- *   selectedYmd  the highlighted day (the Calendar's day rail shows it)
- *   onSelectDay  called with a Manila date when a day is clicked or keyed to
- *   onOpenDay    called with a Manila date on a click only (opens the day panel
- *                when it is not beside the grid), never on an arrow key
+ *   selectedYmd  the highlighted day
+ *   onSelectDay  called with a Manila date when a day is keyed to
+ *   onOpenDay    called with a Manila date on a click or Enter (opens the day
+ *                page), never on an arrow key; without it a click picks the day
  */
 export default function CalendarMonth({ anchor, entries, onOpenEntry, todayYmd, selectedYmd = null, onSelectDay = null, onOpenDay = null, loading = null, fill = false }) {
   const weeks = monthWeeks(anchor);
