@@ -64900,6 +64900,28 @@ AS $function$
       or (me.hr and ct.status in ('HR_PENDING', 'HR_VERIFIED'))
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.who_is_out_today()
+ RETURNS TABLE(employee_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select l.employee_id
+    from (
+      select s.employee_id, s.date, s.status from public.sil_leaves s
+      union all
+      select w.employee_id, w.date, w.status from public.lwop_leaves w
+      union all
+      select o.employee_id, o.date, o.status from public.offset_leaves o
+    ) l
+    join public.employees e on e.id = l.employee_id
+   where public.get_employee_id() is not null
+     and l.date = (now() at time zone 'Asia/Manila')::date
+     and l.status in ('APPROVED', 'APPROVED_PAID', 'APPROVED_OFFSET')
+     and e.is_deleted is not true
+   group by l.employee_id;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.withdraw_offset_leave(p_leave_id uuid, p_employee_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
