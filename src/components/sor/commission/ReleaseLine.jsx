@@ -26,7 +26,7 @@ const ASIDE = {
 const asideSays = (type, line) =>
   type !== "paid_outside" || !(line.hold || line.part === "warranty")
     ? ASIDE[type].says
-    : `${line.part === "warranty" ? "What came back on this line never joins any release. The first part of the SOR, and payments that come later, are not changed." : "This part of the SOR never joins any release. The part kept back for the warranty still joins one."} This cannot be undone.`;
+    : `${line.part === "warranty" ? "What came back on this line never joins any release. The first part of the SOR, and payments that come later, are not changed." : "This part of the SOR never joins any release. The retention still joins one."} This cannot be undone.`;
 
 const APPROVAL = "commission_line";
 
@@ -116,8 +116,8 @@ function Fact({ label, value, help, className }) {
 /** What came back, by the day. Several payments on one line are written out over the whole width (#2028). */
 function Returned({ hold }) {
   const { returned, returnedOn, payments } = hold;
-  if (!payments) return <Fact label="Part returned" value={paymentSays({ amount: returned, returnedOn })} />;
-  return <Fact className="col-span-full" label="Part returned" value={`${formatPHP(returned)} in ${payments.length} payments: ${payments.map(paymentSays).join(" · ")}`} />;
+  if (!payments) return <Fact label="Retention returned" value={paymentSays({ amount: returned, returnedOn })} />;
+  return <Fact className="col-span-full" label="Retention returned" value={`${formatPHP(returned)} in ${payments.length} payments: ${payments.map(paymentSays).join(" · ")}`} />;
 }
 
 /** Kept for their status on an Approved release; on a Draft, what happens if it stays as it is (#1902). */
@@ -143,7 +143,7 @@ function Split({ person, part }) {
   return (
     <div title={WARRANTY_HELP} className="text-xs text-muted-foreground">
       <p className="flex justify-between gap-2">
-        <span>{part === "warranty" ? "The part kept back, out of the whole share" : "Waits for the warranty, out of the whole share"}</span>
+        <span>{part === "warranty" ? "The retention, out of the whole share" : "Waits for the retention, out of the whole share"}</span>
         <span className="font-mono tabular-nums">{formatPHP(split.waits)} of {formatPHP(split.full)}</span>
       </p>
       {/* Of that part, what other releases pay (#2028). */}
@@ -257,9 +257,9 @@ export default function ReleaseLine({ line, canManage, isDraft }) {
         <>
           <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-3">
             <Fact label="Contract value" value={formatPHP(line.contractValue)} />
-            {line.hold && <Fact label="Kept back for the warranty" value={`${formatPHP(line.hold.held)} (${formatPercent(line.hold.percent)})`} help={WARRANTY_HELP} />}
+            {line.hold && <Fact label="Retention" value={`${formatPHP(line.hold.held)} (${formatPercent(line.hold.percent)})`} help={WARRANTY_HELP} />}
             <Fact label="Commissionable Revenue" value={formatPHP(line.commissionableRevenue)} />
-            <Fact label={line.part === "warranty" ? "Pool of the part returned" : line.hold ? "Pool without that part" : "Commission Pool"} value={formatPHP(line.commissionPool)} help={roundingNote(line.rounding, "pool")} />
+            <Fact label={line.part === "warranty" ? "Pool of the retention returned" : line.hold ? "Pool without the retention" : "Commission Pool"} value={formatPHP(line.commissionPool)} help={roundingNote(line.rounding, "pool")} />
             <Fact label="Fully collected" value={formatContractDate(line.collectedOn)} />
             {line.hold?.returnedOn && <Returned hold={line.hold} />}
             <Fact label="Kept by company" value={formatPHP(line.keptByCompany)} />

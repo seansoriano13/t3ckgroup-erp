@@ -24,7 +24,7 @@ const MAY = { ...NOT_YET, release: { id: "rel-2", kind: "may", year: 2028, statu
 const hold = (extra) => ({ percent: 10, state: "waiting", schedule: NOT_YET, payments: [], canRecord: false, history: [], ...extra });
 const finance = (extra) => hold({ held: 5000, waits: 5000, waitsPercent: 10, canRecord: true, ...extra });
 const payment = (id, extra) => ({ id, returnedOn: "2028-01-15", percent: 4, amount: 2000, by: { name: "Nora Lim" }, at: "2028-01-16T02:00:00Z", schedule: MAY, canUndo: true, ...extra });
-const row = () => screen.findByRole("listitem", { name: "Warranty Hold" });
+const row = () => screen.findByRole("listitem", { name: "Retention" });
 
 beforeEach(() => vi.spyOn(AuthContext, "useAuth").mockReturnValue({ user: { id: "kiko" } }));
 afterEach(() => vi.restoreAllMocks());
@@ -43,9 +43,9 @@ describe("among the Release Conditions", () => {
     const tick = await screen.findByRole("button", { name: "Tick Full Collection" });
     fireEvent.change(screen.getByLabelText("Date the client finished paying"), { target: { value: "2027-05-19" } });
     expect(tick).toBeEnabled();
-    fireEvent.change(screen.getByLabelText(/^Kept back for the warranty/), { target: { value: "-1" } });
+    fireEvent.change(screen.getByLabelText(/^Retention/), { target: { value: "-1" } });
     expect(tick).toBeDisabled();
-    fireEvent.change(screen.getByLabelText(/^Kept back for the warranty/), { target: { value: "5000" } });
+    fireEvent.change(screen.getByLabelText(/^Retention/), { target: { value: "5000" } });
     fireEvent.click(tick);
     await waitFor(() => expect(sent(calls, "commission_tick_condition")).toEqual({ p_opportunity_id: "sor-1", p_condition: "full_collection", p_collected_on: "2027-05-19", p_held_back: 5000 }));
   });
@@ -54,7 +54,7 @@ describe("among the Release Conditions", () => {
     const calls = show(null, { ...full, done: false });
     const tick = await screen.findByRole("button", { name: "Tick Full Collection" });
     fireEvent.change(screen.getByLabelText("Date the client finished paying"), { target: { value: "2027-05-19" } });
-    fireEvent.change(screen.getByLabelText(/^Kept back for the warranty/), { target: { value: "0" } });
+    fireEvent.change(screen.getByLabelText(/^Retention/), { target: { value: "0" } });
     expect(tick).toBeEnabled();
     fireEvent.click(tick);
     await waitFor(() => expect(sent(calls, "commission_tick_condition")).toMatchObject({ p_condition: "full_collection" }));
@@ -73,7 +73,7 @@ describe("among the Release Conditions", () => {
     show(finance({ history: [{ ...undone, returned: 2000 }, { ...undone, id: "u2", closed: true, percent: 6, rest: 3000, returnedOn: null }] }), { ...full, history: [{ ...ticked, held: 5000 }] });
     expect((await row()).textContent).toContain("Recorded by Nora Lim on Jan 16, 2028: returned Jan 15, 2028, 4% of the contract (₱2,000.00) (Broken crates), undone by Nora Lim on Jan 17, 2028: Wrong day");
     expect((await row()).textContent).toContain("the rest will not come back, 6% of the contract (₱3,000.00) (Broken crates), undone by");
-    expect(screen.getByText(/^Ticked by Nora Lim/).textContent).toBe("Ticked by Nora Lim on Jan 16, 2028, paid May 19, 2027, 10% of the contract kept back (₱5,000.00), undone by Nora Lim on Jan 17, 2028: Wrong day");
+    expect(screen.getByText(/^Ticked by Nora Lim/).textContent).toBe("Ticked by Nora Lim on Jan 16, 2028, paid May 19, 2027, 10% of the contract as retention (₱5,000.00), undone by Nora Lim on Jan 17, 2028: Wrong day");
   });
 
   it("keeps the undone return on record when nothing is kept back any more, without pesos", async () => {
@@ -196,20 +196,20 @@ describe("in the picture", () => {
 
   it("shows what is paid now and what waits", () => {
     const { words, last } = open({}, {}, { settled: true });
-    expect(last).toEqual([["Paid", "₱1,346.62"], ["Waits for the warranty", "₱149.63"]]);
-    expect(words).toBe("You are paid ₱1,346.62. Packer. Nothing was cut. Another ₱149.63 waits until the client returns the part kept back for the warranty.");
+    expect(last).toEqual([["Paid", "₱1,346.62"], ["Waits for the retention", "₱149.63"]]);
+    expect(words).toBe("You are paid ₱1,346.62. Packer. Nothing was cut. Another ₱149.63 waits until the client returns the retention.");
   });
 
   it("says where the part went once the client answered, with its own cuts", () => {
     const cuts = [{ key: "kpi", percent: 20, amount: 29.93, reason: "A score of 65" }];
-    expect(open({ paid: 119.7, cuts }, { state: "returned", schedule: MAY }).words).toContain("Another ₱119.70 would come on the May 2028 release, from the part kept back for the warranty. KPI Score 20%: less ₱29.93. A score of 65.");
+    expect(open({ paid: 119.7, cuts }, { state: "returned", schedule: MAY }).words).toContain("Another ₱119.70 would come on the May 2028 release, from the retention. KPI Score 20%: less ₱29.93. A score of 65.");
     expect(open({}, { state: "returned", schedule: { ...MAY, release: { ...MAY.release, status: "released" } } }).words).toContain("Another ₱149.63 was paid on the May 2028 release");
     const line = (kind, status, extra) => ({ release: { kind, year: 2028, status }, settled: status !== "draft", paidOutside: false, ...extra });
     const lines = [line("may", "released", { amount: 50, paid: 40 }), line("november", "draft", { amount: 30, paid: 30 })];
     expect(open({ paid: 139.63, lines, pending: 9.63, cuts: [{ ...cuts[0], amount: 10 }] }, { state: "partly_returned", schedule: MAY }).words).toContain(
-      "From the part kept back for the warranty, ₱40.00 was paid on the May 2028 release, ₱30.00 would come on the November 2028 release, ₱9.63 joins a later release and ₱60.00 waits until the client returns it. KPI Score 20%: less ₱10.00. A score of 65.");
+      "From the retention, ₱40.00 was paid on the May 2028 release, ₱30.00 would come on the November 2028 release, ₱9.63 joins a later release and ₱60.00 waits until the client returns it. KPI Score 20%: less ₱10.00. A score of 65.");
     expect(open({ comesBack: 50, paid: 50, lines: lines.slice(0, 1) }, { state: "returned", schedule: MAY }).words).toContain("The client will not return the rest, so ₱99.63 is not paid.");
-    expect(open({ comesBack: 0, paid: 0 }, { state: "not_returned" }).words).toContain("The client never returned the part kept back for the warranty, so your other ₱149.63 is not paid.");
+    expect(open({ comesBack: 0, paid: 0 }, { state: "not_returned" }).words).toContain("The client never returned the retention, so your other ₱149.63 is not paid.");
   });
 });
 
@@ -226,11 +226,11 @@ describe("on My commission", () => {
       ],
     } });
     wrap(<PersonPage />);
-    expect(await screen.findByText("₱100.00 waits for the warranty")).toBeInTheDocument();
+    expect(await screen.findByText("₱100.00 waits for the retention")).toBeInTheDocument();
     expect(screen.getAllByText("₱900.00 now")).toHaveLength(3);
     expect(screen.getByText("₱100.00 is not paid: the client never returned it")).toBeInTheDocument();
-    expect(screen.getByText("₱75.00 from the part kept back")).toHaveAttribute("title", "KPI Score 25%: less ₱25.00");
-    expect(screen.getByText(/An estimate/)).toHaveTextContent("₱2,900.00 in all, ₱2,875.00 after cuts, of which ₱100.00 waits for the warranty");
+    expect(screen.getByText("₱75.00 from the retention")).toHaveAttribute("title", "KPI Score 25%: less ₱25.00");
+    expect(screen.getByText(/An estimate/)).toHaveTextContent("₱2,900.00 in all, ₱2,875.00 after cuts, of which ₱100.00 waits for the retention");
   });
 
   it("names each part on the release card", async () => {
@@ -240,8 +240,8 @@ describe("on My commission", () => {
       lines: [{ ...line, lineId: "1", part: "main", share: 900, amount: 900 }, { ...line, lineId: "2", part: "warranty", share: 50, amount: 50, split: { ...line.split, before: 20, left: 30 } }],
     } });
     wrap(<ReleaseCard releaseId="rel-1" />);
-    expect(await screen.findByText("₱100.00 of ₱1,000.00 is kept back for the warranty (10% of the contract)")).toBeInTheDocument();
-    expect(screen.getByText("The part kept back for the warranty (10% of the contract). ₱20.00 was paid before, ₱30.00 is left after this")).toBeInTheDocument();
+    expect(await screen.findByText("₱100.00 of ₱1,000.00 waits for the retention (10% of the contract)")).toBeInTheDocument();
+    expect(screen.getByText("The retention (10% of the contract). ₱20.00 was paid before, ₱30.00 is left after this")).toBeInTheDocument();
   });
 });
 
@@ -263,8 +263,8 @@ describe("on a release line", () => {
       hold: { held: 5000, returned: null, returnedOn: null, contract: 50000, percent: 10 }, approved: { at: "2027-10-01" }, history: [],
       people: [{ employee: { id: "k", name: "Kiko" }, parts: [{ role: "deal_owner", percent: 100, amount: 900 }], amount: 900, releaseAmount: 900, cuts: [], adjustment: null, split: { full: 1000, now: 900, waits: 100 } }],
     }} />);
-    expect(screen.getByText("Kept back for the warranty").parentElement).toHaveTextContent("₱5,000.00 (10%)");
-    expect(within(screen.getByRole("listitem", { name: "Kiko" })).getByText(/Waits for the warranty/).parentElement).toHaveTextContent("₱100.00 of ₱1,000.00");
+    expect(screen.getByText("Retention").parentElement).toHaveTextContent("₱5,000.00 (10%)");
+    expect(within(screen.getByRole("listitem", { name: "Kiko" })).getByText(/Waits for the retention/).parentElement).toHaveTextContent("₱100.00 of ₱1,000.00");
   });
 });
 
@@ -280,7 +280,7 @@ describe("a line with several payments", () => {
       ],
       people: [{ employee: { id: "k", name: "Kiko" }, parts: [{ role: "deal_owner", percent: 100, amount: 50 }], amount: 50, releaseAmount: 50, cuts: [], adjustment: null, split: { full: 1000, now: 900, waits: 100, before: 20, left: 30 } }],
     }} />);
-    expect(screen.getByText("Part returned").parentElement).toHaveTextContent("₱2,500.00 in 2 payments: ₱1,500.00 on Jan 15, 2028 · ₱1,000.00 on Feb 15, 2028");
+    expect(screen.getByText("Retention returned").parentElement).toHaveTextContent("₱2,500.00 in 2 payments: ₱1,500.00 on Jan 15, 2028 · ₱1,000.00 on Feb 15, 2028");
     expect(screen.getByText(/Another payment joined/)).toHaveTextContent("Feb 16, 2028 · Nora Lim · Another payment joined: ₱1,000.00 on Feb 15, 2028");
     expect(screen.getByText(/A payment left/)).toHaveTextContent("A payment left: ₱900.00 on Feb 14, 2028: Wrong day");
     expect(screen.getByText("₱20.00 was paid before, ₱30.00 is left after this")).toBeInTheDocument();
@@ -292,8 +292,8 @@ describe("the words", () => {
     expect(warrantyBadge({ state: "returned" }).label).toBe("Returned");
     expect(warrantyBadge({ state: "partly_returned" }).label).toBe("Partly returned");
     const lines = [{ settled: true, amount: 4, paid: 3 }, { settled: false, amount: 2, paid: 2 }];
-    expect(warrantyNote({ state: "partly_returned", waits: 10, comesBack: 10, paid: 9, lines, pending: 1 })).toBe("From the part kept back: ₱3.00 paid, ₱3.00 next, ₱3.00 still waits");
-    expect(warrantyNote({ state: "returned", waits: 10, comesBack: 5 })).toBe("₱5.00 from the part kept back");
+    expect(warrantyNote({ state: "partly_returned", waits: 10, comesBack: 10, paid: 9, lines, pending: 1 })).toBe("From the retention: ₱3.00 paid, ₱3.00 next, ₱3.00 still waits");
+    expect(warrantyNote({ state: "returned", waits: 10, comesBack: 5 })).toBe("₱5.00 from the retention");
     expect(paidInAll({ paid: 9 })).toBe(9);
   });
 
@@ -301,6 +301,6 @@ describe("the words", () => {
     const outcome = { state: "after_payment", percent: 40, release: { kind: "may", year: 2027, status: "released" }, people: [], warranty: [{ state: "paid_outside" }, { state: "not_on_release", percent: 40 }] };
     const { text, warranty } = outcomeLines({ outcome, decision: { level: "major" }, department: "Operations", people: [{ employee: { id: "k", name: "Kiko" } }] }, "x");
     expect(text).toMatch(/^This SOR was already paid/);
-    expect(warranty.map((w) => w.text)).toEqual(["No amount: it was paid outside the app.", "It takes 40% off the rest of that part too, once it is on a release."]);
+    expect(warranty.map((w) => w.text)).toEqual(["No amount: it was paid outside the app.", "It takes 40% off the rest of the retention too, once it is on a release."]);
   });
 });
