@@ -83,13 +83,13 @@ $$;
 
 create or replace function public._canvass_is_covered(p_canvass_id uuid)
 returns boolean language sql stable security definer set search_path = public as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the cover triggers and functions).
   select coalesce((select c.covered from public.request_canvasses c where c.id = p_canvass_id), false)
 $$;
 
-revoke all on function public._canvass_letter(integer) from public, anon;
-revoke all on function public._canvass_moving() from public, anon;
-revoke all on function public._canvass_is_covered(uuid) from public, anon;
-grant execute on function public._canvass_letter(integer), public._canvass_moving(), public._canvass_is_covered(uuid) to authenticated;
+revoke all on function public._canvass_letter(integer) from public, anon, authenticated;
+revoke all on function public._canvass_moving() from public, anon, authenticated;
+revoke all on function public._canvass_is_covered(uuid) from public, anon, authenticated;
 
 -- ── Guards: what may be written while covered ───────────────────────────
 
@@ -262,6 +262,7 @@ create trigger trg_request_canvass_quotes_cover before insert or update on publi
 
 create or replace function public._canvass_cover(p_canvass_id uuid)
 returns void language plpgsql security definer set search_path = public as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = canvass_set_cover).
 declare
   v_canvass public.request_canvasses;
   v_line    record;
@@ -690,10 +691,8 @@ begin
     remarks     = case when p_quote ? 'remarks' then excluded.remarks else request_canvass_quotes.remarks end
   returning * into v_quote;
 
-  -- (#2000) A link or file taken off a covered Canvass.
-  if public._canvass_is_covered(v_canvass) then
-    perform public.canvass_covered_offer_clear(v_quote.id, p_quote);
-  end if;
+  -- (#2000) A link or file taken off a covered Canvass. Does nothing on any other.
+  perform public.canvass_covered_offer_clear(v_quote.id, p_quote);
 
   -- The price row is money: the table refuses a caller who may not read it, so only a money
   -- reader writes it.
@@ -783,6 +782,8 @@ AS $function$
     left join public.supplier_name_links l
       on s.odoo_supplier_id is null and l.name_key = public._supplier_name_key(s.supplier_name)
    where s.canvass_id = p_canvass_id
+     -- The caller: an active employee who may read this Canvass.
+     and exists (select 1 from public.employees e where e.id = public.get_employee_id() and e.is_deleted is not true)
      and public.canvass_can_read(p_canvass_id)
      and not public._canvass_is_covered(p_canvass_id)
 $function$;

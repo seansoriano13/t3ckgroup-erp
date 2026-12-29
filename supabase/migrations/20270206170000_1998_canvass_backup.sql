@@ -180,6 +180,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the backup triggers).
 begin
   perform set_config('canvass.backup_drop', p_why, true);
   delete from public.request_canvass_backups

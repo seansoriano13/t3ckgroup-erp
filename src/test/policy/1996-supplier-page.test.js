@@ -349,3 +349,19 @@ describe("accreditation", () => {
         expect((await header("ordinary")).applications).toEqual([])
     })
 })
+
+describe("who may open the supplier page", () => {
+    const left = (value) => run("update public.employees set is_deleted = $2 where id = $1", [ids.outsider, value])
+
+    it("gives someone who is no longer an employee no orders, offers or problems", async () => {
+        for (const read of [orders, offers, problems]) expect((await read("outsider")).length).toBeGreaterThan(0)
+        await left(true)
+        try {
+            for (const [name, read] of [["supplier_page_orders", orders], ["supplier_page_offers", offers], ["supplier_page_problems", problems]]) {
+                expect(await read("outsider"), name).toEqual([])
+            }
+        } finally {
+            await left(false)
+        }
+    })
+})

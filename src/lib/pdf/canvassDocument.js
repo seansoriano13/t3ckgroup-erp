@@ -47,7 +47,7 @@ const sub = (value) => (value ? `<span class="sub">${esc(value)}</span>` : '');
 
 function supplierHead(s) {
   const facts = [s.currency, s.rate].filter(Boolean).join(' · ');
-  return `<th><b>${esc(s.name)}</b>${sub(facts)}${sub(s.holds)}${sub(`Lead time ${s.leadTime}`)}</th>`;
+  return `<th><b>${esc(s.name)}</b>${sub(facts)}${sub(s.holds)}${sub(`Lead time ${s.leadTime}`)}${sub(s.history)}</th>`;
 }
 
 function cellHtml(cell) {

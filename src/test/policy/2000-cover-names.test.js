@@ -102,11 +102,14 @@ async function everything(who, req) {
         audit: c.from("system_audit_logs").select("*").eq("entity_type", "SUPPLIER"),
         list: c.rpc("canvass_list").eq("id", req.canvass),
         links: c.rpc("canvass_supplier_links", { p_canvass_id: req.canvass }),
+        history: c.rpc("canvass_supplier_history", { p_canvass_id: req.canvass }),
         projection: c.rpc("canvass_offer_projection", { p_canvass_id: req.canvass }),
     }
     for (const n of [0, 1, 2]) {
         reads[`supplierPage${n}`] = c.rpc("supplier_page_header", { p_supplier: ODOO + n })
         reads[`supplierOffers${n}`] = c.rpc("supplier_page_offers", { p_supplier: ODOO + n })
+        reads[`supplierOrders${n}`] = c.rpc("supplier_page_orders", { p_supplier: ODOO + n })
+        reads[`supplierProblems${n}`] = c.rpc("supplier_page_problems", { p_supplier: ODOO + n })
     }
     const out = {}
     for (const [name, query] of Object.entries(reads)) {
@@ -160,6 +163,14 @@ describe("before, during and after", () => {
     it("sends no name, Odoo id, link or file to anyone while covered, by any path", async () => {
         await ok(cover(req.canvass, true), "cover")
         for (const who of VIEWERS) expect(await leaks(who, req), who).toEqual([])
+    })
+
+    it("says nothing of a covered supplier's past or accreditation, to the typist too", async () => {
+        for (const who of VIEWERS) {
+            for (const fn of ["canvass_supplier_history", "canvass_supplier_accreditation", "canvass_supplier_links"]) {
+                expect(await ok((await as(who)).rpc(fn, { p_canvass_id: req.canvass }), fn), `${who} ${fn}`).toEqual([])
+            }
+        }
     })
 
     it("shows each supplier as a letter, in letter order, and says so in the history", async () => {
@@ -266,6 +277,22 @@ describe("before, during and after", () => {
         const all = await (await as("outsider")).rpc("canvass_pick_supplier_for_all", { p_canvass_id: req.canvass, p_supplier_id: req.suppliers[0], p_reason: "Fastest" })
         expect(all.error.message).toMatch(/new reason/)
         await ok(pick(req.items[0], req.suppliers[0], "Back in stock"), "again")
+    })
+})
+
+describe("who may not read the Canvass", () => {
+    it("gets no supplier links, before or after names are shown", async () => {
+        const req = await canvassed("Links")
+        const links = async (who) => ok((await as(who)).rpc("canvass_supplier_links", { p_canvass_id: req.canvass }), "links")
+        expect(await links("dealOwner")).toHaveLength(3)
+        expect(await links("ordinary")).toEqual([])
+        const left = (value) => ok(svc().from("employees").update({ is_deleted: value }).eq("id", ids.dealOwner), "left")
+        await left(true)
+        try {
+            expect(await links("dealOwner")).toEqual([])
+        } finally {
+            await left(false)
+        }
     })
 })
 

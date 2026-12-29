@@ -81,6 +81,8 @@ as $$
     left join public.supplier_name_links l
       on s.odoo_supplier_id is null and l.name_key = public._supplier_name_key(s.supplier_name)
    where s.canvass_id = p_canvass_id
+     -- The caller: an active employee who may read this Canvass.
+     and exists (select 1 from public.employees e where e.id = public.get_employee_id() and e.is_deleted is not true)
      and public.canvass_can_read(p_canvass_id)
 $$;
 
@@ -223,6 +225,7 @@ stable
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the supplier page functions).
   with orders as materialized (
     select i.id, i.number, i.po_number, i.created_at, i.state, i.status, i.status_before_payment, i.on_hold,
            i.delivered_on, i.arrived_in_whs_on, i.odoo_copy #>> '{po,ordered_on}' as odoo_ordered_on
@@ -292,6 +295,7 @@ stable
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the supplier page functions).
   with lines as materialized (
     select l.id, l.description, l.quantity, l.quantity_received, l.wh_rating, l.wh_remark, l.tech_rating, l.tech_remark,
            t.id as transmittal_id, t.number,
@@ -337,6 +341,7 @@ stable
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the supplier page functions and canvass_supplier_history).
   select * from public._supplier_slip_problems(p_supplier, p_since)
   union all
   select 'late', o.delivery_day, 'ipas', o.ipas_id, o.ipas_number, o.po_number, o.took_days - o.promised_days,
@@ -364,6 +369,8 @@ as $$
   select o.ipas_id, o.ipas_number, o.po_number, o.done, o.status, o.on_hold,
          o.order_day, o.delivery_day, o.promised_days, o.took_days, count(*) over ()
     from public._supplier_orders(p_supplier) o
+   -- The caller: an active employee, who may open the supplier page.
+   where exists (select 1 from public.employees e where e.id = public.get_employee_id() and e.is_deleted is not true)
    order by coalesce(o.order_day, (o.created_at at time zone 'Asia/Manila')::date) desc, o.ipas_number desc
    limit least(greatest(coalesce(p_limit, 10), 1), 100)
   offset greatest(coalesce(p_offset, 0), 0)
@@ -383,6 +390,7 @@ stable
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the supplier page functions).
   with rows as materialized (
     select q.id as quote_id, c.request_id, c.number, q.item_id, q.brand, cs.supplier_name, cs.currency, q.created_at, cs.id as supplier_id
       from public._supplier_canvass_rows(p_supplier) cs
@@ -413,6 +421,8 @@ as $$
   with page as (
     select o.*, count(*) over () as total
       from public._supplier_offers(p_supplier) o
+     -- The caller: an active employee, who may open the supplier page.
+     where exists (select 1 from public.employees e where e.id = public.get_employee_id() and e.is_deleted is not true)
      order by o.offered_at desc, o.quote_id
      limit least(greatest(coalesce(p_limit, 10), 1), 100)
     offset greatest(coalesce(p_offset, 0), 0)
@@ -447,6 +457,8 @@ set search_path = public
 as $$
   select p.*, count(*) over ()
     from public._supplier_problems(p_supplier) p
+   -- The caller: an active employee, who may open the supplier page.
+   where exists (select 1 from public.employees e where e.id = public.get_employee_id() and e.is_deleted is not true)
    order by p.happened_on desc nulls last, p.reference desc, p.kind, p.item
    limit least(greatest(coalesce(p_limit, 10), 1), 100)
   offset greatest(coalesce(p_offset, 0), 0)

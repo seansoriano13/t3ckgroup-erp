@@ -1,4 +1,5 @@
 // The words of the supplier page (#1996).
+import { accreditationWord } from "./accreditationState";
 import { formatDateOnly } from "./formatDate";
 
 const days = (n) => `${n} day${Number(n) === 1 ? "" : "s"}`;
@@ -19,7 +20,7 @@ export const PROBLEM_KINDS = {
 export function accreditationSummary(state) {
   if (!state) return null;
   if (state.state === "not_accredited") return "Not accredited";
-  const word = state.state === "accredited" ? "Accredited" : state.renewing ? "Expired, renewing" : "Expired";
+  const word = accreditationWord(state);
   return state.valid_until ? `${word} (valid until ${formatDateOnly(state.valid_until)})` : word;
 }
 
@@ -38,6 +39,22 @@ export const offersSummary = ({ total, won }) => (total ? `${total}, ${won} won`
 export function problemsSummary({ needs_attention: attention, short, late }) {
   const parts = [late && `${late} late`, attention && `${attention} need${attention === 1 ? "s" : ""} attention`, short && `${short} short`].filter(Boolean);
   return parts.length ? parts.join(", ") : "None";
+}
+
+/**
+ * The Canvass's one line about a supplier's past (#1997), from a `canvass_supplier_history` row:
+ * "No orders yet", the problems of the last 12 months, or null when there is nothing to say.
+ */
+export function canvassHistoryText(row) {
+  if (!row) return null;
+  if (row.no_orders) return "No orders yet";
+  const count = (n, one, many) => n > 0 && `${n} ${n === 1 ? one : many}`;
+  const parts = [
+    count(row.late, "late order", "late orders"),
+    count(row.damaged, "damaged item", "damaged items"),
+    count(row.short, "short item", "short items"),
+  ].filter(Boolean);
+  return parts.length ? parts.join(", ") : null;
 }
 
 /** One paper's standing: on file or not, its expiry, and Technical's or Finance's result. */
