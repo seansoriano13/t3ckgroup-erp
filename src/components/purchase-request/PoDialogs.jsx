@@ -1,4 +1,5 @@
 import { useState } from "react";
+import SupplierName from "@/components/supplier/SupplierName";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
@@ -89,7 +90,18 @@ function p0Row({ p0, productId, chosen, onChoose }) {
     sub: [p0.supplier, outcomeOf(p0, productId)].filter(Boolean).join(" · "),
     subWrap: true,
     defaultOpen: true,
-    children: p0.lines.length ? <P0Lines lines={p0.lines} productId={productId} /> : undefined,
+    // The name's link sits in the body: the row's first line is its open and close button.
+    children:
+      p0.lines.length || p0.supplier_id ? (
+        <div className="space-y-2">
+          {p0.supplier_id && (
+            <p className="text-[13px]">
+              <SupplierName supplierId={p0.supplier_id} name={p0.supplier} from="the request" />
+            </p>
+          )}
+          {p0.lines.length > 0 && <P0Lines lines={p0.lines} productId={productId} />}
+        </div>
+      ) : undefined,
     actions: (
       <Button
         type="button"

@@ -1,7 +1,7 @@
 // Reads Odoo purchase orders (P0s) with their lines, in the shape
 // ./p0Suggestions.ts ranks. One Odoo call, however many P0s.
 
-import { linkedId, linkedName, NAMED, readTree } from "./odoo.ts";
+import { CUSTOMER_SPEC, customerFrom, linkedId, linkedName, NAMED, readTree } from "./odoo.ts";
 import type { OdooP0 } from "./p0Suggestions.ts";
 
 const P0_SPEC = {
@@ -10,7 +10,7 @@ const P0_SPEC = {
   origin: {},
   date_order: {},
   date_planned: {},
-  partner_id: NAMED,
+  partner_id: { fields: { display_name: {}, ...CUSTOMER_SPEC.fields } },
   currency_id: NAMED,
   order_line: {
     order: "sequence asc, id asc",
@@ -18,7 +18,7 @@ const P0_SPEC = {
   },
 };
 
-export type OdooP0Row = OdooP0 & { id: number; supplier: string | null };
+export type OdooP0Row = OdooP0 & { id: number; supplier: string | null; supplier_id: number | null };
 
 /** One purchase.order read with readTree, as the row the attach and sync rules use. */
 // deno-lint-ignore no-explicit-any
@@ -31,6 +31,8 @@ export function p0RowFrom(o: any): OdooP0Row {
     date_order: o.date_order ? String(o.date_order) : null,
     date_planned: o.date_planned ? String(o.date_planned).slice(0, 10) : null,
     supplier: linkedName(o.partner_id) || null,
+    // The company, as an IPAS stores it, so the name can open the supplier's page (#1996).
+    supplier_id: customerFrom(o.partner_id).company_id,
     // A currency's display name is its ISO code.
     currency: linkedName(o.currency_id) || null,
     lines: o.order_line.map((l) => ({
