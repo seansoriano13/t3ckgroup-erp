@@ -84,6 +84,9 @@ import { notificationService } from "@/services/notificationService";
 import { useFileAttachments } from "@/hooks/useFileAttachments";
 import SorLink from "@/components/sor/SorLink";
 import SorChatPane from "./SorChatPane";
+import { AttachReferenceButton, PendingReferences, ReferenceCards } from "@/components/chat/References";
+import { useChatReferences, useReferenceCards } from "@/components/chat/useChatReferences";
+import { toStoredReferences } from "@/services/chatReferenceService";
 import GroupTaskCalendarButton from "./GroupTaskCalendarButton";
 import { useGroupTaskCalendarAction } from "./useGroupTaskCalendarAction";
 import { AttachmentPreviews, AttachmentList } from "@/components/ui/Attachments";
@@ -170,6 +173,8 @@ export default function GroupTaskDetailModal({
   const [messageContent, setMessageContent] = useState("");
   const [mentions, setMentions] = useState([]);
   const [replyingTo, setReplyingTo] = useState(null);
+  const references = useChatReferences();
+  const { clear: clearReferences } = references;
   const attachmentState = useFileAttachments();
   const {
     files: attachments,
@@ -375,13 +380,14 @@ export default function GroupTaskDetailModal({
       setMessageContent("");
       setMentions([]);
       clearAttachments();
+      clearReferences();
 
       setIsEditingTask(false);
       setReplyingTo(null);
       handleCancelEdit();
       setIsSaveTemplateModalOpen(false);
     }
-  }, [isOpen, clearAttachments]);
+  }, [isOpen, clearAttachments, clearReferences]);
 
   // --- Inline chat: fetch messages ---
   // Pages newest-first. The key extends ["chatMessages", "GROUP_TASK", id] so
@@ -395,6 +401,7 @@ export default function GroupTaskDetailModal({
     enabled: !!task?.id && isOpen && isSplitScreen,
   });
   const rawMessages = chat.messages;
+  const cards = useReferenceCards(rawMessages);
   const isLoadingChat = chat.isLoading;
 
   const { data: readReceipts = [] } = useQuery({
@@ -572,8 +579,9 @@ export default function GroupTaskDetailModal({
 
   // --- Inline chat: send message mutation ---
   const sendMessageMutation = useMutation({
-    mutationFn: ({ content, attachmentUrls = [], replyTo = null, messageMentions = [] }) => {
+    mutationFn: ({ content, attachmentUrls = [], replyTo = null, messageMentions = [], recordRefs = [] }) => {
       const metadata = {};
+      if (recordRefs.length > 0) metadata.recordRefs = recordRefs;
       if (attachmentUrls.length > 0) metadata.attachments = attachmentUrls;
       if (replyTo) metadata.replyTo = replyTo;
       if (messageMentions.length > 0) metadata.mentions = messageMentions;
@@ -589,6 +597,7 @@ export default function GroupTaskDetailModal({
       clearAttachments();
       setMentions([]);
       setReplyingTo(null);
+      references.clear();
       queryClient.invalidateQueries({
         queryKey: ["chatMessages", "GROUP_TASK", task?.id],
       });
@@ -601,20 +610,20 @@ export default function GroupTaskDetailModal({
       e?.preventDefault();
       const hasText = messageContent.trim();
       const hasFiles = attachments.length > 0;
-      if ((!hasText && !hasFiles) || !task?.id) return;
+      if ((!hasText && !hasFiles && references.items.length === 0) || !task?.id) return;
       if (isUploading || sendMessageMutation.isPending) return;
       try {
         let attachmentUrls = [];
         if (hasFiles) {
           attachmentUrls = await attachmentState.upload();
         }
-        sendMessageMutation.mutate({ content: messageContent.trim(), attachmentUrls, replyTo: replyingTo, messageMentions: mentions });
+        sendMessageMutation.mutate({ content: messageContent.trim(), attachmentUrls, replyTo: replyingTo, messageMentions: mentions, recordRefs: toStoredReferences(references.items) });
       } catch (err) {
         toast.error("Failed to upload chat attachments");
         console.error("Failed to upload chat attachments:", err);
       }
     },
-    [messageContent, attachments, task?.id, isUploading, sendMessageMutation, replyingTo, mentions, attachmentState],
+    [messageContent, attachments, task?.id, isUploading, sendMessageMutation, replyingTo, mentions, attachmentState, references.items],
   );
 
   // Helper: time ago
@@ -1626,6 +1635,11 @@ export default function GroupTaskDetailModal({
                                     <AttachmentList attachments={m.metadata.attachments} />
                                   </div>
                                 )}
+                                <ReferenceCards
+                                  references={m.metadata?.recordRefs}
+                                  cards={cards}
+                                  className={cn("whitespace-normal", (m.content || m.metadata?.attachments?.length > 0) && "mt-2")}
+                                />
                               </>
                             )}
                           </div>
@@ -1704,10 +1718,19 @@ export default function GroupTaskDetailModal({
                   </div>
                 )}
 
+                <PendingReferences
+                  references={references}
+                  onTextChange={setMessageContent}
+                  disabled={sendMessageMutation.isPending}
+                  className="mb-1.5"
+                />
                 <MentionTextarea
                   value={messageContent}
                   onChange={setMessageContent}
-                  onPaste={addFromPaste}
+                  onPaste={(e) => {
+                    addFromPaste(e);
+                    references.onPaste(e);
+                  }}
                   onEnterSubmit={handleSendMessage}
                   people={employees}
                   mentions={mentions}
@@ -1732,6 +1755,7 @@ export default function GroupTaskDetailModal({
                     >
                       <Paperclip size={14} />
                     </Button>
+                    <AttachReferenceButton references={references} disabled={sendMessageMutation.isPending || isUploading} />
                     <EmojiPicker
                       onSelect={(emoji) => setMessageContent((prev) => prev + emoji)}
                       disabled={sendMessageMutation.isPending || isUploading}
@@ -1739,7 +1763,7 @@ export default function GroupTaskDetailModal({
                   </div>
                   <Button
                     disabled={
-                      (!messageContent.trim() && attachments.length === 0) ||
+                      (!messageContent.trim() && attachments.length === 0 && references.items.length === 0) ||
                       sendMessageMutation.isPending ||
                       isUploading
                     }

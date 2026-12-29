@@ -66,6 +66,9 @@ import { storageService } from "../services/storageService";
 import DictateButton from "./log-task/DictateButton";
 import { JumpToMessage, TeamChatSearch } from "./chat/TeamChatTools";
 import TeamChatAskCard from "./chat/TeamChatAsk";
+import { AttachReferenceButton, PendingReferences, ReferenceCards } from "./chat/References";
+import { useChatReferences, useReferenceCards } from "./chat/useChatReferences";
+import { toStoredReferences } from "../services/chatReferenceService";
 
 // -------------------------------------------------------------
 //  HELPERS
@@ -168,7 +171,7 @@ const entityLabel = (type) =>
 //  SUB-COMPONENTS
 // -------------------------------------------------------------
 
-function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend, readOnly = false }) {
+function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend, cards, onOpened, readOnly = false }) {
   const removed = isMessageRemoved(entry);
   const isMe = entry.authorId === currentUserId;
   const avatarMap = useEmployeeAvatarMap();
@@ -341,6 +344,12 @@ function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend, readO
                       <AttachmentList attachments={entry.metadata.attachments} />
                     </div>
                   )}
+                  <ReferenceCards
+                    references={entry.metadata?.recordRefs}
+                    cards={cards}
+                    onOpened={onOpened}
+                    className={cn("whitespace-normal", (entry.content || entry.metadata?.attachments?.length > 0) && "mt-2")}
+                  />
                 </>
               )}
             </div>
@@ -426,6 +435,7 @@ export default function ComprehensiveChatModal({
   const [messageContent, setMessageContent] = useState("");
   const [mentions, setMentions] = useState([]);
   const [replyingTo, setReplyingTo] = useState(null);
+  const references = useChatReferences();
   // A team chat's files go to its own private bucket; the others as before.
   const uploadFile = useCallback((file, opts) => {
     const open = selectedChatRef.current;
@@ -642,6 +652,7 @@ export default function ComprehensiveChatModal({
     enabled: !!selectedChat && internalOpen,
   });
   const rawMessages = chat.messages;
+  const cards = useReferenceCards(rawMessages);
   const isLoadingMessages = chat.isLoading;
 
   // -- Data: Read Receipts for Selected Chat -------------------
@@ -802,8 +813,9 @@ export default function ComprehensiveChatModal({
   });
 
   const sendMessageMutation = useMutation({
-    mutationFn: ({ entityType, entityId, content, attachmentUrls = [], messageMentions = [], replyTo = null }) => {
+    mutationFn: ({ entityType, entityId, content, attachmentUrls = [], messageMentions = [], replyTo = null, recordRefs = [] }) => {
       const metadata = {};
+      if (recordRefs.length > 0) metadata.recordRefs = recordRefs;
       if (attachmentUrls.length > 0) metadata.attachments = attachmentUrls;
       if (messageMentions.length > 0) metadata.mentions = messageMentions;
       if (replyTo) metadata.replyTo = replyTo;
@@ -812,6 +824,7 @@ export default function ComprehensiveChatModal({
           attachments: attachmentUrls,
           mentions: messageMentions,
           replyTo,
+          references: recordRefs,
         });
       }
       return entityType === "TASK"
@@ -827,6 +840,7 @@ export default function ComprehensiveChatModal({
       setMessageContent("");
       setMentions([]);
       clearAttachments();
+      references.clear();
       setReplyingTo(null);
       queryClient.invalidateQueries({
         queryKey: [
@@ -1127,7 +1141,7 @@ export default function ComprehensiveChatModal({
       e?.preventDefault();
       const hasText = messageContent.trim();
       const hasFiles = attachments.length > 0;
-      if ((!hasText && !hasFiles) || !selectedChat) return;
+      if ((!hasText && !hasFiles && references.items.length === 0) || !selectedChat) return;
       if (isUploading || sendMessageMutation.isPending) return;
 
       try {
@@ -1142,13 +1156,14 @@ export default function ComprehensiveChatModal({
           attachmentUrls,
           messageMentions: mentions,
           replyTo: replyingTo,
+          recordRefs: toStoredReferences(references.items),
         });
       } catch (err) {
         console.error("Failed to upload chat attachments:", err);
       }
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [messageContent, attachments, selectedChat, isUploading, mentions, replyingTo, attachmentState],
+    [messageContent, attachments, selectedChat, isUploading, mentions, replyingTo, attachmentState, references.items],
   );
 
 
@@ -1603,6 +1618,9 @@ export default function ComprehensiveChatModal({
                       onReply={(entry) => setReplyingTo(buildReplySnapshot(entry))}
                       onReact={toggleReaction}
                       onUnsend={unsendMessage}
+                      cards={cards}
+                      // A record window opens over this one, so this one gets out of its way, as Details does.
+                      onOpened={() => setTimeout(() => handleClose(), 300)}
                       readOnly={isTeamOff || isTeamAsking}
                     />
                   ))
@@ -1647,10 +1665,19 @@ export default function ComprehensiveChatModal({
                     )}
                     <UploadProgress attachments={attachmentState} className="mb-2" />
 
+                    <PendingReferences
+                      references={references}
+                      onTextChange={setMessageContent}
+                      disabled={sendMessageMutation.isPending}
+                      className="mb-1.5"
+                    />
                     <MentionTextarea
                       value={messageContent}
                       onChange={setMessageContent}
-                      onPaste={addFromPaste}
+                      onPaste={(e) => {
+                        addFromPaste(e);
+                        references.onPaste(e);
+                      }}
                       onEnterSubmit={handleSend}
                       people={isTeam ? mentionable : employees}
                       mentions={mentions}
@@ -1681,6 +1708,10 @@ export default function ComprehensiveChatModal({
                         >
                           <Paperclip size={15} />
                         </Button>
+                        <AttachReferenceButton
+                          references={references}
+                          disabled={sendMessageMutation.isPending || isUploading || isEntityDeleted}
+                        />
                         <EmojiPicker
                           onSelect={(emoji) => setMessageContent((prev) => prev + emoji)}
                           disabled={
@@ -1704,7 +1735,7 @@ export default function ComprehensiveChatModal({
                       </div>
                       <Button
                         disabled={
-                          (!messageContent.trim() && attachments.length === 0) ||
+                          (!messageContent.trim() && attachments.length === 0 && references.items.length === 0) ||
                           sendMessageMutation.isPending ||
                           isUploading ||
                           isEntityDeleted

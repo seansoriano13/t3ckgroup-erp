@@ -75,15 +75,16 @@ export const ipasChatService = {
     );
   },
 
-  async postMessage(ipasId, authorId, content, { attachments = [], mentions = [] } = {}) {
+  async postMessage(ipasId, authorId, content, { attachments = [], mentions = [], references = [] } = {}) {
     const text = (content || "").trim();
     const files = (attachments || []).filter((a) => a?.url);
-    if (!text && files.length === 0) throw new Error("Write a message or attach a file.");
+    if (!text && files.length === 0 && references.length === 0) throw new Error("Write a message or attach a file.");
 
     const live = (mentions || []).filter((m) => m?.id && m?.name && text.includes(`@${m.name}`));
     const metadata = {};
     if (files.length > 0) metadata.attachments = files;
     if (live.length > 0) metadata.mentions = live.map(({ id, name }) => ({ id, name }));
+    if (references.length > 0) metadata.recordRefs = references;
 
     const { data, error } = await supabase
       .from("ipas_messages")

@@ -10,6 +10,8 @@ import { supabase } from "../../../lib/supabase";
 import { useAuth } from "../../../context/AuthContext";
 import { usePagedChat } from "../../../hooks/usePagedChat";
 import { useFileAttachments } from "../../../hooks/useFileAttachments";
+import { useChatReferences } from "../../chat/useChatReferences";
+import { toStoredReferences } from "../../../services/chatReferenceService";
 import { useMediaQuery } from "../../../hooks/useMediaQuery";
 import { employeeService } from "../../../services/employeeService";
 import { odooService } from "../../../services/odooService";
@@ -207,6 +209,7 @@ export default function SorModal({
   const pendingStockRef = useRef(null);
   const [refreshingStock, setRefreshingStock] = useState(false);
   const attachments = useFileAttachments();
+  const references = useChatReferences();
   const { files, isUploading } = attachments;
   const fileInputRef = useRef(null);
 
@@ -476,11 +479,12 @@ export default function SorModal({
 
   const addNoteMutation = useMutation({
     mutationFn: ({ content, attachments: uploaded, mentions }) =>
-      opportunityService.addNote(id, user?.id, content, uploaded, mentions),
+      opportunityService.addNote(id, user?.id, content, uploaded, mentions, toStoredReferences(references.items)),
     onSuccess: () => {
       setNote("");
       setNoteMentions([]);
       attachments.clear();
+      references.clear();
       invalidate();
     },
     onError: (err) => toast.error(err.message),
@@ -665,7 +669,7 @@ export default function SorModal({
 
   const handlePostNote = async () => {
     const content = note.trim();
-    if (!content && files.length === 0) return;
+    if (!content && files.length === 0 && references.items.length === 0) return;
     if (isUploading || addNoteMutation.isPending) return;
     let uploaded = [];
     try {
@@ -1013,6 +1017,7 @@ export default function SorModal({
       fileInputRef={fileInputRef}
       isPosting={isPosting}
       handlePostNote={handlePostNote}
+      references={references}
     />
   );
 

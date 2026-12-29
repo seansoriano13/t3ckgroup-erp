@@ -52,7 +52,7 @@ describe("SorChatPane", () => {
     await userEvent.type(box, "hello sor")
     await userEvent.click(screen.getByRole("button", { name: /send/i }))
     await waitFor(() =>
-      expect(svc.addNote).toHaveBeenCalledWith("sor-1", "u1", "hello sor", [], []),
+      expect(svc.addNote).toHaveBeenCalledWith("sor-1", "u1", "hello sor", [], [], []),
     )
   })
 })

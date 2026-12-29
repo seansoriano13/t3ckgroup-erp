@@ -21,6 +21,36 @@ async function withFileLinks(rows) {
   );
 }
 
+/**
+ * A reply keeps no copy of the text it quotes, so someone who joined later cannot read it. The quoted
+ * messages are read here with the reader's own rights.
+ */
+async function withQuotes(groupId, rows) {
+  const wanted = (r) => r.metadata?.replyTo?.id && !r.metadata.replyTo.removed;
+  const ids = [...new Set(rows.filter(wanted).map((r) => r.metadata.replyTo.id))];
+  if (ids.length === 0) return rows;
+  const { data, error } = await supabase
+    .from("team_chat_messages")
+    .select("id, content, metadata")
+    .eq("group_id", groupId)
+    .in("id", ids);
+  if (error) throw error;
+  const quoted = new Map(
+    (data || []).map((m) => [m.id, m.content || (m.metadata?.recordRefs ? "Reference" : "📷 Photo")]),
+  );
+  return rows.map((r) =>
+    wanted(r)
+      ? {
+          ...r,
+          metadata: {
+            ...r.metadata,
+            replyTo: { ...r.metadata.replyTo, content: quoted.get(r.metadata.replyTo.id) ?? "A message from before you joined" },
+          },
+        }
+      : r,
+  );
+}
+
 /** A row in the shape the shared Chat window draws. */
 const toEntry = (row) => ({
   id: row.id,
@@ -54,7 +84,7 @@ export const teamChatService = {
     const query = supabase.from("team_chat_messages").select(MESSAGE_SELECT).eq("group_id", groupId).limit(limit);
     const { data, error } = await olderThan(newestFirst(query), before);
     if (error) throw error;
-    return (await withFileLinks((data || []).reverse())).map(toEntry);
+    return (await withQuotes(groupId, await withFileLinks((data || []).reverse()))).map(toEntry);
   },
 
   /** Newest first. The database only searches what the reader may see. */
@@ -79,7 +109,7 @@ export const teamChatService = {
     return (data || []).map(({ id, name }) => ({ id, name }));
   },
 
-  async post(groupId, content, { attachments = [], mentions = [], replyTo = null } = {}) {
+  async post(groupId, content, { attachments = [], mentions = [], replyTo = null, references = [] } = {}) {
     const text = (content || "").trim();
     // A name picked and then deleted from the text mentions nobody.
     const live = mentions.filter((m) => text.includes(`@${m.name}`));
@@ -90,6 +120,7 @@ export const teamChatService = {
       p_mention_ids: live.filter((m) => m.id !== EVERYONE.id).map((m) => m.id),
       p_mention_everyone: live.some((m) => m.id === EVERYONE.id),
       p_reply_to: replyTo?.id ?? null,
+      p_references: references,
     });
   },
 

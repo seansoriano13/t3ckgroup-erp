@@ -227,7 +227,7 @@ describe("mentions, mute and unread", () => {
     it("replies, reacts and unsends, and searches only what the person may read", async () => {
         const first = (await say("ordinary", "spare key is in the drawer")).data
         const reply = await say("outsider", "thanks", { p_reply_to: first.id })
-        expect(reply.data.metadata.replyTo).toMatchObject({ id: first.id, content: "spare key is in the drawer" })
+        expect(reply.data.metadata.replyTo).toMatchObject({ id: first.id })
 
         expect((await rpc("outsider", "react_team_chat_message", { p_message_id: first.id, p_emoji: "👍" })).data).toEqual({ "👍": [ids.outsider] })
         expect((await rpc("dealOwner", "react_team_chat_message", { p_message_id: first.id, p_emoji: "👍" })).error).not.toBeNull()

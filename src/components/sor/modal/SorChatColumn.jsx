@@ -14,6 +14,8 @@ import TaskCreatedNoteCard from "./TaskCreatedNoteCard";
 import SystemNoteChanges from "./SystemNoteChanges";
 import { withHiddenVisits } from "../../../utils/sorHiddenVisits";
 import ChatScroller from "../../ui/ChatScroller";
+import { AttachReferenceButton, PendingReferences, ReferenceCards } from "../../chat/References";
+import { useReferenceCards } from "../../chat/useChatReferences";
 
 function ProcurementLogNoteCard({ metadata }) {
   if (!metadata) return null;
@@ -81,7 +83,9 @@ export default function SorChatColumn({
   fileInputRef,
   isPosting,
   handlePostNote,
+  references,
 }) {
+  const cards = useReferenceCards(notes);
   const { files, isUploading } = attachments;
   // While older notes are still unloaded, a hidden visit that began before the
   // oldest loaded note would float above it with its neighbours missing.
@@ -172,6 +176,7 @@ export default function SorChatColumn({
                       attachments={listableAttachments(n.metadata?.attachments)}
                       className={n.content ? "mt-2" : "mt-1"}
                     />
+                    <ReferenceCards references={n.metadata?.recordRefs} cards={cards} className="mt-1.5" />
                   </div>
                 </li>
               ),
@@ -208,6 +213,7 @@ export default function SorChatColumn({
           )}
           <UploadProgress attachments={attachments} className="mb-2" />
 
+          {references && <PendingReferences references={references} onTextChange={setNote} disabled={isPosting} className="mb-2" />}
           <div className="flex w-full min-w-0 max-w-full flex-col rounded-2xl border border-border bg-card p-1.5 ring-mauve-8/20 transition-shadow focus-within:ring-2">
             <MentionTextarea
               rows={1}
@@ -216,7 +222,10 @@ export default function SorChatColumn({
               people={employees}
               mentions={noteMentions}
               onMentionsChange={setNoteMentions}
-              onPaste={attachments.addFromPaste}
+              onPaste={(e) => {
+                attachments.addFromPaste(e);
+                references?.onPaste(e);
+              }}
               onEnterSubmit={() => handlePostNote()}
               disabled={isPosting}
               placeholder="Add a note — type @ to mention someone"
@@ -236,6 +245,7 @@ export default function SorChatColumn({
                 >
                   <Paperclip size={15} />
                 </Button>
+                {references && <AttachReferenceButton references={references} disabled={isPosting} />}
                 <EmojiPicker onSelect={(emoji) => setNote((prev) => prev + emoji)} disabled={isPosting} />
                 <span className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
                   <Clock size={10} /> Enter to send
@@ -244,7 +254,7 @@ export default function SorChatColumn({
               <Button
                 type="submit"
                 size="sm"
-                disabled={(!note.trim() && files.length === 0) || isPosting}
+                disabled={(!note.trim() && files.length === 0 && !references?.items.length) || isPosting}
                 className="h-8 gap-2 rounded-xl px-4 font-bold"
               >
                 {isUploading ? (
