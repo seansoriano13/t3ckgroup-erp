@@ -21,6 +21,7 @@ import { useSavedFilters } from "../../hooks/useSavedFilters.js";
 import { useTableRealtime } from "../../hooks/useTableRealtime.js";
 import { employeeService } from "../../services/employeeService.js";
 import PageShell from "../../components/ui/PageShell";
+import { getMonthBoundaries, getYearBoundaries } from "../../utils/dateUtils";
 import EmptyState from "../../components/ui/EmptyState";
 import TabGroup from "../../components/ui/TabGroup";
 import PageLoading from "@/components/ui/PageLoading";
@@ -29,6 +30,7 @@ import { openRecordWindow } from "@/utils/recordLink";
 import { getPermissionContext } from "../../utils/permissions";
 import { isSuperAdminRow } from "../../utils/personAccess";
 import { isDepartmentWideHead } from "../../utils/departmentReach";
+import { NO_TEAM, reportTasks } from "../../utils/whatToChase";
 
 // Every mutation and the realtime hook below need the page's own list and the
 // dashboard's shared task list to agree on freshness after any change.
@@ -104,6 +106,27 @@ function taskFilterDefaults(user, { isHr, isManagement }) {
   };
 }
 
+/** `?report=<from>_<to>`: a list opened from the Accomplishment Report, for the range it showed. */
+function reportRange(param) {
+  const [from, to] = (param ?? "").split("_");
+  // A cut-off or edited address opens the usual list.
+  const isDay = (day) => /^\d{4}-\d{2}-\d{2}$/.test(day ?? "") && !Number.isNaN(new Date(`${day}T00:00:00`).getTime());
+  return isDay(from) && isDay(to) ? { from, to } : null;
+}
+
+/** The Period filter that shows a report's range; a quarter or custom range has none. */
+function reportPeriod({ from, to }) {
+  const [year, month, day] = from.split("-").map(Number);
+  if (day !== 1) return { selectedDateFilter: "" };
+  if (to === getMonthBoundaries(`${year}-${month}`).endDate) {
+    return { timeframe: "MONTHLY", selectedDateFilter: from.slice(0, 7) };
+  }
+  if (to === getYearBoundaries(year).endDate && month === 1) {
+    return { timeframe: "YEARLY", selectedDateFilter: `${year}` };
+  }
+  return { selectedDateFilter: "" };
+}
+
 // One way to open a task: the global manager reads `?open=task:<id>`.
 const openTask = (id, searchTerm) => openRecordWindow({ id, type: "TASK", searchTerm: searchTerm || undefined });
 
@@ -153,7 +176,21 @@ export default function TasksPage() {
   const filterDefaults = taskFilterDefaults(user, { isHr, isManagement });
   const { initial: saved, hasSavedDefault, saveDefault, clearDefault, isDirty } =
     useSavedFilters("tasks", user?.id, filterDefaults, { period: TASK_PERIOD_KEYS });
+  // A list opened from the Accomplishment Report holds what was counted there, so
+  // the saved default does not narrow it.
+  const [report, setReport] = useState(() => (isManagement ? reportRange(searchParams.get("report")) : null));
   const [filters, setFilters] = useState(() => {
+    if (report) {
+      return {
+        ...filterDefaults,
+        ...COMPANY_SCOPE,
+        ...reportPeriod(report),
+        statusFilter: searchParams.get("status") || "ALL",
+        employeeFilter: searchParams.get("employee") || "ALL",
+        deptFilter: searchParams.get("department") || "ALL",
+        subDeptFilter: searchParams.get("subDepartment") || "ALL",
+      };
+    }
     const deepLinkEmployee = searchParams.get("employee");
     return {
       ...saved,
@@ -169,7 +206,7 @@ export default function TasksPage() {
   // HR Specific Toggle: opens on "My Tasks" to match the sidebar label; the
   // company view is one click away. "ALL" or "PERSONAL".
   const [hrViewMode, setHrViewMode] = useState(() =>
-    (filters.employeeFilter || user?.id) === user?.id ? "PERSONAL" : "ALL",
+    !report && (filters.employeeFilter || user?.id) === user?.id ? "PERSONAL" : "ALL",
   );
   const [searchTerm, setSearchTerm] = useState("");
   // For non-management users, lock filters to their own account once user is loaded.
@@ -187,6 +224,7 @@ export default function TasksPage() {
   // filters should be auto-reset; avoids any effect-based race condition.
   const handleHrViewModeChange = (newMode) => {
     setHrViewMode(newMode);
+    setReport(null);
     const scope = newMode === "PERSONAL" ? ownScope(user) : COMPANY_SCOPE;
     setFilters((prev) => ({ ...prev, ...scope, reportedToFilter: "ALL" }));
   };
@@ -225,7 +263,15 @@ export default function TasksPage() {
 
   // Only the selected period is fetched, and in pages, so a wide filter (a
   // whole year) doesn't pull every task up front. Older pages load on demand.
-  const range = createdWindow(filters.timeframe, filters.selectedDateFilter);
+  const range =
+    report?.from && !filters.selectedDateFilter
+      ? {
+          createdFrom: new Date(`${report.from}T00:00:00`).toISOString(),
+          createdTo: new Date(new Date(`${report.to}T00:00:00`).getTime() - 1).toISOString(),
+        }
+      : createdWindow(filters.timeframe, filters.selectedDateFilter);
+  // "No sub-department" has no server filter: it is narrowed on screen.
+  const serverTeam = (value) => (value !== "ALL" && value !== NO_TEAM ? value : null);
   // Whose tasks the company view shows is narrowed on the server, so a page of
   // 100 is 100 of that department's or person's tasks, not the company's newest
   // 100 with most of them filtered out on screen.
@@ -233,8 +279,8 @@ export default function TasksPage() {
     fetchStrategy === "all"
       ? {
           loggedBy: filters.employeeFilter !== "ALL" ? filters.employeeFilter : null,
-          department: filters.deptFilter !== "ALL" ? filters.deptFilter : null,
-          subDepartment: filters.subDeptFilter !== "ALL" ? filters.subDeptFilter : null,
+          department: serverTeam(filters.deptFilter),
+          subDepartment: serverTeam(filters.subDeptFilter),
         }
       : {};
   // A search, a status, priority or "reported to" filter, or a sort other than
@@ -242,6 +288,9 @@ export default function TasksPage() {
   // far: otherwise a match older than the first 100 tasks never shows.
   const needsWholePeriod =
     searchTerm.trim() !== "" ||
+    Boolean(report) ||
+    filters.deptFilter === NO_TEAM ||
+    filters.subDeptFilter === NO_TEAM ||
     filters.statusFilter !== "ALL" ||
     filters.priorityFilter !== "ALL" ||
     filters.reportedToFilter !== "ALL" ||
@@ -337,11 +386,16 @@ export default function TasksPage() {
   }, [allEmployees, deptFilter, subDeptFilter, isManagement, user]);
 
   // --- THE MASTER FILTER ENGINE ---
+  // The report's own rules (whose tasks count, and its range) before the filters.
+  const listedTasks = useMemo(
+    () => (report ? reportTasks(rawTasks, user, report) : rawTasks),
+    [report, rawTasks, user],
+  );
   const filteredEmployeesForFilters =
     isHr && hrViewMode === "PERSONAL" ? [] : allEmployees;
 
   const { filteredTasks: sortedAndFilteredTasks } = useTaskFilters(
-    rawTasks,
+    listedTasks,
     {
       ...filters,
       searchTerm,
@@ -360,6 +414,8 @@ export default function TasksPage() {
   };
 
   const changeFilter = (key) => (val) => {
+    // Another period leaves the report's range behind, but not whose tasks it counted.
+    if (key === "timeframe" || key === "selectedDateFilter") setReport((prev) => prev && {});
     setFilters((prev) => ({ ...prev, [key]: val }));
     setGroupPages({});
   };
@@ -400,6 +456,7 @@ export default function TasksPage() {
 
   const clearAllFilters = () => {
     setSearchTerm("");
+    setReport(null);
     setGroupPages({});
     setFilters((prev) => ({
       ...prev,
@@ -408,6 +465,8 @@ export default function TasksPage() {
       selectedDateFilter: "",
       reportedToFilter: "ALL",
       crmOnly: false,
+      // A head who cannot pick a department goes back to their own.
+      ...(report && { deptFilter: filterDefaults.deptFilter, subDeptFilter: filterDefaults.subDeptFilter }),
       ...(canPickPeople && {
         ...(canPickDepartment && { deptFilter: "ALL" }),
         subDeptFilter: "ALL",
@@ -425,7 +484,7 @@ export default function TasksPage() {
   return (
     <PageShell
       title={title}
-      description={description}
+      description={report ? "The tasks counted in the Accomplishment Report. Clear all shows the usual list." : description}
       action={
         <TabGroup
           variant="pill"

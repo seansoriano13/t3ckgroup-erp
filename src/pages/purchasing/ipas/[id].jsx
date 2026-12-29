@@ -1,7 +1,7 @@
 import RecordNotFound from "@/components/ui/RecordNotFound";
 import { isRecordId } from "@/utils/recordLink";
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
@@ -94,6 +94,7 @@ import {
   ipasSectionNo,
   ipasSectionWord,
 } from "../../../constants/ipas";
+import { useRecordClose } from "@/hooks/useRecordTrail";
 
 const LIST_PATH = "/purchasing/ipas";
 
@@ -170,7 +171,6 @@ function IpasPage({ onClose }) {
   const { id } = useParams();
   // A chat notification opens `?view=chat`: the page jumps to the chat.
   const [searchParams] = useSearchParams();
-  const location = useLocation();
   const chatFocus = searchParams.get("view") === "chat";
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -1224,7 +1224,7 @@ function IpasPage({ onClose }) {
                       }
                     : {}),
                   after: ipas.status ? <IpasStatusGuideButton open={statusGuide} onOpenChange={setStatusGuide} /> : null,
-                }, `${location.pathname}${location.search}`).concat(accreditationPill ?? [])}
+                }).concat(accreditationPill ?? [])}
               />
               {/* The Payment status (ADR 0055), beside the IPAS Status and separate from it. */}
               {digest.figures.paymentStatus && digest.figures.paymentStatus !== "not_due_yet" && (
@@ -1498,12 +1498,12 @@ function IpasPage({ onClose }) {
 // no failure, dialog or sign-off from the last IPAS carries over.
 export default function IpasPageRoute() {
   const { id } = useParams();
-  const navigate = useNavigate();
+  const close = useRecordClose(LIST_PATH);
   return (
     <>
       <IpasListPage />
       <ProtectedRoute>
-        <IpasPage key={id} onClose={() => navigate(LIST_PATH)} />
+        <IpasPage key={id} onClose={close} />
       </ProtectedRoute>
     </>
   );

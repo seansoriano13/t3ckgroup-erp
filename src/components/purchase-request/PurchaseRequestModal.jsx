@@ -88,10 +88,7 @@ export default function PurchaseRequestModal({ requestId, focusChat = false, tab
       key: "sor",
       label: "Open SOR",
       icon: Briefcase,
-      onSelect: () => {
-        onClose({ leaving: true });
-        navigate(sorHref(request.opportunity_id));
-      },
+      onSelect: () => navigate(sorHref(request.opportunity_id)),
     });
   }
 
@@ -112,7 +109,7 @@ export default function PurchaseRequestModal({ requestId, focusChat = false, tab
         ) : (
           <>
             {canStartPo && <NewOdooPoLink asButton />}
-            <OpenSorButton request={request} onBeforeOpen={() => onClose({ leaving: true })} />
+            <OpenSorButton request={request} />
             {canDelete && <RecordMoreMenu items={moreItems.filter((item) => item.key === "delete")} />}
           </>
         )

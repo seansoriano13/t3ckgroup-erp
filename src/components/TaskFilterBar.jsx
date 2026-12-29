@@ -1,6 +1,7 @@
 import { Briefcase, Building2, Filter, SlidersHorizontal, Users } from "lucide-react";
 import { TASK_STATUS } from "../constants/status";
 import { PRIORITY_OPTIONS } from "../constants/task";
+import { NO_TEAM, REPORT_STATUSES } from "../utils/whatToChase";
 import { Button } from "@/components/ui/button";
 import FilterBar from "./ui/FilterBar";
 import { useMediaQuery } from "@/hooks/useMediaQuery";
@@ -21,6 +22,11 @@ const STATUS_OPTIONS = [
   { value: TASK_STATUS.INCOMPLETE, label: "Incomplete" },
   { value: TASK_STATUS.NOT_APPROVED, label: "Not Approved" },
   { value: "DELAYED", label: "Delayed" },
+  // The Accomplishment Report's own splits, so its counts open a list that says what it shows.
+  ...REPORT_STATUSES.filter((s) => !Object.values(TASK_STATUS).includes(s.filter)).map((s) => ({
+    value: s.filter,
+    label: s.key === "incomplete" ? "Incomplete, not overdue" : s.label,
+  })),
 ];
 
 const PRIORITY_FILTER_OPTIONS = [
@@ -62,8 +68,13 @@ export default function TaskFilterBar({
     { value: "ALL", label: "All departments" },
     ...(departments.includes("SALES") ? [] : [{ value: "SALES", label: "SALES" }]),
     ...departments.map((d) => ({ value: d, label: d })),
+    ...(deptFilter === NO_TEAM ? [{ value: NO_TEAM, label: "No department" }] : []),
   ];
-  const subDeptOptions = [{ value: "ALL", label: "All sub-departments" }, ...subDepartments.map((s) => ({ value: s, label: s }))];
+  const subDeptOptions = [
+    { value: "ALL", label: "All sub-departments" },
+    ...subDepartments.map((s) => ({ value: s, label: s })),
+    ...(subDeptFilter === NO_TEAM ? [{ value: NO_TEAM, label: "No sub-department" }] : []),
+  ];
 
   // What the Filters popover holds that is currently narrowing the list.
   const activeCount = [

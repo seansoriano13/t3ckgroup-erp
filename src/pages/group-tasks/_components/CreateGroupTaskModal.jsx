@@ -789,19 +789,21 @@ export default function CreateGroupTaskModal({
               </Button>
             </div>
           </div>
+          <GroupRoleManagerModal
+            step="the task"
+            isOpen={isRoleManagerOpen}
+            onClose={() => setIsRoleManagerOpen(false)}
+          />
+          <SaveGroupTaskTemplateModal
+            step="the task"
+            isOpen={isSaveTemplateModalOpen}
+            onClose={() => setIsSaveTemplateModalOpen(false)}
+            taskDraft={{ title, description, dueDate, members }}
+            onSave={(name) => saveTemplateMutation.mutate(name)}
+            isSaving={saveTemplateMutation.isPending}
+          />
         </DialogContent>
       </Dialog>
-      <GroupRoleManagerModal
-        isOpen={isRoleManagerOpen}
-        onClose={() => setIsRoleManagerOpen(false)}
-      />
-      <SaveGroupTaskTemplateModal
-        isOpen={isSaveTemplateModalOpen}
-        onClose={() => setIsSaveTemplateModalOpen(false)}
-        taskDraft={{ title, description, dueDate, members }}
-        onSave={(name) => saveTemplateMutation.mutate(name)}
-        isSaving={saveTemplateMutation.isPending}
-      />
     </>
   );
 }

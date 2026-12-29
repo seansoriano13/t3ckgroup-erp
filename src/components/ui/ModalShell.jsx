@@ -2,10 +2,13 @@ import { useRef, useState } from "react";
 import { ChevronRight, Maximize2, Minimize2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import StepBackButton from "@/components/ui/StepBackButton";
 import { cn } from "@/lib/utils";
 import { RECORD_MODAL_CLASS } from "@/components/ui/record-modal";
 import CopyLinkButton from "@/components/ui/CopyLinkButton";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
+import { RecordBackButton, RecordOnScreen } from "@/components/record/recordBack";
+import { useUnsavedRecordWork } from "@/hooks/useRecordTrail";
 
 // Panel widths. `compact` is a short form or confirm step; `wide` is a record
 // (IPAS, Transmittal, Packing List, Canvass). Expanded is the same for both:
@@ -51,6 +54,9 @@ function writeExpanded(value) {
  * `badge` is a module letter or small icon; it defaults to the Purchasing "P";
  * `badgeClassName` recolors it. `escLabel` is the hint after the Esc key.
  *
+ * A record window that replaced another shows "Back to …" first (ADR 0068); `recordName` is what the
+ * next one's Back calls this window, when its crumbs joined would not say it.
+ *
  * `title` is the dialog's accessible name; it defaults to the last crumb, so pass a
  * fuller one ("File TGIPAS_049?") where the crumb alone would not say what is asked.
  * A `wide` record carries `data-modal-shell="wide"`, so code that asks "is another
@@ -66,6 +72,11 @@ function writeExpanded(value) {
  * closes. `footerStart` sits on the left of the footer, after the Esc hint.
  * `actionsRef` (a callback ref) hands back the footer's actions node, so a form
  * that owns its own buttons can portal them into the footer.
+ *
+ * `step` (ADR 0068) makes this window the next step of the form that opens it: that form steps out of
+ * sight, keeping what was typed, and "Back to <step>", Esc and Cancel return to it. `windowKind`
+ * overrides what the window counts as: a record that is not record-sized passes "record", a one-line
+ * question passes "confirm".
  *
  * `layer` (src/lib/layers.js): a wide or record window sits on `record`, so its section
  * drawer (`record-drawer`) and the small dialogs opened from it (`dialog`) stack above it;
@@ -83,9 +94,10 @@ export default function ModalShell({
   onOpenChange,
   badge = "P",
   badgeClassName,
-  escLabel = "to cancel",
+  escLabel,
   crumbs = [],
   title,
+  recordName,
   size = "compact",
   expandable = false,
   headerActions,
@@ -100,6 +112,8 @@ export default function ModalShell({
   className,
   bodyClassName,
   layer,
+  windowKind,
+  step,
   children,
 }) {
   const [expanded, setExpanded] = useState(readExpanded);
@@ -122,6 +136,9 @@ export default function ModalShell({
     else onOpenChange?.(next);
   };
   const close = () => requestOpenChange(false);
+  const discardQuestion = `Discard this ${discardWhat || "form"}?`;
+  // Any size: a form over a record is dropped with it.
+  useUnsavedRecordWork(open && dirty, discardQuestion);
   const heading = title || crumbs[crumbs.length - 1] || "Purchasing";
   const Frame = onSubmit ? "form" : "div";
   const frameProps = onSubmit ? { onSubmit } : {};
@@ -140,6 +157,8 @@ export default function ModalShell({
         initialFocus={windowRef}
         showCloseButton={false}
         data-modal-shell={size}
+        windowKind={windowKind ?? (isRecord ? "record" : "panel")}
+        step={step}
         // `data-expanded` lets a form inside grow a field when the window is expanded.
         data-expanded={(expandable && !isRecord && expanded) || undefined}
         layer={layer ?? (size === "wide" || isRecord ? "record" : "dialog")}
@@ -151,12 +170,17 @@ export default function ModalShell({
         )}
       >
         <DialogTitle className="sr-only">{heading}</DialogTitle>
+        {isRecord && open && !leaving && <RecordOnScreen name={recordName ?? (crumbs.length ? crumbs.join(" ") : heading)} />}
 
         <div className={cn("flex shrink-0 items-center justify-between border-b border-mauve-3/40 px-5 pt-4 pb-2", isRecord && "laptop:h-12 laptop:py-0")}>
           <nav
             aria-label="Breadcrumb"
             className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"
           >
+            {isRecord && <RecordBackButton />}
+            {step && (
+              <StepBackButton step={step} onClick={close} />
+            )}
             <div
               data-modal-shell-badge
               aria-hidden="true"
@@ -231,7 +255,7 @@ export default function ModalShell({
                   <kbd className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-sans text-[9px] text-muted-foreground">
                     Esc
                   </kbd>
-                  <span>{escLabel}</span>
+                  <span>{escLabel ?? (step ? "to go back" : "to cancel")}</span>
                 </span>
                 {footerStart}
               </div>
@@ -257,7 +281,7 @@ export default function ModalShell({
     <ConfirmDialog
       open={discarding}
       onOpenChange={setDiscarding}
-      title={`Discard this ${discardWhat || "form"}?`}
+      title={discardQuestion}
       description="What you entered will be lost."
       confirmLabel="Discard"
       cancelLabel="Keep editing"

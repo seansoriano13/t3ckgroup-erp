@@ -1,4 +1,3 @@
-import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { commissionService } from "../../../services/commissionService";
 import { usePaging } from "../../../hooks/usePaging";
@@ -20,6 +19,7 @@ import ReleaseDates from "./ReleaseDates";
 import ReleaseLine from "./ReleaseLine";
 import ReleaseConfirmations from "./ReleaseConfirmations";
 import { partName } from "./warrantyView";
+import { useSearchParams } from "react-router";
 
 const VIEWS = [
   { value: "in_release", label: "On this release" },
@@ -48,7 +48,18 @@ const rowFor = (line, { canManage, isDraft, focusLineId }) => ({
 
 function Lines({ release, focusLineId }) {
   const focus = release.lines.find((l) => l.id === focusLineId);
-  const [view, setView] = useState(focus?.status ?? "in_release");
+  // The chosen group of lines rides in the address, so Back from a SOR returns to it (ADR 0068).
+  const [params, setParams] = useSearchParams();
+  const view = VIEWS.find((v) => v.value === params.get("lines"))?.value ?? focus?.status ?? "in_release";
+  const setView = (next) =>
+    setParams(
+      (prev) => {
+        const nextParams = new URLSearchParams(prev);
+        nextParams.set("lines", next);
+        return nextParams;
+      },
+      { replace: true },
+    );
   // The line a link names comes first, so it is on the first page.
   const lines = release.lines.filter((l) => l.status === view).sort((a, b) => (b.id === focusLineId) - (a.id === focusLineId));
   const paging = usePaging(lines);

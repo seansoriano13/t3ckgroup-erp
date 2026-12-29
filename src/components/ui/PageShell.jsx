@@ -7,7 +7,7 @@ const FRAME_WIDTH = { centred: "7xl", narrow: "4xl", full: "full" };
 /**
  * The Page skeleton (ADR 0029, DESIGN.md "Pages → PageShell").
  *
- * Slots render in one fixed order — `banner` (only the Dashboard's greeting),
+ * Slots render in one fixed order — `banner` (only the Dashboard's top card),
  * header (title, description, `action`),
  * `tabs` (level 1), `toolbar` (level 2 pills, filter bar, display toggle),
  * body — whatever order a Page passes them in. A Page cannot reorder them.

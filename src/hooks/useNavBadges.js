@@ -32,7 +32,7 @@ export function useNavBadges(user) {
 
   // Task Approvals lists from the tasks themselves (#1521), so its count does too: the page's own default
   // view (My team), built with the same selectors, so the badge equals All Pending on open.
-  const { data: allTasks = [] } = useQuery({
+  const { data: allTasks = [], isSuccess: tasksRead } = useQuery({
     queryKey: ["dashboardTasks", user?.id, "approvalCandidates"],
     queryFn: () => taskService.getApprovalCandidates(),
     enabled: !!user?.id && (canSeeTaskApprovals || canSeeHr),
@@ -44,7 +44,7 @@ export function useNavBadges(user) {
 
   // My SORs — deals this person was called into and still has an open
   // window on. Every employee can hold one, so this is not gated on a role.
-  const { data: mySors = 0 } = useQuery({
+  const { data: mySors = 0, isSuccess: sorsRead } = useQuery({
     queryKey: ["navMySors", user?.id],
     queryFn: () => opportunityService.countMyOpenSors(user.id),
     enabled: !!user?.id,
@@ -56,7 +56,7 @@ export function useNavBadges(user) {
   // Only Payers see the count (#1223); every other reader still opens the view from the list page.
   const ipasCtx = getPermissionContext(user);
   const mayReadIpas = canReadIpas(ipasCtx) && ipasCtx.isIpasPayer;
-  const { data: ipasList = [] } = useQuery({
+  const { data: ipasList = [], isSuccess: ipasRead } = useQuery({
     queryKey: ipasListKey,
     queryFn: () => ipasService.list(),
     enabled: !!user?.id && mayReadIpas,
@@ -74,7 +74,16 @@ export function useNavBadges(user) {
   const engine = useApprovalWaiting(user);
   const waitingOf = (...keys) => engine.rows.filter((r) => keys.includes(r.type_key)).length;
 
+  // Every count above reads zero until its list arrives. True once each list this person reads has.
+  const isCounted =
+    !user?.id ||
+    (sorsRead &&
+      (tasksRead || !(canSeeTaskApprovals || canSeeHr)) &&
+      (ipasRead || !mayReadIpas) &&
+      (engine.query.isSuccess || engine.mine.length === 0));
+
   return {
+    isCounted,
     taskApprovals,
     allApprovals: engine.rows.filter(isAskedOfMe).length,
     // Someone who can be asked sees All: on an approver list, or with a record waiting (a Group Task Evaluator is on no list).

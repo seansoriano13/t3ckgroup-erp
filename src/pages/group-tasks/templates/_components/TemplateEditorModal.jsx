@@ -337,12 +337,13 @@ export default function TemplateEditorModal({
               )}
             </Button>
           </div>
+          <GroupRoleManagerModal
+            step="the template"
+            isOpen={isRoleManagerOpen}
+            onClose={() => setIsRoleManagerOpen(false)}
+          />
         </DialogContent>
       </Dialog>
-      <GroupRoleManagerModal
-        isOpen={isRoleManagerOpen}
-        onClose={() => setIsRoleManagerOpen(false)}
-      />
     </>
   );
 }

@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { ChevronDown, Copy, Plus, Printer, Trash2 } from "lucide-react";
+import { ArrowUpRight, ChevronDown, Copy, Plus, Printer, Trash2 } from "lucide-react";
+import { Link } from "react-router";
 import { cn } from "@/lib/utils";
 import { useAuth } from "../../../context/AuthContext";
 import { useEmployees } from "../../../hooks/useEmployees";
@@ -9,8 +10,9 @@ import { openComputationPrintWindow, printComputation } from "../../../lib/pdf/c
 import { commissionComputationService } from "../../../services/commissionComputationService";
 import { commissionService } from "../../../services/commissionService";
 import { computationNumber, computeCommission, sameProject } from "../../../utils/commissionComputation";
+import { sorHref } from "../../../utils/sorLink";
 import StatusBadge from "../../StatusBadge";
-import { Button } from "../../ui/button";
+import { Button, buttonVariants } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
 import Dropdown from "../../ui/Dropdown";
 import { FieldBox } from "../../ui/FieldBox";
@@ -27,8 +29,7 @@ import PartNames from "./PartNames";
 import { ProjectTypeSwitch } from "./parts";
 
 /** Fills the form from an SOR that is already in the app. First in the form, so it keeps its place while the SORs load. */
-function FromSor({ onPick }) {
-  const [picked, setPicked] = useState("");
+function FromSor({ picked, onPick }) {
   const { data, isLoading } = useQuery({
     queryKey: ["commissionDashboard", "REALIZED", "ALL"],
     queryFn: () => commissionService.getCommissionDashboardData({ scope: "REALIZED", dateFilter: null }),
@@ -38,11 +39,8 @@ function FromSor({ onPick }) {
   return (
     <FieldBox plain bare label="Fill from an SOR">
       <SearchSelect
-        value={picked}
-        onChange={(id) => {
-          setPicked(id);
-          onPick(ledger.find((d) => d.id === id));
-        }}
+        value={picked ?? ""}
+        onChange={(id) => onPick(ledger.find((d) => d.id === id))}
         placeholder="Choose an SOR"
         searchPlaceholder="Search by SOR, client or project"
         empty="No SOR matches. Only SORs with a Contract Date are here."
@@ -56,6 +54,23 @@ function FromSor({ onPick }) {
         className="h-11"
       />
     </FieldBox>
+  );
+}
+
+/** The SOR a computation was filled from: a link for someone who may open it, its reference alone for anyone else. */
+function SorLine({ reference, linkId }) {
+  return (
+    <div className="space-y-1.5">
+      <p className="text-sm font-semibold text-foreground">Filled from</p>
+      {linkId ? (
+        <Link to={sorHref(linkId)} title={`Open ${reference}`} className={cn(buttonVariants({ variant: "outline" }), "max-w-full max-lg:h-11")}>
+          <span className="truncate">{reference}</span>
+          <ArrowUpRight />
+        </Link>
+      ) : (
+        <p className="text-sm text-muted-foreground">{reference}</p>
+      )}
+    </div>
   );
 }
 
@@ -225,7 +240,7 @@ export default function ComputationForm({ record, start, unsavedCopy, saved, spl
             <Button type="button" variant="ghost" onClick={onNew}>
               <Plus /> New
             </Button>
-            <Button type="button" variant="ghost" onClick={() => onDuplicate(duplicateOf(draft))}>
+            <Button type="button" variant="ghost" onClick={() => onDuplicate(duplicateOf(draft, record.id))}>
               <Copy /> Duplicate
             </Button>
             <Button type="button" variant="ghost" onClick={() => setDeleting(true)}>
@@ -239,7 +254,8 @@ export default function ComputationForm({ record, start, unsavedCopy, saved, spl
       <div className="flex flex-col gap-6 @[960px]/form:grid @[960px]/form:grid-cols-[300px_minmax(0,1fr)] @[1040px]/form:grid-cols-[340px_minmax(0,1fr)] @[960px]/form:grid-rows-[auto_1fr] @[960px]/form:gap-x-5 @[1040px]/form:gap-x-8">
         <div className="grid grid-cols-1 items-start gap-x-8 gap-y-[18px] @[640px]/form:grid-cols-2 @[960px]/form:grid-cols-1">
           <div className="grid grid-cols-1 gap-[18px]">
-            {!record && <FromSor onPick={(deal) => deal && setDraft((d) => fillFromSor(d, deal, splits))} />}
+            {draft.sorReference && <SorLine reference={draft.sorReference} linkId={draft.sorLinkId} />}
+            {!record && <FromSor picked={draft.opportunityId} onPick={(deal) => deal && setDraft((d) => fillFromSor(d, deal, splits))} />}
             <div className="space-y-1.5">
               <FieldBox plain required label="Contract value" hint="VAT included" htmlFor={`${id}-contractValue`} />
               <div className={cn("flex h-14 items-center rounded-xl border border-border bg-background px-3.5 focus-within:border-mauve-8 focus-within:ring-2 focus-within:ring-mauve-5", shown.contractValue && "border-destructive")}>

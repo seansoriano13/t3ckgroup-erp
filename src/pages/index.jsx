@@ -12,9 +12,8 @@ import PersonalOpportunityOverview from "../components/sor/PersonalOpportunityOv
 import { opportunityService } from "../services/opportunityService.js";
 import FloatingMonthPicker from "../components/FloatingMonthPicker.jsx";
 import SystemUpdateBanner from "../components/SystemUpdateBanner.jsx";
-import PersonalizedHeroBanner from "../components/PersonalizedHeroBanner.jsx";
+import DashboardCard from "../components/dashboard/DashboardCard.jsx";
 import GroupTasksList from "../components/GroupTasksList.jsx";
-import NeedsMeToday from "../components/NeedsMeToday.jsx";
 import ReelNudge from "../components/release-notes/reels/ReelNudge";
 import PageShell from "../components/ui/PageShell";
 import { dashboardHeading } from "../utils/dashboardHeading.js";
@@ -59,7 +58,7 @@ export default function Dashboard() {
         banner={
           <div className="space-y-4">
             <SystemUpdateBanner />
-            <PersonalizedHeroBanner />
+            <DashboardCard />
             <ReelNudge />
           </div>
         }
@@ -73,9 +72,8 @@ export default function Dashboard() {
           />
         }
       >
-        {/* What waits on this person first, then one headline figure, Team, Group tasks and My tasks, 24px apart; no section scrolls inside the page. */}
+        {/* One headline figure, Team, Group tasks and My tasks, 24px apart; no section scrolls inside the page. */}
         <div className="grid gap-6">
-          <NeedsMeToday />
           {isPrivileged ? (
             <>
               <DashboardStats selectedRange={globalRange} />

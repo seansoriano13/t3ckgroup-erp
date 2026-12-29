@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { selectNeedsMe } from "@/utils/needsMe"
 
 /**
- * The "Needs me today" strip is the sidebar's counts as one list: the same
+ * "Needs me today" on the Dashboard is the sidebar's counts as one list: the same
  * entries, the same pages, only the ones with something waiting.
  */
 const groups = [

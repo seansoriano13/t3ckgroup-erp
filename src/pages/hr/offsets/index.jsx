@@ -1,5 +1,6 @@
 import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import QueryError from "@/components/ui/QueryError";
+import { useSearchParams } from 'react-router';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { offsetService } from '../../../services/offsetService';
 import { silService } from '../../../services/silService';
@@ -442,7 +443,9 @@ export default function HrLeavesManagerPage() {
   }, [landed, sheet.view, activeTab]);
 
   // Otherwise open on the work: Pending when anything waits (else Calendar), once data is in.
-  const [picked, setPicked] = useState(false);
+  // A shared address of a Calendar day stays on the Calendar.
+  const [searchParams] = useSearchParams();
+  const [picked, setPicked] = useState(() => searchParams.get('layout') === 'day');
   useEffect(() => {
     if (!picked && !landed && !sheet.view && data) {
       setPicked(true);

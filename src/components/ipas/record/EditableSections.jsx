@@ -4,6 +4,7 @@ import EditBar from "./EditBar";
 import SectionsPanel from "./SectionsPanel";
 import { missingRequiredFiles } from "./missingFiles";
 import { useIpasEditForm } from "./useIpasEditForm";
+import { useUnsavedRecordWork } from "@/hooks/useRecordTrail";
 
 /**
  * The record's sections, with editing in place (#581). Out of edit mode it is just the
@@ -35,6 +36,7 @@ export default function EditableSections({
 }) {
   const { ipas, can } = ctx;
   const editor = useIpasEditForm({ ipas, savedCount, onSave });
+  useUnsavedRecordWork(editor.changed > 0, "Discard your changes to this IPAS?");
 
   const { clear } = editor;
   useEffect(() => {
