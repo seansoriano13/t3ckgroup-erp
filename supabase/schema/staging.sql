@@ -14630,6 +14630,53 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._chat_record_refs_check()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_refs jsonb;
+  v_ref jsonb;
+  v_one jsonb;
+  v_clean jsonb := '[]'::jsonb;
+begin
+  if new.metadata is null or not coalesce(new.metadata ? 'recordRefs', false) then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' then
+    if new.metadata->'recordRefs' is not distinct from old.metadata->'recordRefs' then
+      return new;
+    end if;
+  end if;
+
+  v_refs := new.metadata->'recordRefs';
+  if jsonb_typeof(v_refs) <> 'array' then
+    raise exception 'References must be a list.' using errcode = '22023';
+  end if;
+  if jsonb_array_length(v_refs) > 5 then
+    raise exception 'Attach at most 5 references.' using errcode = '22023';
+  end if;
+  for v_ref in select value from jsonb_array_elements(v_refs) loop
+    if coalesce(v_ref->>'kind', '') not in ('SOR', 'TASK', 'GROUP_TASK', 'PURCHASE_REQUEST', 'IPAS', 'TRANSMITTAL', 'MEMO')
+       or coalesce(v_ref->>'id', '') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then
+      raise exception 'That reference is not a record.' using errcode = '22023';
+    end if;
+    v_one := jsonb_build_object('kind', v_ref->>'kind', 'id', lower(v_ref->>'id'));
+    if not v_clean @> jsonb_build_array(v_one) then
+      v_clean := v_clean || v_one;
+    end if;
+  end loop;
+
+  if v_clean = '[]'::jsonb then
+    new.metadata := new.metadata - 'recordRefs';
+  else
+    new.metadata := jsonb_set(new.metadata, '{recordRefs}', v_clean);
+  end if;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._client_company_for(p_name text, p_partner bigint, p_actor uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -31535,6 +31582,149 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.chat_reference_cards(p_refs jsonb)
+ RETURNS TABLE(kind text, record_id uuid, state text, number text, title text, status text, item_statuses text[])
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+declare
+  v_ref record;
+  v_number text;
+  v_title text;
+  v_status text;
+  v_items text[];
+  v_state text;
+begin
+  if jsonb_typeof(p_refs) is distinct from 'array' then
+    return;
+  end if;
+
+  for v_ref in
+    select distinct x.value->>'kind' as k, lower(x.value->>'id') as i
+      from jsonb_array_elements(p_refs) x
+     where x.value->>'kind' in ('SOR', 'TASK', 'GROUP_TASK', 'PURCHASE_REQUEST', 'IPAS', 'TRANSMITTAL', 'MEMO')
+       and x.value->>'id' ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+     limit 200
+  loop
+    v_number := null;
+    v_title := null;
+    v_status := null;
+    v_items := null;
+    v_state := 'open';
+
+    if v_ref.k = 'SOR' then
+      select o.opportunity_no, coalesce(nullif(o.project_title, ''), o.client_name), coalesce(s.name, o.status)
+        into v_number, v_title, v_status
+        from public.sales_opportunities o
+        left join public.flow_stages s on s.id = o.flow_stage_id
+       where o.id = v_ref.i::uuid and not coalesce(o.is_deleted, false);
+    elsif v_ref.k = 'TASK' then
+      select coalesce(nullif(btrim(t.project_title), ''), left(t.task_description, 120)), t.status
+        into v_title, v_status
+        from public.tasks t
+       where t.id = v_ref.i::uuid and t.status is distinct from 'DELETED';
+    elsif v_ref.k = 'GROUP_TASK' then
+      select t.title, t.status into v_title, v_status
+        from public.committee_tasks t
+       where t.id = v_ref.i::uuid;
+    elsif v_ref.k = 'PURCHASE_REQUEST' then
+      select r.pr_number, r.title, r.approval_state,
+             array(select i.status from public.purchase_request_items i where i.request_id = r.id)
+        into v_number, v_title, v_status, v_items
+        from public.purchase_requests r
+       where r.id = v_ref.i::uuid and r.deleted_at is null;
+    elsif v_ref.k = 'IPAS' then
+      select i.number, concat_ws(' · ', nullif(i.po_number, ''), nullif(i.purpose, '')),
+             case when i.state = 'cancelled' then 'cancelled' else i.status end
+        into v_number, v_title, v_status
+        from public.ipas i
+       where i.id = v_ref.i::uuid;
+    elsif v_ref.k = 'TRANSMITTAL' then
+      select t.number,
+             (select left(l.description, 120) from public.transmittal_lines l where l.transmittal_id = t.id order by l."position" limit 1),
+             t.state
+        into v_number, v_title, v_status
+        from public.transmittals t
+       where t.id = v_ref.i::uuid;
+    else
+      select m.number,
+             (select v.subject from public.memo_versions v where v.memo_id = m.id and v.version = m.current_version),
+             (select case when a.signed_at is null then 'to_sign' else 'signed' end
+                from public.memo_acknowledgements a
+                join public.memo_versions v on v.id = a.version_id
+               where a.memo_id = m.id and v.version = m.current_version and a.employee_id = public.get_employee_id())
+        into v_number, v_title, v_status
+        from public.memos m
+       where m.id = v_ref.i::uuid;
+    end if;
+
+    if not found then
+      v_number := null;
+      v_title := null;
+      v_status := null;
+      v_items := null;
+      v_state := null;
+      select u.state, u.number, u.title, u.status into v_state, v_number, v_title, v_status
+        from public.chat_reference_unread(v_ref.k, v_ref.i::uuid) u;
+      if v_state is null then
+        continue;
+      end if;
+    end if;
+
+    kind := v_ref.k;
+    record_id := v_ref.i::uuid;
+    state := v_state;
+    number := v_number;
+    title := v_title;
+    status := v_status;
+    item_statuses := v_items;
+    return next;
+  end loop;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.chat_reference_unread(p_kind text, p_record_id uuid)
+ RETURNS TABLE(state text, number text, title text, status text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+declare
+  v_exists boolean;
+begin
+  if public.get_employee_id() is null then
+    return;
+  end if;
+
+  if p_kind = 'SOR' and coalesce(public.sor_access_level(p_record_id), 'none') in ('full', 'participant') then
+    return query
+      select 'open'::text, o.opportunity_no, coalesce(nullif(o.project_title, ''), o.client_name), coalesce(s.name, o.status)
+        from public.sales_opportunities o
+        left join public.flow_stages s on s.id = o.flow_stage_id
+       where o.id = p_record_id and not coalesce(o.is_deleted, false);
+    if found then
+      return;
+    end if;
+  end if;
+
+  v_exists := case p_kind
+    when 'SOR' then exists (select 1 from public.sales_opportunities o where o.id = p_record_id and not coalesce(o.is_deleted, false))
+    when 'TASK' then exists (select 1 from public.tasks t where t.id = p_record_id and t.status is distinct from 'DELETED')
+    when 'GROUP_TASK' then exists (select 1 from public.committee_tasks t where t.id = p_record_id)
+    when 'PURCHASE_REQUEST' then exists (select 1 from public.purchase_requests r where r.id = p_record_id and r.deleted_at is null)
+    when 'IPAS' then exists (select 1 from public.ipas i where i.id = p_record_id)
+    when 'TRANSMITTAL' then exists (select 1 from public.transmittals t where t.id = p_record_id)
+    when 'MEMO' then exists (select 1 from public.memos m where m.id = p_record_id)
+    else false
+  end;
+
+  return query select case when v_exists then 'no_access' else 'gone' end, null::text, null::text, null::text;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.check_sales_reference(p_actor_email text, p_sales_reference text, p_odoo text DEFAULT 'unreachable'::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -43100,6 +43290,7 @@ AS $function$
     t.group_id::text, 'TEAM'::text, t.name, 'Team chat'::text, t.state,
     case when last.id is null then null
          when last.content <> '' then last.content
+         when last.metadata ? 'recordRefs' and not last.metadata ? 'attachments' then 'Sent a reference'
          else 'Sent a file' end,
     author.name,
     coalesce(last.created_at, t.changed_at),
@@ -43111,7 +43302,7 @@ AS $function$
     exists (select 1 from public.team_chat_mutes u where u.group_id = t.group_id and u.employee_id = public.get_employee_id())
   from mine t
   left join lateral (
-    select m.id, m.content, m.author_id, m.created_at
+    select m.id, m.content, m.author_id, m.created_at, m.metadata
       from public.team_chat_messages m
      where m.group_id = t.group_id and m.created_at >= t.since
      order by m.created_at desc, m.id desc
@@ -50684,7 +50875,7 @@ begin
 end;
 $function$
 ;
-CREATE OR REPLACE FUNCTION public.post_team_chat_message(p_group_id uuid, p_content text DEFAULT ''::text, p_attachments jsonb DEFAULT '[]'::jsonb, p_mention_ids uuid[] DEFAULT '{}'::uuid[], p_mention_everyone boolean DEFAULT false, p_reply_to uuid DEFAULT NULL::uuid)
+CREATE OR REPLACE FUNCTION public.post_team_chat_message(p_group_id uuid, p_content text DEFAULT ''::text, p_attachments jsonb DEFAULT '[]'::jsonb, p_mention_ids uuid[] DEFAULT '{}'::uuid[], p_mention_everyone boolean DEFAULT false, p_reply_to uuid DEFAULT NULL::uuid, p_references jsonb DEFAULT '[]'::jsonb)
  RETURNS team_chat_messages
  LANGUAGE plpgsql
  SECURITY DEFINER
@@ -50725,8 +50916,15 @@ begin
       'path', v_file->>'path', 'name', v_file->>'name', 'type', v_file->>'type', 'bytes', v_file->'bytes');
   end loop;
 
-  if v_text = '' and v_files = '[]'::jsonb then
+  if p_references is not null and jsonb_typeof(p_references) <> 'array' then
+    raise exception 'References must be a list.' using errcode = '22023';
+  end if;
+  if v_text = '' and v_files = '[]'::jsonb and coalesce(p_references, '[]'::jsonb) = '[]'::jsonb then
     raise exception 'Write a message or attach a file.' using errcode = '22023';
+  end if;
+  -- The table's trigger holds the five and keeps only the kind and the id.
+  if coalesce(p_references, '[]'::jsonb) <> '[]'::jsonb then
+    v_meta := v_meta || jsonb_build_object('recordRefs', p_references);
   end if;
   if jsonb_array_length(v_files) > 0 then
     v_meta := v_meta || jsonb_build_object('attachments', v_files);
@@ -50755,11 +50953,11 @@ begin
     if v_reply.id is null then
       raise exception 'The message you are replying to is not in this chat.' using errcode = '22023';
     end if;
+    -- Never the quoted text: a later newcomer reads this metadata.
     v_meta := v_meta || jsonb_build_object('replyTo', jsonb_build_object(
       'id', v_reply.id,
       'authorId', v_reply.author_id,
-      'authorName', coalesce((select name from public.employees where id = v_reply.author_id), 'Someone'),
-      'content', case when v_reply.content <> '' then left(v_reply.content, 200) else '📷 Photo' end
+      'authorName', coalesce((select name from public.employees where id = v_reply.author_id), 'Someone')
     ) || case when v_reply.metadata ? 'removed' then '{"removed":true}'::jsonb else '{}'::jsonb end);
   end if;
 
@@ -50769,7 +50967,10 @@ begin
 
   select name into v_author from public.employees where id = v_me;
   select name into v_group from public.employee_groups where id = p_group_id;
-  v_note := v_group || ': "' || case when length(v_text) > 50 then left(v_text, 50) || '...' else v_text end || '"';
+  v_note := case
+    when v_text = '' and v_files = '[]'::jsonb then v_group || ': Sent a reference'
+    else v_group || ': "' || case when length(v_text) > 50 then left(v_text, 50) || '...' else v_text end || '"'
+  end;
 
   -- A mention comes through a muted chat.
   insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
@@ -65446,6 +65647,7 @@ CREATE TRIGGER commission_release_lines_locked BEFORE INSERT OR DELETE OR UPDATE
 CREATE TRIGGER commission_release_approval AFTER UPDATE OF status ON public.commission_releases FOR EACH ROW WHEN (((old.status = 'draft'::text) AND (new.status <> 'draft'::text))) EXECUTE FUNCTION _approval_observe_commission_release();
 CREATE CONSTRAINT TRIGGER commission_release_terms_changed AFTER INSERT OR UPDATE ON public.commission_releases DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION _commission_release_draft_changed();
 CREATE TRIGGER commission_releases_locked BEFORE UPDATE ON public.commission_releases FOR EACH ROW EXECUTE FUNCTION _commission_releases_locked();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER committee_task_logs_approval_observe AFTER INSERT ON public.committee_task_logs FOR EACH ROW WHEN ((new.action = 'HR_REJECTED'::text)) EXECUTE FUNCTION _approval_observe_group_task_log();
 CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
@@ -65604,6 +65806,7 @@ CREATE TRIGGER ipas_documents_updated_at BEFORE UPDATE ON public.ipas_documents 
 CREATE TRIGGER ipas_events_mark_worked_on AFTER INSERT ON public.ipas_events FOR EACH ROW EXECUTE FUNCTION _ipas_mark_worked_on();
 CREATE TRIGGER ipas_events_no_change BEFORE DELETE OR UPDATE ON public.ipas_events FOR EACH ROW EXECUTE FUNCTION ipas_events_append_only();
 CREATE TRIGGER ipas_events_no_truncate BEFORE TRUNCATE ON public.ipas_events FOR EACH STATEMENT EXECUTE FUNCTION ipas_events_append_only();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.ipas_messages FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER ipas_messages_broadcast_change_trigger AFTER INSERT ON public.ipas_messages FOR EACH ROW EXECUTE FUNCTION ipas_messages_broadcast_change();
 CREATE TRIGGER ipas_messages_notify AFTER INSERT ON public.ipas_messages FOR EACH ROW EXECUTE FUNCTION _ipas_message_notify();
 CREATE TRIGGER ipas_options_filed_guard BEFORE UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION ipas_options_filed_guard();
@@ -65683,6 +65886,7 @@ CREATE TRIGGER purchase_request_items_refuse_deleted BEFORE INSERT OR DELETE OR 
 CREATE TRIGGER trg_purchase_request_item_ask_yours AFTER INSERT ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_item_ask_yours();
 CREATE TRIGGER trg_purchase_request_item_ask_yours_on_p0 AFTER UPDATE OF po_number, bought_product_id ON public.purchase_request_items FOR EACH ROW WHEN (((new.bought_product_id IS NOT NULL) AND ((old.po_number IS DISTINCT FROM new.po_number) OR (old.bought_product_id IS DISTINCT FROM new.bought_product_id)))) EXECUTE FUNCTION trg_purchase_request_item_ask_yours_on_p0();
 CREATE TRIGGER trg_purchase_request_items_clear_s0_still_lists BEFORE UPDATE OF removed_from_s0 ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_items_clear_s0_still_lists();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER purchase_request_messages_broadcast_change_trigger AFTER INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION purchase_request_messages_broadcast_change();
 CREATE TRIGGER purchase_request_messages_buy_anyway BEFORE INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _purchase_request_message_buy_anyway();
 CREATE TRIGGER purchase_request_messages_notify AFTER INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _purchase_request_message_notify();
@@ -65747,6 +65951,7 @@ CREATE TRIGGER zz_sor_set_client_company BEFORE INSERT OR UPDATE ON public.sales
 CREATE TRIGGER trg_sales_opportunity_items_touch BEFORE UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION sales_opportunity_items_touch();
 CREATE TRIGGER trg_sor_items_recalc AFTER INSERT OR DELETE OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION sor_recalc_expected_value();
 CREATE TRIGGER trg_sor_line_sync_request_item AFTER INSERT OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION trg_sor_line_sync_request_item();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.sales_opportunity_logs FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER sor_logs_set_stage_visit BEFORE INSERT ON public.sales_opportunity_logs FOR EACH ROW EXECUTE FUNCTION sor_set_log_stage_visit();
 CREATE TRIGGER sil_leaves_approval_ask AFTER INSERT ON public.sil_leaves REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_leave_ask('sil_leave');
 CREATE TRIGGER sil_leaves_approval_observe AFTER UPDATE ON public.sil_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('sil_leave');
@@ -65761,6 +65966,7 @@ CREATE TRIGGER trg_sor_procurement_requests_touch BEFORE UPDATE ON public.sor_pr
 CREATE TRIGGER trg_sor_purchase_order_links_touch BEFORE UPDATE ON public.sor_purchase_order_links FOR EACH ROW EXECUTE FUNCTION sor_purchase_order_links_touch();
 CREATE TRIGGER sor_stage_visits_notify AFTER INSERT ON public.sor_stage_visits FOR EACH ROW EXECUTE FUNCTION sor_notify_on_stage_visit();
 CREATE TRIGGER sor_stock_snapshots_flag_short_available AFTER INSERT OR UPDATE OF data ON public.sor_stock_snapshots FOR EACH ROW EXECUTE FUNCTION _flag_short_available_items();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.task_activity FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER trg_task_activity_update_guard BEFORE UPDATE ON public.task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER enforce_task_verification_security BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION protect_task_verification();
 CREATE TRIGGER tasks_approval_ask AFTER INSERT ON public.tasks FOR EACH ROW EXECUTE FUNCTION _approval_observe_task();
@@ -65770,12 +65976,14 @@ CREATE TRIGGER tasks_cancel_closes_windows AFTER UPDATE OF status ON public.task
 CREATE TRIGGER tasks_guard_facility_date BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_facility_date();
 CREATE TRIGGER trg_tasks_guard_review BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_review();
 CREATE TRIGGER team_chat_joins_broadcast AFTER INSERT OR DELETE ON public.team_chat_joins FOR EACH ROW EXECUTE FUNCTION _team_chat_join_broadcast();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.team_chat_messages FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER team_chat_messages_broadcast AFTER INSERT OR UPDATE ON public.team_chat_messages FOR EACH ROW EXECUTE FUNCTION _team_chat_message_broadcast();
 CREATE TRIGGER team_chats_broadcast AFTER INSERT OR UPDATE ON public.team_chats FOR EACH ROW EXECUTE FUNCTION _team_chat_state_broadcast();
 CREATE TRIGGER transmittal_cleared_signatures_no_change BEFORE DELETE OR UPDATE ON public.transmittal_cleared_signatures FOR EACH ROW EXECUTE FUNCTION transmittal_cleared_signatures_append_only();
 CREATE TRIGGER transmittal_lines_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_guard();
 CREATE TRIGGER transmittal_lines_repair AFTER INSERT OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_repair();
 CREATE TRIGGER transmittal_lines_sync_links AFTER INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_sync_links();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.transmittal_messages FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER transmittal_messages_broadcast_change_trigger AFTER INSERT ON public.transmittal_messages FOR EACH ROW EXECUTE FUNCTION transmittal_messages_broadcast_change();
 CREATE TRIGGER transmittal_messages_notify AFTER INSERT ON public.transmittal_messages FOR EACH ROW EXECUTE FUNCTION _transmittal_message_notify();
 CREATE TRIGGER transmittal_packing_files_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_packing_files FOR EACH ROW EXECUTE FUNCTION transmittal_packing_files_guard();

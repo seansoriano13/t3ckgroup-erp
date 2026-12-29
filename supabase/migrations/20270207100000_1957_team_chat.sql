@@ -592,6 +592,7 @@ as $$
     t.group_id::text, 'TEAM'::text, t.name, 'Team chat'::text, t.state,
     case when last.id is null then null
          when last.content <> '' then last.content
+         when last.metadata ? 'recordRefs' and not last.metadata ? 'attachments' then 'Sent a reference'
          else 'Sent a file' end,
     author.name,
     coalesce(last.created_at, t.changed_at),
@@ -603,7 +604,7 @@ as $$
     exists (select 1 from public.team_chat_mutes u where u.group_id = t.group_id and u.employee_id = public.get_employee_id())
   from mine t
   left join lateral (
-    select m.id, m.content, m.author_id, m.created_at
+    select m.id, m.content, m.author_id, m.created_at, m.metadata
       from public.team_chat_messages m
      where m.group_id = t.group_id and m.created_at >= t.since
      order by m.created_at desc, m.id desc
