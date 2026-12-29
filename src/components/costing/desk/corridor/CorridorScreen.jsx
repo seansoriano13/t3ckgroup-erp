@@ -23,6 +23,8 @@ import { Table, TableBody, TableCell, TableHeader, TableRow } from "../../../ui/
 import RecordHeader from "../../../record/RecordHeader";
 import { Cell, SelectCell } from "../../GridCell";
 import Guessed from "../../GuessMark";
+import Suggestable from "../../SuggestNumber";
+import { costRowFigure } from "../../../../utils/suggestNumber";
 import { guessKey, guessMarks } from "../../../../utils/guessMark";
 import { factorLabel, pesos } from "../../gridFormat";
 import { costingKeys } from "../../costingKeys";
@@ -221,8 +223,9 @@ const CELL = "border-b border-border px-3 py-3 align-top text-sm";
 const NUM = "text-right tabular-nums whitespace-nowrap";
 
 /** A part as one line: name and quantity, its Odoo SRP, then the one box this step fills (or the figure, greyed). */
-function PartLiner({ part, step, save, writes, marks, canWrite, canStatus, factor, faPercent }) {
+function PartLiner({ matrix, part, step, save, writes, marks, canWrite, canStatus, factor, faPercent }) {
   const guess = (column) => marks.get(guessKey("costing_component_costs", part.id, column));
+  const figure = (column) => ({ table: "costing_component_costs", rowId: part.id, column });
   const srp = num(part.odoo_unit);
   const fa = num(costUnit(part));
   const markupCol = step === "costs" && factor != null;
@@ -257,13 +260,17 @@ function PartLiner({ part, step, save, writes, marks, canWrite, canStatus, facto
         </div>
       )}
       {step === "costs" ? (
-        <Guessed mark={guess("acquire_unit")} name={`Acquire / unit ${partName(part)}`} writes={writes}>
-          <Cell label={`Acquire / unit ${partName(part)}`} noun="Acquire" value={part.acquire_unit} numeric money align="right" placeholder="Supplier price" readOnly={!canWrite} onSave={(v) => save.part(part.id, { acquireUnit: v })} />
-        </Guessed>
+        <Suggestable matrix={matrix} figure={figure("acquire_unit")} name={`Acquire / unit ${partName(part)}`} writes={writes}>
+          <Guessed mark={guess("acquire_unit")} name={`Acquire / unit ${partName(part)}`} writes={writes}>
+            <Cell label={`Acquire / unit ${partName(part)}`} noun="Acquire" value={part.acquire_unit} numeric money align="right" placeholder="Supplier price" readOnly={!canWrite} onSave={(v) => save.part(part.id, { acquireUnit: v })} />
+          </Guessed>
+        </Suggestable>
       ) : step === "finalAcquire" ? (
-        <Guessed mark={guess("final_acquire_unit")} name={`Final Acquire / unit ${partName(part)}`} writes={writes}>
-          <Cell label={`Final Acquire / unit ${partName(part)}`} noun="Final Acquire" value={part.final_acquire_unit} numeric money align="right" placeholder={ruleHint} readOnly={!canWrite} onSave={(v) => save.part(part.id, { finalAcquireUnit: v })} />
-        </Guessed>
+        <Suggestable matrix={matrix} figure={figure("final_acquire_unit")} name={`Final Acquire / unit ${partName(part)}`} writes={writes}>
+          <Guessed mark={guess("final_acquire_unit")} name={`Final Acquire / unit ${partName(part)}`} writes={writes}>
+            <Cell label={`Final Acquire / unit ${partName(part)}`} noun="Final Acquire" value={part.final_acquire_unit} numeric money align="right" placeholder={ruleHint} readOnly={!canWrite} onSave={(v) => save.part(part.id, { finalAcquireUnit: v })} />
+          </Guessed>
+        </Suggestable>
       ) : (
         <span className="text-right tabular-nums text-muted-foreground">FA {money(fa)}</span>
       )}
@@ -277,7 +284,7 @@ function PartLiner({ part, step, save, writes, marks, canWrite, canStatus, facto
   );
 }
 
-function LineRow({ row, step, save, writes, marks, bands, sees, open, onToggle, abcByLine, offerByLine, factor, faPercent, onOpenLine, floorLabel = "Go floor", phone = false }) {
+function LineRow({ matrix, row, step, save, writes, marks, bands, sees, open, onToggle, abcByLine, offerByLine, factor, faPercent, onOpenLine, floorLabel = "Go floor", phone = false }) {
   const { line, kids, parts, qty } = row;
   const showAbc = sees.abc && abcByLine;
   const showBar = sees.abc || sees.closed;
@@ -320,8 +327,11 @@ function LineRow({ row, step, save, writes, marks, bands, sees, open, onToggle, 
       <div className="text-xs text-muted-foreground">per unit</div>
     </>
   );
+  const price = (column) => ({ table: "costing_tender_line_prices", rowId: line.id, column });
   const abc = pricing ? (
-    <Cell label={`ABC / unit ${line.number}`} noun="ABC" value={line.abc_unit} numeric money align="right" placeholder="Client budget" readOnly={!canOffer} onSave={(v) => save.line(line.id, { abcUnit: v })} />
+    <Suggestable matrix={matrix} figure={price("abc_unit")} name={`ABC / unit ${line.number}`} writes={writes}>
+      <Cell label={`ABC / unit ${line.number}`} noun="ABC" value={line.abc_unit} numeric money align="right" placeholder="Client budget" readOnly={!canOffer} onSave={(v) => save.line(line.id, { abcUnit: v })} />
+    </Suggestable>
   ) : (
     <div className={NUM}>{money(row.abcUnit)}</div>
   );
@@ -341,7 +351,9 @@ function LineRow({ row, step, save, writes, marks, bands, sees, open, onToggle, 
       {!offerByLine ? (
         <div className="text-right text-xs text-muted-foreground">In the offer total</div>
       ) : pricing ? (
-        <Cell label={`Final Offer / unit ${line.number}`} noun="Final Offer" value={line.final_offer_unit} numeric money align="right" placeholder={row.floorUnit ? `from ${pesos(row.floorUnit)}` : "Our bid"} readOnly={!canOffer} onSave={(v) => save.line(line.id, { finalOfferUnit: v })} />
+        <Suggestable matrix={matrix} figure={price("final_offer_unit")} name={`Final Offer / unit ${line.number}`} writes={writes}>
+          <Cell label={`Final Offer / unit ${line.number}`} noun="Final Offer" value={line.final_offer_unit} numeric money align="right" placeholder={row.floorUnit ? `from ${pesos(row.floorUnit)}` : "Our bid"} readOnly={!canOffer} onSave={(v) => save.line(line.id, { finalOfferUnit: v })} />
+        </Suggestable>
       ) : (
         <div className={NUM}>{money(row.offerUnit)}</div>
       )}
@@ -352,7 +364,7 @@ function LineRow({ row, step, save, writes, marks, bands, sees, open, onToggle, 
   const partList = (
     <ul className="max-w-3xl divide-y divide-border/60 md:max-lg:max-w-lg lg:ml-8">
       {parts.map(({ part }) => (
-        <PartLiner key={part.id} part={part} step={step} save={save} writes={writes} marks={marks} canWrite={canPart} canStatus={canStatus} factor={factor} faPercent={faPercent} />
+        <PartLiner key={part.id} matrix={matrix} part={part} step={step} save={save} writes={writes} marks={marks} canWrite={canPart} canStatus={canStatus} factor={factor} faPercent={faPercent} />
       ))}
       {parts.length === 0 && <li className="py-1.5 text-[13px] text-muted-foreground">No part yet. Open the line to add one.</li>}
     </ul>
@@ -533,6 +545,7 @@ function OtherCostsPanel({ matrix, save, writes, marks, bands, abcTotal, expense
                   {!l.more && <RangeCell range={l.range} share={l.share} />}
                 </TableCell>
                 <TableCell className={cn(CELL, "w-28 py-1.5 sm:w-44")}>
+                  <Suggestable matrix={matrix} figure={l.row ? costRowFigure(l.row) : null} name={`Amount of ${nameOf(l)}`} writes={writes}>
                   <Guessed mark={l.row && marks.get(guessKey("costing_cost_rows", l.row.id, l.row.final_acquire_unit != null ? "final_acquire_unit" : "acquire_unit"))} name={`Amount of ${nameOf(l)}`} writes={writes} className="max-sm:flex-col max-sm:items-end">
                   <Cell
                     label={`Amount of ${nameOf(l)}`}
@@ -546,6 +559,7 @@ function OtherCostsPanel({ matrix, save, writes, marks, bands, abcTotal, expense
                     onSave={(v) => saveAmount(l, v)}
                   />
                   </Guessed>
+                  </Suggestable>
                 </TableCell>
                 <TableCell className={cn(CELL, "w-20 py-1.5 sm:w-28")}>
                   <Cell
@@ -577,9 +591,11 @@ function OtherCostsPanel({ matrix, save, writes, marks, bands, abcTotal, expense
               </TableCell>
               <TableCell className={cn(CELL, NUM, "py-1.5 align-middle text-muted-foreground max-sm:hidden")}>—</TableCell>
               <TableCell className={cn(CELL, "py-1.5")}>
-                <Guessed mark={marks.get(guessKey("costing_matrix_money", matrix.matrixId, "marketing"))} name="Marketing" writes={writes} className="max-sm:flex-col max-sm:items-end">
-                  <Cell label="Marketing" noun="Marketing" value={marketing} numeric money align="right" placeholder="0.00" readOnly={!canMarketing} onSave={(v) => save.marketing(v)} />
-                </Guessed>
+                <Suggestable matrix={matrix} figure={{ table: "costing_matrix_money", rowId: matrix.matrixId, column: "marketing" }} name="Marketing" writes={writes}>
+                  <Guessed mark={marks.get(guessKey("costing_matrix_money", matrix.matrixId, "marketing"))} name="Marketing" writes={writes} className="max-sm:flex-col max-sm:items-end">
+                    <Cell label="Marketing" noun="Marketing" value={marketing} numeric money align="right" placeholder="0.00" readOnly={!canMarketing} onSave={(v) => save.marketing(v)} />
+                  </Guessed>
+                </Suggestable>
               </TableCell>
               <TableCell className={cn(CELL, NUM, "py-1.5 align-middle text-muted-foreground")}>{marketing === null || !abcTotal ? "—" : `${pctOf(share(marketing))}%`}</TableCell>
               {canRows && <TableCell className={cn(CELL, "py-1.5")} />}
@@ -873,7 +889,9 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                     <span className="text-xs text-muted-foreground">Total {money(c.abcTotal)}</span>
                   ) : (
                     <>
-                      <Cell label="ABC total" noun="The ABC total" value={matrix.abc?.total} numeric money align="right" placeholder="Type the total" readOnly={!canAbc} onSave={(v) => save.abc({ total: v })} className="w-40" />
+                      <Suggestable matrix={matrix} figure={{ table: "costing_matrices", rowId: matrix.matrixId, column: "abc_total" }} name="ABC total" writes={writes} className="w-40">
+                        <Cell label="ABC total" noun="The ABC total" value={matrix.abc?.total} numeric money align="right" placeholder="Type the total" readOnly={!canAbc} onSave={(v) => save.abc({ total: v })} />
+                      </Suggestable>
                     </>
                   )}
                   </div>
@@ -893,7 +911,9 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                   {offerByLine ? (
                     <span className="text-xs text-muted-foreground">Total {money(c.offerTotal)}</span>
                   ) : (
-                    <Cell label="Final Offer total" noun="The Final Offer total" value={matrix.offer?.total} numeric money align="right" placeholder="Type the total" readOnly={!canOfferTotal} onSave={(v) => save.offer({ total: v })} className="w-40" />
+                    <Suggestable matrix={matrix} figure={{ table: "costing_matrices", rowId: matrix.matrixId, column: "offer_total" }} name="Final Offer total" writes={writes} className="w-40">
+                      <Cell label="Final Offer total" noun="The Final Offer total" value={matrix.offer?.total} numeric money align="right" placeholder="Type the total" readOnly={!canOfferTotal} onSave={(v) => save.offer({ total: v })} />
+                    </Suggestable>
                   )}
                   </div>
                   )}
@@ -902,7 +922,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
               {phone ? (
                 <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card" aria-label="S0 lines">
                   {c.rows.map((row) => (
-                    <LineRow key={row.line.id} phone row={row} step={step} save={save} writes={writes} marks={marks} bands={bands} sees={sees} open={open.has(row.line.id)} onToggle={() => toggle(row.line.id)} abcByLine={abcByLine} offerByLine={offerByLine} factor={closed ? factor : null} faPercent={Number(matrix.finalAcquirePercent ?? -20)} onOpenLine={onOpenLine} floorLabel={c.floorPartial ? "Go floor so far" : "Go floor"} />
+                    <LineRow key={row.line.id} phone matrix={matrix} row={row} step={step} save={save} writes={writes} marks={marks} bands={bands} sees={sees} open={open.has(row.line.id)} onToggle={() => toggle(row.line.id)} abcByLine={abcByLine} offerByLine={offerByLine} factor={closed ? factor : null} faPercent={Number(matrix.finalAcquirePercent ?? -20)} onOpenLine={onOpenLine} floorLabel={c.floorPartial ? "Go floor so far" : "Go floor"} />
                   ))}
                 </ul>
               ) : (
@@ -920,7 +940,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                   </TableHeader>
                   <TableBody>
                     {c.rows.map((row) => (
-                      <LineRow key={row.line.id} row={row} step={step} save={save} writes={writes} marks={marks} bands={bands} sees={sees} open={open.has(row.line.id)} onToggle={() => toggle(row.line.id)} abcByLine={abcByLine} offerByLine={offerByLine} factor={closed ? factor : null} faPercent={Number(matrix.finalAcquirePercent ?? -20)} onOpenLine={onOpenLine} floorLabel={c.floorPartial ? "Go floor so far" : "Go floor"} />
+                      <LineRow key={row.line.id} matrix={matrix} row={row} step={step} save={save} writes={writes} marks={marks} bands={bands} sees={sees} open={open.has(row.line.id)} onToggle={() => toggle(row.line.id)} abcByLine={abcByLine} offerByLine={offerByLine} factor={closed ? factor : null} faPercent={Number(matrix.finalAcquirePercent ?? -20)} onOpenLine={onOpenLine} floorLabel={c.floorPartial ? "Go floor so far" : "Go floor"} />
                     ))}
                   </TableBody>
                 </Table>

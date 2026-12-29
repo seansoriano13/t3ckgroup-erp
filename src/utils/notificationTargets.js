@@ -275,6 +275,9 @@ export const NOTIFICATION_TARGETS = {
   // #1589: a product needs Compliance Requirements kinds (to the Purchasing Incharge), and the supplier does not have them (to the Deal Owner). reference_id is the SOR; opens the S0 Evaluation sheet.
   COSTING_COMPLIANCE_REQUIRED: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
   COSTING_SUPPLIER_LACKS_CERT: { module: "sors", icon: "Briefcase", target: technicalSheetTarget },
+  // #1993: a suggested number, and its answer. reference_id is what the S0 Evaluation opens by.
+  COSTING_SUGGESTION: { module: "sors", icon: "Briefcase", target: evaluationSheetTarget },
+  COSTING_SUGGESTION_ANSWERED: { module: "sors", icon: "Briefcase", target: evaluationSheetTarget },
 
   // ---- purchasing ----
   // #1549: a supplier submitted, or re-sent, its accreditation papers.

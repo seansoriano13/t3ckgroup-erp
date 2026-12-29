@@ -20,6 +20,7 @@ import { DEFAULT_FINAL_ACQUIRE_PERCENT, extended, finalAcquireByRule } from "../
 import { cn } from "../../../lib/utils";
 import { Cell, Readout, SelectCell, StockBadge } from "../GridCell";
 import Guessed from "../GuessMark";
+import Suggestable from "../SuggestNumber";
 import { guessKey, guessMarks } from "../../../utils/guessMark";
 import { factorLabel, percentLabel, pesos } from "../gridFormat";
 import ComplianceCell from "../ComplianceCell";
@@ -209,9 +210,11 @@ export default function PartDetail({ component, line, matrix, writes, incharge, 
                 </>
               }
             >
-              <Guessed mark={guess("acquire_unit")} name={label("Acquire")} writes={writes}>
-                <Cell label={label("Acquire")} noun="Acquire" value={component.acquire_unit} numeric money placeholder="0.00" readOnly={!canCost("acquire_unit")} onSave={(value) => save({ acquireUnit: value })} />
-              </Guessed>
+              <Suggestable matrix={matrix} figure={{ table: "costing_component_costs", rowId: component.id, column: "acquire_unit" }} name={label("Acquire")} writes={writes}>
+                <Guessed mark={guess("acquire_unit")} name={label("Acquire")} writes={writes}>
+                  <Cell label={label("Acquire")} noun="Acquire" value={component.acquire_unit} numeric money placeholder="0.00" readOnly={!canCost("acquire_unit")} onSave={(value) => save({ acquireUnit: value })} />
+                </Guessed>
+              </Suggestable>
               {(() => {
                 const text = costComparisonText({ expected: component.acquire_unit, actual: component.p0_unit_price, quoted: component.p0_quoted_unit_price, currency: component.p0_currency, fromCanvass: component.fromCanvass?.acquire });
                 return text ? <p className={cn(HINT, "mt-1")} data-testid="cost-comparison">{text}</p> : null;
@@ -241,18 +244,20 @@ export default function PartDetail({ component, line, matrix, writes, incharge, 
                 <p className={HINT}>{component.status === "source_out" ? "Not used on a Source Out line." : "Blank follows the evaluation's percent."}</p>
               </Field>
               <Field label="Final Acquire / unit">
-                <Guessed mark={guess("final_acquire_unit")} name={label("Final Acquire")} writes={writes}>
-                  <Cell
-                    label={label("Final Acquire")}
-                    noun="Final Acquire"
-                    value={component.final_acquire_unit}
-                    numeric
-                    money
-                    placeholder={finalAcquireHint ?? "0.00"}
-                    readOnly={!canFinalAcquire}
-                    onSave={(value) => save({ finalAcquireUnit: value })}
-                  />
-                </Guessed>
+                <Suggestable matrix={matrix} figure={{ table: "costing_component_costs", rowId: component.id, column: "final_acquire_unit" }} name={label("Final Acquire")} writes={writes}>
+                  <Guessed mark={guess("final_acquire_unit")} name={label("Final Acquire")} writes={writes}>
+                    <Cell
+                      label={label("Final Acquire")}
+                      noun="Final Acquire"
+                      value={component.final_acquire_unit}
+                      numeric
+                      money
+                      placeholder={finalAcquireHint ?? "0.00"}
+                      readOnly={!canFinalAcquire}
+                      onSave={(value) => save({ finalAcquireUnit: value })}
+                    />
+                  </Guessed>
+                </Suggestable>
                 {finalAcquireTyped ? (
                   <p className={HINT} data-testid="final-acquire-typed">
                     Typed{ruleValue === null ? "" : `; the rule gives ${pesos(ruleValue)}`}.{" "}

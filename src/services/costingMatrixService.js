@@ -1,12 +1,13 @@
 import { supabase } from "../lib/supabase";
 import { fetchAllRows } from "../lib/fetchAllRows";
 import { REFUSAL } from "../constants/refusal";
-import { ABC_MODE, BID_VERDICT, COMPLIANCE_NOTE_MAX, COMPLIANCE_REQUIREMENTS_ANSWER, COSTING_SIGNER_LIST, DEFAULT_COSTING_SETTINGS, FINAL_ACQUIRE_PERCENT_HIGH, FINAL_ACQUIRE_PERCENT_LOW, STANDALONE_START_PROBLEM, SUPPLIER_ANSWER, bandRefusalMessage, readsBid, tierReadsBidDecision, tierReadsCost, tierReadsLandedCost, tierReadsSummary } from "../constants/costing";
+import { ABC_MODE, BID_VERDICT, COMPLIANCE_NOTE_MAX, COMPLIANCE_REQUIREMENTS_ANSWER, COSTING_SIGNER_LIST, COSTING_TIER, DEFAULT_COSTING_SETTINGS, FINAL_ACQUIRE_PERCENT_HIGH, FINAL_ACQUIRE_PERCENT_LOW, STANDALONE_START_PROBLEM, SUPPLIER_ANSWER, bandRefusalMessage, readsBid, tierReadsBidDecision, tierReadsCost, tierReadsLandedCost, tierReadsSummary } from "../constants/costing";
 import { DEFAULT_FINAL_ACQUIRE_PERCENT, abcSettingOf, offerSettingOf, applyPercentRows, projectExpensesTotal, complianceRollup, componentMarkup, componentTotals, costRowsTotals, costRowTotals, lineMarkup, lineTotals, markupPriceSum, landedCostRollup, matrixMarkup, matrixTotals, revenueComparison, revenueInputs, summary } from "../utils/costingMath";
 import { shapeMatrixPage } from "../utils/costingMatrixPage";
 import { numberOrNull } from "../utils/numberOrNull";
 import { isS0Number, linesFromOdoo, normalizeS0, shapeStandalonePage } from "../utils/standaloneEvaluation";
 import { odooService } from "./odooService";
+import { privateFileService } from "./privateFileService";
 import { summariseCompleteness } from "../constants/projectEvaluation";
 import { sorLineChange } from "../utils/requestedItem";
 import { canvassService } from "./canvassService";
@@ -98,7 +99,7 @@ export class CostingRuleError extends Error {
   }
 }
 
-const RULE_MESSAGE = /^costing_(?:inclusion|move_inclusion|incharge|technical|requirements|bid|team|line|cost_row|guess): (.+)$/;
+const RULE_MESSAGE = /^costing_(?:inclusion|move_inclusion|incharge|technical|requirements|bid|team|line|cost_row|guess|suggest): (.+)$/;
 // The CHECK on costing_components that wants a note whenever the verdict is Deviates (#271).
 const DEVIATION_NOTE_CHECK = /costing_components_deviation_note_chk/;
 
@@ -109,7 +110,7 @@ const DEVIATION_NOTE_CHECK = /costing_components_deviation_note_chk/;
 export function toRuleError(error) {
   // A CHECK violation (23514), a rule a matrix function refuses (22023, #556), or a Bid Decision refused to someone who may not take it (42501).
   const ruleRefusal = error?.code === REFUSAL.INVALID && RULE_MESSAGE.test(error?.message ?? "");
-  if (error?.code !== "23514" && !ruleRefusal && !(error?.code === REFUSAL.NOT_ALLOWED && /^costing_(?:bid|team|technical|requirements|guess): /.test(error?.message ?? ""))) return null;
+  if (error?.code !== "23514" && !ruleRefusal && !(error?.code === REFUSAL.NOT_ALLOWED && /^costing_(?:bid|team|technical|requirements|guess|suggest): /.test(error?.message ?? ""))) return null;
   if (DEVIATION_NOTE_CHECK.test(error.message ?? "")) return new CostingRuleError("A deviation needs a note.", error.code);
   const match = RULE_MESSAGE.exec(error.message ?? "");
   if (!match) return null;
@@ -604,6 +605,26 @@ async function withGuessOks(shaped) {
   return shaped;
 }
 
+/** The private bucket a suggestion's file sits in (#1993). */
+export const SUGGESTION_FILES_BUCKET = "costing-suggestion-files";
+
+/**
+ * The open suggested numbers (#1993), newest first, for `utils/suggestNumber`. The database sends each only
+ * to those who are sent its figure; a Stage Participant is sent none.
+ */
+async function withSuggestions(shaped) {
+  if (!shaped || shaped.tier === COSTING_TIER.PARTICIPANT) return shaped;
+  const { data, error } = await supabase
+    .from("costing_suggestions")
+    .select("id, table_name, row_id, column_name, amount, was, reason, file_path, file_name, suggested_by, suggested_at")
+    .eq("matrix_id", shaped.matrixId)
+    .eq("state", "open")
+    .order("suggested_at", { ascending: false });
+  if (error) throw error;
+  shaped.suggestions = data ?? [];
+  return shaped;
+}
+
 /** Requested Items grouped by the Component they name: a Map of component id -> items, oldest first. */
 export function requestsByComponent(requests) {
   return groupBy(requests, "component_id");
@@ -665,7 +686,7 @@ export const costingMatrixService = {
     // #880: only the Bid Decision's deciders need to know whether a Go on a loss is theirs to take.
     const lossRight = shaped && tierReadsBidDecision(shaped.tier) ? costingMatrixService.canDecideLoss() : Promise.resolve(false);
     // Canvass and purchases touch different fields of the matrix, so they read side by side.
-    const [canLoss] = await Promise.all([lossRight, withCanvass(shaped, opportunityId), withPurchases(shaped, opportunityId), withGuessOks(shaped)]);
+    const [canLoss] = await Promise.all([lossRight, withCanvass(shaped, opportunityId), withPurchases(shaped, opportunityId), withGuessOks(shaped), withSuggestions(shaped)]);
     if (shaped) shaped.canDecideLoss = Boolean(canLoss);
     return shaped;
   },
@@ -1400,6 +1421,43 @@ export const costingMatrixService = {
       p_source: blankText(source),
     });
     if (error) fail(error);
+  },
+
+  /**
+   * "Suggest" on a figure the caller may see and not change (#1993). `figure` is `{ table, rowId, column }`;
+   * `file` is optional and goes to the private bucket under the caller's own folder. Changes nothing.
+   */
+  async suggestNumber({ table, rowId, column }, { amount, reason, file = null } = {}, employeeId = null) {
+    if (blankText(reason) === null) throw new CostingRuleError("Write why.", "22023");
+    const stored = file ? await privateFileService.upload(SUGGESTION_FILES_BUCKET, employeeId, file) : null;
+    const { error } = await supabase.rpc("costing_suggest", {
+      p_table: table,
+      p_row: rowId,
+      p_column: column,
+      p_amount: Number(amount),
+      p_reason: reason,
+      p_file_path: stored?.path ?? null,
+      p_file_name: stored?.name ?? null,
+    });
+    if (error) fail(error);
+  },
+
+  /** "Use it": writes the suggested number as the caller's own change. `seen` is the figure they saw. */
+  async useSuggestion(id, seen) {
+    const { error } = await supabase.rpc("costing_suggestion_use", { p_id: id, p_seen: seen });
+    if (error) fail(error);
+  },
+
+  /** "Keep mine": the figure stays; whoever suggested is told. */
+  async keepSuggestion(id) {
+    const { error } = await supabase.rpc("costing_suggestion_keep", { p_id: id });
+    if (error) fail(error);
+  },
+
+  /** A short-lived link to a suggestion's file, or null when the caller may not open it. */
+  async suggestionFileUrl({ file_path: path, file_name: name }) {
+    const [file] = await privateFileService.withUrls([{ bucket: SUGGESTION_FILES_BUCKET, path, name }]);
+    return file?.url ?? null;
   },
 
   /**

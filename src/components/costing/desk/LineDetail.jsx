@@ -15,6 +15,7 @@ import { linePlay } from "../../../utils/costingPlayground";
 import { Cell, Readout, SelectCell, StockBadge } from "../GridCell";
 import { factorLabel, percentLabel, pesos } from "../gridFormat";
 import PartDetail, { Band, Field } from "./PartDetail";
+import Suggestable from "../SuggestNumber";
 
 const HINT = "text-xs text-muted-foreground";
 
@@ -140,7 +141,9 @@ export default function LineDetail({ line, index, count, matrix, ctx }) {
           {showAbc && (
             <>
               <Field label="ABC / unit">
-                <Cell label={`ABC ${line.number}`} noun="ABC" value={line.abc_unit} numeric money placeholder="The client's budget" readOnly={!canWrite} onSave={(value) => saveLine({ abcUnit: value })} />
+                <Suggestable matrix={matrix} figure={{ table: "costing_tender_line_prices", rowId: line.id, column: "abc_unit" }} name={`ABC ${line.number}`} writes={writes}>
+                  <Cell label={`ABC ${line.number}`} noun="ABC" value={line.abc_unit} numeric money placeholder="The client's budget" readOnly={!canWrite} onSave={(value) => saveLine({ abcUnit: value })} />
+                </Suggestable>
               </Field>
               <Field label="ABC total">
                 <Readout>{pesos(line.totals.abcTotal)}</Readout>
@@ -160,7 +163,9 @@ export default function LineDetail({ line, index, count, matrix, ctx }) {
             {showOffer && (
               <>
                 <Field label="Final Offer / unit">
-                  <Cell label={`Final Offer ${line.number}`} noun="Final Offer" value={line.final_offer_unit} numeric money placeholder="Our bid per unit" readOnly={!canWrite} onSave={(value) => saveLine({ finalOfferUnit: value })} />
+                  <Suggestable matrix={matrix} figure={{ table: "costing_tender_line_prices", rowId: line.id, column: "final_offer_unit" }} name={`Final Offer ${line.number}`} writes={writes}>
+                    <Cell label={`Final Offer ${line.number}`} noun="Final Offer" value={line.final_offer_unit} numeric money placeholder="Our bid per unit" readOnly={!canWrite} onSave={(value) => saveLine({ finalOfferUnit: value })} />
+                  </Suggestable>
                   {canWrite && suggested?.offerUnit != null && Number(suggested.offerUnit) !== Number(line.final_offer_unit) && (
                     <Button type="button" variant="link" size="xs" className="h-auto px-0" disabled={busy} onClick={() => run(() => costingMatrixService.updateTenderLine(line.id, { finalOfferUnit: suggested.offerUnit }))}>
                       Use {formatPHP(Number(suggested.offerUnit))}
