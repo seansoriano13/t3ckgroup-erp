@@ -414,6 +414,7 @@ create table if not exists public."chat_user_archives" (
   "entity_id" text not null,
   "archived_at" timestamp with time zone default now()
 );
+
 create table if not exists public."client_companies" (
   "id" uuid not null default gen_random_uuid(),
   "name" text not null,
@@ -423,6 +424,7 @@ create table if not exists public."client_companies" (
   "merged_by" uuid,
   "created_at" timestamp with time zone not null default now()
 );
+
 create table if not exists public."client_company_events" (
   "id" uuid not null default gen_random_uuid(),
   "company_id" uuid not null,
@@ -453,6 +455,7 @@ create table if not exists public."commission_computation_events" (
   "actor_id" uuid,
   "created_at" timestamp with time zone not null default clock_timestamp()
 );
+
 create table if not exists public."commission_computations" (
   "id" uuid not null default gen_random_uuid(),
   "number" integer not null generated always as identity,
@@ -476,7 +479,6 @@ create table if not exists public."commission_computations" (
   "opportunity_id" uuid,
   "sor_reference" text
 );
-
 
 create table if not exists public."commission_cut_start" (
   "only_one" boolean not null default true,
@@ -1465,6 +1467,7 @@ create table if not exists public."flow_stage_actions" (
   "created_at" timestamp with time zone not null default now(),
   "updated_at" timestamp with time zone not null default now()
 );
+
 create table if not exists public."flow_stage_fields" (
   "id" uuid not null default gen_random_uuid(),
   "stage_id" uuid not null,
@@ -1483,7 +1486,6 @@ create table if not exists public."flow_stage_fields" (
   "show_on_calendar" boolean not null default false,
   "retention_release" boolean not null default false
 );
-
 
 create table if not exists public."flow_stage_follow_ups" (
   "stage_id" uuid not null,
@@ -2682,6 +2684,7 @@ create table if not exists public."request_units" (
   "created_at" timestamp with time zone not null default now(),
   "updated_at" timestamp with time zone not null default now()
 );
+
 create table if not exists public."retail_order_lines" (
   "id" uuid not null default gen_random_uuid(),
   "created_at" timestamp with time zone not null default now(),
@@ -2692,6 +2695,7 @@ create table if not exists public."retail_order_lines" (
   "quantity" numeric not null,
   "unit_price" numeric not null default 0
 );
+
 create table if not exists public."retail_orders" (
   "id" uuid not null default gen_random_uuid(),
   "created_at" timestamp with time zone not null default now(),
@@ -2714,7 +2718,6 @@ create table if not exists public."retail_orders" (
   "lines_tried_on" date,
   "lines_due_on" date default ((now() AT TIME ZONE 'Asia/Manila'::text))::date
 );
-
 
 create table if not exists public."revenue_activity_logs" (
   "id" uuid not null default gen_random_uuid(),
@@ -2756,6 +2759,7 @@ create table if not exists public."sales_flows" (
   "award_stage_id" uuid,
   "contract_stage_id" uuid
 );
+
 create table if not exists public."sales_opportunities" (
   "id" uuid not null default gen_random_uuid(),
   "opportunity_no" text,
@@ -2809,7 +2813,6 @@ create table if not exists public."sales_opportunities" (
   "try_again_on" date,
   "client_company_id" uuid
 );
-
 
 create table if not exists public."sales_opportunity_items" (
   "id" uuid not null default gen_random_uuid(),
@@ -2985,6 +2988,7 @@ create table if not exists public."sor_purchase_order_links" (
   "created_at" timestamp with time zone not null default now(),
   "updated_at" timestamp with time zone not null default now()
 );
+
 create table if not exists public."sor_retention" (
   "opportunity_id" uuid not null,
   "collector_id" uuid,
@@ -2992,6 +2996,7 @@ create table if not exists public."sor_retention" (
   "collected_by" uuid,
   "updated_at" timestamp with time zone not null default now()
 );
+
 create table if not exists public."sor_retention_reminders" (
   "opportunity_id" uuid not null,
   "release_date" date not null,
