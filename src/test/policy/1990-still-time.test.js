@@ -261,7 +261,7 @@ describe("typed days", () => {
         expect(history.error).toBeNull()
         const latest = history.data.find((h) => h.detail.new === 40)
         expect(latest.actor_id).toBe(ids.ipasSigner)
-        expect(latest.detail).toMatchObject({ step: "shipping", old: 30, new: 40, reason: "The vessel moved", old_reason: "We asked the supplier" })
+        expect(latest.detail).toMatchObject({ row: "shipping", old: 30, new: 40, reason: "The vessel moved", old_reason: "We asked the supplier" })
         expect(history.data).toHaveLength(5)
     })
 })

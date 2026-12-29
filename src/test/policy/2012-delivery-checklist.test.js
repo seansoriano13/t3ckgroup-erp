@@ -302,12 +302,13 @@ describe("saving", () => {
         expect((await logsOf(id))[0].content).toContain("something is missing. Missing: Winch (4 of 5 here)")
     })
 
-    it("never blocks: nothing else in the database reads a check", async () => {
+    it("never blocks: nothing in the database acts on a check", async () => {
         const readers = await query(
             `select proname from pg_proc where pronamespace = 'public'::regnamespace
               and prosrc ~ 'delivery_check' and proname !~ '^_?delivery_'`,
         )
-        expect(readers).toEqual([])
+        // The one reader (#1990) counts how many days past deliveries took. It is read-only and stops nothing.
+        expect(readers).toEqual([{ proname: "_still_time_samples" }])
     })
 })
 

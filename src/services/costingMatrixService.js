@@ -1146,6 +1146,13 @@ export const costingMatrixService = {
     if (!data?.length) throw new Error("The in-charge could not be changed.");
   },
 
+  /** Today's holders of the Compliance Officer Commission Position, as employee ids: the SOR's own, else the company's (#1595). */
+  async getComplianceOfficerHolders(opportunityId) {
+    const { data, error } = await supabase.rpc("costing_compliance_officer_holders", { p_opportunity_id: opportunityId });
+    if (error) fail(error);
+    return data ?? [];
+  },
+
   /**
    * Sets the evaluation's default percent on the Odoo SRP (#962; starts at -20). Written by the decider list;
    * every line without its own percent and not typed over is worked again by the database.
@@ -1510,6 +1517,29 @@ export const costingMatrixService = {
   /** Types a step's days for this bid, with why (#1990). `days` null goes back to what past orders say. */
   async typeStillTimeStep(matrixId, { step, days, reason } = {}) {
     const { error } = await supabase.rpc("costing_type_bid_time_step", { p_matrix_id: matrixId, p_step: step, p_days: days, p_reason: reason });
+    if (error) fail(error);
+  },
+
+  /**
+   * Similar finished contracts on the Bid Decision (#1991): `{ items, hidden, history }`, or null for someone who
+   * doesn't read the Bid Decision. Only SORs the caller may open, with amounts only where they see the value.
+   */
+  async similarContracts(opportunityId) {
+    const { data, error } = await supabase.rpc("costing_similar_contracts", { p_opportunity_id: opportunityId });
+    if (error) fail(error);
+    return data ?? null;
+  },
+
+  /** Finished SORs the caller may open, to add by hand (#1991). */
+  async searchSimilar(opportunityId, term) {
+    const { data, error } = await supabase.rpc("costing_similar_search", { p_opportunity_id: opportunityId, p_term: term });
+    if (error) fail(error);
+    return data ?? [];
+  },
+
+  /** "hidden" (Not similar), "shown" (its undo), "added" by hand, or "removed" (its undo), for this bid (#1991). */
+  async markSimilar(opportunityId, sorId, action) {
+    const { error } = await supabase.rpc("costing_similar_mark", { p_opportunity_id: opportunityId, p_similar_id: sorId, p_action: action });
     if (error) fail(error);
   },
 

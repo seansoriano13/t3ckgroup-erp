@@ -4,12 +4,16 @@ export const costingKeys = {
   tier: (opportunityId) => ["costing", opportunityId, "tier"],
   matrix: (opportunityId) => ["costing", opportunityId, "matrix"],
   /** "Is there still time?" on the Bid Decision (#1990). */
+  similar: (opportunityId) => ["costing", opportunityId, "similar"],
+  similarSearch: (opportunityId, term) => ["costing", opportunityId, "similarSearch", term],
   stillTime: (opportunityId) => ["costing", opportunityId, "stillTime"],
   stock: (opportunityId) => ["costing", opportunityId, "stock"],
   requests: (opportunityId) => ["costing", opportunityId, "requests"],
   /** The Canvass chip on each Component row (#276). */
   canvasses: (opportunityId) => ["costing", opportunityId, "canvasses"],
   evaluationList: (opportunityId) => ["costing", opportunityId, "evaluationList"],
+  /** Who holds the Compliance Officer Commission Position today, for the picker (#1595). */
+  complianceOfficerHolders: (opportunityId) => ["costing", opportunityId, "complianceOfficerHolders"],
   /** Typed lines that look like an S0 line, for Sales to confirm (#727). */
   s0Suggestions: (opportunityId) => ["costing", opportunityId, "s0Suggestions"],
   sorLines: (opportunityId) => ["costing", opportunityId, "sorLines"],
