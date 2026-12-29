@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { ArrowUpDown, ExternalLink as ExternalLinkIcon, LockOpen, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowUpDown, Columns2, ExternalLink as ExternalLinkIcon, LockOpen, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ModalShell from "@/components/ui/ModalShell";
@@ -41,6 +41,7 @@ import { getPermissionContext } from "../../utils/permissions";
 import { isAllowedAttachment } from "../../utils/attachments";
 import CanvassReasonDialog from "./CanvassReasonDialog";
 import OfferFilePreviews from "./OfferFilePreviews";
+import CanvassCompare from "./CanvassCompare";
 import CanvassSupplierDialog from "./CanvassSupplierDialog";
 import { useCanvassSupplierActions } from "./useCanvassSupplierActions";
 import { useCanvassWinnerActions } from "./useCanvassWinnerActions";
@@ -327,6 +328,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
 
   const [openCell, setOpenCell] = useState(null);
   const [byLeadTime, setByLeadTime] = useState(false); // how this reader looks at it; never saved
+  const [comparing, setComparing] = useState(false);
 
   const itemsQuery = useQuery({
     queryKey: purchaseRequestKeys.items(requestId),
@@ -426,6 +428,8 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
   const columns = COLUMNS(suppliers.length);
   const width = suppliers.length > 0 ? `calc(15rem + ${suppliers.length} * 17rem)` : undefined;
 
+  if (comparing) return <CanvassCompare grid={grid} onClose={() => setComparing(false)} />;
+
   const savePrice = (line, supplier, unitPrice) => strict(() => canvassService.saveQuote(supplier.id, line.id, { unitPrice }));
   const saveQuote = (line, supplier, patch) => strict(() => canvassService.saveQuote(supplier.id, line.id, patch));
 
@@ -453,6 +457,12 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
           <Button type="button" variant={byLeadTime ? "secondary" : "ghost"} size="sm" aria-pressed={byLeadTime} onClick={() => setByLeadTime((on) => !on)}>
             <ArrowUpDown size={14} aria-hidden="true" />
             Sort by lead time
+          </Button>
+        )}
+        {suppliers.length > 1 && (
+          <Button type="button" variant="outline" size="sm" onClick={() => setComparing(true)}>
+            <Columns2 size={14} aria-hidden="true" />
+            Compare
           </Button>
         )}
         {canEdit && (
