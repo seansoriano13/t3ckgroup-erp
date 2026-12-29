@@ -81,6 +81,8 @@ const chatLink = (kind, id, navigate) => {
 /** A mention happens inside a Chat thread, not the detail view. */
 const taskMentionTarget = ({ notif, navigate }) => chatLink("task", notif.reference_id, navigate);
 const groupChatTarget = ({ notif, navigate }) => chatLink("group-task", notif.reference_id, navigate);
+/** #1957: an Employee Group's team chat. reference_id is the group. */
+const teamChatTarget = ({ notif, navigate }) => chatLink("team", notif.reference_id, navigate);
 // One step, so unsaved work is asked about and Back returns to where the reader was.
 const groupTaskTarget = ({ notif, navigate }) =>
   navigate(`/group-tasks?open=group-task:${encodeURIComponent(notif.reference_id)}`);
@@ -406,6 +408,10 @@ export const NOTIFICATION_TARGETS = {
 
   // ---- chat ----
   // (chat mentions live with the record they belong to: TASK_MENTION, PURCHASE_REQUEST_MENTION, ...)
+  // #1957: team chats belong to an Employee Group, not a record.
+  TEAM_CHAT_MENTION: { module: "chat", icon: "MessageCircle", target: teamChatTarget },
+  TEAM_CHAT_MESSAGE: { module: "chat", icon: "MessageCircle", target: teamChatTarget },
+  TEAM_CHAT_REACTION: { module: "chat", icon: "MessageCircle", target: teamChatTarget },
 
   // ---- other ----
   // #1511: the daily approval check found a difference; it has no page of its own, so the click opens Approvals.

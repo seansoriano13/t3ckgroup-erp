@@ -79,6 +79,12 @@ nothing for a new one. An open approvals list subscribes with `useApprovalListRe
 an announced id is on it, because everyone with a list open hears every announcement. The Time Off
 tables themselves stay out of realtime.
 
+Team chats (#1957, `20270207100000_1957_team_chat.sql`) broadcast to one private topic per
+person, `team-chat:<employee id>`, not per table or per chat. Who hears is worked out at send time
+from the Employee Group, because Realtime checks a channel only when it is joined: a topic per chat
+would keep reaching someone who left while their channel stayed open. A restrictive policy on
+`realtime.messages` keeps each topic to its owner. `useTeamChatLive` subscribes once, in the side menu.
+
 `access_stamps` (#1836, `20270125100000_1836_access_page.sql`) is one row per
 person, touched by the database when their Access Groups or those groups' rights
 change. It uses `postgres_changes` with own-row row-level security: there is

@@ -1,4 +1,5 @@
 import { supabase } from "../../lib/supabase";
+import { teamChatService } from "../teamChatService";
 
 export const activeChatService = {
   /**
@@ -8,14 +9,22 @@ export const activeChatService = {
   async getActiveChats(userId, limit = 30) {
     if (!userId) return [];
 
-    const { data, error } = await supabase.rpc("get_user_active_chats", {
-      p_user_id: userId,
-      p_limit: limit,
-    });
+    const [{ data, error }, teamChats] = await Promise.all([
+      supabase.rpc("get_user_active_chats", { p_user_id: userId, p_limit: limit }),
+      // A failure here must not take the other chats off the screen.
+      teamChatService.listChats().catch((err) => {
+        console.error("Failed to load team chats:", err);
+        return [];
+      }),
+    ]);
 
     if (error) throw new Error(error.message);
+    if (teamChats.length === 0) return data || [];
 
-    return data || [];
+    // Newest first, team chats among the rest.
+    return [...(data || []), ...teamChats].sort(
+      (a, b) => new Date(b.latest_created_at) - new Date(a.latest_created_at),
+    );
   },
 
   /**
