@@ -8,10 +8,13 @@ import { Button } from "@/components/ui/button";
 import EmptyState from "@/components/ui/EmptyState";
 import PageLoading from "@/components/ui/PageLoading";
 import { RequiredMark } from "@/components/ui/RequiredMark";
+import { Switch } from "@/components/ui/switch";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import PeoplePicker from "@/components/ui/PeoplePicker";
 import { useAuth } from "@/context/AuthContext";
 import { employeeGroupService } from "@/services/employeeGroupService";
+import { teamChatService } from "@/services/teamChatService";
+import { refusal } from "@/utils/refusal";
 import { SELECTOR_TYPES } from "@/utils/resolvePeople";
 import { FieldBox } from "@/components/ui/FieldBox";
 import SettingsCard from "./SettingsCard";
@@ -38,8 +41,13 @@ export default function EmployeeGroupManager() {
     queryFn: () => employeeGroupService.list({ includeArchived: true }),
   });
 
+  const { data: chatOnIds = [] } = useQuery({
+    queryKey: ["employeeGroups", "teamChats"],
+    queryFn: () => teamChatService.listOnGroupIds(),
+  });
+
   const refresh = () => queryClient.invalidateQueries({ queryKey: ["employeeGroups"] });
-  const onError = (err) => toast.error(err.message);
+  const onError = (err) => toast.error(refusal(err));
 
   const createMutation = useMutation({
     mutationFn: () => employeeGroupService.create({ name: newName, description: newDescription }, user?.id),
@@ -148,6 +156,8 @@ export default function EmployeeGroupManager() {
                 onArchive={() => change(() => employeeGroupService.archive(group.id, user?.id))}
                 onRestore={() => change(() => employeeGroupService.restore(group.id, user?.id))}
                 onDelete={() => setPendingDelete(group)}
+                chatOn={chatOnIds.includes(group.id)}
+                onSetChat={(on) => change(() => teamChatService.setOn(group.id, on))}
               />
             ))}
           </div>
@@ -157,7 +167,7 @@ export default function EmployeeGroupManager() {
           open={Boolean(pendingDelete)}
           onOpenChange={(open) => !open && setPendingDelete(null)}
           title={`Delete "${pendingDelete?.name}"?`}
-          description="Deleting is refused while any Sales Flow or published version still uses this group. Archive it instead to hide it from pickers."
+          description="Deleting is refused while any Sales Flow or published version still uses this group. Archive it instead to hide it from pickers. Its team chat and the messages in it are deleted too."
           confirmLabel="Delete"
           tone="destructive"
           confirmDisabled={deleteMutation.isPending}
@@ -168,7 +178,7 @@ export default function EmployeeGroupManager() {
   );
 }
 
-function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSetTeams, onArchive, onRestore, onDelete }) {
+function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSetTeams, onArchive, onRestore, onDelete, chatOn, onSetChat }) {
   const [name, setName] = useState(group.name);
   const [description, setDescription] = useState(group.description || "");
   const isArchived = Boolean(group.archived_at);
@@ -255,6 +265,18 @@ function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSe
                 ))}
               </ul>
             )}
+          </div>
+
+          <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
+            <div className="min-w-0">
+              <p className="text-xs font-bold text-foreground">Team chat</p>
+              <p className="text-xs text-muted-foreground">
+                {chatOn
+                  ? "On. Everyone in this group finds it under Chats."
+                  : "Off. Anything already said can still be read by the group."}
+              </p>
+            </div>
+            <Switch aria-label={`Team chat for ${group.name}`} checked={chatOn} disabled={busy} onCheckedChange={onSetChat} />
           </div>
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">

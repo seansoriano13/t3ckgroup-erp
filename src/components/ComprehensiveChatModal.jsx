@@ -34,6 +34,9 @@ import {
   Paperclip,
   ImageIcon,
   Reply,
+  UsersRound,
+  Bell,
+  BellOff,
 } from "lucide-react";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
@@ -56,6 +59,12 @@ import { AttachmentPreviews, AttachmentList, UploadProgress } from "./ui/Attachm
 import { ALLOWED_MIME_TYPES } from "../utils/attachments";
 import { Checkbox } from "@/components/ui/checkbox";
 import { splitKindId } from "@/utils/recordLink";
+import toast from "react-hot-toast";
+import { refusal } from "@/utils/refusal";
+import { teamChatService, EVERYONE } from "../services/teamChatService";
+import { storageService } from "../services/storageService";
+import DictateButton from "./log-task/DictateButton";
+import { JumpToMessage, TeamChatSearch } from "./chat/TeamChatTools";
 
 // -------------------------------------------------------------
 //  HELPERS
@@ -134,11 +143,11 @@ const canonicalEntityType = (type) =>
   type === "COMMITTEE_TASK" ? "GROUP_TASK" : type;
 
 // The window's address: `?chat=<kind>:<id>` names the open chat (kinds task,
-// group-task); `?chat=inbox` is the window open with no chat chosen.
+// group-task, team); `?chat=inbox` is the window open with no chat chosen.
 const CHAT_PARAM = "chat";
 const CHAT_INBOX = "inbox";
-const KIND_BY_TYPE = { TASK: "task", GROUP_TASK: "group-task" };
-const TYPE_BY_KIND = { task: "TASK", "group-task": "GROUP_TASK" };
+const KIND_BY_TYPE = { TASK: "task", GROUP_TASK: "group-task", TEAM: "team" };
+const TYPE_BY_KIND = { task: "TASK", "group-task": "GROUP_TASK", team: "TEAM" };
 const chatParamFor = (chat) => {
   const kind = chat && KIND_BY_TYPE[canonicalEntityType(chat.entity_type)];
   return kind ? `${kind}:${chat.entity_id}` : CHAT_INBOX;
@@ -149,7 +158,8 @@ const parseChatParam = (value) => {
   return type ? { type, id: parts.id } : null;
 };
 
-const ENTITY_LABELS = { GROUP_TASK: "Group Task" };
+const PLACEHOLDER_TITLES = { TASK: "Task Thread", GROUP_TASK: "Group Thread", TEAM: "Team chat" };
+const ENTITY_LABELS = { GROUP_TASK: "Group Task", TEAM: "Team chat" };
 const entityLabel = (type) =>
   ENTITY_LABELS[canonicalEntityType(type)] ?? type;
 
@@ -157,7 +167,7 @@ const entityLabel = (type) =>
 //  SUB-COMPONENTS
 // -------------------------------------------------------------
 
-function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend }) {
+function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend, readOnly = false }) {
   const removed = isMessageRemoved(entry);
   const isMe = entry.authorId === currentUserId;
   const avatarMap = useEmployeeAvatarMap();
@@ -277,7 +287,7 @@ function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend }) {
         
         <div className="relative flex items-center gap-2 min-w-0 max-w-full">
           {/* Desktop / Hover Actions */}
-          <div className={cn(
+          {!readOnly && <div className={cn(
             "hidden md:flex absolute top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity items-center gap-1 z-10",
             isMe ? "right-full mr-2 flex-row-reverse" : "left-full ml-2 flex-row"
           )}>
@@ -297,14 +307,14 @@ function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend }) {
             >
               <Reply size={14} />
             </Button>
-          </div>
+          </div>}
 
           <SwipeToReplyWrapper 
             isMe={isMe} 
             copyText={removed ? undefined : entry.content}
-            onReply={removed ? undefined : () => onReply?.(entry)}
-            onReact={removed ? undefined : (emoji) => onReact && onReact(entry, emoji)}
-            onUnsend={canUnsend(entry, currentUserId) ? () => onUnsend?.(entry) : undefined}
+            onReply={removed || readOnly ? undefined : () => onReply?.(entry)}
+            onReact={removed || readOnly ? undefined : (emoji) => onReact && onReact(entry, emoji)}
+            onUnsend={!readOnly && canUnsend(entry, currentUserId) ? () => onUnsend?.(entry) : undefined}
           >
             <div
               className={cn(
@@ -345,7 +355,7 @@ function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend }) {
                 <Button
                   key={emoji}
                   variant="outline"
-                  onClick={() => onReact && onReact(entry, emoji)}
+                  onClick={() => !readOnly && onReact && onReact(entry, emoji)}
                   className={cn(
                     "h-auto flex items-center gap-1 text-[11px] font-bold px-1.5 py-0.5 rounded-full bg-card hover:bg-muted transition-colors",
                     iReacted ? "border-primary text-primary bg-primary/10 hover:bg-primary/10" : "border-border text-muted-foreground"
@@ -415,11 +425,21 @@ export default function ComprehensiveChatModal({
   const [messageContent, setMessageContent] = useState("");
   const [mentions, setMentions] = useState([]);
   const [replyingTo, setReplyingTo] = useState(null);
-  const attachmentState = useFileAttachments();
+  // A team chat's files go to its own private bucket; the others as before.
+  const uploadFile = useCallback((file, opts) => {
+    const open = selectedChatRef.current;
+    return open?.entity_type === "TEAM"
+      ? teamChatService.uploadFile(open.entity_id, file)
+      : storageService.uploadFileToCloudinary(file, opts);
+  }, []);
+  const attachmentState = useFileAttachments({ uploadFile });
   const { files: attachments, isUploading, addFiles, addFromPaste, removeFile: removeAttachment, clear: clearAttachments } = attachmentState;
   const [isMobileListVisible, setIsMobileListVisible] = useState(true);
   const [internalOpen, setInternalOpen] = useState(isOpen);
   const [isDetailsLoading, setIsDetailsLoading] = useState(false);
+  const [isSearching, setIsSearching] = useState(false);
+  const [jumpId, setJumpId] = useState(null);
+  const clearJump = useCallback(() => setJumpId(null), []);
 
   // New states for archiving and selection
   const [viewFilter, setViewFilter] = useState("ACTIVE"); // "ACTIVE" | "ARCHIVED"
@@ -461,7 +481,12 @@ export default function ComprehensiveChatModal({
     );
   }, [internalOpen]);
 
-  const { data: activeChats = [], isLoading: isLoadingList } = useQuery({
+  const {
+    data: activeChats = [],
+    isLoading: isLoadingList,
+    isSuccess: isListRead,
+    isFetching: isListFetching,
+  } = useQuery({
     queryKey: ["activeChats", user?.id],
     queryFn: () => activeChatService.getActiveChats(user?.id),
     enabled: !!user?.id && internalOpen,
@@ -542,7 +567,7 @@ export default function ComprehensiveChatModal({
       found || {
         entity_id: parsed.id,
         entity_type: parsed.type,
-        title: parsed.type === "TASK" ? "Task Thread" : "Group Thread",
+        title: PLACEHOLDER_TITLES[parsed.type],
         is_placeholder: true,
         from_url: true,
       },
@@ -550,6 +575,46 @@ export default function ComprehensiveChatModal({
     setIsMobileListVisible(false);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [chatParam, activeChats]);
+
+  // -- Team chat ---------------------------------------------
+  const isTeam = selectedChat?.entity_type === "TEAM";
+  const teamId = isTeam ? selectedChat.entity_id : null;
+  // Its row in the list carries what changes while it is open: on or off, muted.
+  const teamChat = isTeam
+    ? activeChats.find((c) => c.entity_type === "TEAM" && c.entity_id === teamId)
+    : null;
+  const isTeamOff = teamChat?.status === "off";
+  const { data: teamPeople = [] } = useQuery({
+    queryKey: ["teamChatPeople", teamId],
+    queryFn: () => teamChatService.listPeople(teamId),
+    enabled: !!teamId && internalOpen,
+  });
+  const mentionable = useMemo(
+    () => [EVERYONE, ...teamPeople.filter((p) => p.id !== user?.id)],
+    [teamPeople, user?.id],
+  );
+
+  // Left the group (or it was never theirs): the list no longer has it, so close it.
+  useEffect(() => {
+    if (!teamId || teamChat || !isListRead || isListFetching) return;
+    queryClient.removeQueries({ queryKey: ["chatMessages", "TEAM", teamId] });
+    setChatNotFound(true);
+    setSelectedChat(null);
+    setIsMobileListVisible(true);
+    keepOpenRef.current = true;
+    writeChatParam(CHAT_INBOX, { replace: true });
+  }, [teamId, teamChat, isListRead, isListFetching, queryClient, writeChatParam]);
+
+  useEffect(() => {
+    setIsSearching(false);
+    setJumpId(null);
+  }, [teamId]);
+
+  const muteMutation = useMutation({
+    mutationFn: (muted) => teamChatService.setMuted(teamId, muted),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ["activeChats", user?.id] }),
+    onError: (err) => toast.error(refusal(err)),
+  });
 
   // -- Data: Messages for Selected Chat ----------------------
   // Pages newest-first. The key extends ["chatMessages", type, id] so prefix
@@ -564,6 +629,9 @@ export default function ComprehensiveChatModal({
   const chat = usePagedChat({
     queryKey: chatKey,
     fetchPage: ({ before, limit }) => {
+      if (selectedChat.entity_type === "TEAM") {
+        return teamChatService.getMessagesPage(selectedChat.entity_id, { before, limit });
+      }
       const service =
         selectedChat.entity_type === "TASK" ? taskActivityService : groupTaskActivityService;
       return service.getCommentsPage(selectedChat.entity_id, { before, limit, includeEvents: true });
@@ -664,8 +732,10 @@ export default function ComprehensiveChatModal({
     },
     // A chat named by the address is checked even with no messages yet: the
     // reader may not be allowed to see it.
+    // A team chat has no record: its place in the list is the check.
     enabled:
       !!selectedChat &&
+      !isTeam &&
       (!selectedChat?.is_placeholder || !!selectedChat?.from_url) &&
       internalOpen,
     staleTime: 0,
@@ -703,7 +773,7 @@ export default function ComprehensiveChatModal({
         old.map((c) =>
           c.entity_id === variables.entityId &&
           c.entity_type === variables.entityType
-            ? { ...c, is_unread: false }
+            ? { ...c, is_unread: false, ...(c.unread_count ? { unread_count: 0 } : {}) }
             : c,
         ),
       );
@@ -734,6 +804,13 @@ export default function ComprehensiveChatModal({
       if (attachmentUrls.length > 0) metadata.attachments = attachmentUrls;
       if (messageMentions.length > 0) metadata.mentions = messageMentions;
       if (replyTo) metadata.replyTo = replyTo;
+      if (entityType === "TEAM") {
+        return teamChatService.post(entityId, content, {
+          attachments: attachmentUrls,
+          mentions: messageMentions,
+          replyTo,
+        });
+      }
       return entityType === "TASK"
         ? taskActivityService.addComment(entityId, user.id, content, Object.keys(metadata).length > 0 ? metadata : null)
         : groupTaskActivityService.addComment(
@@ -757,6 +834,7 @@ export default function ComprehensiveChatModal({
       });
       queryClient.invalidateQueries({ queryKey: ["activeChats", user?.id] });
     },
+    onError: (err) => toast.error(refusal(err)),
   });
 
   const toggleReaction = async (message, emoji) => {
@@ -780,6 +858,17 @@ export default function ComprehensiveChatModal({
     
     // Optimistic update
     patchPagedMessage(queryClient, chatKey, message.id, (m) => ({ ...m, metadata: newMetadata }));
+
+    if (selectedChat?.entity_type === "TEAM") {
+      // The database tells the author, so that a muted chat stays quiet.
+      try {
+        await teamChatService.react(message.id, emoji);
+      } catch (err) {
+        toast.error(refusal(err));
+        queryClient.invalidateQueries({ queryKey: ["chatMessages", "TEAM", selectedChat.entity_id] });
+      }
+      return;
+    }
 
     try {
       const { error } = await supabase.rpc('toggle_chat_reaction', {
@@ -818,7 +907,8 @@ export default function ComprehensiveChatModal({
       metadata: { removed: true },
     }));
     try {
-      await chatUnsendService.unsend(table, message.id);
+      if (selectedChat?.entity_type === "TEAM") await teamChatService.unsend(message.id);
+      else await chatUnsendService.unsend(table, message.id);
     } catch (err) {
       console.error("Failed to unsend message:", err);
     }
@@ -888,7 +978,8 @@ export default function ComprehensiveChatModal({
 
   // Real-time listener for current thread
   useEffect(() => {
-    if (!selectedChat || !internalOpen) return;
+    // A team chat's live updates come from useTeamChatLive in the side menu.
+    if (!selectedChat || !internalOpen || selectedChat.entity_type === "TEAM") return;
 
     const channel =
       selectedChat.entity_type === "TASK"
@@ -1240,7 +1331,9 @@ export default function ComprehensiveChatModal({
                           : "bg-muted text-muted-foreground",
                       )}
                     >
-                      {chat.entity_type === "TASK" ? (
+                      {chat.entity_type === "TEAM" ? (
+                        <UsersRound size={16} />
+                      ) : chat.entity_type === "TASK" ? (
                         <ListCheck size={16} />
                       ) : canonicalEntityType(chat.entity_type) === "GROUP_TASK" ? (
                         <Users size={16} />
@@ -1254,7 +1347,7 @@ export default function ComprehensiveChatModal({
                           <span
                             className={cn(
                               "text-label font-black uppercase tracking-tighter opacity-70",
-                              chat.entity_type === "TASK"
+                              chat.entity_type === "TASK" || chat.entity_type === "TEAM"
                                 ? "text-foreground"
                                 : canonicalEntityType(chat.entity_type) === "GROUP_TASK"
                                   ? "text-violet-9"
@@ -1263,6 +1356,7 @@ export default function ComprehensiveChatModal({
                           >
                             {entityLabel(chat.entity_type)}
                           </span>
+                          {chat.is_muted && <BellOff size={11} className="text-muted-foreground" aria-label="Muted" />}
                           {chat.is_deleted &&
                             canonicalEntityType(chat.entity_type) !== "GROUP_TASK" && (
                               <span className="flex items-center gap-1 text-[9px] font-bold text-red-11 bg-red-3/50 px-1.5 py-0.5 rounded uppercase">
@@ -1271,8 +1365,18 @@ export default function ComprehensiveChatModal({
                               </span>
                             )}
                         </div>
-                        <span className="text-[9px] text-muted-foreground/60 font-bold ml-2 shrink-0">
-                          {timeAgo(chat.latest_created_at)}
+                        <span className="flex items-center gap-1.5 ml-2 shrink-0">
+                          {chat.unread_count > 0 && (
+                            <span
+                              className="rounded-full bg-primary px-1.5 text-[10px] font-bold leading-4 text-primary-foreground tabular-nums"
+                              aria-label={`${chat.unread_count} unread`}
+                            >
+                              {chat.unread_count > 99 ? "99+" : chat.unread_count}
+                            </span>
+                          )}
+                          <span className="text-[9px] text-muted-foreground/60 font-bold">
+                            {timeAgo(chat.latest_created_at)}
+                          </span>
                         </span>
                       </div>
                       <h4 className="text-[13px] font-bold truncate leading-tight mb-1">
@@ -1282,7 +1386,8 @@ export default function ComprehensiveChatModal({
                         />
                       </h4>
                       <p className="text-xs text-muted-foreground truncate leading-relaxed">
-                        <span className="font-bold text-foreground/80">
+                        {chat.latest_message == null && "No messages yet"}
+                        <span className={cn("font-bold text-foreground/80", chat.latest_message == null && "hidden")}>
                           <HighlightText
                             text={chat.latest_author || ""}
                             search={searchQuery}
@@ -1339,13 +1444,41 @@ export default function ComprehensiveChatModal({
                       {entityLabel(selectedChat.entity_type)} •{" "}
                       {/* The RPC's group-task subtitle is the constant
                           "Committee Task" — the old name again. */}
-                      {(canonicalEntityType(selectedChat.entity_type) !== "GROUP_TASK" &&
-                        selectedChat.subtitle) ||
-                        "Overview"}
+                      {isTeam
+                        ? `${teamPeople.length} ${teamPeople.length === 1 ? "person" : "people"}`
+                        : (canonicalEntityType(selectedChat.entity_type) !== "GROUP_TASK" &&
+                            selectedChat.subtitle) ||
+                          "Overview"}
                     </div>
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex shrink-0 items-center gap-2">
+                  {isTeam ? (
+                    <>
+                      <Button
+                        variant="ghost"
+                        size="icon-sm"
+                        aria-label="Search this chat"
+                        title="Search this chat"
+                        aria-pressed={isSearching}
+                        onClick={() => setIsSearching((v) => !v)}
+                      >
+                        <Search size={16} />
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="h-8 text-[11px] font-bold gap-1.5 border-border"
+                        aria-pressed={!!teamChat?.is_muted}
+                        title={teamChat?.is_muted ? "Get notices again" : "Stop notices; a mention still comes through"}
+                        disabled={!teamChat || muteMutation.isPending}
+                        onClick={() => muteMutation.mutate(!teamChat.is_muted)}
+                      >
+                        {teamChat?.is_muted ? <BellOff size={13} /> : <Bell size={13} />}
+                        {teamChat?.is_muted ? "Muted" : "Mute"}
+                      </Button>
+                    </>
+                  ) : (
                   <Button
                     variant="outline"
                     size="sm"
@@ -1380,6 +1513,7 @@ export default function ComprehensiveChatModal({
                       </>
                     )}
                   </Button>
+                  )}
                   <Button variant="ghost" size="icon-sm" onClick={handleClose}>
                     <X size={20} />
                   </Button>
@@ -1422,6 +1556,18 @@ export default function ComprehensiveChatModal({
                 </div>
               ) : null}
 
+              {isTeam && isSearching && (
+                <TeamChatSearch
+                  key={teamId}
+                  groupId={teamId}
+                  onClose={() => setIsSearching(false)}
+                  onPick={(id) => {
+                    setIsSearching(false);
+                    setJumpId(id);
+                  }}
+                />
+              )}
+
               {/* Messages Area */}
               <ChatScroller
                 key={`${selectedChat?.entity_type}-${selectedChat?.entity_id}`}
@@ -1454,9 +1600,11 @@ export default function ComprehensiveChatModal({
                       onReply={(entry) => setReplyingTo(buildReplySnapshot(entry))}
                       onReact={toggleReaction}
                       onUnsend={unsendMessage}
+                      readOnly={isTeamOff}
                     />
                   ))
                 )}
+                {jumpId && <JumpToMessage id={jumpId} onDone={clearJump} />}
               </ChatScroller>
 
               {/* Input Area */}
@@ -1471,7 +1619,11 @@ export default function ComprehensiveChatModal({
                   onFiles={addFiles}
                 />
 
-                {isEntityDeleted ? (
+                {isTeamOff ? (
+                  <div className="bg-muted border border-border rounded-xl p-3 text-center text-xs font-bold text-muted-foreground">
+                    This team chat is off. You can still read it.
+                  </div>
+                ) : isEntityDeleted ? (
                   <div className="bg-muted border border-border rounded-xl p-3 text-center text-xs font-bold text-muted-foreground opacity-70">
                     Input disabled. The associated record has been deleted.
                   </div>
@@ -1495,7 +1647,7 @@ export default function ComprehensiveChatModal({
                       onChange={setMessageContent}
                       onPaste={addFromPaste}
                       onEnterSubmit={handleSend}
-                      people={employees}
+                      people={isTeam ? mentionable : employees}
                       mentions={mentions}
                       onMentionsChange={setMentions}
                       placeholder="Write a message or paste a file..."
@@ -1532,7 +1684,16 @@ export default function ComprehensiveChatModal({
                             isEntityDeleted
                           }
                         />
-                        <span className="text-[10px] text-muted-foreground font-medium flex items-center gap-1">
+                        {isTeam && (
+                          <DictateButton
+                            employeeId={user?.id}
+                            text={messageContent}
+                            phrases={teamPeople.map((p) => p.name)}
+                            onCommit={setMessageContent}
+                            label="Dictate message"
+                          />
+                        )}
+                        <span className="text-[10px] text-muted-foreground font-medium flex items-center gap-1 max-sm:hidden">
                           <Clock size={10} /> Enter to send
                         </span>
                       </div>
@@ -1573,7 +1734,7 @@ export default function ComprehensiveChatModal({
                   {/* text-balance: the two lines share the words, so "history." is not left alone. */}
                   {chatNotFound
                     ? "This chat was not found."
-                    : "Select a task from the list to view its chat history."}
+                    : "Select a chat from the list to view its history."}
                 </p>
               </div>
             </div>

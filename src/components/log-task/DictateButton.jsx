@@ -23,7 +23,7 @@ function readNoticeSeen(employeeId) {
   }
 }
 
-export default function DictateButton({ employeeId, text, phrases, onCommit }) {
+export default function DictateButton({ employeeId, text, phrases, onCommit, label = "Dictate description" }) {
   const [noticeSeen, setNoticeSeen] = useState(() => readNoticeSeen(employeeId))
   const noticeSeenRef = useRef(noticeSeen)
 
@@ -85,7 +85,7 @@ export default function DictateButton({ employeeId, text, phrases, onCommit }) {
         type="button"
         variant="ghost"
         onClick={listening ? stop : start}
-        aria-label={listening ? "Stop dictating" : "Dictate description"}
+        aria-label={listening ? "Stop dictating" : label}
         className={`h-auto mt-1 flex items-center gap-1.5 text-[11px] font-bold py-1.5 px-2.5 rounded-lg hover:bg-muted shrink-0 ${
           listening ? "text-foreground bg-muted" : "text-muted-foreground hover:text-foreground"
         }`}

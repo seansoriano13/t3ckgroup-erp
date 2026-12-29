@@ -598,6 +598,13 @@ the exception: picking a group or a Team as members copies in whoever is in
 it at that moment, and later changes to the group leave the task alone.
 _Avoid_: Distribution List, Roster
 
+**Team Chat** (#1957):
+The Chat of an Employee Group, turned on and off by a Super Admin. Being in the
+group is being in the chat: there is no member list of its own and no other way
+in. A person sees it from the day they joined the group, and loses it the moment
+they leave. Off keeps the messages and makes it read-only.
+_Avoid_: Channel, Room, Direct message
+
 **Stage Action**:
 Something that happens when an SOR *enters* a Stage — create a Group Task,
 notify, stamp a date, start a countdown, raise a purchase request, or a note.

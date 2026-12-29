@@ -54,8 +54,9 @@ export default function MentionTextarea({
     const pool = q
       ? people.filter((p) => p.name.toLowerCase().includes(q))
       : people;
+    // A `pinned` entry (everyone in a team chat) leads, so the cap never hides it.
     return [...pool]
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => !!b.pinned - !!a.pinned || a.name.localeCompare(b.name))
       .slice(0, MAX_SUGGESTIONS);
   }, [people, query]);
 

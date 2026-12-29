@@ -231,6 +231,7 @@ describe("mentions, mute and unread", () => {
 
         expect((await rpc("outsider", "react_team_chat_message", { p_message_id: first.id, p_emoji: "👍" })).data).toEqual({ "👍": [ids.outsider] })
         expect((await rpc("dealOwner", "react_team_chat_message", { p_message_id: first.id, p_emoji: "👍" })).error).not.toBeNull()
+        expect((await notices("ordinary")).filter((n) => n.type === "TEAM_CHAT_REACTION")).toHaveLength(1)
 
         const find = async (who) => (await (await clientFor(who)).from("team_chat_messages").select("id").eq("group_id", groupId).ilike("content", "%spare key%")).data
         expect(await find("outsider")).toHaveLength(1)

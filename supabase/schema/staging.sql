@@ -53479,6 +53479,18 @@ begin
   update public.team_chat_messages
      set metadata = jsonb_set(metadata, '{reactions}', v_reactions)
    where id = p_message_id;
+
+  -- A new reaction tells the author, unless they muted the chat or left the group.
+  if v_reactions->p_emoji ? v_me::text
+     and v_row.author_id is distinct from v_me
+     and public._team_chat_since(v_row.group_id, v_row.author_id) is not null
+     and not exists (select 1 from public.team_chat_mutes u where u.group_id = v_row.group_id and u.employee_id = v_row.author_id)
+  then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select v_row.author_id, v_me, 'TEAM_CHAT_REACTION', 'New reaction',
+           coalesce((select name from public.employees where id = v_me), 'Someone') || ' reacted with ' || p_emoji || ' to your message',
+           v_row.group_id::text;
+  end if;
   return v_reactions;
 end;
 $function$
