@@ -7,9 +7,9 @@ export default function DontShowMe() {
   const { user } = useAuth();
   const [hidden, setHidden] = useDontShowMe(user?.id);
   return (
-    <label className="flex min-h-9 cursor-pointer items-center gap-2 text-sm text-foreground">
-      <Switch checked={hidden} onCheckedChange={setHidden} />
-      Don&apos;t show me
-    </label>
+    <div className="flex min-h-9 items-center gap-2 text-sm text-foreground">
+      <Switch checked={hidden} onCheckedChange={setHidden} aria-label="Don't show me" />
+      <span aria-hidden>Don&apos;t show me</span>
+    </div>
   );
 }

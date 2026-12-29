@@ -139,6 +139,7 @@ stable
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = team_chat_my_since and the write functions, which check).
   select date_trunc('day', coalesce(
            (select j.joined_at from public.team_chat_joins j
              where j.group_id = p_group_id and j.employee_id = p_employee_id),
@@ -170,6 +171,7 @@ stable
 security definer
 set search_path = public
 as $$
+  -- The caller is checked by team_chat_my_since: null for anyone outside the group.
   select public.team_chat_my_since(p_group_id) is not null
      and exists (select 1 from public.team_chats c where c.group_id = p_group_id and c.state = 'on');
 $$;
@@ -226,6 +228,7 @@ stable
 security definer
 set search_path = public
 as $$
+  -- The caller is checked by team_chat_my_since: null for anyone outside the group.
   select e.id, e.name, e.avatar_path
     from public.employees e
    where e.id in (select public.employee_group_member_ids(p_group_id))
@@ -693,6 +696,7 @@ language plpgsql
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the team chat functions, which check).
 begin
   begin
     perform realtime.send(

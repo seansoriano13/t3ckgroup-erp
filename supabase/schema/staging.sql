@@ -25901,6 +25901,7 @@ CREATE OR REPLACE FUNCTION public._team_chat_nudge(p_employee_id uuid, p_group_i
  SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the team chat functions, which check).
 begin
   begin
     perform realtime.send(
@@ -25954,6 +25955,7 @@ CREATE OR REPLACE FUNCTION public._team_chat_since(p_group_id uuid, p_employee_i
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = team_chat_my_since and the write functions, which check).
   select date_trunc('day', coalesce(
            (select j.joined_at from public.team_chat_joins j
              where j.group_id = p_group_id and j.employee_id = p_employee_id),
@@ -61816,6 +61818,7 @@ CREATE OR REPLACE FUNCTION public.team_chat_can_post(p_group_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- The caller is checked by team_chat_my_since: null for anyone outside the group.
   select public.team_chat_my_since(p_group_id) is not null
      and exists (select 1 from public.team_chats c where c.group_id = p_group_id and c.state = 'on');
 $function$
@@ -61853,6 +61856,7 @@ CREATE OR REPLACE FUNCTION public.team_chat_people(p_group_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- The caller is checked by team_chat_my_since: null for anyone outside the group.
   select e.id, e.name, e.avatar_path
     from public.employees e
    where e.id in (select public.employee_group_member_ids(p_group_id))
