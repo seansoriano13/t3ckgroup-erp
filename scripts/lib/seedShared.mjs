@@ -233,6 +233,8 @@ export const SEED_TABLES = [
   "costing_inclusions",
   "costing_cost_rows",
   "costing_bid_decisions",
+  "costing_bid_still_time",
+  "costing_bid_time_steps",
   "costing_signoffs",
   "costing_events",
   "currency_rate_currencies",
