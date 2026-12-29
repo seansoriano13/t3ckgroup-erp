@@ -8,6 +8,7 @@ const OPPORTUNITY_QUERY_KEYS = [
   "opportunityNotes",
   "sorModalTab",
   "sorCanEdit",
+  "sorRetention",
   "superAdminActivityLog",
   "commissionSorView",
   "commissionWonProjects",
@@ -19,6 +20,9 @@ const OPPORTUNITY_QUERY_KEYS = [
   "revertVisits",
   "blockedDeals",
   "deadlineStatuses",
+  // #1985: the Lost card and the Dashboard's "Lost SORs to try again".
+  "sorTryAgain",
+  "navTryAgain",
 ];
 
 export function invalidateOpportunityQueries(queryClient) {

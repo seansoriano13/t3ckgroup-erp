@@ -146,6 +146,10 @@ _Avoid_: Duplicate, Double entry
 The organization an SOR is being sold to — the account, not a human. Verified against Odoo's commercial partner whenever the SOR carries a Sales Reference.
 _Avoid_: Client, Client Name, Customer, Account
 
+**Client record**:
+One Company as the ERP keeps it, with its own page (`/clients/<id>`). The database links each SOR to one: by the Odoo partner when the SOR has one, else by the exact text typed; names that only look alike are suggested to a Super Admin, who can merge them. A merged record stays, hidden, and its address opens the winner. Retail and practice SORs have none. Its page shows only the SORs the reader may open.
+_Avoid_: Account, Customer record
+
 **Contact Person**:
 The individual at the Company that the salesperson actually deals with. Free text by design — it routinely carries a mobile number or a working nickname that Odoo does not hold.
 _Avoid_: Client, Contact Name
@@ -766,6 +770,13 @@ deal's free-text loss reason. An old free-text reason with no code reads as
 "Other: <text>". The list lives in the app and the database checks it.
 _Avoid_: Loss reason, Close reason
 
+**Try again day**:
+The optional day a Lost SOR comes back. On that day its Deal Owner sees it under
+Needs me today, or the head of Sales when the Deal Owner has left. **Reopen** or
+any other way out of Lost clears it; **Close for good** clears it and leaves the
+SOR Lost.
+_Avoid_: Follow-up date, Reminder date
+
 **Won** (or **Realized**):
 An SOR counts as booked money when its current Stage is its Sales Flow's designated Won Stage, any non-terminal post-won Stage downstream from it, or a Terminal Stage that ends as Won. For legacy SORs with no Sales Flow, it means occupying the Awarded stage or beyond. Labelled **Won** on screen.
 _Avoid_: Booked, Closed (when meaning the money pool)
@@ -1113,7 +1124,9 @@ _Avoid_: Retention (unqualified — it is ambiguous between the money and the st
 The day an SOR's warranty period ends, so its Retention Money can be collected.
 Typed on the SOR while it sits at the Retention stage, as a date Stage Field its
 Sales Flow defines; optional, so it never blocks a move. It shows on the
-Calendar, to those who can read the SOR.
+Calendar, to those who can read the SOR. The Flow marks which field it is. One person is named to collect the
+money and is reminded 30 days before, on the day and each week after, until it is collected. Where the SOR has a
+Warranty Hold, what Finance records there as returned counts as collected.
 _Avoid_: Warranty date, Retention date (unqualified)
 
 **Liquidated Damages**:

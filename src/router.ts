@@ -19,6 +19,7 @@ export type Path =
   | `/bug-reports`
   | `/calendar`
   | `/check-papers`
+  | `/clients/:id`
   | `/costing-matrix`
   | `/costing-matrix/:id`
   | `/crm`
@@ -29,6 +30,7 @@ export type Path =
   | `/files`
   | `/finance/opex`
   | `/finance/opex/:s0`
+  | `/finance/retention`
   | `/flow-versions/:snapshotId`
   | `/group-tasks`
   | `/group-tasks/templates`
@@ -83,6 +85,7 @@ export type Path =
   | `/verify/:token`
 
 export type Params = {
+  '/clients/:id': { id: string }
   '/costing-matrix/:id': { id: string }
   '/deliveries/:opportunityId': { opportunityId: string }
   '/finance/opex/:s0': { s0: string }

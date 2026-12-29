@@ -89,6 +89,9 @@ const groupTaskTarget = ({ notif, navigate }) =>
 const sorTarget = ({ notif }) => openRecordWindow({ id: notif.reference_id, type: "OPPORTUNITY" });
 /** #941: a Bid Decision opens the SOR on its PMS tab. */
 const sorPmsTarget = ({ notif }) => openRecordWindow({ id: notif.reference_id, type: "OPPORTUNITY", view: "pms" });
+/** #1986: reference_id is the SOR. */
+const retentionTarget = ({ notif, navigate }) =>
+  navigate(`/finance/retention?record=${encodeURIComponent(notif.reference_id)}`);
 /** #706: reference_id is the SOR. Opens the Technical sheet. */
 const technicalSheetTarget = ({ notif, navigate }) =>
   navigate(`/technical/${encodeURIComponent(notif.reference_id)}`);
@@ -246,6 +249,8 @@ export const NOTIFICATION_TARGETS = {
   KPI_SCORE_QUESTION: { module: "sors", icon: "Target", target: kpiScoresTarget },
   // #1908: the other Final Approver agrees on what a score in the lowest row pays.
   KPI_SCORE_KEEP_PROPOSED: { module: "sors", icon: "Target", target: kpiScoresTarget },
+  // #1986: opens the SOR's line on the Retention money page, not the SOR: the person named may not see the SOR.
+  RETENTION_COLLECT_REMINDER: { module: "sors", icon: "Clock", target: retentionTarget },
   OPPORTUNITY_STAGE_REVERTED: { module: "sors", icon: "TrendingUp", target: sorTarget },
   OPPORTUNITY_ACTION_DECISION_DUE: { module: "sors", icon: "Briefcase", target: sorTarget },
   OPPORTUNITY_COSTING_INCHARGE_NEEDED: { module: "sors", icon: "Briefcase", target: sorTarget },
