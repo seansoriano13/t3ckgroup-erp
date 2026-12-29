@@ -17,9 +17,10 @@ function note(row, list, today) {
     return `Due ${formatDateOnly(row.deadline)}${late.endsWith("late") ? ` · ${late}` : ""}`;
   }
   if (list === "retention") {
+    if (row.releaseHidden) return "";
     return row.releaseDate ? `Can be collected from ${formatDateOnly(row.releaseDate)}` : "No release date yet";
   }
-  if (list === "collections") return "Full Collection not ticked";
+  if (list === "collections") return row.notRecorded ? "Nothing about collection was recorded" : "Full Collection not ticked";
   return "";
 }
 
@@ -45,8 +46,12 @@ export default function ClientSorList({ rows, list, today }) {
                 </span>
                 {detail && <span className="block text-xs break-words text-foreground">{detail}</span>}
               </span>
-              {row.amount != null && (
-                <span className="shrink-0 text-sm font-bold tabular-nums text-foreground">{formatPHP(row.amount)}</span>
+              {row.notRecorded ? (
+                <span className="shrink-0 text-sm text-muted-foreground">Not recorded</span>
+              ) : (
+                row.amount != null && (
+                  <span className="shrink-0 font-mono text-sm font-bold tabular-nums text-foreground">{formatPHP(row.amount)}</span>
+                )
               )}
             </Link>
           </li>

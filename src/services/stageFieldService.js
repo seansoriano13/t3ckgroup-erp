@@ -207,7 +207,10 @@ export const stageFieldService = {
     systemAuditLogService.addSystemEvent(
       "STAGE_FIELD",
       id,
-      `Field updated: "${data.label}".`,
+      // The history says what the Retention release date mark was and became.
+      "retention_release" in patch && patch.retention_release !== Boolean(existing.retention_release)
+        ? `Field updated: "${data.label}". Retention release date: ${existing.retention_release ? "Yes -> No" : "No -> Yes"}.`
+        : `Field updated: "${data.label}".`,
       { event: "STAGE_FIELD_UPDATED", stageId: data.stage_id, label: data.label, employeeId: actorId },
       actorId,
     ).catch(console.error);

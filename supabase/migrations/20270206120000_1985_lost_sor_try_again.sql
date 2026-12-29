@@ -245,6 +245,91 @@ create trigger zz_sor_keep_try_again
   before insert or update on public.sales_opportunities
   for each row execute function public.sor_keep_try_again();
 
+-- Reopening an SOR whose Deal Owner has left ------------------------------------
+
+-- Reopen alone would leave it with the leaver, where nobody may be able to open it.
+-- So it is refused, and sor_reopen_with_owner names the new Deal Owner in the same go.
+create or replace function public.sor_reopen_needs_owner()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $function$
+begin
+  if auth.uid() is not null and coalesce(auth.role(), '') <> 'service_role'
+     and coalesce(current_setting('app.sor_reopen_owner', true), '') <> 'on'
+     and (NEW.flow_stage_id is distinct from OLD.flow_stage_id or NEW.status is distinct from OLD.status)
+     and public.sor_is_orphaned_lost(OLD)
+     and not public._commission_is_lost(NEW) then
+    raise exception 'Choose who the new Deal Owner is: the last one no longer works here, or there is none.'
+      using errcode = 'P0001', hint = 'NEEDS_DEAL_OWNER';
+  end if;
+  return NEW;
+end;
+$function$;
+
+revoke all on function public.sor_reopen_needs_owner() from public, anon, authenticated;
+
+drop trigger if exists zz_sor_reopen_needs_owner on public.sales_opportunities;
+create trigger zz_sor_reopen_needs_owner
+  before update on public.sales_opportunities
+  for each row execute function public.sor_reopen_needs_owner();
+
+create or replace function public.sor_reopen_with_owner(p_opportunity_id uuid, p_deal_owner_id uuid)
+returns public.sales_opportunities
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $function$
+declare
+  v_actor uuid := public.get_employee_id();
+  v_opp public.sales_opportunities;
+  v_old_name text;
+  v_new_name text;
+  v_text text;
+  v_meta jsonb;
+begin
+  select * into v_opp from public.sales_opportunities
+    where id = p_opportunity_id and coalesce(is_deleted, false) = false
+    for update;
+  if v_opp.id is null then
+    raise exception 'Reopen: that SOR could not be found.' using errcode = 'P0002';
+  end if;
+  -- Changing the Deal Owner is an edit of the SOR, so the same people may.
+  if v_actor is null or not coalesce(public.sor_can_edit_opportunity(v_opp.id), false) then
+    raise exception 'You do not have access to change the Deal Owner of this SOR.' using errcode = '42501';
+  end if;
+  if not public.sor_is_orphaned_lost(v_opp) then
+    raise exception 'Reopen: this SOR still has its Deal Owner, or is not Lost.' using errcode = 'P0001';
+  end if;
+  select e.name into v_new_name from public.employees e where e.id = p_deal_owner_id and e.is_deleted is not true;
+  if not found then
+    raise exception 'Name a new Deal Owner who still works here.' using errcode = '22023';
+  end if;
+  select e.name into v_old_name from public.employees e where e.id = v_opp.deal_owner_id;
+
+  -- Reopen first, while the access to this orphaned SOR still holds. It checks who may.
+  perform set_config('app.sor_reopen_owner', 'on', true);
+  perform public.reopen_opportunity(p_opportunity_id);
+  perform set_config('app.sor_reopen_owner', 'off', true);
+
+  update public.sales_opportunities set deal_owner_id = p_deal_owner_id
+    where id = v_opp.id returning * into v_opp;
+
+  v_text := format('Deal Owner changed from "%s" to "%s"', coalesce(v_old_name, 'None'), v_new_name);
+  v_meta := jsonb_build_object('event', 'DEAL_OWNER_CHANGED', 'to', p_deal_owner_id, 'employeeId', v_actor);
+  insert into public.sales_opportunity_logs (opportunity_id, author_id, type, content, metadata)
+  values (v_opp.id, v_actor, 'SYSTEM', v_text, v_meta);
+  insert into public.system_audit_logs (author_id, entity_type, entity_id, content, type, metadata)
+  values (v_actor, 'OPPORTUNITY', v_opp.id::text, v_text, 'SYSTEM', v_meta);
+
+  return v_opp;
+end;
+$function$;
+
+revoke all on function public.sor_reopen_with_owner(uuid, uuid) from public, anon;
+grant execute on function public.sor_reopen_with_owner(uuid, uuid) to authenticated, service_role;
+
 -- Writing the day -------------------------------------------------------------
 
 -- The people who may mark it Lost or Reopen it (the head of Sales has Full access

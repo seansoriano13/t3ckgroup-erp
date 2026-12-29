@@ -23,7 +23,8 @@ the `odoo-sor-sync` function must both be live on the project. Do staging first.
    ```
 
 4. Read the answer. `read` is how many orders were asked about, `withProducts`
-   how many got products, `unknownToOdoo` how many Odoo did not return, and
+   how many got products, `unknownToOdoo` how many Odoo did not return, `failed`
+   how many could not be saved (they are asked about again the next day), and
    `remaining` how many are still to do.
 5. Open the Retail page and check a few of those orders against Odoo.
 6. Run step 3 again until `remaining` is `0`. You can raise `limit` (50 at most).
@@ -33,3 +34,6 @@ the `odoo-sor-sync` function must both be live on the project. Do staging first.
 
 An order that got no product shows "No product yet", and the normal sync asks
 about it again the next day, at most 20 orders per run.
+
+One change is not noticed: a product swapped for another at the same order total,
+with the same state. The order keeps the products read before.

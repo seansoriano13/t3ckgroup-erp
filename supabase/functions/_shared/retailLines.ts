@@ -68,3 +68,29 @@ export function matchOrders(orders: OrderToRead[], found: any[]): { id: string; 
     return { id: order.id, lines: so ? productLines(so.order_line) : null };
   });
 }
+
+/**
+ * Saves each order by itself, so one that fails does not stop the rest, nor hold them up again on the next run:
+ * the failed one is put off with `postpone`. Returns the ids that failed.
+ */
+export async function saveEach<T extends { id: string }>(
+  orders: T[],
+  save: (order: T) => Promise<void>,
+  postpone: (order: T) => Promise<void>,
+): Promise<string[]> {
+  const failed: string[] = [];
+  for (const order of orders) {
+    try {
+      await save(order);
+    } catch (error) {
+      console.error(`Products of Retail Order ${order.id} were not saved:`, error);
+      failed.push(order.id);
+      try {
+        await postpone(order);
+      } catch (again) {
+        console.error(`Retail Order ${order.id} could not be put off:`, again);
+      }
+    }
+  }
+  return failed;
+}

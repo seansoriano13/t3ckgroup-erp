@@ -1,5 +1,5 @@
-import { describe, it, expect } from "vitest"
-import { matchOrders, ordersDomain, productLines } from "../../supabase/functions/_shared/retailLines.ts"
+import { describe, it, expect, vi } from "vitest"
+import { matchOrders, ordersDomain, productLines, saveEach } from "../../supabase/functions/_shared/retailLines.ts"
 import { productSales } from "./retailReport"
 
 const product = (id, name, type = "consu") => ({ id, display_name: name, type })
@@ -67,5 +67,25 @@ describe("products sold (#1988)", () => {
         const { applyFilters } = await import("./retailReport")
         const cancelled = { ...order("a", "Shop One", [[5, "Test Tent", 4]]), odoo_state: "cancel" }
         expect(productSales(applyFilters([cancelled])).products).toEqual([])
+    })
+})
+
+describe("saving the products read (#1988)", () => {
+    it("carries on past an order that fails to save, and puts that one off", async () => {
+        const quiet = vi.spyOn(console, "error").mockImplementation(() => {})
+        const saved = []
+        const postpone = vi.fn()
+        const failed = await saveEach(
+            [{ id: "a" }, { id: "b" }, { id: "c" }],
+            async ({ id }) => {
+                if (id === "b") throw new Error("refused")
+                saved.push(id)
+            },
+            postpone,
+        )
+        expect(saved).toEqual(["a", "c"])
+        expect(failed).toEqual(["b"])
+        expect(postpone).toHaveBeenCalledWith({ id: "b" })
+        quiet.mockRestore()
     })
 })

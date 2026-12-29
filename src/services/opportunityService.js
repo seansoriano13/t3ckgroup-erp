@@ -4774,6 +4774,21 @@ export const opportunityService = {
     const { data, error } = await supabase.rpc("reopen_opportunity", {
       p_opportunity_id: opportunityId,
     });
+    if (error) {
+      const refused = new Error(error.message.replace(/^Reopen: /, ""));
+      // The Deal Owner has left, or there is none: a new one is asked for (reopenWithOwner).
+      refused.needsDealOwner = error.hint === "NEEDS_DEAL_OWNER";
+      throw refused;
+    }
+    return Array.isArray(data) ? data[0] : data;
+  },
+
+  /** #1985: reopens a Lost SOR whose Deal Owner has left, naming the new one in the same step. */
+  async reopenWithOwner(opportunityId, dealOwnerId) {
+    const { data, error } = await supabase.rpc("sor_reopen_with_owner", {
+      p_opportunity_id: opportunityId,
+      p_deal_owner_id: dealOwnerId,
+    });
     if (error) throw new Error(error.message.replace(/^Reopen: /, ""));
     return Array.isArray(data) ? data[0] : data;
   },

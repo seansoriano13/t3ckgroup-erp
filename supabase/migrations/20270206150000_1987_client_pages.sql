@@ -161,13 +161,21 @@ with made as (
 insert into public.client_company_events (company_id, event, content)
 select id, 'created', 'Client record made for ' || name || ', from the SORs already registered.' from made;
 
+-- Two updates, each a plain equality join: one with both rules in it compares every SOR with every record and
+-- holds the table locked for seconds.
 update public.sales_opportunities o
    set client_company_id = coalesce(c.merged_into, c.id)
   from public.client_companies c
  where o.client_company_id is null
    and not coalesce(o.is_retail, false) and not coalesce(o.is_scratch, false)
-   and case when o.odoo_partner_id is not null then c.odoo_partner_id = o.odoo_partner_id
-            else c.odoo_partner_id is null and c.name = o.client_name end;
+   and c.odoo_partner_id = o.odoo_partner_id;
+
+update public.sales_opportunities o
+   set client_company_id = coalesce(c.merged_into, c.id)
+  from public.client_companies c
+ where o.client_company_id is null
+   and not coalesce(o.is_retail, false) and not coalesce(o.is_scratch, false)
+   and o.odoo_partner_id is null and c.odoo_partner_id is null and c.name = o.client_name;
 
 alter table public.sales_opportunities enable trigger user;
 
@@ -189,20 +197,27 @@ revoke all on function public._client_name_key(text) from public, anon, authenti
 -- The retention money of one SOR, in one place: its release date and whether it is still to come in, as #1986
 -- works them out (its "collected" mark and what a Warranty Hold got back), and what the hold still keeps back.
 -- A Warranty Hold with no release date typed yet is still to come in.
+-- release_date is null to a caller who may not see it (the same rule as sor_retention); date_hidden says so.
 create or replace function public._client_sor_retention(p_opportunity_id uuid)
-returns table (release_date date, amount_left numeric, is_open boolean)
+returns table (release_date date, amount_left numeric, is_open boolean, has_date boolean, date_hidden boolean)
 language sql
 stable
 security definer
 set search_path = public
 as $function$
-  select i.release_date,
+  select case when v.visible then i.release_date end,
          case when h.state in ('waiting', 'partly_returned') then h.held - coalesce(h.returned, 0) end,
          case when i.opportunity_id is not null then i.is_open
-              else coalesce(h.state in ('waiting', 'partly_returned'), false) end
+              else coalesce(h.state in ('waiting', 'partly_returned'), false) end,
+         i.release_date is not null,
+         i.release_date is not null and not coalesce(v.visible, false)
     from (select 1) one
     left join lateral public._retention_items(p_opportunity_id) i on true
     left join lateral public._commission_hold_of(p_opportunity_id) h on true
+    left join lateral (
+      select public._retention_date_visible(p_opportunity_id, i.stage_visit_id, i.collector_id) as visible
+       where i.opportunity_id is not null
+    ) v on true
 $function$;
 revoke all on function public._client_sor_retention(uuid) from public, anon, authenticated;
 
@@ -303,11 +318,20 @@ begin
            dl.left_day,
            coalesce(o.status in ('COLLECTION', 'CLOSED_WON', 'RETENTION') and o.flow_snapshot_id is null, false)
              or coalesce(fs.is_terminal and fs.terminal_outcome = 'won', false) as closed_won,
+           coalesce(fs.is_terminal and fs.terminal_outcome = 'won', false) as terminal_won,
            r.release_date,
+           r.has_date,
+           r.date_hidden,
            r.amount_left,
            coalesce(r.is_open, false) as retention_open,
            exists (select 1 from commission_release_conditions c
-                    where c.opportunity_id = o.id and c.condition = 'full_collection' and c.undone_at is null) as collected
+                    where c.opportunity_id = o.id and c.condition = 'full_collection' and c.undone_at is null) as collected,
+           -- Anything Finance ever recorded about collecting it, an undone tick included.
+           exists (select 1 from commission_release_conditions c
+                    where c.opportunity_id = o.id
+                      and c.condition in ('full_collection', 'warranty_return', 'warranty_closed'))
+             or exists (select 1 from sor_retention sr where sr.opportunity_id = o.id and sr.collected_by is not null)
+             as collection_recorded
       from sales_opportunities o
       left join flow_stages fs on fs.id = o.flow_stage_id
       left join crm_pipeline_stages ps on ps.code = o.status
@@ -317,13 +341,18 @@ begin
   ),
   sors as materialized (
     select b.*,
-           b.won and (b.left_day is not null or b.closed_won or b.release_date is not null) as delivered
+           b.won and (b.left_day is not null or b.closed_won or b.has_date) as delivered,
+           -- A finished deal nothing was ever recorded on is not known to be owed (most are from before the ticks).
+           not b.collection_recorded
+             and (coalesce(b.status = 'CLOSED_WON', false) or b.terminal_won) as not_recorded
       from base b
   ),
   listed as materialized (
     select l.name as list, s.*,
+           l.name = 'collections' and s.not_recorded as is_unrecorded,
            case
              when l.name = 'retention' then case when v_money then s.amount_left end
+             when l.name = 'collections' and s.not_recorded then null
              when s.is_full then s.expected_value
            end as amount
       from sors s
@@ -341,9 +370,11 @@ begin
   ),
   totals as (
     select n.name,
-           count(l.id)::integer as count,
+           -- "Not recorded" is listed, and is not counted as owed.
+           (count(l.id) filter (where not l.is_unrecorded))::integer as count,
            sum(l.amount) as amount,
-           (count(l.id) - count(l.amount))::integer as hidden
+           (count(l.id) filter (where not l.is_unrecorded) - count(l.amount))::integer as hidden,
+           (count(l.id) filter (where l.is_unrecorded))::integer as not_recorded
       from unnest(array['open', 'won', 'lost', 'delivered', 'deliveries', 'collections', 'retention']) as n(name)
       left join listed l on l.list = n.name
      group by n.name
@@ -352,6 +383,7 @@ begin
     select l.*, row_number() over (
              order by
                case when p_list = 'deliveries' then l.due_day when p_list = 'retention' then l.release_date end asc nulls last,
+               case when p_list = 'collections' then l.is_unrecorded end,
                case when p_list = 'delivered' then l.left_day end desc nulls last,
                l.registered_at desc, l.id) as n
       from listed l
@@ -361,7 +393,8 @@ begin
     'company', jsonb_build_object('id', v_company.id, 'name', v_company.name,
                                   'odooPartnerId', v_company.odoo_partner_id),
     'sorCount', cardinality(v_ids),
-    'totals', (select jsonb_object_agg(t.name, jsonb_build_object('count', t.count, 'amount', t.amount, 'hidden', t.hidden))
+    'totals', (select jsonb_object_agg(t.name, jsonb_build_object('count', t.count, 'amount', t.amount, 'hidden', t.hidden,
+                                              'notRecorded', t.not_recorded))
                  from totals t),
     'contacts', coalesce((
       select jsonb_agg(jsonb_build_object('name', c.name, 'sorCount', c.n) order by c.last desc, c.name)
@@ -383,7 +416,9 @@ begin
                'lostReasonCode', p.lost_reason_code,
                'deadline', p.due_day,
                'deliveredOn', case when p.delivered then p.left_day end,
-               'releaseDate', p.release_date) order by p.n)
+               'releaseDate', p.release_date,
+               'releaseHidden', coalesce(p.date_hidden, false),
+               'notRecorded', p.is_unrecorded) order by p.n)
         from page p
        where p.n > (v_page - 1) * v_size and p.n <= v_page * v_size), '[]'::jsonb)
   ) into v_result;

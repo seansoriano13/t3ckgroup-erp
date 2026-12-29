@@ -49,8 +49,8 @@ const events = async (companyId) =>
 beforeAll(async () => {
     await ensureCastLoaded()
     // The local database may hold no pipeline stages.
-    for (const [code, sort_order, is_lost] of [["LEAD", 10, false], ["CLOSED_LOST", 120, true]]) {
-        await ok(svc().from("crm_pipeline_stages").upsert({ code, label: code === "LEAD" ? "Lead" : "Lost", sort_order, is_lost }, { onConflict: "code" }), code)
+    for (const [code, sort_order, is_lost] of [["LEAD", 10, false], ["CLOSED_LOST", 120, true], ["CLOSED_WON", 110, false]]) {
+        await ok(svc().from("crm_pipeline_stages").upsert({ code, label: { LEAD: "Lead", CLOSED_LOST: "Lost", CLOSED_WON: "Won" }[code], sort_order, is_lost }, { onConflict: "code" }), code)
     }
     saleTypeId = await one(svc().from("sale_types").insert({ name: `${MARKER} Client Page ${run}` }), "sale type")
     flowId = await one(svc().from("sales_flows").insert({ sale_type_id: saleTypeId }), "flow")
@@ -283,6 +283,52 @@ describe("delivered and still owed", () => {
         expect((await page("superAdmin", company, { p_list: "retention" })).totals.retention.count).toBe(1)
         await ok((await clientFor("superAdmin")).rpc("sor_retention_collected", { p_opportunity_id: late.id, p_collected_on: day(0) }), "collect")
         expect((await page("superAdmin", company, { p_list: "retention" })).totals.retention.count).toBe(0)
+    })
+})
+
+describe("what is not known to be owed", () => {
+    it("shows a finished deal with nothing ever recorded as Not recorded, not as owed", async () => {
+        const client = name("Proseware")
+        const old = await sorFor(client, { patch: { status: "CLOSED_WON", sales_reference: `S0${run % 100000}` } })
+        const company = await companyOf(old)
+        let seen = await page("dealOwner", company, { p_list: "collections" })
+        expect(seen.totals.collections).toMatchObject({ count: 0, amount: null, hidden: 0, notRecorded: 1 })
+        expect(seen.rows).toMatchObject([{ id: old, amount: null, notRecorded: true }])
+        // Once Finance has recorded anything about it, it is owed again until ticked.
+        await sql().query(
+            "insert into public.commission_release_conditions (opportunity_id, condition, collected_on, ticked_by, undone_at, undone_by, undo_reason) values ($1, 'full_collection', current_date, $2, now(), $2, 'Ticked on the wrong SOR')",
+            [old, ids.finance],
+        )
+        seen = await page("dealOwner", company, { p_list: "collections" })
+        expect(seen.totals.collections).toMatchObject({ count: 1, notRecorded: 0 })
+        expect(Number(seen.rows[0].amount)).toBe(125000)
+    })
+
+    it("gives the release date only to those who may see it on the SOR", async () => {
+        const client = name("Litware")
+        const id = await sorFor(client, { saleTypeId, flowStageId: deliveryStageId })
+        const company = await companyOf(id)
+        const visit = await ok(svc().from("sor_stage_visits").select("id").eq("opportunity_id", id).single(), "visit")
+        const later = await one(
+            svc().from("sor_stage_visits").insert({ opportunity_id: id, flow_stage_id: retentionStageId, sequence: 2, left_at: new Date().toISOString() }),
+            "later visit",
+        )
+        await ok(
+            svc().from("sor_stage_field_values").insert({ opportunity_id: id, stage_visit_id: visit.id, field_id: retentionFieldId, value: "2031-06-30" }),
+            "release date",
+        )
+        await ok(
+            svc().from("sor_stage_participants").insert({
+                opportunity_id: id, employee_id: ids.stageParticipant, source: "action", opened_visit_id: later, until_rule: "stage_left",
+            }),
+            "participant",
+        )
+        const onSor = await ok((await clientFor("stageParticipant")).rpc("sor_retention", { p_opportunity_id: id }), "retention")
+        expect(onSor).toBeNull()
+        const seen = await page("stageParticipant", company)
+        expect(JSON.stringify(seen)).not.toContain("2031-06-30")
+        expect(seen.rows[0]).toMatchObject({ id, releaseDate: null, releaseHidden: true })
+        expect((await page("dealOwner", company)).rows[0]).toMatchObject({ releaseDate: "2031-06-30", releaseHidden: false })
     })
 })
 

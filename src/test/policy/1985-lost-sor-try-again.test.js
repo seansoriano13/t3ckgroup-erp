@@ -183,8 +183,33 @@ describe("on the day", () => {
         const head = await clientFor("head")
         expect((await ok(head.from("sales_opportunities").select("id").eq("id", id), "read"))).toHaveLength(1)
         expect((await setDay("head", id, day(14))).error).toBeNull()
-        expect((await rpcAs("head", "reopen_opportunity", { p_opportunity_id: id })).error).toBeNull()
+
+        // Reopen alone would leave it with the leaver, so it asks for a new Deal Owner.
+        for (const who of ["head", "superAdmin"]) {
+            expect((await rpcAs(who, "reopen_opportunity", { p_opportunity_id: id })).error?.hint).toBe("NEEDS_DEAL_OWNER")
+        }
+        const reopenWith = (who, owner) => rpcAs(who, "sor_reopen_with_owner", { p_opportunity_id: id, p_deal_owner_id: owner })
+        expect((await reopenWith("head", null)).error?.message).toMatch(/still works here/)
+        expect((await reopenWith("head", ids.deleted)).error?.message).toMatch(/still works here/)
+        expect((await reopenWith("outsider", ids.outsider)).error?.code).toBe("42501")
+        expect(await dayOf(id)).toBe(day(14))
+
+        expect((await reopenWith("head", ids.ordinary)).error).toBeNull()
         expect(await dayOf(id)).toBeNull()
+        const after = await ok(svc().from("sales_opportunities").select("status, deal_owner_id").eq("id", id).single(), "after")
+        expect(after).toEqual({ status: "LEAD", deal_owner_id: ids.ordinary })
+        const owner = await clientFor("ordinary")
+        expect(await ok(owner.from("sales_opportunities").select("id").eq("id", id), "read")).toHaveLength(1)
+        const written = await ok(svc().from("sales_opportunity_logs").select("content, author_id").eq("opportunity_id", id), "history")
+        expect(written).toContainEqual({ content: 'Deal Owner changed from "Soft Deleted Employee" to "Ordinary Employee"', author_id: ids.head })
+    })
+
+    it("asks too when there is no Deal Owner at all, and not when there is one", async () => {
+        const none = await lostSor({ dealOwnerId: null })
+        expect((await rpcAs("head", "reopen_opportunity", { p_opportunity_id: none })).error?.hint).toBe("NEEDS_DEAL_OWNER")
+        expect((await rpcAs("head", "sor_reopen_with_owner", { p_opportunity_id: none, p_deal_owner_id: ids.head })).error).toBeNull()
+        const owned = await lostSor()
+        expect((await rpcAs("dealOwner", "sor_reopen_with_owner", { p_opportunity_id: owned, p_deal_owner_id: ids.ordinary })).error).not.toBeNull()
     })
 
     it("does not give the head of Sales someone else's lost SOR, or others an orphaned one", async () => {

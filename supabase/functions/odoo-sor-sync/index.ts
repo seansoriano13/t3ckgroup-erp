@@ -9,6 +9,7 @@ import {
   ordersDomain,
   RETAIL_LINES_SPEC,
   type OrderToRead,
+  saveEach,
 } from "../_shared/retailLines.ts";
 import {
   changedColumns,
@@ -442,14 +443,26 @@ async function runSync(
 
 /** Reads these orders' product lines from Odoo and stores them. A failed Odoo read stores nothing. */
 async function readOrderLines(orders: OrderToRead[]) {
-  if (orders.length === 0) return { read: 0, withProducts: 0, unknownToOdoo: 0 };
+  if (orders.length === 0) return { failed: 0, read: 0, withProducts: 0, unknownToOdoo: 0 };
   const found = await readTree("sale.order", { domain: ordersDomain(orders), specification: RETAIL_LINES_SPEC });
   const matched = matchOrders(orders, found);
-  for (const { id, lines } of matched) {
-    const { error } = await supabase.rpc("save_retail_order_lines", { p_order_id: id, p_lines: lines });
-    if (error) throw error;
-  }
+  const failed = await saveEach(
+    matched,
+    async ({ id, lines }) => {
+      const { error } = await supabase.rpc("save_retail_order_lines", { p_order_id: id, p_lines: lines });
+      if (error) throw error;
+    },
+    async ({ id }) => {
+      // Asked again tomorrow. Marked tried, so the one-time fill-in moves on.
+      const day = (offset: number) =>
+        new Date(Date.now() + (8 + 24 * offset) * 3600 * 1000).toISOString().slice(0, 10); // Asia/Manila
+      const { error } = await supabase.from("retail_orders").update({ lines_tried_on: day(0), lines_due_on: day(1) }).eq("id", id);
+      if (error) throw error;
+    },
+  );
+  if (failed.length > 0) console.error(`Retail products: ${failed.length} of ${matched.length} orders were not saved.`);
   return {
+    failed: failed.length,
     read: matched.length,
     withProducts: matched.filter((m) => m.lines?.length).length,
     unknownToOdoo: matched.filter((m) => m.lines === null).length,

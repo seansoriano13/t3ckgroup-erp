@@ -2,14 +2,14 @@
  * #1986 (spec #1984): who collects the retention money, Finance's list, and the reminders.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest"
-import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
+import { ids, clientFor, anonymousClient, ensureCastLoaded } from "./support/cast.js"
 import { serviceClient, sql } from "./support/stack.js"
 import { MARKER, makeSor } from "./support/rows.js"
 
 const svc = () => serviceClient()
 const RELEASE = "2031-06-30"
 const run = (text, params) => sql().query(text, params)
-let saleTypeId, flowId, stageId, fieldId, sorId, visitId
+let saleTypeId, flowId, stageId, lostStageId, snapshotId, fieldId, sorId, visitId
 
 const rpc = async (who, fn, args) => (await clientFor(who)).rpc(fn, args)
 const read = async (who) => {
@@ -51,6 +51,18 @@ beforeAll(async () => {
         .single()
     if (error) throw new Error(error.message)
     fieldId = data.id
+    lostStageId = (await svc().from("flow_stages").insert({ flow_id: flowId, name: `${MARKER} Lost`, sort_order: 20, is_terminal: true, terminal_outcome: "lost" }).select("id").single()).data.id
+    const snapshot = await svc()
+        .from("flow_snapshots")
+        .insert({
+            flow_id: flowId,
+            version: 9601,
+            snapshot_data: { stages: [{ id: stageId, is_terminal: false }, { id: lostStageId, is_terminal: true, terminal_outcome: "lost" }] },
+        })
+        .select("id")
+        .single()
+    if (snapshot.error) throw new Error(snapshot.error.message)
+    snapshotId = snapshot.data.id
 })
 
 beforeEach(async () => {
@@ -69,6 +81,7 @@ async function dropSor() {
 
 afterAll(async () => {
     await dropSor()
+    await svc().from("flow_snapshots").delete().eq("flow_id", flowId)
     await svc().from("flow_stage_fields").delete().eq("stage_id", stageId)
     await svc().from("flow_stages").delete().eq("flow_id", flowId)
     await svc().from("sales_flows").delete().eq("id", flowId)
@@ -197,5 +210,89 @@ describe("the reminders", () => {
         } finally {
             await run("update employees set is_deleted = false where id = $1", [ids.ordinary])
         }
+    })
+})
+
+describe("what there is to collect", () => {
+    it("leaves out a Sales Flow SOR marked Lost, whose status does not change", async () => {
+        await nameIt("dealOwner", ids.ordinary)
+        const { error } = await svc().from("sales_opportunities").update({ flow_snapshot_id: snapshotId, flow_stage_id: lostStageId }).eq("id", sorId)
+        expect(error).toBeNull()
+        expect((await list("finance")).rows).toHaveLength(0)
+        expect(await openWork("ordinary")).toHaveLength(0)
+        await daily(RELEASE)
+        expect(await told()).toHaveLength(0)
+    })
+
+    it("is not broken by an impossible date on one SOR", async () => {
+        const good = sorId
+        await nameIt("dealOwner", ids.ordinary)
+        const bad = await makeSor({ registeredBy: ids.dealOwner, dealOwnerId: ids.dealOwner, saleTypeId, flowStageId: stageId })
+        try {
+            const badVisit = (await svc().from("sor_stage_visits").select("id").eq("opportunity_id", bad).single()).data.id
+            await run("insert into sor_stage_field_values (opportunity_id, stage_visit_id, field_id, value) values ($1, $2, $3, $4)", [bad, badVisit, fieldId, JSON.stringify("2027-02-31")])
+            await run("insert into sor_retention (opportunity_id, collector_id) values ($1, $2)", [bad, ids.ordinary])
+            const { rows, error } = await list("finance")
+            expect(error).toBeNull()
+            expect(rows.map((r) => r.opportunity_id)).toEqual([good])
+            const { data, error: failed } = await svc().rpc("retention_daily", { p_today: RELEASE })
+            expect(failed).toBeNull()
+            expect(data.failed).toBe(0)
+            expect(await told()).toHaveLength(1)
+        } finally {
+            await run("delete from notifications where reference_id = $1", [bad])
+            await svc().from("sor_stage_field_values").delete().eq("opportunity_id", bad)
+            await svc().from("sales_opportunities").delete().eq("id", bad)
+        }
+    })
+})
+
+describe("a named person's own rows", () => {
+    const mine = async (who) => {
+        const { data, error } = await rpc(who, "retention_mine")
+        if (error) throw new Error(error.message)
+        return data.filter((r) => r.opportunity_id === sorId)
+    }
+
+    it("shows only what they are named on, with no amount, and does not open the SOR to them", async () => {
+        expect(await mine("outsider")).toEqual([])
+        await nameIt("dealOwner", ids.outsider)
+        const [row, ...rest] = await mine("outsider")
+        expect(rest).toEqual([])
+        expect(Object.keys(row).sort()).toEqual(["can_open", "opportunity_id", "project_title", "release_date", "sales_reference"])
+        expect(row).toMatchObject({ release_date: RELEASE, can_open: false })
+        expect(await mine("ordinary")).toEqual([])
+        expect((await (await clientFor("outsider")).from("sales_opportunities").select("id").eq("id", sorId)).data).toEqual([])
+        expect((await anonymousClient().rpc("retention_mine")).error).not.toBeNull()
+        await collect("outsider", "2026-01-05")
+        expect(await mine("outsider")).toEqual([])
+    })
+})
+
+describe("restoring a Flow version", () => {
+    const marked = async () => (await run("select retention_release from flow_stage_fields where id = $1", [fieldId])).rows[0].retention_release
+    async function restore(change) {
+        const rows = async (table, column, value) => (await svc().from(table).select("*").in(column, value)).data
+        const stages = await rows("flow_stages", "flow_id", [flowId])
+        const fields = await rows("flow_stage_fields", "stage_id", stages.map((s) => s.id))
+        const { data, error } = await svc()
+            .from("flow_snapshots")
+            .insert({ flow_id: flowId, version: 9602 + (restore.made = (restore.made ?? 0) + 1), snapshot_data: { stages, stageFields: fields.map(change) } })
+            .select("id")
+            .single()
+        if (error) throw new Error(error.message)
+        const done = await rpc("superAdmin", "restore_flow_snapshot", { p_flow_id: flowId, p_snapshot_id: data.id })
+        if (done.error) throw new Error(done.error.message)
+    }
+
+    it("brings the Retention release date mark back, and keeps it for a version from before the mark", async () => {
+        await run("update flow_stage_fields set retention_release = false where id = $1", [fieldId])
+        await restore((f) => ({ ...f, retention_release: true }))
+        expect(await marked()).toBe(true)
+        await restore(({ retention_release: _, ...older }) => older)
+        expect(await marked()).toBe(true)
+        await restore((f) => ({ ...f, retention_release: false }))
+        expect(await marked()).toBe(false)
+        await run("update flow_stage_fields set retention_release = true where id = $1", [fieldId])
     })
 })

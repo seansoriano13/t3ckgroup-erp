@@ -20,8 +20,7 @@ import { formatPHP } from "../../constants/sor";
 import { useAuth } from "../../context/AuthContext";
 import { clientService } from "../../services/clientService";
 import { clientHref } from "../../utils/clientPage";
-import { formatDateWith } from "../../utils/formatDate";
-import { manilaToday } from "@/lib/manilaDate";
+import { formatManilaDate, manilaToday } from "@/lib/manilaDate";
 import { canRegisterSor, getPermissionContext } from "../../utils/permissions";
 import { isRecordId } from "../../utils/recordLink";
 
@@ -109,6 +108,8 @@ function ClientPage() {
     );
   const owes = OWED.some(([value]) => value === list);
   const total = totals[list];
+  // "Not recorded" rows are listed without being counted as owed.
+  const listed = total.count + (total.notRecorded || 0);
   const canRegister = canRegisterSor(getPermissionContext(user));
 
   return (
@@ -152,11 +153,7 @@ function ClientPage() {
               <div className="text-sm">
                 <p className="line-clamp-3 break-words text-foreground">{lastActivity.text}</p>
                 <p className="mt-1 text-xs text-muted-foreground">
-                  {[
-                    formatDateWith(lastActivity.at, { month: "short", day: "numeric", year: "numeric" }),
-                    lastActivity.by,
-                    lastActivity.sorCode,
-                  ]
+                  {[formatManilaDate(lastActivity.at), lastActivity.by, lastActivity.sorCode]
                     .filter(Boolean)
                     .join(" · ")}
                 </p>
@@ -174,7 +171,13 @@ function ClientPage() {
             stats={OWED.map(([value, label]) => ({
               label,
               value: totals[value].count,
-              sub: totals[value].amount != null ? formatPHP(totals[value].amount) : undefined,
+              sub:
+                [
+                  totals[value].amount != null && formatPHP(totals[value].amount),
+                  totals[value].notRecorded > 0 && `${totals[value].notRecorded} not recorded`,
+                ]
+                  .filter(Boolean)
+                  .join(" · ") || undefined,
               onClick: () => showList(value),
             }))}
           />
@@ -202,10 +205,10 @@ function ClientPage() {
             <div className="overflow-hidden rounded-xl border border-border bg-card">
               <ClientSorList rows={rows} list={list} today={manilaToday()} />
               <TablePager
-                total={total.count}
+                total={listed}
                 page={page}
                 pageSize={paging.pageSize}
-                totalPages={Math.max(1, Math.ceil(total.count / paging.pageSize))}
+                totalPages={Math.max(1, Math.ceil(listed / paging.pageSize))}
                 setPage={(next) => setPaging({ key, page: next, pageSize: paging.pageSize })}
                 setPageSize={(pageSize) => setPaging({ key, page: 1, pageSize })}
                 noun="SORs"
@@ -223,7 +226,7 @@ function ClientPage() {
               {data.history.map((line, index) => (
                 <li key={`${line.at}:${index}`} className="text-xs break-words text-muted-foreground">
                   <span className="text-foreground">{line.content}</span>{" "}
-                  {[formatDateWith(line.at, { month: "short", day: "numeric", year: "numeric" }), line.by].filter(Boolean).join(" · ")}
+                  {[formatManilaDate(line.at), line.by].filter(Boolean).join(" · ")}
                 </li>
               ))}
             </ul>

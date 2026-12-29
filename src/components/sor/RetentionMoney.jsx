@@ -1,11 +1,11 @@
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { format } from "date-fns";
 import toast from "react-hot-toast";
 
 import { Button } from "@/components/ui/button";
 import { SearchSelect } from "@/components/ui/SearchSelect";
 import WarningLine from "@/components/ui/WarningLine";
+import { manilaToday } from "@/lib/manilaDate";
 import { retentionService } from "@/services/retentionService";
 import { formatSorDate } from "@/utils/sorDate";
 import { DateField } from "./SorField";
@@ -23,7 +23,7 @@ const FROM_COMMISSION = {
  */
 export default function RetentionMoney({ opportunityId, employees = [], heading = true }) {
   const queryClient = useQueryClient();
-  const [collectedOn, setCollectedOn] = useState(() => format(new Date(), "yyyy-MM-dd"));
+  const [collectedOn, setCollectedOn] = useState(() => manilaToday());
 
   const { data: retention = null } = useQuery({
     queryKey: ["sorRetention", opportunityId],
