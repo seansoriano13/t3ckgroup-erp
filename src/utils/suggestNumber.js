@@ -4,7 +4,7 @@
  * suggest and answer. The totals are the evaluation's own math (utils/costingMath).
  */
 import { ABC_MODE, BID_VERDICT, COMPONENT_COST_BANDS, COMPONENT_COST_TIERS, COSTING_BAND, COST_ROW_BANDS, COST_ROW_TIERS, MATRIX_ABC_TIERS, MATRIX_MONEY_BANDS, MATRIX_MONEY_TIERS, MATRIX_OFFER_TIERS, TENDER_PRICE_TIERS, inAnyBand } from "../constants/costing";
-import { costRowsTotals, costUnit, finalAcquireTotal, matrixTotals, projectExpensesTotal } from "./costingMath";
+import { costRowsTotals, finalAcquireTotal, matrixTotals, projectExpensesTotal } from "./costingMath";
 
 const PART = "costing_component_costs";
 const ROW = "costing_cost_rows";
