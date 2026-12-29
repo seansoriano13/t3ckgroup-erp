@@ -15,6 +15,7 @@ import { supabase } from '../supabase';
 import { fetchAllRows, fetchAllRowsIn } from '../fetchAllRows';
 import { canvassService } from '../../services/canvassService';
 import { signatureService } from '../../services/signatureService';
+import { supplierService } from '../../services/supplierService';
 import { buildCanvassDocument } from './canvassDocument';
 import { buildCanvassViewModel } from './canvassViewModel';
 import { loadPrintedForms } from './printedForms';
@@ -115,14 +116,18 @@ async function readRequest(canvass) {
  * service's `{ requestId }` or `{ canvassId }`. A reader without the money tier gets the sheet
  * without prices, rates and totals (the service leaves those keys off).
  */
-export async function prepareCanvassForPrint(subject, { printedBy = null, now = new Date() } = {}) {
-  const canvass = await canvassService.get(subject);
+export async function prepareCanvassForPrint(subject, { printedBy = null, pastProblems = false, now = new Date() } = {}) {
+  // #2000: paper is read by others, so a covered Canvass prints in letters for everyone.
+  const canvass = await canvassService.get({ ...subject, ownNames: false });
   if (!canvass) throw new Error("This request has no Canvass yet, or you don't have access to it.");
 
-  const { request, lines, canvasser } = await readRequest(canvass);
+  const [{ request, lines, canvasser }, history] = await Promise.all([
+    readRequest(canvass),
+    pastProblems ? supplierService.getCanvassHistory(canvass.id) : [],
+  ]);
   const vm = buildCanvassViewModel(
     { canvass, request, lines, people: { creator: canvasser } },
-    { printedAt: now.toISOString(), printedBy },
+    { printedAt: now.toISOString(), printedBy, history },
   );
   return hydrateCanvassSignatures(vm);
 }
@@ -131,9 +136,9 @@ export async function prepareCanvassForPrint(subject, { printedBy = null, now = 
  * Prints one Canvass into `printWindow` (from `openCanvassPrintWindow`). Closes the window and
  * rethrows when anything fails, so no blank tab is left behind.
  */
-export async function printCanvass(subject, { printWindow, printedBy = null } = {}) {
+export async function printCanvass(subject, { printWindow, printedBy = null, pastProblems = false } = {}) {
   try {
-    const [vm, forms] = await Promise.all([prepareCanvassForPrint(subject, { printedBy }), loadPrintedForms()]);
+    const [vm, forms] = await Promise.all([prepareCanvassForPrint(subject, { printedBy, pastProblems }), loadPrintedForms()]);
     await printIntoWindow(printWindow, buildCanvassDocument(vm, { forms }));
   } catch (error) {
     try {

@@ -1,5 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 
+import { supplierPath } from "@/components/supplier/supplierPath";
 import AccreditationActions from "@/components/accreditation/AccreditationActions";
 import AccreditationPapers from "@/components/accreditation/AccreditationPapers";
 import AccreditationYourMove from "@/components/accreditation/AccreditationYourMove";
@@ -165,7 +166,12 @@ export default function AccreditationRecord({ id, onClose }) {
               items={[
                 { label: "Kind", value: APPLICANT_KIND_LABELS[app.kind] },
                 { label: "Email", value: app.invite?.email },
-                { label: "Odoo", value: app.invite?.odoo_supplier_id ? "Linked supplier" : "New supplier" },
+                app.invite?.odoo_supplier_id && app.kind !== "dealer"
+                  ? {
+                      label: "Supplier page",
+                      links: [{ text: app.invite.company_name, to: supplierPath(app.invite.odoo_supplier_id), state: { backTo: "the Accreditation" } }],
+                    }
+                  : { label: "Odoo", value: app.invite?.odoo_supplier_id ? "Linked supplier" : "New supplier" },
                 { label: "Link", value: app.invite?.first_opened_at ? "Opened" : "Never opened" },
                 ...(app.certificate_number
                   ? [

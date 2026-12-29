@@ -7,7 +7,7 @@ import { SelectField } from "@/components/ui/SelectField";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { RequiredMark } from "@/components/ipas/record/FormFields";
 import CanvassSupplierField from "../CanvassSupplierField";
-import { CANVASS_CURRENCIES, DEFAULT_CURRENCY } from "../../constants/canvass";
+import { CANVASS_CURRENCIES, DEFAULT_CURRENCY, MAX_LEAD_DAYS } from "../../constants/canvass";
 import { useReferenceRate } from "../../hooks/useReferenceRate";
 import { formatReferenceRate } from "../../utils/referenceRate";
 import { getCurrentLocalDate } from "../../utils/formatDate.js";
@@ -45,6 +45,7 @@ export default function CanvassSupplierDialog({ open, onOpenChange, supplier = n
   const [typedRate, setTypedRate] = useState(null);
   const [validUntil, setValidUntil] = useState(supplier?.validUntil ? String(supplier.validUntil).slice(0, 10) : "");
   const [leadTime, setLeadTime] = useState(supplier?.leadTime ?? "");
+  const [leadDays, setLeadDays] = useState(supplier?.leadTimeDays != null ? String(supplier.leadTimeDays) : "");
   const [qualityNote, setQualityNote] = useState(supplier?.qualityNote ?? "");
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
@@ -52,6 +53,8 @@ export default function CanvassSupplierDialog({ open, onOpenChange, supplier = n
   const foreign = currency !== DEFAULT_CURRENCY;
   const showRate = canReadMoney && foreign;
   const today = getCurrentLocalDate();
+  // An older text the database could not read as a number (#1995).
+  const typeDays = Boolean(supplier?.leadTime) && supplier.leadTimeDays == null && !leadDays;
   // A past date warns, it does not refuse: an old quote may be entered on purpose (#1311).
   const validUntilPast = Boolean(validUntil) && validUntil < today;
   const { data: referenceRate, isFetched: referenceChecked, isError: referenceFailed } = useReferenceRate(currency, today, { enabled: showRate });
@@ -75,6 +78,7 @@ export default function CanvassSupplierDialog({ open, onOpenChange, supplier = n
         ...(canReadMoney ? { comparisonRate: foreign ? Number(rate) : null } : {}),
         validUntil: validUntil || null,
         leadTime: leadTime.trim() || null,
+        leadTimeDays: leadDays.trim() || null,
         qualityNote: qualityNote.trim() || null,
       });
       onOpenChange(false);
@@ -110,17 +114,24 @@ export default function CanvassSupplierDialog({ open, onOpenChange, supplier = n
 
       <div className="space-y-1.5">
         <Caption required>Supplier</Caption>
-        <CanvassSupplierField
-          value={name}
-          onTyped={(value) => {
-            setName(value);
-            setOdooSupplierId(null);
-          }}
-          onPicked={(picked) => {
-            setName(picked.name);
-            setOdooSupplierId(picked.id);
-          }}
-        />
+        {supplier?.nameHidden ? (
+          <p className="text-sm text-foreground">
+            {supplier.name}
+            <span className="block text-xs text-muted-foreground">The name is covered. Only the person who added it can change it.</span>
+          </p>
+        ) : (
+          <CanvassSupplierField
+            value={name}
+            onTyped={(value) => {
+              setName(value);
+              setOdooSupplierId(null);
+            }}
+            onPicked={(picked) => {
+              setName(picked.name);
+              setOdooSupplierId(picked.id);
+            }}
+          />
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -175,9 +186,29 @@ export default function CanvassSupplierDialog({ open, onOpenChange, supplier = n
           )}
         </div>
         <div className="space-y-1.5">
-          <Caption>Lead time</Caption>
-          <Input aria-label="Lead time" value={leadTime} onChange={(e) => setLeadTime(e.target.value)} placeholder="e.g. 14 days" className={BOX} />
+          <Caption>Lead time (days)</Caption>
+          <Input
+            type="number"
+            min="1"
+            max={MAX_LEAD_DAYS}
+            step="1"
+            aria-label="Lead time (days)"
+            aria-describedby={typeDays ? "canvass-type-days" : undefined}
+            value={leadDays}
+            onChange={(e) => setLeadDays(e.target.value)}
+            placeholder="e.g. 14"
+            className={BOX}
+          />
+          {typeDays && (
+            <p id="canvass-type-days" role="status" className="text-xs font-medium text-amber-12">
+              Type the days
+            </p>
+          )}
         </div>
+      </div>
+      <div className="space-y-1.5">
+        <Caption>Lead time note</Caption>
+        <Input aria-label="Lead time note" value={leadTime} onChange={(e) => setLeadTime(e.target.value)} placeholder="e.g. 2 to 3 weeks, from order" className={BOX} />
       </div>
       <div className="space-y-1.5">
         <Caption>Quality note</Caption>

@@ -87,7 +87,7 @@ describe("the grid", () => {
   })
 
   it("puts the suppliers across, each with its currency, hold, lead time and note, and keeps the line column frozen", async () => {
-    await addSupplier("Redleaf Inc.", { leadTime: "14 days", qualityNote: "OEM", validUntil: "2099-01-31" })
+    await addSupplier("Redleaf Inc.", { leadTimeDays: 14, qualityNote: "OEM", validUntil: "2099-01-31" })
     await addSupplier("Hong Kong", { currency: "USD", comparisonRate: 56.5 })
     show()
     const redleaf = await screen.findByTestId(`supplier-${db.rows("request_canvass_suppliers")[0].id}`)
@@ -120,6 +120,39 @@ describe("the grid", () => {
   })
 })
 
+describe("lead time", () => {
+  const headers = () => screen.getAllByTestId(/^supplier-/).map((h) => h.querySelector("p").textContent)
+
+  it("shows the days with the note, and asks for the days where there is only a note", async () => {
+    await addSupplier("Redleaf Inc.", { leadTimeDays: 21, leadTime: "2 to 3 weeks" })
+    await addSupplier("Bluefin Supply", { leadTime: "ex stock" })
+    show()
+    const [first, second] = await screen.findAllByTestId(/^supplier-/)
+    expect(first).toHaveTextContent("Lead time 21 days · 2 to 3 weeks")
+    expect(first).not.toHaveTextContent("Type the days")
+    expect(second).toHaveTextContent("Lead time ex stock")
+    expect(second).toHaveTextContent("Type the days")
+  })
+
+  it("sorts the suppliers by it, their quotes with them, blanks last, and back", async () => {
+    const slow = await addSupplier("Slow Co.", { leadTimeDays: 30 })
+    await addSupplier("Unknown Co.", { leadTime: "ex stock" })
+    await addSupplier("Fast Co.", { leadTimeDays: 5 })
+    await quote(slow, lineA, { unitPrice: 1234 })
+    const user = setupUser()
+    show()
+    const sort = await screen.findByRole("button", { name: "Sort by lead time" })
+    expect(headers()).toEqual(["Slow Co.", "Unknown Co.", "Fast Co."])
+    await user.click(sort)
+    expect(headers()).toEqual(["Fast Co.", "Slow Co.", "Unknown Co."])
+    expect(sort).toHaveAttribute("aria-pressed", "true")
+    const cells = within(screen.getAllByTestId("canvass-line")[0]).getAllByRole("gridcell")
+    expect(within(cells[1]).getByRole("textbox", { name: "Unit price, Slow Co., Folding stretcher" })).toHaveValue("1,234.00")
+    await user.click(sort)
+    expect(headers()).toEqual(["Slow Co.", "Unknown Co.", "Fast Co."])
+  })
+})
+
 async function userDetails(supplier, item) {
   const user = setupUser()
   await user.click(await screen.findByRole("button", { name: `Details, ${supplier}, ${item}` }))
@@ -137,7 +170,7 @@ describe("adding a supplier", () => {
     expect(within(dialog).getAllByText("*")).toHaveLength(2)
     await chooseOption(user, within(dialog).getByRole("combobox", { name: "Currency" }), "USD")
     expect(within(dialog).getAllByText("*")).toHaveLength(3)
-    for (const label of ["Supplier", "Currency", "Comparison rate", "Quote holds until", "Lead time", "Quality note"]) {
+    for (const label of ["Supplier", "Currency", "Comparison rate", "Quote holds until", "Lead time (days)", "Lead time note", "Quality note"]) {
       expect(within(dialog).getByLabelText(label)).toBeInTheDocument()
     }
     // Nothing to save without a name.
@@ -155,7 +188,8 @@ describe("adding a supplier", () => {
     expect(within(dialog).getByRole("button", { name: "Add supplier" })).toBeDisabled()
     await user.type(within(dialog).getByLabelText("Comparison rate"), "56.5")
     await user.type(within(dialog).getByLabelText("Quote holds until"), "2099-01-31")
-    await user.type(within(dialog).getByLabelText("Lead time"), "45 days")
+    await user.type(within(dialog).getByLabelText("Lead time (days)"), "45")
+    await user.type(within(dialog).getByLabelText("Lead time note"), "from order")
     await user.type(within(dialog).getByLabelText("Quality note"), "Grade A")
     await user.click(within(dialog).getByRole("button", { name: "Add supplier" }))
 
@@ -164,7 +198,8 @@ describe("adding a supplier", () => {
     expect(db.rows("request_canvass_suppliers")[0]).toMatchObject({
       supplier_name: "Hong Kong Trading",
       currency: "USD",
-      lead_time: "45 days",
+      lead_time_days: 45,
+      lead_time: "from order",
       quality_note: "Grade A",
     })
     expect(db.rows("request_canvass_supplier_prices")[0].comparison_rate).toBe(56.5)

@@ -134,6 +134,9 @@ export const SEED_TABLES = [
   // #969: the Super Admin unlocks of a Purchased line, after the items they point at.
   "request_canvass_line_unlocks",
   "request_canvass_no_other_supplier",
+  // The backup of a line (#1998) and the winners taken off it (#2000). After suppliers, items and employees.
+  "request_canvass_backups",
+  "request_canvass_cleared_winners",
   "purchase_request_messages",
   // IPAS (#242). After sales_opportunities and employees, which they point at;
   // ipas_sors and ipas_events point at ipas. ipas_options (#244) comes first:
@@ -241,6 +244,14 @@ export const SEED_TABLES = [
 
 /** Tables the migrations build that the seed deliberately leaves out, each with why. */
 export const SEED_EXCLUDED_TABLES = {
+  request_canvass_covered_suppliers:
+    "The supplier names a covered Canvass holds back (#2000). A seeded Canvass that is covered stays covered; a local stack covers its own.",
+  request_canvass_covered_offers:
+    "The links and brochures a covered Canvass holds back (#2000).",
+  request_canvass_covered_files:
+    "The files a covered Canvass holds back (#2000).",
+  request_canvass_covered_lines:
+    "The history lines a covered Canvass holds back (#2000). They repeat the supplier names.",
   retail_order_lines:
     "The products on Retail Orders (#1988). They point at retail_orders, which the seed leaves out.",
   sor_retention:
@@ -442,6 +453,8 @@ export const SEED_EXCLUDED_TABLES = {
     "Supplier paper check answers (#2007): belongs to ipas_paper_checks, which the seed leaves out.",
   ipas_paper_check_limits:
     "The paper check's brake (#2007): visitors' addresses, kept only to slow down misuse. Nothing to copy.",
+  supplier_name_links:
+    "Supplier page (#1996): typed supplier names linked to real Odoo suppliers. A local stack makes its own.",
   transmittal_settings:
     "The blind count switch (#2010): one row the migration inserts itself, like ipas_file_rules.",
   ipas_file_rules:

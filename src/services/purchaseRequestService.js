@@ -3,6 +3,7 @@ import { newestFirst, olderThan } from "../lib/chatCursor";
 import { approvalService } from "./approvalService";
 import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
 import { ITEM_STATUS, REQUEST_KIND, requestKind } from "../constants/purchaseRequest";
+import { isPoCancelledInOdoo } from "../utils/ipas";
 import { PO_NUMBER_HINT, PO_VERIFICATION, isValidPoNumber, normalizePoNumber } from "../constants/procurement";
 import { shapeSorOverview } from "../utils/sorPurchaseRequest";
 
@@ -489,6 +490,14 @@ export const purchaseRequestService = {
     });
     if (error) throw error;
     return data;
+  },
+
+  /** Which of these P0s Odoo has cancelled, as their IPAS copies last read it (#1998). */
+  async cancelledPos(poNumbers) {
+    if (!poNumbers?.length) return [];
+    const { data, error } = await supabase.from("ipas").select("po_number, odoo_copy").in("po_number", poNumbers);
+    if (error) throw error;
+    return (data || []).filter(isPoCancelledInOdoo).map((row) => row.po_number);
   },
 
   /**

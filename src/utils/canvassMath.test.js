@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 
-import { brandProposal, canPickWinner, slotsCovered, supplierSlots, isExpired, moreOffersWarning, needsMoreOffers, normaliseSupplierName, offerCurrency, phpFigure, supplierMismatch } from "./canvassMath"
+import { brandProposal, canPickWinner, slotsCovered, supplierSlots, isExpired, moreOffersWarning, needsMoreOffers, normaliseSupplierName, offerCurrency, phpFigure, supplierMismatch, quoteHold } from "./canvassMath"
 
 // The prototype's sample (#236): CNV_0142 against 1.2 of S07983.
 const redleaf = { supplier_name: "Redleaf Inc.", currency: "PHP", unit_price: 78000 }
@@ -155,5 +155,14 @@ describe("supplier slots (#721)", () => {
   it("drops the warning once the slots are explained", () => {
     expect(moreOffersWarning([redleaf], [mark(2), mark(3)])).toBeNull()
     expect(moreOffersWarning([redleaf], [mark(2)])).toBe("One offer only — below the three-offer minimum")
+  })
+})
+
+describe("quoteHold (#1998)", () => {
+  it("counts the days left, and says it expired from the date itself", () => {
+    expect(quoteHold("2026-11-30", "2026-11-28")).toEqual({ expired: false, text: "Quote holds until Nov 30, 2026 (2 more days)" })
+    expect(quoteHold("2026-11-30", "2026-11-29").text).toContain("1 more day)")
+    expect(quoteHold("2026-11-30", "2026-11-30")).toEqual({ expired: true, text: "Its quote expired: it held until Nov 30, 2026" })
+    expect(quoteHold(null, "2026-11-30").expired).toBe(false)
   })
 })

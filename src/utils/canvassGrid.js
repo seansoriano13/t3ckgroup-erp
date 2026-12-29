@@ -37,8 +37,12 @@ function supplierColumn(supplier, canReadMoney) {
     validUntil: supplier.valid_until ?? null,
     expired: Boolean(supplier.expired),
     leadTime: supplier.lead_time ?? null,
+    leadTimeDays: supplier.lead_time_days ?? null,
     qualityNote: supplier.quality_note ?? null,
     odooSupplierId: supplier.odoo_supplier_id ?? null,
+    // #2000: set only while the Canvass is covered. `nameHidden` means this reader has the letter only.
+    letter: supplier.covered_letter ?? null,
+    nameHidden: Boolean(supplier.covered_letter) && !supplier.covered_own,
     rate: null,
     rateMissing: false,
   };
@@ -96,6 +100,7 @@ export function buildCanvassGrid({ items = [], canvass = null, unlockedIds = new
   const suppliersRaw = canvass?.suppliers ?? [];
   const quotes = canvass?.quotes ?? [];
   const winners = canvass?.winners ?? [];
+  const backupOf = new Map((canvass?.backups ?? []).map((b) => [b.item_id, b]));
   const note = canvass?.noOtherSupplier ?? null;
   const unlocked = unlockedIds instanceof Set ? unlockedIds : new Set(unlockedIds);
 
@@ -115,7 +120,12 @@ export function buildCanvassGrid({ items = [], canvass = null, unlockedIds = new
     // A cancelled line cannot hold a winner, so one left over from before is not shown.
     const row = cancelled ? null : (winnerOf.get(item.id) ?? null);
     const winnerSupplier = row ? supplierById.get(row.supplier_id) ?? null : null;
-    for (const cell of cells) cell.winner = Boolean(row) && cell.supplierId === row.supplier_id;
+    // #1998: the backup is only said beside a winner, never on a cancelled line.
+    const backup = row ? (backupOf.get(item.id) ?? null) : null;
+    for (const cell of cells) {
+      cell.winner = Boolean(row) && cell.supplierId === row.supplier_id;
+      cell.backup = cell.supplierId === backup?.supplier_id;
+    }
 
     const isUnlocked = unlocked.has(item.id);
     return {
@@ -128,6 +138,7 @@ export function buildCanvassGrid({ items = [], canvass = null, unlockedIds = new
       quotedCount: cells.filter((c) => c.quoted).length,
       cells,
       winner: row ? { supplier: winnerSupplier, supplierId: row.supplier_id, reason: row.reason ?? "", chosenAt: row.chosen_at ?? null } : null,
+      backup: backup ? { supplierId: backup.supplier_id, reason: backup.reason ?? "" } : null,
     };
   });
 
@@ -143,6 +154,10 @@ export function buildCanvassGrid({ items = [], canvass = null, unlockedIds = new
     lines,
     covered,
     canReadMoney,
+    // #2000: whether names are covered now, may still be, and were shown because every line was won.
+    namesCovered: Boolean(canvass?.covered),
+    canCoverNames: Boolean(canvass?.id) && !canvass.covered && !canvass.first_winner_at && winners.length === 0,
+    namesRevealed: Boolean(canvass?.names_revealed_at),
     state,
     stateLabel: CANVASS_STATE_LABEL[state],
     strip: {
@@ -153,6 +168,23 @@ export function buildCanvassGrid({ items = [], canvass = null, unlockedIds = new
       linesText: `${winnerCount} of ${open.length} ${open.length === 1 ? "line has" : "lines have"} a winner`,
       note,
     },
+  };
+}
+
+/** The same grid with the shortest lead time first. A supplier with no days goes last; ties keep their order. */
+export function sortByLeadTime(grid) {
+  const days = (s) => s.leadTimeDays ?? Number.POSITIVE_INFINITY;
+  const order = grid.suppliers
+    .map((_, index) => index)
+    .sort((a, b) => {
+      const x = days(grid.suppliers[a]);
+      const y = days(grid.suppliers[b]);
+      return x === y ? a - b : x - y;
+    });
+  return {
+    ...grid,
+    suppliers: order.map((i) => grid.suppliers[i]),
+    lines: grid.lines.map((line) => ({ ...line, cells: order.map((i) => line.cells[i]) })),
   };
 }
 

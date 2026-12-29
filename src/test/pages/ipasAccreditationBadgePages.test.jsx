@@ -98,14 +98,14 @@ describe("the accreditation pill on the IPAS record", () => {
     expect(await screen.findByText(reason)).toBeInTheDocument();
   });
 
-  it("says on hover that a renewal is being checked", async () => {
+  it("says Renewing and since when, and on hover that the new papers are being checked", async () => {
     const row = ipasRow()
-    answer({ state: "expired", renewing: true, valid_until: "2026-10-01", accreditation_id: null })
+    answer({ state: "expired", renewing: true, renewing_since: "2026-10-05", valid_until: "2026-10-01", accreditation_id: null })
     const user = setupUser()
     renderDetail(row.id)
 
-    await user.hover(await within(await record()).findByText("Expired"))
-    expect(await screen.findByText(/A renewal is being checked/)).toBeInTheDocument()
+    await user.hover(await within(await record()).findByText("Renewing since Oct 5, 2026"))
+    expect(await screen.findByText(/New papers were sent and are being checked/)).toBeInTheDocument()
   })
 
   it("opens the accreditation record for a reader, and Back there returns to the IPAS", async () => {

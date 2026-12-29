@@ -34,6 +34,7 @@ const EXTRA_CSS = `
   .cnv-grid .price { font-family: var(--mono); white-space: nowrap; }
   .cnv-reasons { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 2px; font-size: var(--t-table); }
   .cnv-reasons .n { font-family: var(--mono); font-weight: 600; margin-right: 6px; }
+  .cnv-reasons .backup { margin-left: 1.6em; }
   .cnv-reasons .off { color: var(--ink-faint); font-style: italic; }
   .cnv-note { font-size: var(--t-body); }
   .cnv-warning { font-size: var(--t-body); font-weight: 600; color: var(--flag); }
@@ -46,7 +47,7 @@ const sub = (value) => (value ? `<span class="sub">${esc(value)}</span>` : '');
 
 function supplierHead(s) {
   const facts = [s.currency, s.rate].filter(Boolean).join(' · ');
-  return `<th><b>${esc(s.name)}</b>${sub(facts)}${sub(s.holds)}${sub(`Lead time ${s.leadTime}`)}</th>`;
+  return `<th><b>${esc(s.name)}</b>${sub(facts)}${sub(s.holds)}${sub(`Lead time ${s.leadTime}`)}${sub(s.history)}</th>`;
 }
 
 function cellHtml(cell) {
@@ -99,7 +100,10 @@ function reasonsHtml(vm) {
         r.outcome === 'won'
           ? `<b>${esc(r.supplier)}</b> — ${r.reason ? esc(r.reason) : '<span class="off">no reason recorded</span>'}`
           : `<span class="off">${OUTCOME_TEXT[r.outcome]}</span>`;
-      return `<li data-testid="print-reason-${r.no}"><span class="n">${r.no}</span>${body}</li>`;
+      const backup = r.backup
+        ? `<div class="backup" data-testid="print-backup-${r.no}">Backup: <b>${esc(r.backup.supplier)}</b>${r.backup.reason ? ` — lost because ${esc(r.backup.reason)}` : ''}</div>`
+        : '';
+      return `<li data-testid="print-reason-${r.no}"><span class="n">${r.no}</span>${body}${backup}</li>`;
     })
     .join('');
   const note = vm.noOtherSupplier

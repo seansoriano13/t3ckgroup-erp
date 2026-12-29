@@ -40,6 +40,7 @@ const TITLES = [
   ["/purchasing/account-checks", "Account checks"],
   ["/purchasing/ipas", "IPAS"],
   ["/purchasing/packing-lists", "Packing Lists"],
+  ["/purchasing/suppliers", "Supplier"],
   ["/purchasing/transmittals", "Transmittals"],
   ["/purchasing", "Purchasing"],
   ["/release-notes", "Release Notes"],

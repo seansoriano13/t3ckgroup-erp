@@ -82,6 +82,9 @@ export const accreditationService = {
   /** `{ state, valid_until, accreditation_id }` for the IPAS's Odoo supplier, or null for no badge (#1552). */
   ipasBadge: (ipasId) => read(supabase.rpc("accreditation_ipas_badge", { p_ipas_id: ipasId })),
 
+  /** `[{ supplier_id, accreditation: { state, renewing, renewing_since, valid_until } }]` for a Canvass's linked suppliers (#2001). */
+  canvassSuppliers: (canvassId) => read(supabase.rpc("canvass_supplier_accreditation", { p_canvass_id: canvassId })),
+
   /** Whether anyone is on the Accreditation approver list. */
   hasApprover: () => read(supabase.rpc("accreditation_has_approver")),
 

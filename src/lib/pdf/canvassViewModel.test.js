@@ -89,6 +89,14 @@ describe('headings and cells', () => {
     expect(head.leadTime).toBe('21 days');
   });
 
+  it('prints the lead time days with the note, and a note alone when there are no days', () => {
+    const c = canvass(3);
+    c.suppliers[0] = supplier(1, { lead_time_days: 21, lead_time: '2 to 3 weeks' });
+    c.suppliers[1] = supplier(2, { lead_time_days: 14, lead_time: '14 days' });
+    c.suppliers[2] = supplier(3, { lead_time_days: null, lead_time: 'ex stock' });
+    expect(build(c).pages[0].suppliers.map((s) => s.leadTime)).toEqual(['21 days · 2 to 3 weeks', '14 days', 'ex stock']);
+  });
+
   it('gives each quoted cell brand, description, price and total, and marks the line winner', () => {
     const cells = build(canvass(3)).pages[0].rows[0].cells;
     expect(cells[1]).toMatchObject({ state: 'quoted', winner: true, brand: 'Brand 2', description: 'Offer 2/1', price: 'PHP 900.00', total: 'PHP 1,800.00' });
@@ -206,5 +214,29 @@ describe('cancelled and bought lines', () => {
     const html = buildCanvassDocument(vm);
     expect(html).toContain('Bought with no Canvass');
     expect(html.match(/Bought with no Canvass/g)).toHaveLength(2); // on the line and under the grid
+  });
+});
+
+describe('the backup supplier (#1998)', () => {
+  it('is named under its line’s winner, with why it lost', () => {
+    const vm = build(canvass(3, { backups: [{ item_id: 'l1', supplier_id: 's3', reason: 'Slower to deliver' }] }));
+    expect(vm.reasons[0].backup).toEqual({ supplier: 'Supplier 3', reason: 'Slower to deliver' });
+    expect(vm.reasons[1].backup).toBeNull();
+    const html = buildCanvassDocument(vm);
+    expect(html).toContain('Backup: <b>Supplier 3</b> — lost because Slower to deliver');
+  });
+});
+
+describe('past problems on the paper (#1997)', () => {
+  const history = [
+    { supplier_id: 's1', no_orders: false, late: 2, damaged: 1, short: 0 },
+    { supplier_id: 's2', no_orders: true, late: 0, damaged: 0, short: 0 },
+  ];
+
+  it('are printed under the supplier only when handed over', () => {
+    expect(buildCanvassDocument(build(canvass(3)))).not.toContain('late order');
+    const vm = buildCanvassViewModel({ canvass: canvass(3), lines: lines() }, { history });
+    expect(vm.pages[0].suppliers.map((s) => s.history)).toEqual(['Last 12 months: 2 late orders, 1 damaged item', 'No orders yet', undefined]);
+    expect(buildCanvassDocument(vm)).toContain('2 late orders, 1 damaged item');
   });
 });

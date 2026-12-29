@@ -35,3 +35,9 @@ export const CANVASS_KIND = {
 /** The Canvasses page's list query; every Canvass write invalidates it. */
 export const CANVASS_LIST_KEY = ["canvasses"];
 
+
+/** The longest "why it lost" line of a backup, as the database takes it (#1998). */
+export const MAX_BACKUP_REASON = 200;
+
+/** The longest lead time in days the database takes (#1995). */
+export const MAX_LEAD_DAYS = 999;

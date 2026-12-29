@@ -2,6 +2,8 @@ export const accreditationKeys = {
   list: ["accreditations"],
   record: (id) => ["accreditations", id],
   ipasBadge: (ipasId, supplierId) => ["accreditations", "ipas", ipasId, supplierId],
+  canvasses: ["accreditations", "canvass"],
+  canvass: (canvassId, suppliers) => ["accreditations", "canvass", canvassId, suppliers],
   summary: (id) => ["accreditations", id, "summary"],
   access: ["accreditation-access"],
   documentTypes: ["accreditation-document-types"],

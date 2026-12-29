@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
-import { DEFAULT_CURRENCY } from "../constants/canvass";
+import { DEFAULT_CURRENCY, MAX_LEAD_DAYS, MAX_BACKUP_REASON } from "../constants/canvass";
 import { isExpired, phpFigure } from "../utils/canvassMath";
 
 /**
@@ -24,6 +24,9 @@ import { isExpired, phpFigure } from "../utils/canvassMath";
  * depend on money (the PHP figure) are left off with them.
  *
  * Every figure comes from utils/canvassMath, so the grid, the print and the list agree.
+ *
+ * Covered names (#2000): while a Canvass is `covered` the database holds "Supplier A" and no link
+ * or file in place of the real values. `get` asks for the ones the caller typed and puts them back.
  */
 
 const MONEY_SUPPLIER_KEYS = ["comparison_rate"];
@@ -51,7 +54,15 @@ const toNumber = (value, noun) => {
 function cleanSupplierInput(input = {}) {
   const row = {};
   if (input.supplierName !== undefined) row.supplier_name = text(input.supplierName);
+  // lead_time is the note beside the days. The database reads days from a clear note (#1995).
   if (input.leadTime !== undefined) row.lead_time = text(input.leadTime);
+  if (input.leadTimeDays !== undefined) {
+    const days = toNumber(input.leadTimeDays, "The lead time");
+    if (days !== null && !(Number.isInteger(days) && days >= 1 && days <= MAX_LEAD_DAYS)) {
+      throw new Error(`The lead time has to be a whole number of days from 1 to ${MAX_LEAD_DAYS}.`);
+    }
+    row.lead_time_days = days;
+  }
   if (input.qualityNote !== undefined) row.quality_note = text(input.qualityNote);
   if (input.validUntil !== undefined) row.valid_until = text(input.validUntil);
 
@@ -140,6 +151,34 @@ const SUPPLIER_MIN_QUERY = 2;
 const sortSuppliers = (a, b) =>
   a.sort_order - b.sort_order || String(a.created_at).localeCompare(String(b.created_at));
 
+/**
+ * A covered Canvass's suppliers and quotes (#2000). Every supplier gets `covered_letter`; the ones
+ * the caller added (`mine`, from `canvass_covered_own`) get their real name, Odoo id, links and files
+ * back and `covered_own`.
+ */
+function withCovered(suppliers, quotes, mine) {
+  const supplierOf = new Map((mine?.suppliers ?? []).map((s) => [s.supplier_id, s]));
+  const offerOf = new Map((mine?.offers ?? []).map((o) => [o.quote_id, o]));
+  return {
+    suppliers: suppliers.map((s) => {
+      const own = supplierOf.get(s.id);
+      return {
+        ...s,
+        covered_letter: s.supplier_name,
+        covered_own: Boolean(own),
+        ...(own ? { supplier_name: own.supplier_name, odoo_supplier_id: own.odoo_supplier_id } : {}),
+      };
+    }),
+    quotes: quotes.map((q) => {
+      const own = offerOf.get(q.id);
+      return own ? { ...q, source_link: own.source_link, brochure: own.brochure } : q;
+    }),
+  };
+}
+
+/** The reason as one line: the database keeps a backup's on one. */
+const oneLine = (value) => text(String(value ?? "").replace(/\s+/g, " "));
+
 export const canvassService = {
   /**
    * Odoo suppliers whose name matches `query`, as `[{ id, name }]` (at most 10), for the supplier
@@ -164,9 +203,10 @@ export const canvassService = {
    * `{ requestId }` reads the request's Canvass, `{ canvassId }` one by id. It carries the
    * `suppliers` in the order they were arranged, every `quotes` row, the line `winners` and the
    * `noOtherSupplier` note (or null). For a reader who may not see money, the suppliers and quotes
-   * carry no `comparison_rate`, `unit_price` or `php_figure` keys at all.
+   * carry no `comparison_rate`, `unit_price` or `php_figure` keys at all. `ownNames: false` leaves a
+   * covered Canvass in letters even for who typed a supplier, for paper that others will read.
    */
-  async get({ requestId, canvassId } = {}) {
+  async get({ requestId, canvassId, ownNames = true } = {}) {
     if (!requestId && !canvassId) return null;
 
     let query = supabase.from("request_canvasses").select("*");
@@ -189,8 +229,19 @@ export const canvassService = {
     ]);
     for (const result of [suppliersResult, noOtherResult]) if (result.error) throw result.error;
 
-    const supplierRows = (suppliersResult.data || []).map((s) => without(s, MONEY_SUPPLIER_KEYS));
-    const quoteRows = quoteData.map((q) => without(q, canReadMoney ? MONEY_QUOTE_KEYS : [...MONEY_QUOTE_KEYS, ...FILE_QUOTE_KEYS]));
+    let rawSuppliers = suppliersResult.data || [];
+    let rawQuotes = quoteData;
+    if (canvass.covered) {
+      let mine = null;
+      if (ownNames) {
+        const { data, error: ownError } = await supabase.rpc("canvass_covered_own", { p_canvass_id: canvass.id });
+        if (ownError) throw ownError;
+        mine = data;
+      }
+      ({ suppliers: rawSuppliers, quotes: rawQuotes } = withCovered(rawSuppliers, rawQuotes, mine));
+    }
+    const supplierRows = rawSuppliers.map((s) => without(s, MONEY_SUPPLIER_KEYS));
+    const quoteRows = rawQuotes.map((q) => without(q, canReadMoney ? MONEY_QUOTE_KEYS : [...MONEY_QUOTE_KEYS, ...FILE_QUOTE_KEYS]));
 
     const rates = new Map();
     const prices = new Map();
@@ -245,14 +296,34 @@ export const canvassService = {
       winners = data || [];
     }
 
+    // #1998: each line's backup supplier, read like the winners.
+    let backups = [];
+    if (suppliers.length > 0) {
+      const { data, error: backupError } = await supabase
+        .from("request_canvass_backups")
+        .select("*")
+        .in("supplier_id", suppliers.map((s) => s.id));
+      if (backupError) throw backupError;
+      backups = data || [];
+    }
+
     return {
       ...canvass,
       suppliers,
       quotes,
       winners,
+      backups,
       noOtherSupplier: noOtherResult.data ?? null,
       canReadMoney: Boolean(canReadMoney),
     };
+  },
+
+  /** Covers the supplier names of a Canvass, or shows them again (`canvass_set_cover`, #2000). */
+  async setCover(canvassId, covered) {
+    requireIds({ "Canvass id": canvassId });
+    const { data, error } = await supabase.rpc("canvass_set_cover", { p_canvass_id: canvassId, p_covered: covered });
+    if (error) throw error;
+    return data;
   },
 
   /**
@@ -299,7 +370,7 @@ export const canvassService = {
 
     const [canvassRows, supplierRows, winnerRows] = await Promise.all([
       fetchAllRowsIn([...new Set(quotes.map((q) => q.canvass_id))], (chunk) =>
-        supabase.from("request_canvasses").select("id, number").in("id", chunk).order("id"),
+        supabase.from("request_canvasses").select("id, number, covered").in("id", chunk).order("id"),
       ),
       fetchAllRowsIn([...new Set(quotes.map((q) => q.supplier_id))], (chunk) =>
         supabase.from("request_canvass_suppliers").select("id, supplier_name").in("id", chunk).order("id"),
@@ -316,7 +387,7 @@ export const canvassService = {
       const componentId = componentOf.get(quote.item_id);
       const canvass = canvassById.get(quote.canvass_id);
       if (!componentId || !canvass) continue;
-      const row = byComponent.get(componentId) ?? { id: canvass.id, number: canvass.number, component_id: componentId, suppliers: new Set(), winner: null, winnerAt: "" };
+      const row = byComponent.get(componentId) ?? { id: canvass.id, number: canvass.number, component_id: componentId, covered: Boolean(canvass.covered), suppliers: new Set(), winner: null, winnerAt: "" };
       row.suppliers.add(quote.supplier_id);
       byComponent.set(componentId, row);
     }
@@ -329,9 +400,11 @@ export const canvassService = {
         id: win.supplier_id,
         brand: quote?.brand ?? null,
         supplierName: supplierById.get(win.supplier_id)?.supplier_name ?? null,
+        // #2000: a letter, not a name to compare with anything.
+        ...(row.covered ? { covered: true } : {}),
       };
     }
-    return [...byComponent.values()].map(({ suppliers, winnerAt: _winnerAt, ...row }) => ({ ...row, offerCount: suppliers.size }));
+    return [...byComponent.values()].map(({ suppliers, winnerAt: _winnerAt, covered: _covered, ...row }) => ({ ...row, offerCount: suppliers.size }));
   },
 
   /**
@@ -520,6 +593,33 @@ export const canvassService = {
       .single();
     if (error) throw error;
     return data;
+  },
+
+  /**
+   * Marks a supplier that quoted the line as its backup, with one line on why it lost, replacing
+   * the line's backup if it has one (#1998). The database refuses the winner, a line with no
+   * winner and a blank reason; it drops the mark by itself when the backup becomes the winner,
+   * loses its quote, or the winner is cleared.
+   */
+  async setBackup(itemId, supplierId, reason) {
+    requireIds({ "line id": itemId, "supplier id": supplierId });
+    const line = oneLine(reason);
+    // Said here: the database's own refusal of a long one names a constraint.
+    if (line?.length > MAX_BACKUP_REASON) throw new Error(`Keep the reason to ${MAX_BACKUP_REASON} characters or fewer.`);
+    const { data, error } = await supabase
+      .from("request_canvass_backups")
+      .upsert({ item_id: itemId, supplier_id: supplierId, reason: line }, { onConflict: "item_id" })
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  },
+
+  /** Takes the backup mark off a line. */
+  async removeBackup(itemId) {
+    requireIds({ "line id": itemId });
+    const { error } = await supabase.from("request_canvass_backups").delete().eq("item_id", itemId);
+    if (error) throw error;
   },
 
   /** Un-picks a line's winner, leaving none. What the winner filled on the Component stays. */

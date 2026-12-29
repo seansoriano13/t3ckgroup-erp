@@ -1004,6 +1004,9 @@ _Avoid_: Canvass tool, Sourcing page
 One supplier's answer on one line of a Canvass: the brand, description, source link, Files, remarks and unit price in the currency quoted. Its Files (up to three: the supplier's quotation, a brochure) show under its price on the grid, so the Boss opens them without opening the Offer; whoever may not see the Canvass's prices does not see its Files either, because a quotation shows its prices. The supplier's comparison rate (never the rate actually paid), how long the quote holds, lead time and quality note belong to the supplier and are typed once for the Canvass (ADR 0053). Mirrors the stated policy of comparing on price, delivery speed and quality rather than price alone. At most one Offer per line may be the winner; marking a new one clears whichever held it before. The winner can be un-picked, leaving none: that leaves what the winner filled in place until a new winner replaces it. Winning fills the line's Component Acquire, Offer Specification and documents, and proposes its Brand for Sales to accept.
 _Avoid_: Quote, Bid, Supplier Response; Brochure (for the Offer's Files, which also hold quotations)
 
+**Backup**:
+The second choice on a line that has a winner: one other Offer on that line, with one line on why it lost. At most one per line, never the winner. The mark goes by itself when the Backup becomes the winner, its Offer is removed, or the winner is cleared, and each of those is said in the request. Using it is picking it as winner, the ordinary way.
+
 **Reference Rate**:
 The PHP value of one unit of a foreign currency on a given day, fetched once a
 day and always shown with the day it is for and its source: the BSP's

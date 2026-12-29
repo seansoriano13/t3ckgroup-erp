@@ -24,7 +24,9 @@
 import { moreOffersWarning, offerCurrency } from '../../utils/canvassMath';
 import { DEFAULT_CURRENCY } from '../../constants/canvass';
 import { boughtWithoutCanvass } from '../../utils/itemCanvass';
+import { leadTimeText } from '../../utils/leadTime';
 import { extended } from '../../utils/costingMath';
+import { canvassHistoryText } from '../../utils/supplierPage';
 import { printAmount, printDate } from './ipasViewModel';
 
 const BLANK = '—';
@@ -69,15 +71,17 @@ export function signatureBlock(role, title, { who = null, at = null, signaturePa
 }
 
 /** The supplier's heading: name, currency (and rate, for a money reader), how long it holds, lead time. */
-function supplierHeading(supplier, money) {
+function supplierHeading(supplier, money, history) {
   const currency = offerCurrency(supplier);
   const heading = {
     id: supplier.id,
     name: text(supplier.supplier_name) ?? BLANK,
     currency,
     holds: supplier.valid_until ? `Valid to ${printDate(supplier.valid_until) ?? BLANK}` : BLANK,
-    leadTime: text(supplier.lead_time) ?? BLANK,
+    leadTime: leadTimeText(supplier.lead_time_days, supplier.lead_time) ?? BLANK,
   };
+  const past = history.get(supplier.id);
+  if (past) heading.history = past.no_orders ? past.text : `Last 12 months: ${past.text}`;
   if (money && currency !== DEFAULT_CURRENCY) {
     heading.rate = isBlank(supplier.comparison_rate) ? 'no rate recorded' : `1 ${currency} = PHP ${rateText(supplier.comparison_rate)}`;
   }
@@ -117,8 +121,14 @@ const chunk = (list, size) => {
  *   request   `{ number, title, client, project, sor }`, whatever the request has
  *   lines     the request's lines in order: `{ id, name, brand, description, quantity, unit }`
  *   people    `{ creator }`, `{ name, signaturePath? }` (the printer hands the Canvasser over)
+ *   history   `canvass_supplier_history` rows, only when the person ticked past problems (#1997)
  */
-export function buildCanvassViewModel({ canvass, request = {}, lines = [], people = {} }, { printedAt = null, printedBy = null } = {}) {
+export function buildCanvassViewModel({ canvass, request = {}, lines = [], people = {} }, { printedAt = null, printedBy = null, history = [] } = {}) {
+  const pastBy = new Map();
+  for (const row of history) {
+    const words = canvassHistoryText(row);
+    if (words) pastBy.set(row.supplier_id, { no_orders: row.no_orders, text: words });
+  }
   const money = Boolean(canvass.canReadMoney);
   const suppliers = Array.isArray(canvass.suppliers) ? canvass.suppliers : [];
   const quotes = Array.isArray(canvass.quotes) ? canvass.quotes : [];
@@ -128,6 +138,8 @@ export function buildCanvassViewModel({ canvass, request = {}, lines = [], peopl
   const quoteAt = new Map(quotes.map((q) => [`${q.supplier_id}:${q.item_id}`, q]));
   const winnerAt = new Map(winners.map((w) => [w.item_id, w]));
   const supplierById = new Map(suppliers.map((s) => [s.id, s]));
+  const backupAt = new Map((canvass.backups ?? []).map((b) => [b.item_id, b]));
+  const nameOf = (supplier) => text(supplier.supplier_name) ?? BLANK;
 
   const lineRows = lines.map((line, index) => {
     const winner = winnerAt.get(line.id) ?? null;
@@ -155,6 +167,10 @@ export function buildCanvassViewModel({ canvass, request = {}, lines = [], peopl
               : 'unquoted',
       winnerSupplier: !cancelled && winnerSupplier ? (text(winnerSupplier.supplier_name) ?? BLANK) : null,
       reason: !cancelled && winner ? text(winner.reason) : null,
+      backup:
+        !cancelled && winnerSupplier && supplierById.has(backupAt.get(line.id)?.supplier_id)
+          ? { supplier: nameOf(supplierById.get(backupAt.get(line.id).supplier_id)), reason: text(backupAt.get(line.id).reason) }
+          : null,
     };
   });
   const openLineCount = lineRows.filter((row) => !row.cancelled).length;
@@ -164,7 +180,7 @@ export function buildCanvassViewModel({ canvass, request = {}, lines = [], peopl
   const pages = groups.map((group, index) => ({
     number: index + 1,
     of: groups.length,
-    suppliers: group.map((s) => supplierHeading(s, money)),
+    suppliers: group.map((s) => supplierHeading(s, money, pastBy)),
     rows: lineRows.map((row, i) => ({
       ...row,
       cells: group.map((s) =>
@@ -193,6 +209,7 @@ export function buildCanvassViewModel({ canvass, request = {}, lines = [], peopl
       outcome: row.outcome,
       supplier: row.winnerSupplier,
       reason: row.reason,
+      backup: row.backup,
     })),
     noOtherSupplier: note
       ? { reason: text(note.reason) ?? BLANK, by: [text(note.actor?.name), when].filter(Boolean).join(' · ') || null }

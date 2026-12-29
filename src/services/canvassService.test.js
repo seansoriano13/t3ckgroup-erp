@@ -116,6 +116,17 @@ describe("canvassService", () => {
       })
     })
 
+    it("saves the lead time in days, and refuses what is not a whole number from 1 to 999", async () => {
+      const { supplier } = await canvassService.addSupplier(request.id, { supplierName: "Redleaf", leadTimeDays: "21", leadTime: "from order" }, purchaser.id)
+      const read = async () => (await canvassService.getForRequest(request.id)).suppliers[0]
+      expect(await read()).toMatchObject({ lead_time_days: 21, lead_time: "from order" })
+      for (const bad of [0, -3, 1.5, 1000, "soon"]) {
+        await expect(canvassService.updateSupplier(supplier.id, { leadTimeDays: bad })).rejects.toThrow(/lead time/i)
+      }
+      await canvassService.updateSupplier(supplier.id, { leadTimeDays: null })
+      expect(await read()).toMatchObject({ lead_time_days: null, lead_time: "from order" })
+    })
+
     it("refuses a rate on a PHP supplier, and a currency that is not a code", async () => {
       await expect(
         canvassService.addSupplier(request.id, { supplierName: "A", comparisonRate: 2 }, purchaser.id),

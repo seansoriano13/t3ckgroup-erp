@@ -1,4 +1,5 @@
 import { useState } from "react";
+import SupplierName from "@/components/supplier/SupplierName";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Check, CircleAlert, CloudDownload, CloudOff, Pencil, RefreshCw, Undo2, X } from "lucide-react";
@@ -453,7 +454,7 @@ export function IpasPurchasingSection({ ipas, refreshing = false, canChange: gra
             label: "Supplier",
             value: (
               <span className="inline-flex flex-wrap items-center gap-2">
-                {ipas.supplier}
+                <SupplierName supplierId={ipas.odoo_copy?.supplier?.id} name={ipas.supplier} from={ipas.number} />
                 <OdooMark />
               </span>
             ),

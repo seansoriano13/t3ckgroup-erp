@@ -24,6 +24,7 @@ import BulkStatusBar from "./BulkStatusBar";
 import LineButtons from "./LineButtons";
 import ItemChangeButtons from "./ItemChangeButtons";
 import { CanvassGridModal } from "./CanvassGrid";
+import BackupOffers from "./BackupOffers";
 import AttachFollowUpHost from "./AttachFollowUpHost";
 import { AskedSub, ColumnHeads, COLUMNS, ForCell, NotesCell, P0Cell, ProductCode, QtyCell, StockCell } from "./ProductLineCells";
 import { YoursBadge } from "./YoursDialog";
@@ -429,6 +430,7 @@ export default function RequestedItems({ request, renderActions }) {
         <CanvassGridModal open onOpenChange={(open) => !open && setCanvassAt(null)} request={request} focusItemId={canvassAt.itemId} />
       )}
       <AttachFollowUpHost requestId={requestId} />
+      {!renderActions && <BackupOffers request={request} items={items} actor={actor} />}
       {itemsQuery.isLoading ? (
         <div className="flex justify-center py-8">
           <Spinner />
