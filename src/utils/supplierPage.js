@@ -1,4 +1,5 @@
 // The words of the supplier page (#1996).
+import { accreditationWord } from "./accreditationState";
 import { formatDateOnly } from "./formatDate";
 
 const days = (n) => `${n} day${Number(n) === 1 ? "" : "s"}`;
@@ -19,7 +20,7 @@ export const PROBLEM_KINDS = {
 export function accreditationSummary(state) {
   if (!state) return null;
   if (state.state === "not_accredited") return "Not accredited";
-  const word = state.state === "accredited" ? "Accredited" : state.renewing ? "Expired, renewing" : "Expired";
+  const word = accreditationWord(state);
   return state.valid_until ? `${word} (valid until ${formatDateOnly(state.valid_until)})` : word;
 }
 

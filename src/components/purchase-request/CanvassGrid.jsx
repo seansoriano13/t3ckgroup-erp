@@ -26,6 +26,8 @@ import { canvassService } from "../../services/canvassService";
 import { supplierService } from "../../services/supplierService";
 import LinkSupplierButton from "../supplier/LinkSupplierButton";
 import SupplierName from "../supplier/SupplierName";
+import CanvassAccreditationBadge from "../accreditation/CanvassAccreditationBadge";
+import { useCanvassAccreditation } from "../accreditation/useCanvassAccreditation";
 import SupplierHistoryLine from "../supplier/SupplierHistoryLine";
 import { useSupplierHistory } from "../supplier/useSupplierHistory";
 import { supplierKeys } from "../supplier/supplierKeys";
@@ -313,7 +315,7 @@ function BackupLiner({ line, supplier, editable, onSaveReason, onRemove }) {
 }
 
 /** One supplier's header: who, currency, rate, how long it holds, lead time, quality, and its actions. */
-function SupplierHeader({ supplier, supplierId, history, linkable, canvassNumber, backPath, canReadMoney, canEdit, wins, winsBlocked, onEdit, onRemove, onWinsAll }) {
+function SupplierHeader({ supplier, supplierId, history, accreditation, linkable, canvassNumber, backPath, canReadMoney, canEdit, wins, winsBlocked, onEdit, onRemove, onWinsAll }) {
   const leadTime = leadTimeText(supplier.leadTimeDays, supplier.leadTime);
   return (
     <div role="columnheader" className="flex min-w-0 flex-col gap-1 border-b border-r border-border bg-card px-3 py-2" data-testid={`supplier-${supplier.id}`}>
@@ -333,6 +335,7 @@ function SupplierHeader({ supplier, supplierId, history, linkable, canvassNumber
         )}
       </div>
       {canEdit && linkable && <LinkSupplierButton name={supplier.name} step="Canvass" />}
+      <CanvassAccreditationBadge accreditation={accreditation} />
       <SupplierHistoryLine history={history} from={canvassNumber ?? "the Canvass"} backPath={backPath} />
       <div className="flex flex-wrap items-center gap-1">
         <StatusBadge label={supplier.currency} theme={supplier.foreign ? "violet" : "mauve"} title="Currency" />
@@ -413,6 +416,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
   const linkedTo = new Map((supplierLinks ?? []).filter((l) => l.odoo_supplier_id).map((l) => [l.supplier_id, l.odoo_supplier_id]));
   // #1997: what the last 12 months say about each supplier. It informs only.
   const historyOf = useSupplierHistory(canvass?.id, canvass?.suppliers);
+  const accreditationOf = useCanvassAccreditation(canvass?.id, canvass?.suppliers); // #2001
 
   const lockedCandidates = items.filter((i) => ["purchased", "received"].includes(i.status));
   const { data: unlockedIds } = useQuery({
@@ -560,6 +564,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
                   supplier={supplier}
                   supplierId={supplier.odooSupplierId ?? linkedTo.get(supplier.id)}
                   history={historyOf.get(supplier.id)}
+                  accreditation={accreditationOf.get(supplier.id)}
                   canvassNumber={canvass?.number}
                   backPath={canvassHref({ requestId })}
                   linkable={!supplier.odooSupplierId && supplierLinks !== undefined && !linkedTo.has(supplier.id)}
