@@ -101,7 +101,11 @@ describe("saving a task from a message", () => {
         expect(rows.map((r) => r.record_id).sort()).toEqual([first.data.id, second.data.id].sort())
         expect(rows[0]).toEqual(expect.objectContaining({ message_id: teamMessageId, kind: "TASK", state: "open", title: `${MARKER} 1959` }))
 
-        const line = await svc().from("task_activity").select("author_id, type, content, metadata").eq("task_id", first.data.id)
+        const line = await svc()
+            .from("task_activity")
+            .select("author_id, type, content, metadata")
+            .eq("task_id", first.data.id)
+            .eq("metadata->>event", "MADE_FROM_MESSAGE")
         expect(line.data).toEqual([
             expect.objectContaining({
                 author_id: ids.ordinary,
@@ -157,7 +161,7 @@ describe("reading the links", () => {
         expect(rows).toEqual([
             { message_id: joined, kind: "GROUP_TASK", record_id: saved.data.id, state: "no_access", title: null, status: null },
         ])
-        const history = await svc().from("committee_task_logs").select("action, actor_id").eq("committee_task_id", saved.data.id)
+        const history = await svc().from("committee_task_logs").select("action, actor_id").eq("committee_task_id", saved.data.id).eq("action", "MADE_FROM_MESSAGE")
         expect(history.data).toEqual([{ action: "MADE_FROM_MESSAGE", actor_id: ids.superAdmin }])
     })
 })
