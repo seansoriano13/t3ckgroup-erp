@@ -144,7 +144,8 @@ describe("what is listed", () => {
 
     it("lists only finished, won SORs the viewer may open, with why", async () => {
         const answer = await read("dealOwner")
-        expect(listed(answer)).toEqual([near, shared, far])
+        // Same product and word (7) over same client and size (6) over same client (4).
+        expect(listed(answer)).toEqual([shared, near, far])
         for (const id of [bidId, closedToDeal, lost, open, practice]) expect(JSON.stringify(answer)).not.toContain(id)
         expect(item(answer, near).reasons).toMatchObject({ client: true, size: true })
         expect(item(answer, shared).reasons).toMatchObject({ client: false, products: ["Vantorak tripod"], words: ["vantorak"] })

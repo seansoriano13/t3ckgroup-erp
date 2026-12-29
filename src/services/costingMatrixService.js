@@ -1428,6 +1428,29 @@ export const costingMatrixService = {
     if (error) fail(error);
   },
 
+  /**
+   * Similar finished contracts on the Bid Decision (#1991): `{ items, hidden, history }`, or null for someone who
+   * doesn't read the Bid Decision. Only SORs the caller may open, with amounts only where they see the value.
+   */
+  async similarContracts(opportunityId) {
+    const { data, error } = await supabase.rpc("costing_similar_contracts", { p_opportunity_id: opportunityId });
+    if (error) fail(error);
+    return data ?? null;
+  },
+
+  /** Finished SORs the caller may open, to add by hand (#1991). */
+  async searchSimilar(opportunityId, term) {
+    const { data, error } = await supabase.rpc("costing_similar_search", { p_opportunity_id: opportunityId, p_term: term });
+    if (error) fail(error);
+    return data ?? [];
+  },
+
+  /** "hidden" (Not similar), "shown" (its undo), "added" by hand, or "removed" (its undo), for this bid (#1991). */
+  async markSimilar(opportunityId, sorId, action) {
+    const { error } = await supabase.rpc("costing_similar_mark", { p_opportunity_id: opportunityId, p_similar_id: sorId, p_action: action });
+    if (error) fail(error);
+  },
+
   /** Unlocks a Go (#704): a reason is required, it is recorded, and the Go has to be taken again. */
   async unlockBid(matrixId, { reason } = {}) {
     if (!String(reason ?? "").trim()) throw new CostingRuleError("Write the reason for unlocking.", "22023");

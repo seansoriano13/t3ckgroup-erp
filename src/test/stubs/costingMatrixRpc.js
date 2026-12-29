@@ -226,6 +226,8 @@ export function stubCostingMatrixRpcs({ tier = COSTING_TIER.PRICE, bands = ["sal
   stubRpc("costing_can_decide_loss", () => canDecideLoss)
   // #1990: "Is there still time?" is worked out in the database (1990-still-time.test.js); nothing to show here.
   stubRpc("costing_still_time", () => null)
+  // #1991: the similar finished contracts come from the database (1991-similar-contracts.test.js).
+  stubRpc("costing_similar_contracts", () => null)
 
   // #880/#964: planned revenue as costing_decide_bid works it (costing_planned_revenue): VAT-exclusive - OPEX - ITR, where
   // OPEX = retention + Landed Cost (planned, the Components' Final Acquire) + Other costs rows + Marketing. Null while any is blank.

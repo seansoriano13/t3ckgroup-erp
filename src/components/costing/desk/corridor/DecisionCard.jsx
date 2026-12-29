@@ -25,6 +25,7 @@ import { ABC_MODE, BID_VERDICT, BID_VERDICT_LABEL, COSTING_TIER, readsBid, tierD
 import { offerVsAbc, extendedCentavos } from "../../../../utils/costingMath";
 import { formatDate } from "../../../../utils/formatDate";
 import { useEvaluationWarns } from "../../useEvaluationWarns";
+import SimilarContracts from "./SimilarContracts";
 import StillTime from "./StillTime";
 
 const VERDICT_THEME = { [BID_VERDICT.GO]: "green", [BID_VERDICT.REVISE]: "amber", [BID_VERDICT.NO_GO]: "red" };
@@ -306,6 +307,8 @@ export default function DecisionCard({ opportunityId, matrix, c, fall, writes, n
           </p>
         )}
       </div>
+
+      <SimilarContracts opportunityId={opportunityId} writes={writes} />
 
       <ConfirmDialog
         open={confirmingGo}
