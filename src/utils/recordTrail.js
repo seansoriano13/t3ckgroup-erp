@@ -17,7 +17,7 @@ const RECORD_PAGES = [
 ];
 // Params that hold the open record of a list page: a Commission Release (`?release=` / `?line=`), a
 // Purchase Request (`?request=`) and the slide-overs. The first one present names the record.
-const RECORD_PARAMS = ["release", "line", "request", "record", "conditions", "entry", "sor"];
+const RECORD_PARAMS = ["release", "line", "request", "record", "conditions", "entry", "sor", "item"];
 // What a record keeps in the address besides itself: a release's chosen group of lines.
 const RECORD_TAB_PARAMS = ["lines"];
 /** Everything a Commission Release writes in the address; closing one drops them all. */
