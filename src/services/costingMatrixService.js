@@ -1412,6 +1412,22 @@ export const costingMatrixService = {
     return data;
   },
 
+  /**
+   * "Is there still time?" (#1990): `{ now, seen, can_type }`, or null for someone who doesn't read the Bid
+   * Decision. `now` is today's count, `seen` what the live decision saw, kept that day. Counts and days only.
+   */
+  async stillTime(opportunityId) {
+    const { data, error } = await supabase.rpc("costing_still_time", { p_opportunity_id: opportunityId });
+    if (error) fail(error);
+    return data ?? null;
+  },
+
+  /** Types a step's days for this bid, with why (#1990). `days` null goes back to what past orders say. */
+  async typeStillTimeStep(matrixId, { step, days, reason } = {}) {
+    const { error } = await supabase.rpc("costing_type_bid_time_step", { p_matrix_id: matrixId, p_step: step, p_days: days, p_reason: reason });
+    if (error) fail(error);
+  },
+
   /** Unlocks a Go (#704): a reason is required, it is recorded, and the Go has to be taken again. */
   async unlockBid(matrixId, { reason } = {}) {
     if (!String(reason ?? "").trim()) throw new CostingRuleError("Write the reason for unlocking.", "22023");

@@ -925,7 +925,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
         </div>
 
         <aside className="space-y-4 xl:sticky xl:top-2" aria-label="Decision">
-          <DecisionCard matrix={matrix} c={c} fall={fall} writes={writes} nameOf={nameOf} opportunity={opportunity} onJump={setStep} />
+          <DecisionCard opportunityId={opportunityId} matrix={matrix} c={c} fall={fall} writes={writes} nameOf={nameOf} opportunity={opportunity} onJump={setStep} />
           <SignoffBar matrix={matrix} nameOf={nameOf} />
         </aside>
       </div>
