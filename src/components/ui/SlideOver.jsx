@@ -3,6 +3,7 @@ import { ChevronLeft, ChevronRight, Maximize2, X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { Button } from "./button";
 import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "./drawer";
+import { RecordBackButton, RecordOnScreen } from "@/components/record/recordBack";
 
 /**
  * The slide-over (DESIGN.md "Pages → Container rule"): one record picked from a
@@ -20,7 +21,9 @@ import { Drawer, DrawerContent, DrawerDescription, DrawerTitle } from "./drawer"
  * decision shortcut instead of clicking the crumb.
  *
  * `instant` skips the slide on opening (a keyboard open); closing still slides.
- * `overModal` lifts it to the `record-drawer` layer, above the record window it is opened from.
+ * `overModal` lifts it to the `record-drawer` layer, above the record window it is opened from. Without
+ * it the panel is a record itself (ADR 0068): it shows "Back to …" after replacing another, and the
+ * next one's Back calls it `recordName` (else its `ref`, or its title when `ref` is a plain word).
  */
 export default function SlideOver({
   record,
@@ -36,6 +39,7 @@ export default function SlideOver({
   openFullOnPhone = false,
   headerActions,
   overModal = false,
+  recordName,
   instant = false,
   children,
 }) {
@@ -67,6 +71,7 @@ export default function SlideOver({
       <DrawerContent windowKind={overModal ? "panel" : "record"} layer={overModal ? "record-drawer" : "drawer"} className={cn("w-[560px] max-md:w-full", instant && "duration-0 data-ending-style:duration-300")} initialFocus={focusRef}>
         {current && (
           <div ref={focusRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
+            {!overModal && record && <RecordOnScreen name={recordName ?? (who.monoRef === false ? who.title : who.ref)} />}
             <div className="flex items-start gap-3 border-b border-border px-6 py-5 max-md:flex-wrap max-md:px-4 max-md:py-4">
               {Icon && (
                 <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
@@ -75,6 +80,7 @@ export default function SlideOver({
               )}
               <div className="min-w-0 flex-1 max-md:contents">
                 <p className="flex items-center gap-1 text-[11px] text-muted-foreground max-md:min-w-0 max-md:flex-1 max-md:self-center">
+                  {!overModal && <RecordBackButton className="mr-1.5" />}
                   <Button variant="link" size="xs" className="h-auto p-0 text-[11px] text-muted-foreground" onClick={onClose}>
                     {crumb}
                   </Button>

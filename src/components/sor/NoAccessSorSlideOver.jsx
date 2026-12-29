@@ -2,7 +2,6 @@ import { Lock } from "lucide-react";
 import SlideOver, { SlideOverBody } from "../ui/SlideOver";
 import EmptyState from "../ui/EmptyState";
 import RecordNotFound from "../ui/RecordNotFound";
-import { RecordBackButton } from "@/components/record/recordBack";
 
 const identity = (contact) => ({
   ref: "SOR",
@@ -20,7 +19,7 @@ const identity = (contact) => ({
 export default function NoAccessSorSlideOver({ isOpen, onClose, contact }) {
   const record = isOpen ? (contact ?? {}) : null;
   return (
-    <SlideOver record={record} icon={Lock} crumb="SORs" headerActions={() => <RecordBackButton />} identity={identity} onClose={onClose}>
+    <SlideOver record={record} icon={Lock} crumb="SORs" identity={identity} onClose={onClose}>
       {() => (
         <SlideOverBody>
           {contact?.found === false ? (

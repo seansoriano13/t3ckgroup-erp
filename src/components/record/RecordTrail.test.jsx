@@ -9,15 +9,17 @@ import { describe, expect, it } from "vitest";
 
 import RecordTrail from "./RecordTrail";
 import ModalShell from "@/components/ui/ModalShell";
+import SlideOver from "@/components/ui/SlideOver";
 import { useRecordClose } from "@/hooks/useRecordTrail";
 import { renderWithProviders, setupUser } from "@/test/support";
-import { pageUnder, recordIdentity } from "@/utils/recordTrail";
+import { pageUnder, recordIdentity, unstacked } from "@/utils/recordTrail";
 
 /** `?open=task:<name>` windows over any page: one tab param, and a field that counts as unsaved. */
 function ParamRecord() {
   const [params, setParams] = useSearchParams();
   const key = params.get("open");
   const [typed, setTyped] = useState("");
+  const [note, setNote] = useState(null);
   if (!key?.startsWith("task:")) return null;
   const name = key.slice(5);
   const set = (next) => setParams(next, { replace: true });
@@ -28,7 +30,7 @@ function ParamRecord() {
       size="record"
       crumbs={["Task", name]}
       dirty={typed !== ""}
-      discardWhat="Task changes"
+      discardWhat="Task"
       onOpenChange={(open) => !open && set((prev) => (prev.delete("open"), prev.delete("view"), prev))}
     >
       <p data-testid="window">Task {name}, tab {params.get("view") ?? "summary"}</p>
@@ -36,7 +38,29 @@ function ParamRecord() {
       <button type="button" onClick={() => setTyped("x")}>Type something</button>
       <Link to="?open=task:B">Open B</Link>
       <Link to="/purchasing/ipas/7">Open IPAS</Link>
+      <Link to="?open=task:B&chat=task:B">Open its chat</Link>
+      <Link to="/sors?open=task:B">Open B on SORs</Link>
+      <button type="button" onClick={() => setNote("")}>Add a note</button>
+      <Link to="?open=task:C">Open C</Link>
+      <ModalShell open={note !== null} dirty={Boolean(note)} discardWhat="note" crumbs={["Note"]} onOpenChange={(open) => !open && setNote(null)}>
+        <button type="button" onClick={() => setNote("x")}>Write the note</button>
+        <Link to="?open=task:C">A notification for C</Link>
+      </ModalShell>
     </ModalShell>
+  );
+}
+
+/** A list page whose `?record=` slide-over opens a record window. */
+function Queue() {
+  const [params] = useSearchParams();
+  const id = params.get("record");
+  return (
+    <>
+      <p>Queue page</p>
+      <SlideOver record={id} crumb="Queue" identity={(ref) => ({ ref, title: "A request" })} onClose={() => {}}>
+        {() => <Link to={`?record=${id}&open=task:B`}>Open B</Link>}
+      </SlideOver>
+    </>
   );
 }
 
@@ -63,6 +87,8 @@ function start(entry) {
         ),
         children: [
           { path: "/tasks", element: <p>Tasks page</p> },
+          { path: "/sors", element: <p>SORs page</p> },
+          { path: "/queue", element: <Queue /> },
           { path: "/purchasing/ipas", element: <p>IPAS list</p> },
           { path: "/purchasing/ipas/:id", element: <IpasRecord /> },
         ],
@@ -139,7 +165,7 @@ describe("a second record", () => {
     await user.click(await screen.findByRole("button", { name: "Type something" }));
     await user.click(screen.getByRole("link", { name: "Open B" }));
 
-    expect(await screen.findByText("Discard this Task changes?")).toBeInTheDocument();
+    expect(await screen.findByText("Discard this Task?")).toBeInTheDocument();
     await user.click(screen.getByRole("button", { name: "Keep editing" }));
     expect(address()).toBe("/tasks?open=task:A");
 
@@ -147,6 +173,76 @@ describe("a second record", () => {
     await user.click(await screen.findByRole("button", { name: "Discard" }));
     await screen.findByRole("button", { name: "Back to Task A" });
     expect(address()).toBe("/tasks?open=task:B");
+  });
+});
+
+describe("unsaved work", () => {
+  it("is discarded once when Back leaves the second record", async () => {
+    const { user, address } = start("/tasks?open=task:A");
+    await user.click(await screen.findByRole("link", { name: "Open B" }));
+    await screen.findByRole("button", { name: "Back to Task A" });
+    await user.click(screen.getByRole("button", { name: "Type something" }));
+    await user.click(screen.getByRole("button", { name: "Back to Task A" }));
+
+    await user.click(await screen.findByRole("button", { name: "Discard" }));
+    await waitFor(() => expect(address()).toBe("/tasks?open=task:A"));
+    expect(screen.queryByRole("button", { name: "Discard" })).not.toBeInTheDocument();
+  });
+
+  it("is asked about when it is in a form over the record", async () => {
+    const { user, address } = start("/tasks?open=task:A");
+    await user.click(await screen.findByRole("button", { name: "Add a note" }));
+    await user.click(await screen.findByRole("button", { name: "Write the note" }));
+    await user.click(screen.getByRole("link", { name: "A notification for C" }));
+
+    expect(await screen.findByText("Discard this note?")).toBeInTheDocument();
+    expect(address()).toBe("/tasks?open=task:A");
+  });
+});
+
+describe("a record opened from a slide-over", () => {
+  it("takes its place, and Back returns to it", async () => {
+    const { user, address } = start("/queue?record=Q-1");
+    await user.click(await screen.findByRole("link", { name: "Open B" }));
+
+    await waitFor(() => expect(address()).toBe("/queue?open=task:B"));
+    await user.click(await screen.findByRole("button", { name: "Back to Q-1" }));
+    await waitFor(() => expect(address()).toBe("/queue?record=Q-1"));
+    expect(screen.queryByTestId("window")).not.toBeInTheDocument();
+  });
+});
+
+describe("Back and close stay true", () => {
+  it("keeps Back when the same record pushes a new address", async () => {
+    const { user, address } = start("/tasks?open=task:A");
+    await user.click(await screen.findByRole("link", { name: "Open B" }));
+    await screen.findByRole("button", { name: "Back to Task A" });
+    await user.click(screen.getByRole("link", { name: "Open its chat" }));
+
+    await user.click(await screen.findByRole("button", { name: "Back to Task A" }));
+    await waitFor(() => expect(address()).toBe("/tasks?open=task:A"));
+  });
+
+  it("closes to the page under the first record when the second is on another page", async () => {
+    const { user, address } = start("/tasks?open=task:A");
+    await user.click(await screen.findByRole("link", { name: "Open B on SORs" }));
+    await screen.findByRole("button", { name: "Back to Task A" });
+
+    await user.click(screen.getByRole("button", { name: "Close window" }));
+    await waitFor(() => expect(address()).toBe("/tasks"));
+  });
+
+  it("has no Back when the entry behind no longer holds that record", async () => {
+    const { user, router, address } = start("/tasks?open=task:A");
+    await user.click(await screen.findByRole("link", { name: "Open B" }));
+    await user.click(await screen.findByRole("button", { name: "Back to Task A" }));
+    await waitFor(() => expect(address()).toBe("/tasks?open=task:A"));
+    await user.click(screen.getByRole("button", { name: "Close window" }));
+    await waitFor(() => expect(address()).toBe("/tasks"));
+
+    await act(() => router.navigate(1));
+    expect(await screen.findByTestId("window")).toHaveTextContent("Task B");
+    expect(screen.queryByRole("button", { name: /^Back to/ })).not.toBeInTheDocument();
   });
 });
 
@@ -168,5 +264,11 @@ describe("which record an address shows", () => {
     expect(pageUnder(at("/costing-matrix/1"))).toBe("/costing-matrix");
     expect(pageUnder(at("/sors?status=won&open=sor:1&view=pms"))).toBe("/sors?status=won");
     expect(pageUnder(at("/sors/commission?tab=releases&release=1"))).toBe("/sors/commission?tab=releases");
+  });
+
+  it("drops a release's group of lines with the release", () => {
+    const release = "/sors/commission?tab=releases&release=1&lines=held_back";
+    expect(pageUnder(at(release))).toBe("/sors/commission?tab=releases");
+    expect(unstacked(at(`${release}&open=sor:2`))).toBe("/sors/commission?tab=releases&open=sor:2");
   });
 });

@@ -36,7 +36,7 @@ export default function EditableSections({
 }) {
   const { ipas, can } = ctx;
   const editor = useIpasEditForm({ ipas, savedCount, onSave });
-  useUnsavedRecordWork(editor.changed > 0, "IPAS changes");
+  useUnsavedRecordWork(editor.changed > 0, "Discard your changes to this IPAS?");
 
   const { clear } = editor;
   useEffect(() => {

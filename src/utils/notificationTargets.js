@@ -79,10 +79,9 @@ const chatLink = (kind, id, navigate) => {
 /** A mention happens inside a Chat thread, not the detail view. */
 const taskMentionTarget = ({ notif, navigate }) => chatLink("task", notif.reference_id, navigate);
 const groupChatTarget = ({ notif, navigate }) => chatLink("group-task", notif.reference_id, navigate);
-const groupTaskTarget = ({ notif, navigate }) => {
-  navigate("/group-tasks");
-  openRecordWindow({ id: notif.reference_id, type: "GROUP_TASK" });
-};
+// One step, so unsaved work is asked about and Back returns to where the reader was.
+const groupTaskTarget = ({ notif, navigate }) =>
+  navigate(`/group-tasks?open=group-task:${encodeURIComponent(notif.reference_id)}`);
 
 /** Opens through the global window, which branches on access level (works outside the deal team). */
 const sorTarget = ({ notif }) => openRecordWindow({ id: notif.reference_id, type: "OPPORTUNITY" });
