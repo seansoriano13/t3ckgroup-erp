@@ -66235,8 +66235,8 @@ CREATE TRIGGER tasks_cancel_closes_windows AFTER UPDATE OF status ON public.task
 CREATE TRIGGER tasks_guard_facility_date BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_facility_date();
 CREATE TRIGGER trg_tasks_guard_review BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_review();
 CREATE TRIGGER team_chat_joins_broadcast AFTER INSERT OR DELETE ON public.team_chat_joins FOR EACH ROW EXECUTE FUNCTION _team_chat_join_broadcast();
-CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.team_chat_messages FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER team_chat_joins_forget_answer AFTER DELETE ON public.team_chat_joins FOR EACH ROW EXECUTE FUNCTION _team_chat_forget_answer();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.team_chat_messages FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER team_chat_messages_broadcast AFTER INSERT OR UPDATE ON public.team_chat_messages FOR EACH ROW EXECUTE FUNCTION _team_chat_message_broadcast();
 CREATE TRIGGER team_chats_broadcast AFTER INSERT OR UPDATE ON public.team_chats FOR EACH ROW EXECUTE FUNCTION _team_chat_state_broadcast();
 CREATE TRIGGER transmittal_cleared_signatures_no_change BEFORE DELETE OR UPDATE ON public.transmittal_cleared_signatures FOR EACH ROW EXECUTE FUNCTION transmittal_cleared_signatures_append_only();
