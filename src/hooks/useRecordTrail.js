@@ -13,7 +13,7 @@ export function useRecordClose(fallback) {
   return () => navigate(page ?? fallback);
 }
 
-/** While `dirty`, another record replacing this window asks first ("Discard this <what>?"). */
-export function useUnsavedRecordWork(dirty, what) {
-  useEffect(() => (dirty ? holdUnsaved(what) : undefined), [dirty, what]);
+/** While `dirty`, another record replacing this one asks `question` first. */
+export function useUnsavedRecordWork(dirty, question) {
+  useEffect(() => (dirty ? holdUnsaved(question) : undefined), [dirty, question]);
 }

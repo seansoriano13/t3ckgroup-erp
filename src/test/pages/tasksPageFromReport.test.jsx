@@ -53,6 +53,13 @@ describe("TasksPage opened from the Accomplishment Report", () => {
     expect(screen.queryByText(/Wash the truck/)).toBeNull()
   })
 
+  it("opens the usual list for a cut-off address, instead of an error", async () => {
+    const hr = makeHrEmployee()
+    authUser = { ...hr, accessRights: { hr: "full" } }
+    renderAt("/tasks?report=2026-12-01")
+    expect((await screen.findAllByText("My Tasks")).length).toBeGreaterThan(0)
+  })
+
   it("leaves a head's own tasks out, as the report does", async () => {
     const head = makeHead({ department: "IT" })
     authUser = { ...head, isHead: true }

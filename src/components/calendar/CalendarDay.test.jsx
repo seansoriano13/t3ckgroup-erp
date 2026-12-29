@@ -32,6 +32,12 @@ describe('CalendarDay', () => {
     expect(within(screen.getByRole('region', { name: 'No room' })).getByText('TEST day free')).toBeInTheDocument();
   });
 
+  it('does not call a room free when a filter hides its booking', () => {
+    show({ unfiltered: [activity('hidden', { venue: 'New Room' })] });
+    expect(screen.getByText('Booked, hidden by your filters')).toBeInTheDocument();
+    expect(screen.getByText('Free all day')).toBeInTheDocument();
+  });
+
   it('says a day is empty, and an empty hour in a room asks for that hour', () => {
     const onPickSlot = vi.fn();
     show({ onPickSlot });

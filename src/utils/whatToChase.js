@@ -4,7 +4,7 @@ import { manilaDate, manilaToday, parseManilaDate } from "@/lib/manilaDate";
 import { isTaskOverdue } from "./taskOverdue";
 import { getPermissionContext } from "./permissions";
 import { isSuperAdminRow } from "./personAccess";
-import { inHeadsTeam } from "./departmentReach";
+import { inHeadsTeam, ORG_WIDE_SUB_DEPARTMENT } from "./departmentReach";
 
 /**
  * The Accomplishment Report's numbers, and the same rules for All Tasks when a
@@ -16,6 +16,9 @@ export const INCOMPLETE_NOT_OVERDUE = "ONGOING";
 export const OVERDUE = "OVERDUE";
 /** A department or sub-department filter for people who have none. */
 export const NO_TEAM = "NONE";
+
+/** A person's department or sub-department, or null. "ALL" is a head over the whole department, so not a team. */
+export const teamOf = (value) => (value?.trim().toUpperCase() === ORG_WIDE_SUB_DEPARTMENT ? null : value || null);
 
 /** The six statuses of the report. `filter` is the All Tasks status value that lists them. */
 export const REPORT_STATUSES = [
@@ -53,7 +56,7 @@ function isReportedAuthor(creator) {
 }
 
 /** A range as the month picker gives it: plain days, the end not included. */
-export function inRange(task, { from, to } = {}) {
+function inRange(task, { from, to } = {}) {
   const at = new Date(task.createdAt);
   if (from && at < new Date(`${from}T00:00:00`)) return false;
   return !to || at < new Date(`${to}T00:00:00`);
@@ -84,7 +87,7 @@ function groupOf(task, by) {
     return { id: task.loggedById, name: task.loggedByName || "Unknown", filter: { employee: task.loggedById } };
   }
   const department = task.creator?.department || NO_TEAM;
-  const subDepartment = task.creator?.sub_department || NO_TEAM;
+  const subDepartment = teamOf(task.creator?.sub_department) || NO_TEAM;
   return {
     id: `${department}|${subDepartment}`,
     name: [subDepartment, department].find((n) => n !== NO_TEAM) || "No department",

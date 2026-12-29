@@ -9,7 +9,7 @@ create index if not exists commission_computations_opportunity_idx
   on public.commission_computations (opportunity_id);
 
 -- A computed field of a computation: the SOR to link to, or null when there is none, it was deleted, or the
--- viewer may not open it. "May open" is the rule of a task's SOR link (sor_link_label).
+-- viewer may not open it. Someone locked out of the SOR (a closed Stage or Mention window) may not open it.
 create or replace function public.sor_link_id(p public.commission_computations)
 returns uuid
 language sql
@@ -20,7 +20,7 @@ as $$
   select o.id from sales_opportunities o
    where o.id = p.opportunity_id
      and o.is_deleted is not true
-     and public.sor_access_level(o.id) in ('full', 'participant', 'locked');
+     and public.sor_access_level(o.id) in ('full', 'participant');
 $$;
 revoke all on function public.sor_link_id(public.commission_computations) from public, anon;
 grant execute on function public.sor_link_id(public.commission_computations) to authenticated;

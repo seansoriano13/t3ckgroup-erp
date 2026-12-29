@@ -1,7 +1,8 @@
 import { useRef, useState } from "react";
-import { ArrowLeft, ChevronRight, Maximize2, Minimize2, X } from "lucide-react";
+import { ChevronRight, Maximize2, Minimize2, X } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
+import StepBackButton from "@/components/ui/StepBackButton";
 import { cn } from "@/lib/utils";
 import { RECORD_MODAL_CLASS } from "@/components/ui/record-modal";
 import CopyLinkButton from "@/components/ui/CopyLinkButton";
@@ -135,7 +136,9 @@ export default function ModalShell({
     else onOpenChange?.(next);
   };
   const close = () => requestOpenChange(false);
-  useUnsavedRecordWork(isRecord && open && dirty, discardWhat || "form");
+  const discardQuestion = `Discard this ${discardWhat || "form"}?`;
+  // Any size: a form over a record is dropped with it.
+  useUnsavedRecordWork(open && dirty, discardQuestion);
   const heading = title || crumbs[crumbs.length - 1] || "Purchasing";
   const Frame = onSubmit ? "form" : "div";
   const frameProps = onSubmit ? { onSubmit } : {};
@@ -176,10 +179,7 @@ export default function ModalShell({
           >
             {isRecord && <RecordBackButton />}
             {step && (
-              <Button type="button" variant="outline" size="sm" onClick={close} className="h-8 gap-1.5 px-2.5 text-xs font-semibold max-sm:h-10">
-                <ArrowLeft size={14} className="shrink-0" />
-                Back to {step}
-              </Button>
+              <StepBackButton step={step} onClick={close} />
             )}
             <div
               data-modal-shell-badge
@@ -281,7 +281,7 @@ export default function ModalShell({
     <ConfirmDialog
       open={discarding}
       onOpenChange={setDiscarding}
-      title={`Discard this ${discardWhat || "form"}?`}
+      title={discardQuestion}
       description="What you entered will be lost."
       confirmLabel="Discard"
       cancelLabel="Keep editing"

@@ -1,7 +1,7 @@
 import { useMemo } from "react";
 import { TASK_STATUS } from "../constants/status";
 import { formatDateToYMD } from "../utils/dateUtils";
-import { INCOMPLETE_NOT_OVERDUE, NO_TEAM, OVERDUE, reportStatus } from "../utils/whatToChase";
+import { INCOMPLETE_NOT_OVERDUE, NO_TEAM, OVERDUE, reportStatus, teamOf } from "../utils/whatToChase";
 
 export function useTaskFilters(rawTasks = [], filters = {}, options = {}) {
   const {
@@ -138,7 +138,7 @@ export function useTaskFilters(rawTasks = [], filters = {}, options = {}) {
           : employeeMap.get(task.loggedById);
         if (task.creator || employeeMap.size > 0) {
           const teamMatches = (filter, value) =>
-            filter === "ALL" || (filter === NO_TEAM ? !value : value === filter);
+            filter === "ALL" || (filter === NO_TEAM ? !teamOf(value) : value === filter);
           matchesDept = teamMatches(deptFilter, taskOwner?.department);
           matchesSubDept = teamMatches(subDeptFilter, taskOwner?.subDepartment);
         }

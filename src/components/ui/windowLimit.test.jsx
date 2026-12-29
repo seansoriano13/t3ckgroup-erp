@@ -104,6 +104,8 @@ describe("the shared windows keep the limit (ADR 0068)", () => {
     expect(await screen.findByRole("button", { name: "Back to the memo" })).toBeInTheDocument();
     const form = document.querySelector("[data-modal-shell]");
     expect(form).toHaveClass("!invisible");
+    const step = [...document.querySelectorAll("[data-modal-shell]")].at(-1);
+    await waitFor(() => expect(step).toContainElement(document.activeElement));
 
     await user.keyboard("{Escape}");
     await waitFor(() => expect(screen.queryByText("The picture")).not.toBeInTheDocument());
@@ -118,6 +120,9 @@ describe("the shared windows keep the limit (ADR 0068)", () => {
     await user.click(screen.getByRole("button", { name: "Send back" }));
 
     expect(await screen.findByText("Why?")).toBeInTheDocument();
+    // The form listens for Esc once it has taken focus, a moment after it is drawn.
+    const formWindow = document.querySelector("[data-modal-shell]");
+    await waitFor(() => expect(formWindow).toContainElement(document.activeElement));
     const panel = document.querySelector('[data-slot="drawer-content"]');
     expect(panel).toHaveClass("!invisible");
 

@@ -17,6 +17,11 @@ const task = (o = {}) => ({
 const team = (name) => ({ department: "OPERATIONS", sub_department: name });
 
 describe("chase", () => {
+  it("counts a head over the whole department as having no sub-department", () => {
+    const { lines } = chase([task({ creator: team("ALL") }), task({ creator: team(null) })], { now });
+    expect(lines.map((l) => [l.name, l.count, l.filter.subDepartment])).toEqual([["OPERATIONS", 2, "NONE"]]);
+  });
+
   it("puts every counted task in exactly one of the six totals", () => {
     const tasks = [
       task({ status: "INCOMPLETE" }),

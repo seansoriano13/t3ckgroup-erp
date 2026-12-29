@@ -2,8 +2,9 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { groupRoleService } from "../../../services/groupRoleService";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import StepBackButton from "@/components/ui/StepBackButton";
 import { Button } from "@/components/ui/button";
-import { ArrowLeft,
+import {
   ChevronDown,
   X,
   Edit3,
@@ -129,12 +130,7 @@ export default function GroupRoleManagerModal({ isOpen, onClose, step }) {
         {/* HEADER */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-border/60 shrink-0">
           <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
-            {step && (
-              <Button type="button" variant="outline" size="sm" onClick={onClose} className="h-8 gap-1.5 px-2.5 text-xs font-semibold max-sm:h-10">
-                <ArrowLeft size={14} />
-                Back to {step}
-              </Button>
-            )}
+            {step && <StepBackButton step={step} onClick={onClose} />}
             <div className="w-[18px] h-[18px] rounded bg-primary flex items-center justify-center text-primary-foreground text-label font-bold">
               R
             </div>

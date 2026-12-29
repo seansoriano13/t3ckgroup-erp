@@ -58095,7 +58095,7 @@ AS $function$
   select o.id from sales_opportunities o
    where o.id = p.opportunity_id
      and o.is_deleted is not true
-     and public.sor_access_level(o.id) in ('full', 'participant', 'locked');
+     and public.sor_access_level(o.id) in ('full', 'participant');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_link_label(p_opportunity_id uuid)

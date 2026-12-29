@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
 
+import { hasOpenRecord } from "@/utils/recordTrail";
+
 const DEFAULT_PARAM = "record";
 
 /**
@@ -18,7 +20,8 @@ const DEFAULT_PARAM = "record";
  */
 export function useRecordParam(param = DEFAULT_PARAM) {
   const [params, setParams] = useSearchParams();
-  const urlId = params.get(param);
+  // `?open=` itself is excluded: it is the record.
+  const urlId = param !== "open" && hasOpenRecord(params) ? null : params.get(param);
   const [held, setHeld] = useState(null);
 
   useEffect(() => setHeld(null), [urlId]);
