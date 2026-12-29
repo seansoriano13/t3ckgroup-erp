@@ -19462,6 +19462,19 @@ AS $function$
      and (r.opp is not null or not s.has_edges);
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._costing_compliance_officer_holders(p_opportunity_id uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select distinct h.employee_id
+    from public._commission_sor_holders_on(p_opportunity_id, (now() at time zone 'Asia/Manila')::date) h
+    join public.commission_positions p on p.id = h.position_id
+    join public.employees e on e.id = h.employee_id and not coalesce(e.is_deleted, false)
+   where lower(btrim(p.name)) = 'compliance officer'
+$function$
+;
 CREATE OR REPLACE FUNCTION public._costing_component_labels(p_component_ids uuid[])
  RETURNS TABLE(component_id uuid, label text, name text)
  LANGUAGE sql
@@ -19695,7 +19708,9 @@ begin
   if new.compliance_officer_id is null or new.opportunity_id is null then
     return null;
   end if;
-  if tg_op = 'UPDATE' and new.compliance_officer_id is not distinct from old.compliance_officer_id then
+  if tg_op = 'UPDATE'
+     and new.compliance_officer_id is not distinct from old.compliance_officer_id
+     and old.opportunity_id is not null then
     return null;
   end if;
   if new.compliance_officer_id is not distinct from public.get_employee_id() then
@@ -36940,6 +36955,16 @@ AS $function$
    order by o.sort, o.label
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_compliance_officer_holders(p_opportunity_id uuid)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select h from public._costing_compliance_officer_holders(p_opportunity_id) h
+   where public.get_employee_id() is not null
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_component_delete_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -40082,6 +40107,29 @@ AS $function$
   end
   from public.costing_matrices m
   where m.id = p_matrix_id and m.opportunity_id is null
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_start_compliance_officer()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_holders uuid[];
+begin
+  if new.compliance_officer_id is not null then
+    return new;
+  end if;
+  v_holders := array(select public._costing_compliance_officer_holders(new.opportunity_id));
+  if cardinality(v_holders) = 1 then
+    -- The rule of costing_check_compliance_officer: an Admin employee, or nobody.
+    select e.id into new.compliance_officer_id
+      from public.employees e
+     where e.id = v_holders[1] and lower(btrim(e.sub_department)) = 'admin';
+  end if;
+  return new;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.costing_subject_matrix(p_subject uuid)
@@ -66977,7 +67025,8 @@ CREATE TRIGGER costing_matrices_bid_approval_observe AFTER UPDATE OF offer_mode,
 CREATE TRIGGER costing_matrices_seed_usual_costs AFTER INSERT ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrices_seed_usual_costs();
 CREATE TRIGGER costing_matrices_touch BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_touch_updated_at();
 CREATE TRIGGER costing_matrix_verdict_guard BEFORE UPDATE ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrix_verdict_guard();
-CREATE TRIGGER costing_notify_compliance_officer AFTER INSERT OR UPDATE OF compliance_officer_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _costing_notify_compliance_officer();
+CREATE TRIGGER costing_notify_compliance_officer AFTER INSERT OR UPDATE OF compliance_officer_id, opportunity_id ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION _costing_notify_compliance_officer();
+CREATE TRIGGER costing_start_compliance_officer BEFORE INSERT ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_start_compliance_officer();
 CREATE TRIGGER trg_zz_costing_matrices_default_addon BEFORE INSERT ON public.costing_matrices FOR EACH ROW EXECUTE FUNCTION costing_matrices_default_addon();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_write_events();

@@ -1,9 +1,9 @@
 [
     {
         "date": "2026-12-29",
-        "time": "12:09",
+        "time": "13:33",
         "title": "Suppliers and the Canvass: a page for each supplier, a backup, Compare and covered names",
-        "version": "1.125.0",
+        "version": "1.126.0",
         "modules": [
             "purchasing"
         ],
@@ -20,6 +20,19 @@
     },
     {
         "date": "2026-12-29",
+        "time": "12:56",
+        "title": "The Compliance Officer is named for you",
+        "version": "1.125.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "A new S0 Evaluation starts with the Compliance Officer already named, when one person holds that Commission Position. You can still change it.",
+            "The Compliance Officer list shows the Position Holder first."
+        ]
+    },
+    {
+        "date": "2026-12-29",
         "time": "11:58",
         "title": "Clients after the deal: try again, retention money, a page for each client, and Retail products",
         "version": "1.124.0",
@@ -33,17 +46,6 @@
             "Retail orders show their products, read from Odoo. Choose By product to see what sold, and how many in each shop."
         ],
         "link": "/sors"
-    },
-    {
-        "date": "2026-12-29",
-        "time": "11:55",
-        "title": "Commission: the part a client keeps is now called Retention",
-        "version": "1.123.1",
-        "changes": [
-            "\"Kept back for the warranty\" and \"Warranty Hold\" now both say Retention, on the Full Collection tick, the releases and your own commission page. Only the name changed: amounts, dates and who can record them are the same.",
-            "The help videos on this say Retention too."
-        ],
-        "link": "/sors/commission"
     },
     {
         "date": "2026-12-29",
@@ -114,6 +116,17 @@
             "Every IPAS can hold the day you expect the order. It is asked when the order ships, and a change keeps the old day and the reason.",
             "The expected day shows on the IPAS list, the Calendar and the SOR. The Warehouse hears the day before, and Purchasing is asked for a new day when it passes."
         ]
+    },
+    {
+        "date": "2026-12-29",
+        "time": "13:20",
+        "title": "Commission: the part a client keeps is now called Retention",
+        "version": "1.118.4",
+        "changes": [
+            "\"Kept back for the warranty\" and \"Warranty Hold\" now both say Retention, on the Full Collection tick, the releases and your own commission page. Only the name changed: amounts, dates and who can record them are the same.",
+            "The help videos on this say Retention too."
+        ],
+        "link": "/sors/commission"
     },
     {
         "date": "2026-12-28",

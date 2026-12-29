@@ -10,6 +10,8 @@ export const costingKeys = {
   /** The Canvass chip on each Component row (#276). */
   canvasses: (opportunityId) => ["costing", opportunityId, "canvasses"],
   evaluationList: (opportunityId) => ["costing", opportunityId, "evaluationList"],
+  /** Who holds the Compliance Officer Commission Position today, for the picker (#1595). */
+  complianceOfficerHolders: (opportunityId) => ["costing", opportunityId, "complianceOfficerHolders"],
   /** Typed lines that look like an S0 line, for Sales to confirm (#727). */
   s0Suggestions: (opportunityId) => ["costing", opportunityId, "s0Suggestions"],
   sorLines: (opportunityId) => ["costing", opportunityId, "sorLines"],

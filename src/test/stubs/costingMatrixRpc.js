@@ -113,6 +113,7 @@ export function stubCostingMatrixRpcs({ tier = COSTING_TIER.PRICE, bands = ["sal
   }
 
   stubRpc("costing_tier", () => tier)
+  stubRpc("costing_compliance_officer_holders", () => [])
 
   // canvass_po_suppliers (#281): each Component whose P.O./RFQ No. names a live IPAS, with the supplier
   // on that IPAS's stored Odoo copy. Re-implemented on the store; the real gate is the policy tier's.
