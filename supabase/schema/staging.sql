@@ -25462,6 +25462,44 @@ AS $function$
   end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._supplier_accreditation_state(p_supplier text)
+ RETURNS jsonb
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select jsonb_build_object(
+           'id', b.id,
+           'state', case when b.id is null then 'not_accredited' when b.status = 'approved' then 'accredited' else 'expired' end,
+           'renewing', coalesce(r.renewing, false),
+           'valid_until', b.valid_until)
+         || case when s.day is null then '{}'::jsonb else jsonb_build_object('renewing_since', s.day) end
+    from (select 1) one
+    left join lateral (
+      select a.id, a.status, a.valid_until
+        from public.accreditations a
+        join public.accreditation_invites i on i.id = a.invite_id
+       where i.odoo_supplier_id::text = p_supplier and i.cancelled_at is null and a.kind <> 'dealer'
+         and (a.status in ('approved', 'expired') or a.certificate_number is not null)
+       order by a.status = 'approved' desc, a.status = 'expired' desc, a.status = 'rejected', a.valid_until desc nulls last
+       limit 1
+    ) b on true
+    left join lateral (
+      select b.status in ('submitted', 'under_review', 'for_approval')
+             and not exists (select 1 from public.accreditation_papers p
+                               join public.accreditation_paper_files f
+                                 on f.paper_id = p.id and f.replaced_at is null and f.removed_at is null
+                              where p.accreditation_id = b.id and not p.staff_only and f.verdict = 'needs_fix') as renewing
+    ) r on true
+    left join lateral (
+      -- Sent from Expired, or sent again after being sent back.
+      select (max(e.created_at) at time zone 'Asia/Manila')::date as day
+        from public.accreditation_events e
+       where r.renewing and e.accreditation_id = b.id and e.action = 'status'
+         and (e.to_status = 'submitted' or (e.from_status = 'expired' and e.to_status = 'under_review'))
+    ) s on true
+$function$
+;
 CREATE OR REPLACE FUNCTION public._supplier_canvass_rows(p_supplier integer)
  RETURNS SETOF request_canvass_suppliers
  LANGUAGE sql
@@ -27728,9 +27766,8 @@ CREATE OR REPLACE FUNCTION public.accreditation_ipas_badge(p_ipas_id uuid)
 AS $function$
 declare
   v_supplier text;
+  v_state jsonb;
   v_id uuid;
-  v_status text;
-  v_valid_until date;
 begin
   -- Null means no badge: the caller does not read IPAS, or the IPAS has no Odoo supplier.
   if not public.ipas_can_read() then
@@ -27741,21 +27778,9 @@ begin
     return null;
   end if;
 
-  -- The best application whose invite is not cancelled: Approved first, then Expired, then a
-  -- renewal being checked (approved once, so it holds a certificate number, and not Rejected).
-  select a.id, a.status, a.valid_until into v_id, v_status, v_valid_until
-    from accreditations a
-    join accreditation_invites i on i.id = a.invite_id
-   where i.odoo_supplier_id::text = v_supplier
-     and i.cancelled_at is null
-     and (a.status in ('approved', 'expired') or (a.certificate_number is not null and a.status <> 'rejected'))
-   order by a.status = 'approved' desc, a.status = 'expired' desc, a.valid_until desc nulls last
-   limit 1;
-
-  return jsonb_build_object(
-    'state', case when v_id is null then 'not_accredited' when v_status = 'approved' then 'accredited' else 'expired' end,
-    'renewing', v_id is not null and v_status not in ('approved', 'expired'),
-    'valid_until', v_valid_until,
+  v_state := public._supplier_accreditation_state(v_supplier);
+  v_id := v_state ->> 'id';
+  return (v_state - 'id') || jsonb_build_object(
     'accreditation_id',
       case when v_id is not null and (public.accreditation_can_read() or public.accreditation_approver_reads(v_id)) then v_id end
   );
@@ -30909,6 +30934,19 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.canvass_supplier_accreditation(p_canvass_id uuid)
+ RETURNS TABLE(supplier_id uuid, accreditation jsonb)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- canvass_supplier_links answers nothing to who may not read the Canvass.
+  select l.supplier_id, public._supplier_accreditation_state(l.odoo_supplier_id::text) - 'id'
+    from public.canvass_supplier_links(p_canvass_id) l
+   where l.odoo_supplier_id is not null
+     and (coalesce(public.ipas_can_read(), false) or coalesce(public.accreditation_can_read(), false))
+$function$
+;
 CREATE OR REPLACE FUNCTION public.canvass_supplier_can_read_money(p_supplier_id uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -30919,6 +30957,39 @@ AS $function$
     select public.canvass_can_read_money(s.canvass_id)
       from public.request_canvass_suppliers s where s.id = p_supplier_id
   ), false)
+$function$
+;
+CREATE OR REPLACE FUNCTION public.canvass_supplier_history(p_canvass_id uuid)
+ RETURNS TABLE(supplier_id uuid, odoo_supplier_id integer, no_orders boolean, late integer, damaged integer, short integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- canvass_supplier_links answers nothing to who may not read the Canvass.
+  with linked as materialized (
+    select l.supplier_id, l.odoo_supplier_id
+      from public.canvass_supplier_links(p_canvass_id) l
+     where l.odoo_supplier_id is not null
+  ),
+  counted as (
+    select s.odoo_supplier_id,
+           count(*) filter (where p.kind = 'late')::integer as late,
+           count(*) filter (where p.kind = 'needs_attention')::integer as damaged,
+           count(*) filter (where p.kind = 'short')::integer as short
+      from (select distinct l.odoo_supplier_id from linked l) s
+     cross join lateral public._supplier_problems(
+             s.odoo_supplier_id,
+             ((now() at time zone 'Asia/Manila')::date - interval '12 months')::date) p
+     group by s.odoo_supplier_id
+  )
+  select l.supplier_id, l.odoo_supplier_id,
+         coalesce((select public.ipas_can_read()), false)
+           and not exists (select 1 from public.ipas i
+                            where i.odoo_copy #>> '{supplier,id}' = l.odoo_supplier_id::text
+                              and i.state <> 'cancelled'),
+         coalesce(c.late, 0), coalesce(c.damaged, 0), coalesce(c.short, 0)
+    from linked l
+    left join counted c on c.odoo_supplier_id = l.odoo_supplier_id
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.canvass_supplier_links(p_canvass_id uuid)
@@ -60255,21 +60326,7 @@ begin
 
   -- The status line, as the IPAS badge words it, for who reads IPAS or Accreditation.
   if v_ipas or v_acc then
-    select jsonb_build_object(
-             'state', case when b.id is null then 'not_accredited' when b.status = 'approved' then 'accredited' else 'expired' end,
-             'renewing', b.id is not null and b.status not in ('approved', 'expired'),
-             'valid_until', b.valid_until)
-      into v_accreditation
-      from (select 1) one
-      left join lateral (
-        select a.id, a.status, a.valid_until
-          from public.accreditations a
-          join public.accreditation_invites i on i.id = a.invite_id
-         where i.odoo_supplier_id = p_supplier and i.cancelled_at is null and a.kind <> 'dealer'
-           and (a.status in ('approved', 'expired') or (a.certificate_number is not null and a.status <> 'rejected'))
-         order by a.status = 'approved' desc, a.status = 'expired' desc, a.valid_until desc nulls last
-         limit 1
-      ) b on true;
+    v_accreditation := public._supplier_accreditation_state(p_supplier::text) - 'id';
   end if;
 
   if public.canvass_can_write() then

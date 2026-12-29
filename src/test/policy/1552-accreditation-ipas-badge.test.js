@@ -78,7 +78,7 @@ describe("which application decides the badge", () => {
         expect(await badge("finance", await ipasFor(supplier))).toMatchObject({ state: "not_accredited", accreditation_id: null })
     })
 
-    it("says Expired, renewing, while a renewal of an approved one is checked, and not once Rejected", async () => {
+    it("says Expired, renewing, while a renewal of an approved one is checked, and Expired once Rejected", async () => {
         const supplier = nextSupplier()
         const ipas = await ipasFor(supplier)
         const renewal = await application(supplier, "under_review", "2026-01-31")
@@ -87,7 +87,8 @@ describe("which application decides the badge", () => {
         expect(await badge("finance", ipas)).toEqual({ state: "expired", renewing: true, valid_until: "2026-01-31", accreditation_id: renewal.id })
 
         await svc().from("accreditations").update({ status: "rejected" }).eq("id", renewal.id)
-        expect(await badge("finance", ipas)).toMatchObject({ state: "not_accredited", renewing: false, accreditation_id: null })
+        // #2001: declining the new papers takes a once-approved supplier back to Expired.
+        expect(await badge("finance", ipas)).toMatchObject({ state: "expired", renewing: false, accreditation_id: renewal.id })
     })
 
     it("puts Approved before Expired, and Expired before the rest", async () => {

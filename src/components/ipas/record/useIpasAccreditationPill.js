@@ -2,24 +2,22 @@ import { useQuery } from "@tanstack/react-query";
 
 import { accreditationKeys } from "@/components/accreditation/accreditationKeys";
 import { accreditationService } from "@/services/accreditationService";
+import { accreditationWord } from "@/utils/accreditationState";
 import { formatDateOnly } from "@/utils/formatDate";
 
 const WARNING_ONLY = "A warning only: nothing is blocked.";
 
 const STATES = {
   accredited: {
-    label: "Accredited",
     why: ({ until }) => (until ? `Valid until ${until}.` : "This supplier's accreditation is approved."),
   },
   expired: {
-    label: "Expired",
     why: ({ until, renewing }) => {
-      if (renewing) return `The accreditation ran out. A renewal is being checked. ${WARNING_ONLY}`;
+      if (renewing) return `The accreditation ran out. New papers were sent and are being checked. ${WARNING_ONLY}`;
       return `${until ? `The accreditation ran out on ${until}.` : "The accreditation ran out."} ${WARNING_ONLY}`;
     },
   },
   not_accredited: {
-    label: "Not accredited",
     why: () => `This supplier has no approved accreditation. ${WARNING_ONLY}`,
   },
 };
@@ -43,12 +41,13 @@ export function useIpasAccreditationPill(ipas) {
     tooltip: state.why({ until: formatDateOnly(data.valid_until), renewing: data.renewing }),
   };
   // Those who may read the application open it from the pill.
-  if (!data.accreditation_id) return { ...pill, value: state.label };
+  const word = accreditationWord(data);
+  if (!data.accreditation_id) return { ...pill, value: word };
   return {
     ...pill,
     links: [
       {
-        text: state.label,
+        text: word,
         to: `/purchasing/accreditations/${data.accreditation_id}`,
       },
     ],
