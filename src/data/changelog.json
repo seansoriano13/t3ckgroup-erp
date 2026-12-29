@@ -1,6 +1,25 @@
 [
     {
         "date": "2026-12-29",
+        "time": "12:09",
+        "title": "Suppliers and the Canvass: a page for each supplier, a backup, Compare and covered names",
+        "version": "1.125.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Click a supplier's name to see their page: orders with the days they promised and the days they took, offers, problems found on delivery, and accreditation. Purchasing can link a name typed by hand to its Odoo supplier.",
+            "On a Canvass, lead time is now a number of days with an optional note. Old texts that were not clear are kept and show \"Type the days\".",
+            "The Canvass shows a short line about a supplier's late orders and damaged items in the last 12 months. It prints only if you tick it.",
+            "Mark one other Offer as Backup and say why it lost. If the winner can't deliver, choose Use the backup.",
+            "Pick two suppliers and press Compare to see only what is different.",
+            "Cover names hides who the suppliers are until every line has a winner.",
+            "An accreditation badge says Renewing, and since when, while a supplier's new papers are being checked."
+        ],
+        "link": "/purchasing"
+    },
+    {
+        "date": "2026-12-29",
         "time": "11:58",
         "title": "Clients after the deal: try again, retention money, a page for each client, and Retail products",
         "version": "1.124.0",
