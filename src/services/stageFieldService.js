@@ -109,7 +109,7 @@ export const stageFieldService = {
 
   /** Adds a field to a Stage, appended after its current fields. */
   async add(
-    { stageId, label, help = null, source, sorField = null, fieldType = null, options = [], isRequired = true, showWhen = null, showOnCalendar = false },
+    { stageId, label, help = null, source, sorField = null, fieldType = null, options = [], isRequired = true, showWhen = null, showOnCalendar = false, retentionRelease = false },
     actorId,
   ) {
     await requireSuperAdmin(actorId);
@@ -130,6 +130,7 @@ export const stageFieldService = {
         is_required: Boolean(isRequired),
         show_when: showWhen || null,
         show_on_calendar: source === "custom" && fieldType === "date" && Boolean(showOnCalendar),
+        retention_release: source === "custom" && fieldType === "date" && Boolean(retentionRelease),
         sort_order: siblings.length,
       })
       .select()
@@ -154,7 +155,7 @@ export const stageFieldService = {
    * condition's kind, for the same reason: a value already recorded under
    * one type/source shouldn't be silently reinterpreted.
    */
-  async update(id, { label, help, isRequired, options, showWhen, showOnCalendar } = {}, actorId) {
+  async update(id, { label, help, isRequired, options, showWhen, showOnCalendar, retentionRelease } = {}, actorId) {
     await requireSuperAdmin(actorId);
 
     const { data: existing, error: fetchError } = await supabase
@@ -180,6 +181,12 @@ export const stageFieldService = {
       }
       patch.show_on_calendar = Boolean(showOnCalendar);
     }
+    if (retentionRelease !== undefined) {
+      if (retentionRelease && !(existing.source === "custom" && existing.field_type === "date")) {
+        throw new Error("Only a custom date field can be the Retention release date.");
+      }
+      patch.retention_release = Boolean(retentionRelease);
+    }
     if (options !== undefined) {
       if (existing.source !== "custom" || existing.field_type !== "choice") {
         throw new Error("Only a custom choice field has options to edit.");
@@ -200,7 +207,10 @@ export const stageFieldService = {
     systemAuditLogService.addSystemEvent(
       "STAGE_FIELD",
       id,
-      `Field updated: "${data.label}".`,
+      // The history says what the Retention release date mark was and became.
+      "retention_release" in patch && patch.retention_release !== Boolean(existing.retention_release)
+        ? `Field updated: "${data.label}". Retention release date: ${existing.retention_release ? "Yes -> No" : "No -> Yes"}.`
+        : `Field updated: "${data.label}".`,
       { event: "STAGE_FIELD_UPDATED", stageId: data.stage_id, label: data.label, employeeId: actorId },
       actorId,
     ).catch(console.error);

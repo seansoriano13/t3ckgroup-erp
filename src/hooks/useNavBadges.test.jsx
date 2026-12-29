@@ -16,6 +16,7 @@ vi.mock("../services/ipasService", () => ({
 vi.mock("../services/opportunityService", () => ({
   opportunityService: {
     countMyOpenSors: vi.fn().mockResolvedValue(0),
+    getTryAgainDue: vi.fn().mockResolvedValue([]),
   },
 }));
 
@@ -51,6 +52,7 @@ describe("useNavBadges", () => {
       ipasSignoffs: 0,
       ipasForPayment: 0,
       mySors: 0,
+      sorsToTryAgain: 0,
     });
   });
 

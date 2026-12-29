@@ -115,8 +115,8 @@ export default function ReleaseCard({ releaseId, employeeId = null }) {
               {line.split && (
                 <p title={WARRANTY_HELP} className="text-xs text-muted-foreground">
                   {line.part === "warranty"
-                    ? [`The part kept back for the warranty (${formatPercent(line.heldPercent)} of the contract)`, beforeAndLeft(line.split)].filter(Boolean).join(". ")
-                    : `${formatPHP(line.split.waits)} of ${formatPHP(line.split.full)} is kept back for the warranty (${formatPercent(line.heldPercent)} of the contract)`}
+                    ? [`The retention (${formatPercent(line.heldPercent)} of the contract)`, beforeAndLeft(line.split)].filter(Boolean).join(". ")
+                    : `${formatPHP(line.split.waits)} of ${formatPHP(line.split.full)} waits for the retention (${formatPercent(line.heldPercent)} of the contract)`}
                 </p>
               )}
               {line.cuts?.length > 0 && (

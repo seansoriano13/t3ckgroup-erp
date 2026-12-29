@@ -5,8 +5,25 @@ import { cn } from "@/lib/utils";
 import IncomeBadge from "./IncomeBadge";
 import { ARRIVAL_HIGHLIGHT_CLASS } from "../../hooks/useRetailArrivals";
 import { formatPHP } from "../../constants/sor";
+import { orderLines } from "../../utils/retailReport";
 import { odooSaleOrderUrl } from "../../utils/odooLinks";
-import { BLANK, formatDateOrDash, formatPHPOrDash } from "../../utils/retailFormat";
+import { BLANK, formatDateOrDash, formatPHPOrDash, formatQuantity } from "../../utils/retailFormat";
+
+/** The products on an order: quantity, name and price each, or "No product yet". */
+function OrderProducts({ order }) {
+  const lines = orderLines(order);
+  if (lines.length === 0) return <span className="text-muted-foreground">No product yet</span>;
+  return (
+    <ul className="space-y-0.5">
+      {lines.map((line) => (
+        <li key={line.odoo_line_id}>
+          <span className="font-semibold tabular-nums">{formatQuantity(line.quantity)} ×</span> {line.product_name}
+          <span className="whitespace-nowrap text-muted-foreground"> at {formatPHP(line.unit_price)}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
 
 /**
  * One Retail Order's cells. The report's month groups and the chase list show
@@ -25,6 +42,10 @@ export default function RetailOrderRow({ order, salesperson = false, odoo = fals
       <TableCell className="flex items-center gap-1.5 py-1.5 font-mono font-bold text-foreground">
         <Package size={11} className="shrink-0 text-muted-foreground" />
         {order.odoo_so_number}
+      </TableCell>
+      {/* No label: on a phone the products keep their own line, outside the card's three "Label value" lines. */}
+      <TableCell label="" className="py-1.5 text-foreground md:min-w-48">
+        <OrderProducts order={order} />
       </TableCell>
       <TableCell label="Order ID" className="py-1.5 font-mono text-foreground max-md:flex-wrap max-md:break-all">
         {order.marketplace_order_id || BLANK}
@@ -72,6 +93,7 @@ export function RetailOrderTable({ orders, salesperson = false, odoo = false, ar
       <TableHeader>
         <TableRow>
           <TableHead className="py-1.5" phone="title">Reference</TableHead>
+          <TableHead className="py-1.5">Products</TableHead>
           <TableHead className="py-1.5">Marketplace Order ID</TableHead>
           <TableHead className="py-1.5" phone={odoo ? "hide" : "meta"}>Buyer</TableHead>
           {salesperson && <TableHead className="py-1.5" phone="hide">Salesperson</TableHead>}

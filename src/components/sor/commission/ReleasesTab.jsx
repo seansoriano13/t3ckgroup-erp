@@ -24,7 +24,7 @@ const isReady = (row) => row.ready && !row.waiting?.length;
 function WarrantyPart({ hold }) {
   const { schedule, percent } = hold;
   const where = schedule?.release ? [releaseName(schedule.release), stillWithClient(hold)].filter(Boolean).join(", ") : warrantyBadge(hold).label.toLowerCase();
-  return <p title={WARRANTY_HELP} className="text-xs text-muted-foreground">Warranty Hold {formatPercent(percent)}: {where}</p>;
+  return <p title={WARRANTY_HELP} className="text-xs text-muted-foreground">Retention {formatPercent(percent)}: {where}</p>;
 }
 
 /** The release an SOR is on or will join, and why it is not an earlier one. */

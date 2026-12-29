@@ -146,6 +146,10 @@ _Avoid_: Duplicate, Double entry
 The organization an SOR is being sold to — the account, not a human. Verified against Odoo's commercial partner whenever the SOR carries a Sales Reference.
 _Avoid_: Client, Client Name, Customer, Account
 
+**Client record**:
+One Company as the ERP keeps it, with its own page (`/clients/<id>`). The database links each SOR to one: by the Odoo partner when the SOR has one, else by the exact text typed; names that only look alike are suggested to a Super Admin, who can merge them. A merged record stays, hidden, and its address opens the winner. Retail and practice SORs have none. Its page shows only the SORs the reader may open.
+_Avoid_: Account, Customer record
+
 **Contact Person**:
 The individual at the Company that the salesperson actually deals with. Free text by design — it routinely carries a mobile number or a working nickname that Odoo does not hold.
 _Avoid_: Client, Contact Name
@@ -442,9 +446,9 @@ _Avoid_: Rating, Performance grade, Grade (that is one task's)
 A recorded fault on one SOR that takes a part off the commission of the person at fault, on that SOR only, at the rate of their Commission Department for its level (Minor, Moderate, Major, Critical), typed on the Formula tab. It names the whole department only when 101 and 201 find that no one person is to blame. A head or HR files it with proof, the person has 5 days to answer, and 201 decides; a Critical one also needs 101. One decided after the commission was paid is taken from that person's next release, down to zero, with the rest dropped, and never asked back in cash. Only a fault on or after the day cuts start counts.
 _Avoid_: Penalty (alone), Violation, Offense
 
-**Warranty Hold** (on paper, "Retention"):
+**Warranty Hold** (on screen and on paper, "Retention"):
 The part of a contract the client keeps back until the warranty ends: the client's **Retention Money**, as it stands when Finance ticks Full Collection. An SOR counts as fully collected without it. The same part of each person's commission waits, and is paid as the client returns it, in one payment or several. Each payment joins the first open release whose Collection Cut-off it meets; those that reach the same release are one line there, apart from the line of the first part. A line pays the share up to its own payments less what the lines before it took, so all lines add up to the full share, to the centavo. Being Regular, the KPI Score and the other cuts are read again for each release. Finance records each payment, and gives a reason only to say that the rest will not come back; that rest is then never paid and the hold is finished. A payment can be undone, with a reason, until its line is on an Approved release or is marked paid outside the app; that also undoes that the rest will not come back. All parts are cut from the figures of the first one that was approved with its release or marked paid outside the app, whatever changes on the SOR later. Two equal payments on one day are recorded as one, with the total.
-_Avoid_: Retention (alone: it is also a Stage), Commission retention
+_Avoid_ in code, docs and tickets: Retention (alone: it is also a Stage), Commission retention
 
 **Sales Target Deduction**:
 The part taken off every Sales share in the May release when the company misses its yearly sales target, counted once a year from 1 April to 31 March by Contract Date. The result is the contract value sold as a percentage of the target, rounded down to a whole percent, and the policy's **deduction table** says what each result below 100% takes off. Both are typed on the Formula tab. Late sales count until that May release is approved. Retail sales count toward neither the target nor commission. Sales sees the percentage, and only the full view the amounts.
@@ -765,6 +769,13 @@ not meet the requirements; Other. Stored as a reason code with the note in the
 deal's free-text loss reason. An old free-text reason with no code reads as
 "Other: <text>". The list lives in the app and the database checks it.
 _Avoid_: Loss reason, Close reason
+
+**Try again day**:
+The optional day a Lost SOR comes back. On that day its Deal Owner sees it under
+Needs me today, or the head of Sales when the Deal Owner has left. **Reopen** or
+any other way out of Lost clears it; **Close for good** clears it and leaves the
+SOR Lost.
+_Avoid_: Follow-up date, Reminder date
 
 **Won** (or **Realized**):
 An SOR counts as booked money when its current Stage is its Sales Flow's designated Won Stage, any non-terminal post-won Stage downstream from it, or a Terminal Stage that ends as Won. For legacy SORs with no Sales Flow, it means occupying the Awarded stage or beyond. Labelled **Won** on screen.
@@ -1113,7 +1124,9 @@ _Avoid_: Retention (unqualified — it is ambiguous between the money and the st
 The day an SOR's warranty period ends, so its Retention Money can be collected.
 Typed on the SOR while it sits at the Retention stage, as a date Stage Field its
 Sales Flow defines; optional, so it never blocks a move. It shows on the
-Calendar, to those who can read the SOR.
+Calendar, to those who can read the SOR. The Flow marks which field it is. One person is named to collect the
+money and is reminded 30 days before, on the day and each week after, until it is collected. Where the SOR has a
+Warranty Hold, what Finance records there as returned counts as collected.
 _Avoid_: Warranty date, Retention date (unqualified)
 
 **Liquidated Damages**:

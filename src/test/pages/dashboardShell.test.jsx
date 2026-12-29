@@ -12,6 +12,7 @@ import RetailPage from "@/pages/retail/index";
 import { renderWithProviders } from "@/test/support";
 import { makeEmployee } from "@/test/factories";
 import { approvalService } from "@/services/approvalService";
+import { opportunityService } from "@/services/opportunityService";
 
 const mockUser = vi.hoisted(() => ({ current: null }));
 
@@ -50,8 +51,9 @@ describe("Dashboard on PageShell", () => {
   });
 
   it("says nothing is waiting only once every count has arrived", async () => {
-    // The in-memory database has no engine list, so it is answered here.
+    // The in-memory database has neither the engine list nor the lost SORs to try again (#1985), so both are answered here.
     vi.spyOn(approvalService, "waitingForMe").mockResolvedValue([]);
+    vi.spyOn(opportunityService, "getTryAgainDue").mockResolvedValue([]);
     renderDashboard();
 
     expect(screen.queryByText("Nothing is waiting on you right now.")).toBeNull();

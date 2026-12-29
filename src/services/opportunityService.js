@@ -4727,15 +4727,43 @@ export const opportunityService = {
    * reason list, the note for "Other", the permission and the flow's Lost Stage.
    * `lostStageId` is only needed when the flow has more than one Lost Stage.
    */
-  async markLost(opportunityId, reasonCode, note = null, lostStageId = null) {
-    const { data, error } = await supabase.rpc("mark_opportunity_lost", {
+  async markLost(opportunityId, reasonCode, note = null, lostStageId = null, tryAgainOn = null) {
+    const args = {
       p_opportunity_id: opportunityId,
       p_reason_code: reasonCode,
       p_note: note,
       p_lost_stage_id: lostStageId,
-    });
+    };
+    // #1985: with a day to try again, one database call does both or neither.
+    const { data, error } = tryAgainOn
+      ? await supabase.rpc("mark_opportunity_lost_try_again", { ...args, p_try_again_on: tryAgainOn })
+      : await supabase.rpc("mark_opportunity_lost", args);
     if (error) throw new Error(error.message.replace(/^Mark as Lost: /, ""));
     return Array.isArray(data) ? data[0] : data;
+  },
+
+  /** #1985: the day to try a Lost SOR again (also "Remind me later"). */
+  async setTryAgain(opportunityId, day) {
+    const { error } = await supabase.rpc("sor_set_try_again", { p_opportunity_id: opportunityId, p_day: day });
+    if (error) throw error;
+  },
+
+  /** #1985: stop asking; the SOR stays Lost. */
+  async closeForGood(opportunityId) {
+    const { error } = await supabase.rpc("sor_close_for_good", { p_opportunity_id: opportunityId });
+    if (error) throw error;
+  },
+
+  /** #1985: why a Lost SOR was lost, its day and the work done; null when not Lost. */
+  async getTryAgainCard(opportunityId) {
+    const { data, error } = await supabase.rpc("sor_try_again_card", { p_opportunity_id: opportunityId });
+    if (error) throw error;
+    return data ?? null;
+  },
+
+  /** #1985: ids of the SORs to try again today, for the signed-in person. */
+  async getTryAgainDue() {
+    return fetchAllRows(() => supabase.rpc("sor_try_again_due"));
   },
 
   /**
@@ -4745,6 +4773,21 @@ export const opportunityService = {
   async reopen(opportunityId) {
     const { data, error } = await supabase.rpc("reopen_opportunity", {
       p_opportunity_id: opportunityId,
+    });
+    if (error) {
+      const refused = new Error(error.message.replace(/^Reopen: /, ""));
+      // The Deal Owner has left, or there is none: a new one is asked for (reopenWithOwner).
+      refused.needsDealOwner = error.hint === "NEEDS_DEAL_OWNER";
+      throw refused;
+    }
+    return Array.isArray(data) ? data[0] : data;
+  },
+
+  /** #1985: reopens a Lost SOR whose Deal Owner has left, naming the new one in the same step. */
+  async reopenWithOwner(opportunityId, dealOwnerId) {
+    const { data, error } = await supabase.rpc("sor_reopen_with_owner", {
+      p_opportunity_id: opportunityId,
+      p_deal_owner_id: dealOwnerId,
     });
     if (error) throw new Error(error.message.replace(/^Reopen: /, ""));
     return Array.isArray(data) ? data[0] : data;

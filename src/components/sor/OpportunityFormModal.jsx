@@ -86,6 +86,8 @@ export default function OpportunityFormModal({
   onSubmit,
   isPending,
   opportunity = null,
+  // What a new SOR starts with, as from a client's page (#1987).
+  prefill = null,
 }) {
   const isEdit = !!opportunity;
 
@@ -96,12 +98,12 @@ export default function OpportunityFormModal({
   const currentKey = `${opportunity?.id || "new"}:${isOpen}`;
   const [formKey, setFormKey] = useState(currentKey);
   const [form, setForm] = useState(() =>
-    opportunity ? fromRecord(opportunity) : blankForm(),
+    opportunity ? fromRecord(opportunity) : { ...blankForm(), ...prefill },
   );
 
   if (currentKey !== formKey) {
     setFormKey(currentKey);
-    setForm(opportunity ? fromRecord(opportunity) : blankForm());
+    setForm(opportunity ? fromRecord(opportunity) : { ...blankForm(), ...prefill });
   }
 
   const { data: employees = [] } = useQuery({
