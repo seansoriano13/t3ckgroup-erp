@@ -40,6 +40,9 @@ function supplierColumn(supplier, canReadMoney) {
     leadTimeDays: supplier.lead_time_days ?? null,
     qualityNote: supplier.quality_note ?? null,
     odooSupplierId: supplier.odoo_supplier_id ?? null,
+    // #2000: set only while the Canvass is covered. `covered` means this reader has the letter only.
+    letter: supplier.covered_letter ?? null,
+    covered: Boolean(supplier.covered_letter) && !supplier.covered_own,
     rate: null,
     rateMissing: false,
   };
@@ -151,6 +154,10 @@ export function buildCanvassGrid({ items = [], canvass = null, unlockedIds = new
     lines,
     covered,
     canReadMoney,
+    // #2000: whether names are covered now, may still be, and were shown because every line was won.
+    namesCovered: Boolean(canvass?.covered),
+    canCoverNames: Boolean(canvass?.id) && !canvass.covered && !canvass.first_winner_at && winners.length === 0,
+    namesRevealed: Boolean(canvass?.names_revealed_at),
     state,
     stateLabel: CANVASS_STATE_LABEL[state],
     strip: {

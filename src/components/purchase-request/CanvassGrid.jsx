@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { ArrowUpDown, Columns2, ExternalLink as ExternalLinkIcon, LockOpen, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowUpDown, Columns2, ExternalLink as ExternalLinkIcon, Eye, EyeOff, LockOpen, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
 
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ModalShell from "@/components/ui/ModalShell";
@@ -208,6 +208,8 @@ function OfferFiles({ files, readOnly, onChange }) {
  * to take the supplier's answer off the line.
  */
 function CellLiner({ line, supplier, cell, editable, canReadMoney, save, onRemove, onClose, projection }) {
+  // #2000: the database sends no link or file of a covered supplier, and takes none from this person.
+  const closed = supplier.covered;
   const quote = cell.quote ?? {};
   const tag = `${supplier.name}, ${line.item.name}`;
   const field = (key, caption, extra = {}) => (
@@ -220,19 +222,23 @@ function CellLiner({ line, supplier, cell, editable, canReadMoney, save, onRemov
     <div className={LINER} data-testid="cell-liner" role="group" aria-label={`Quote details, ${tag}`}>
       {field("brand", BRAND_LABEL, { input: "brand" })}
       {field("description", "Description")}
-      <Labeled caption="Source link" className="basis-52">
-        <div className="flex items-center gap-1">
-          <Cell label={`Source link, ${tag}`} noun="Source link" value={quote.source_link ?? ""} readOnly={!editable} onSave={(v) => save({ sourceLink: v })} className="min-w-0 flex-1" />
-          {quote.source_link && (
-            <ExternalLink href={quote.source_link} aria-label={`Open the source link, ${tag}`} className="shrink-0 text-muted-foreground hover:text-foreground">
-              <ExternalLinkIcon size={14} aria-hidden="true" />
-            </ExternalLink>
-          )}
-        </div>
-      </Labeled>
+      {closed ? (
+        <p className={cn(HINT, "basis-52 pb-2")}>Link and files are closed while names are covered.</p>
+      ) : (
+        <Labeled caption="Source link" className="basis-52">
+          <div className="flex items-center gap-1">
+            <Cell label={`Source link, ${tag}`} noun="Source link" value={quote.source_link ?? ""} readOnly={!editable} onSave={(v) => save({ sourceLink: v })} className="min-w-0 flex-1" />
+            {quote.source_link && (
+              <ExternalLink href={quote.source_link} aria-label={`Open the source link, ${tag}`} className="shrink-0 text-muted-foreground hover:text-foreground">
+                <ExternalLinkIcon size={14} aria-hidden="true" />
+              </ExternalLink>
+            )}
+          </div>
+        </Labeled>
+      )}
       {field("remarks", "Remarks")}
       <div className="flex min-w-0 flex-wrap items-center gap-2 pb-1">
-        {canReadMoney && <OfferFiles files={quote.brochure ?? []} readOnly={!editable || !cell.quoted} onChange={(files) => save({ brochure: files })} />}
+        {canReadMoney && !closed && <OfferFiles files={quote.brochure ?? []} readOnly={!editable || !cell.quoted} onChange={(files) => save({ brochure: files })} />}
         {editable && cell.quoted && (
           <Button type="button" variant="ghost" size="sm" onClick={onRemove} className="h-7 px-2 text-xs text-muted-foreground">
             <Trash2 size={12} aria-hidden="true" />
@@ -281,6 +287,9 @@ function SupplierHeader({ supplier, supplierId, linkable, canvassNumber, backPat
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 break-words text-sm font-semibold text-foreground">
           <SupplierName supplierId={supplierId} name={supplier.name} from={canvassNumber ?? "the Canvass"} backPath={backPath} />
+          {supplier.letter && !supplier.covered && (
+            <span className="block text-xs font-normal text-muted-foreground">Others see {supplier.letter}</span>
+          )}
         </p>
         {canEdit && (
           <div className="flex shrink-0 items-center">
@@ -337,6 +346,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
   const [openCell, setOpenCell] = useState(null);
   const [byLeadTime, setByLeadTime] = useState(false); // how this reader looks at it; never saved
   const [comparing, setComparing] = useState(false);
+  const [askingCover, setAskingCover] = useState(null); // "cover" | "show" while the question is open
 
   const itemsQuery = useQuery({
     queryKey: purchaseRequestKeys.items(requestId),
@@ -365,7 +375,8 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
   const canEdit = actor?.side === MEMBER_SIDE.PURCHASING;
 
   // #1996: a supplier typed by hand may have been linked to its Odoo supplier since.
-  const typedNames = (canvass?.suppliers ?? []).filter((s) => !s.odoo_supplier_id).map((s) => s.supplier_name).join("\n");
+  // A covered supplier (#2000) has no link to look up.
+  const typedNames = (canvass?.covered ? [] : (canvass?.suppliers ?? [])).filter((s) => !s.odoo_supplier_id).map((s) => s.supplier_name).join("\n");
   const { data: supplierLinks } = useQuery({
     queryKey: supplierKeys.canvassLinks(canvass?.id, typedNames),
     queryFn: () => supplierService.getCanvassLinks(canvass.id),
@@ -457,6 +468,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2" role="status" aria-label="Where the Canvass stands" data-testid="canvass-strip">
         {canvass?.number && <span className="text-sm font-semibold text-foreground">{canvass.number}</span>}
         <StatusBadge label={grid.stateLabel ?? CANVASS_STATE_LABEL[grid.state]} theme={LINE_STATE_THEME[grid.state]} />
+        {grid.namesCovered && <StatusBadge label="Names covered" theme="violet" title="Suppliers show as letters until every line has a winner" />}
         <span className="text-sm text-foreground tabular-nums" data-testid="strip-suppliers">{strip.suppliersText}</span>
         <span className="text-sm text-foreground tabular-nums" data-testid="strip-lines">{strip.linesText}</span>
         {strip.note && (
@@ -484,6 +496,18 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
         )}
         {canEdit && (
           <div className="ml-auto flex flex-wrap items-center gap-2">
+            {grid.canCoverNames && suppliers.length > 0 && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setAskingCover("cover")}>
+                <EyeOff size={14} aria-hidden="true" />
+                Cover names
+              </Button>
+            )}
+            {grid.namesCovered && (
+              <Button type="button" variant="outline" size="sm" onClick={() => setAskingCover("show")}>
+                <Eye size={14} aria-hidden="true" />
+                Show names
+              </Button>
+            )}
             {suppliers.length > 0 && suppliers.length < 3 && !strip.note && (
               <Button type="button" variant="outline" size="sm" onClick={() => ask({ kind: "note" })}>
                 No other supplier
@@ -525,7 +549,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
                   supplierId={supplier.odooSupplierId ?? linkedTo.get(supplier.id)}
                   canvassNumber={canvass?.number}
                   backPath={canvassHref({ requestId })}
-                  linkable={!supplier.odooSupplierId && supplierLinks !== undefined && !linkedTo.has(supplier.id)}
+                  linkable={!grid.namesCovered && !supplier.odooSupplierId && supplierLinks !== undefined && !linkedTo.has(supplier.id)}
                   canReadMoney={canReadMoney}
                   canEdit={canEdit}
                   wins="Wins every line"
@@ -645,7 +669,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
                                   disabled={Boolean(blocked)}
                                   title={blocked ?? undefined}
                                   aria-label={`Pick ${tag}`}
-                                  onClick={() => ask({ kind: "pick", line, supplier })}
+                                  onClick={() => ask({ kind: "pick", line, supplier, changing: grid.namesRevealed && Boolean(line.winner) })}
                                   className="h-7 px-2 text-xs"
                                 >
                                   Pick
@@ -754,6 +778,28 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
         />
       )}
 
+      <ConfirmDialog
+        open={askingCover === "cover"}
+        onOpenChange={(open) => !open && setAskingCover(null)}
+        title="Cover the supplier names?"
+        description="Suppliers show as Supplier A, B, C, with their links and files closed, until every line has a winner. Whoever added a supplier still sees it. Prices stay as they are."
+        confirmLabel="Cover names"
+        onConfirm={async () => {
+          await attempt(() => canvassService.setCover(canvass.id, true), "Supplier names covered.");
+          setAskingCover(null);
+        }}
+      />
+      <ConfirmDialog
+        open={askingCover === "show"}
+        onOpenChange={(open) => !open && setAskingCover(null)}
+        title="Show the supplier names now?"
+        description="Everyone who can read this Canvass will see them. The history says you showed them."
+        confirmLabel="Show names"
+        onConfirm={async () => {
+          await attempt(() => canvassService.setCover(canvass.id, false), "Supplier names shown.");
+          setAskingCover(null);
+        }}
+      />
       <ConfirmDialog
         open={Boolean(supplierActions.removing)}
         onOpenChange={(open) => !open && supplierActions.cancelRemoveSupplier()}

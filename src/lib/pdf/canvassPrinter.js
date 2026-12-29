@@ -116,7 +116,8 @@ async function readRequest(canvass) {
  * without prices, rates and totals (the service leaves those keys off).
  */
 export async function prepareCanvassForPrint(subject, { printedBy = null, now = new Date() } = {}) {
-  const canvass = await canvassService.get(subject);
+  // #2000: paper is read by others, so a covered Canvass prints in letters for everyone.
+  const canvass = await canvassService.get({ ...subject, ownNames: false });
   if (!canvass) throw new Error("This request has no Canvass yet, or you don't have access to it.");
 
   const { request, lines, canvasser } = await readRequest(canvass);

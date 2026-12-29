@@ -26,6 +26,16 @@ export const expiredNote = (supplier) => {
 export function reasonDialogCopy(ask, note) {
   switch (ask.kind) {
     case "pick":
+      // #2000: after every line had a winner and the names showed, a change needs its own reason.
+      if (ask.changing) {
+        return {
+          crumbs: ["Canvass", "Change the winner"],
+          title: `${ask.supplier.name} wins ${ask.line.item.name} instead?`,
+          intro: `The supplier names are showing, so say why the winner changes. The history keeps it.${expiredNote(ask.supplier)}`,
+          label: "Why the winner changed",
+          confirmLabel: "Change winner",
+        };
+      }
       return {
         crumbs: ["Canvass", "Pick a winner"],
         title: `${ask.supplier.name} wins ${ask.line.item.name}?`,

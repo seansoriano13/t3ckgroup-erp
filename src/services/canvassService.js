@@ -24,6 +24,9 @@ import { isExpired, phpFigure } from "../utils/canvassMath";
  * depend on money (the PHP figure) are left off with them.
  *
  * Every figure comes from utils/canvassMath, so the grid, the print and the list agree.
+ *
+ * Covered names (#2000): while a Canvass is `covered` the database holds "Supplier A" and no link
+ * or file in place of the real values. `get` asks for the ones the caller typed and puts them back.
  */
 
 const MONEY_SUPPLIER_KEYS = ["comparison_rate"];
@@ -148,6 +151,31 @@ const SUPPLIER_MIN_QUERY = 2;
 const sortSuppliers = (a, b) =>
   a.sort_order - b.sort_order || String(a.created_at).localeCompare(String(b.created_at));
 
+/**
+ * A covered Canvass's suppliers and quotes (#2000). Every supplier gets `covered_letter`; the ones
+ * the caller added (`mine`, from `canvass_covered_own`) get their real name, Odoo id, links and files
+ * back and `covered_own`.
+ */
+function withCovered(suppliers, quotes, mine) {
+  const supplierOf = new Map((mine?.suppliers ?? []).map((s) => [s.supplier_id, s]));
+  const offerOf = new Map((mine?.offers ?? []).map((o) => [o.quote_id, o]));
+  return {
+    suppliers: suppliers.map((s) => {
+      const own = supplierOf.get(s.id);
+      return {
+        ...s,
+        covered_letter: s.supplier_name,
+        covered_own: Boolean(own),
+        ...(own ? { supplier_name: own.supplier_name, odoo_supplier_id: own.odoo_supplier_id } : {}),
+      };
+    }),
+    quotes: quotes.map((q) => {
+      const own = offerOf.get(q.id);
+      return own ? { ...q, source_link: own.source_link, brochure: own.brochure } : q;
+    }),
+  };
+}
+
 /** The reason as one line: the database keeps a backup's on one. */
 const oneLine = (value) => text(String(value ?? "").replace(/\s+/g, " "));
 
@@ -175,9 +203,10 @@ export const canvassService = {
    * `{ requestId }` reads the request's Canvass, `{ canvassId }` one by id. It carries the
    * `suppliers` in the order they were arranged, every `quotes` row, the line `winners` and the
    * `noOtherSupplier` note (or null). For a reader who may not see money, the suppliers and quotes
-   * carry no `comparison_rate`, `unit_price` or `php_figure` keys at all.
+   * carry no `comparison_rate`, `unit_price` or `php_figure` keys at all. `ownNames: false` leaves a
+   * covered Canvass in letters even for who typed a supplier, for paper that others will read.
    */
-  async get({ requestId, canvassId } = {}) {
+  async get({ requestId, canvassId, ownNames = true } = {}) {
     if (!requestId && !canvassId) return null;
 
     let query = supabase.from("request_canvasses").select("*");
@@ -200,8 +229,19 @@ export const canvassService = {
     ]);
     for (const result of [suppliersResult, noOtherResult]) if (result.error) throw result.error;
 
-    const supplierRows = (suppliersResult.data || []).map((s) => without(s, MONEY_SUPPLIER_KEYS));
-    const quoteRows = quoteData.map((q) => without(q, canReadMoney ? MONEY_QUOTE_KEYS : [...MONEY_QUOTE_KEYS, ...FILE_QUOTE_KEYS]));
+    let rawSuppliers = suppliersResult.data || [];
+    let rawQuotes = quoteData;
+    if (canvass.covered) {
+      let mine = null;
+      if (ownNames) {
+        const { data, error: ownError } = await supabase.rpc("canvass_covered_own", { p_canvass_id: canvass.id });
+        if (ownError) throw ownError;
+        mine = data;
+      }
+      ({ suppliers: rawSuppliers, quotes: rawQuotes } = withCovered(rawSuppliers, rawQuotes, mine));
+    }
+    const supplierRows = rawSuppliers.map((s) => without(s, MONEY_SUPPLIER_KEYS));
+    const quoteRows = rawQuotes.map((q) => without(q, canReadMoney ? MONEY_QUOTE_KEYS : [...MONEY_QUOTE_KEYS, ...FILE_QUOTE_KEYS]));
 
     const rates = new Map();
     const prices = new Map();
@@ -278,6 +318,14 @@ export const canvassService = {
     };
   },
 
+  /** Covers the supplier names of a Canvass, or shows them again (`canvass_set_cover`, #2000). */
+  async setCover(canvassId, covered) {
+    requireIds({ "Canvass id": canvassId });
+    const { data, error } = await supabase.rpc("canvass_set_cover", { p_canvass_id: canvassId, p_covered: covered });
+    if (error) throw error;
+    return data;
+  },
+
   /**
    * Whether the caller may see and set money (rates, prices) on this request's Canvass. Works
    * before any Canvass exists, which is when the first supplier's form needs the answer.
@@ -322,7 +370,7 @@ export const canvassService = {
 
     const [canvassRows, supplierRows, winnerRows] = await Promise.all([
       fetchAllRowsIn([...new Set(quotes.map((q) => q.canvass_id))], (chunk) =>
-        supabase.from("request_canvasses").select("id, number").in("id", chunk).order("id"),
+        supabase.from("request_canvasses").select("id, number, covered").in("id", chunk).order("id"),
       ),
       fetchAllRowsIn([...new Set(quotes.map((q) => q.supplier_id))], (chunk) =>
         supabase.from("request_canvass_suppliers").select("id, supplier_name").in("id", chunk).order("id"),
@@ -339,7 +387,7 @@ export const canvassService = {
       const componentId = componentOf.get(quote.item_id);
       const canvass = canvassById.get(quote.canvass_id);
       if (!componentId || !canvass) continue;
-      const row = byComponent.get(componentId) ?? { id: canvass.id, number: canvass.number, component_id: componentId, suppliers: new Set(), winner: null, winnerAt: "" };
+      const row = byComponent.get(componentId) ?? { id: canvass.id, number: canvass.number, component_id: componentId, covered: Boolean(canvass.covered), suppliers: new Set(), winner: null, winnerAt: "" };
       row.suppliers.add(quote.supplier_id);
       byComponent.set(componentId, row);
     }
@@ -352,9 +400,11 @@ export const canvassService = {
         id: win.supplier_id,
         brand: quote?.brand ?? null,
         supplierName: supplierById.get(win.supplier_id)?.supplier_name ?? null,
+        // #2000: a letter, not a name to compare with anything.
+        ...(row.covered ? { covered: true } : {}),
       };
     }
-    return [...byComponent.values()].map(({ suppliers, winnerAt: _winnerAt, ...row }) => ({ ...row, offerCount: suppliers.size }));
+    return [...byComponent.values()].map(({ suppliers, winnerAt: _winnerAt, covered: _covered, ...row }) => ({ ...row, offerCount: suppliers.size }));
   },
 
   /**

@@ -114,17 +114,24 @@ export default function CanvassSupplierDialog({ open, onOpenChange, supplier = n
 
       <div className="space-y-1.5">
         <Caption required>Supplier</Caption>
-        <CanvassSupplierField
-          value={name}
-          onTyped={(value) => {
-            setName(value);
-            setOdooSupplierId(null);
-          }}
-          onPicked={(picked) => {
-            setName(picked.name);
-            setOdooSupplierId(picked.id);
-          }}
-        />
+        {supplier?.covered ? (
+          <p className="text-sm text-foreground">
+            {supplier.name}
+            <span className="block text-xs text-muted-foreground">The name is covered. Only the person who added it can change it.</span>
+          </p>
+        ) : (
+          <CanvassSupplierField
+            value={name}
+            onTyped={(value) => {
+              setName(value);
+              setOdooSupplierId(null);
+            }}
+            onPicked={(picked) => {
+              setName(picked.name);
+              setOdooSupplierId(picked.id);
+            }}
+          />
+        )}
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">

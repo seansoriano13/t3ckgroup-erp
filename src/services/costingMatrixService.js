@@ -472,7 +472,8 @@ async function withCanvass(shaped, opportunityId) {
  */
 async function attachSupplierMismatch(components, opportunityId) {
   for (const component of components) component.supplierMismatch = null;
-  const withWinner = components.filter((c) => c.canvass?.winner && c.po_rfq_no);
+  // A covered winner (#2000) is only a letter: there is no name to compare with the PO's.
+  const withWinner = components.filter((c) => c.canvass?.winner && !c.canvass.winner.covered && c.po_rfq_no);
   if (withWinner.length === 0 || !opportunityId) return;
 
   const { data: pos, error } = await supabase.rpc("canvass_po_suppliers", { p_opportunity_id: opportunityId });
