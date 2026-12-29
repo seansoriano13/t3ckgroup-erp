@@ -106,6 +106,8 @@ import { FieldBox } from "@/components/ui/FieldBox";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { isGroupTaskEvaluator } from "../../../utils/groupTaskEvaluator";
 import { isSuperAdminRow } from "../../../utils/personAccess";
+import { RecordBackButton, RecordOnScreen } from "@/components/record/recordBack";
+import { useUnsavedRecordWork } from "@/hooks/useRecordTrail";
 export default function GroupTaskDetailModal({
   isOpen,
   onClose,
@@ -734,6 +736,8 @@ export default function GroupTaskDetailModal({
     return selectedMemberId;
   }, [isOpen, orderedMembers, selectedMemberId, draft]);
 
+  useUnsavedRecordWork(isOpen && isEditingTask, "Discard your changes to this Group Task?");
+
   if (!task) return recordWindowSkeleton({ label: "Group Task", isOpen, onClose });
 
   // A cancelled (or, if ever written, held) group task is a frozen record:
@@ -827,6 +831,7 @@ export default function GroupTaskDetailModal({
         layer="record"
         className="flex flex-col"
       >
+        {isOpen && <RecordOnScreen name={`Group Task: ${task.title}`} />}
         {/* CONTENT WRAPPER — split when isSplitScreen */}
         <div className={cn("flex flex-1 min-h-0 overflow-hidden", isSplitScreen ? "flex-row" : "flex-col")}>
 
@@ -837,7 +842,8 @@ export default function GroupTaskDetailModal({
         <div className="flex items-start justify-between px-6 pt-5 pb-4 border-b border-mauve-3/40 shrink-0 relative overflow-hidden bg-card max-sm:px-4 laptop:pt-3 laptop:pb-2">
           <div className="space-y-1 mt-1 flex-1 min-w-0 max-w-3xl">
             <div className="flex items-center justify-between mb-2.5 w-full">
-              <div className="flex items-center gap-2">
+              <div className="flex min-w-0 items-center gap-2">
+                <RecordBackButton />
                 <StatusBadge status={displayStatus} />
                 {(isHrPending || isHrVerified) && (
                   <div
@@ -936,7 +942,7 @@ export default function GroupTaskDetailModal({
                 </div>
                 {task.opportunity_id && (
                   <div className="pt-2">
-                    <SorLink opportunityId={task.opportunity_id} onClose={onClose} variant="inline" />
+                    <SorLink opportunityId={task.opportunity_id} variant="inline" />
                   </div>
                 )}
               </>

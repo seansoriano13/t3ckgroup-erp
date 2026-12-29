@@ -215,6 +215,7 @@ export default function PictureEditor({ blob, name, edit: startEdit, onApply, on
       onOpenChange={(next) => !next && !busy && onClose()}
       size="wide"
       layer="dialog-over"
+      step="the memo"
       className="h-[calc(100dvh-2rem)] !max-h-none sm:h-[min(46rem,calc(100dvh-4rem))] sm:w-[820px]"
       bodyClassName="gap-0 p-0"
       badge={<Crop size={11} />}

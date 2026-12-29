@@ -4,8 +4,10 @@ import { supabase } from "../lib/supabase";
 // stops at 1000 orders is a wrong total.
 const PAGE_SIZE = 1000;
 
+// The products come with their order, from our own tables: a slow Odoo never holds the page up.
 const COLUMNS =
-  "id, odoo_so_number, marketplace, partner_name, buyer_name, odoo_salesperson_name, amount, ordered_at, odoo_state, is_excluded, marketplace_order_id, marketplace_fee, order_income, odoo_so_id";
+  "id, odoo_so_number, marketplace, partner_name, buyer_name, odoo_salesperson_name, amount, ordered_at, odoo_state, is_excluded, marketplace_order_id, marketplace_fee, order_income, odoo_so_id, " +
+  "retail_order_lines(odoo_line_id, odoo_product_id, product_name, quantity, unit_price)";
 
 /**
  * Every order the Retail report can count: synced from Odoo into

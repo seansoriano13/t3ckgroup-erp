@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { groupRoleService } from "../../../services/groupRoleService";
 import { Dialog, DialogContent } from "@/components/ui/dialog";
+import StepBackButton from "@/components/ui/StepBackButton";
 import { Button } from "@/components/ui/button";
 import {
   ChevronDown,
@@ -24,7 +25,8 @@ const toLines = (checklist) => parseChecklist(checklist).map((i) => i.text).join
 const fromLines = (text) =>
   text.split("\n").map((t) => t.trim()).filter(Boolean).map((t) => ({ text: t, checked: false }));
 
-export default function GroupRoleManagerModal({ isOpen, onClose }) {
+// `step`: opened from a form, it is that form's next step (ADR 0068), and this names the way back.
+export default function GroupRoleManagerModal({ isOpen, onClose, step }) {
   const queryClient = useQueryClient();
   const [newRole, setNewRole] = useState("");
   const [editingId, setEditingId] = useState(null);
@@ -121,12 +123,14 @@ export default function GroupRoleManagerModal({ isOpen, onClose }) {
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
+        step={step}
         showCloseButton={false}
         className="p-0 gap-0 flex flex-col max-h-[85dvh] overflow-hidden"
       >
         {/* HEADER */}
         <div className="flex items-center justify-between px-5 pt-4 pb-3 border-b border-border/60 shrink-0">
           <div className="flex items-center gap-2.5 text-xs text-muted-foreground">
+            {step && <StepBackButton step={step} onClick={onClose} />}
             <div className="w-[18px] h-[18px] rounded bg-primary flex items-center justify-center text-primary-foreground text-label font-bold">
               R
             </div>
@@ -315,7 +319,7 @@ export default function GroupRoleManagerModal({ isOpen, onClose }) {
             <kbd className="px-1.5 py-0.5 bg-muted/80 border border-border rounded font-sans text-label">
               Esc
             </kbd>
-            <span>to close</span>
+            <span>{step ? "to go back" : "to close"}</span>
           </div>
           <Button
             variant="ghost"

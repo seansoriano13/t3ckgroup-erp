@@ -1,6 +1,105 @@
 [
     {
         "date": "2026-12-29",
+        "time": "12:56",
+        "title": "The Compliance Officer is named for you",
+        "version": "1.125.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "A new S0 Evaluation starts with the Compliance Officer already named, when one person holds that Commission Position. You can still change it.",
+            "The Compliance Officer list shows the Position Holder first."
+        ]
+    },
+    {
+        "date": "2026-12-29",
+        "time": "11:58",
+        "title": "Clients after the deal: try again, retention money, a page for each client, and Retail products",
+        "version": "1.124.0",
+        "modules": [
+            "sales"
+        ],
+        "changes": [
+            "When you mark an SOR as Lost, you can say when to try again. On that day it shows at the top of the Dashboard. If the Deal Owner has left, the head of Sales gets it, and Reopen asks who takes it over.",
+            "An SOR with a Retention release date asks who collects the money. That person is reminded 30 days before, on the day, and every week until it is marked collected. Finance has a new Retention money page.",
+            "Click a client's name to see their page: contacts, SORs won and lost, and what is still owed. Super Admins can merge two records of the same client.",
+            "Retail orders show their products, read from Odoo. Choose By product to see what sold, and how many in each shop."
+        ],
+        "link": "/sors"
+    },
+    {
+        "date": "2026-12-29",
+        "time": "10:09",
+        "title": "What to chase, a full page for a Calendar day, and computations that remember their SOR",
+        "version": "1.123.0",
+        "changes": [
+            "Dashboard, for HR and Heads: What to chase lists the oldest unfinished tasks first, by team for HR and by person for a Head. Press a line or a count to open those tasks.",
+            "Calendar: click a day to see all of it, with the hours down the side and a column for each room. Click an empty hour to book that room, or share the page's address. Back returns to your month with your filters.",
+            "Commission: a computation filled from an SOR now shows which SOR it came from, with a link if you may open it. Computations saved before this show no SOR."
+        ],
+        "link": "/calendar"
+    },
+    {
+        "date": "2026-12-29",
+        "time": "09:27",
+        "title": "One record at a time, and one card at the top of the Dashboard",
+        "version": "1.122.0",
+        "changes": [
+            "Opening a second record, such as a Purchase Request from an SOR, now takes the first one's place. A Back button names where you came from, and your browser's Back does the same.",
+            "If you have unsaved edits, you are asked before they are dropped.",
+            "Windows no longer pile up: a second form opens as a step inside the first, and what you typed is kept.",
+            "Dashboard: your photo, greeting, the date and what is waiting on you are together in one card. Press a kind of waiting work to go to the page where you do it."
+        ],
+        "link": "/"
+    },
+    {
+        "date": "2026-12-29",
+        "time": "04:30",
+        "title": "Paid but not here, Total needed, and suppliers check their papers",
+        "version": "1.121.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Purchasing Dashboard has a new Paid but not here view: paid orders that haven't fully arrived, how long they've waited and what is missing.",
+            "Purchasing Dashboard has a new Total needed view: how much of each product is still to buy, for which projects, with a ready message to ask a supplier for a price.",
+            "Purchasing can send a supplier a link to check names, quantities and paper numbers before anything ships. The supplier only sees Matches or Different.",
+            "When two amounts don't match on an IPAS, the ERP now says the likely mistake, such as two swapped digits, a missing zero or VAT."
+        ]
+    },
+    {
+        "date": "2026-12-29",
+        "time": "03:30",
+        "title": "Count before you see the number, a Repairs list, and a check before leaving",
+        "version": "1.120.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "When checking a Transmittal, type your count before you see the expected number. Purchasing is told if something is short or over.",
+            "New Repairs page: items rated NA are listed until they are fixed, replaced, returned or written off. An SOR shows how many of its items are in repair.",
+            "Check before leaving: tick what goes out on your phone, even with weak signal. If something is missing, the Deal Owner and Purchasing are told."
+        ]
+    },
+    {
+        "date": "2026-12-29",
+        "time": "02:37",
+        "title": "Payment waits for a checked bank account, and orders show when they arrive",
+        "version": "1.119.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "When a supplier is new or their account number changes, payment is stopped until it is checked: Purchasing calls the supplier on a number we already had, and Finance confirms.",
+            "A new Account checks page under Purchasing lists every account that was checked or is waiting.",
+            "Printed IPAS now show only the last four digits of an account number, the filing copy too.",
+            "Every IPAS can hold the day you expect the order. It is asked when the order ships, and a change keeps the old day and the reason.",
+            "The expected day shows on the IPAS list, the Calendar and the SOR. The Warehouse hears the day before, and Purchasing is asked for a new day when it passes."
+        ]
+    },
+    {
+        "date": "2026-12-29",
         "time": "13:20",
         "title": "Commission: the part a client keeps is now called Retention",
         "version": "1.118.4",

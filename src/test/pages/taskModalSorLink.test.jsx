@@ -1,5 +1,5 @@
 import { fireEvent, screen } from "@testing-library/react"
-import { MemoryRouter } from "react-router"
+import { MemoryRouter, useLocation } from "react-router"
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest"
 
 import TaskDetails from "@/components/TaskDetails"
@@ -17,6 +17,11 @@ vi.mock("../../context/AuthContext", () => ({ useAuth: () => ({ user: authUser }
  * task modals, labelled from the SOR itself. The tasks below are shaped like
  * a list read: they carry the SOR id and no embedded SOR.
  */
+const Address = () => {
+  const { pathname, search } = useLocation()
+  return <output data-testid="address">{pathname + search}</output>
+}
+
 describe("the SOR link on task modals", () => {
   let opened
   const onOpen = (e) => opened.push(e.detail)
@@ -29,7 +34,7 @@ describe("the SOR link on task modals", () => {
   })
   afterEach(() => window.removeEventListener("OPEN_ENTITY_DETAILS", onOpen))
 
-  it("links an individual task to its SOR by Sales Reference, and is a link to the SOR's page and closes the task", async () => {
+  it("links an individual task to its SOR by Sales Reference, and is a link to the SOR's page that takes the task's place", async () => {
     const sor = makeOpportunity({ sales_reference: "S04521", client_name: "Quezon City Hall" })
     stubRpc("sor_link_label", () => sor.sales_reference || sor.client_name)
     const onClose = vi.fn()
@@ -48,14 +53,15 @@ describe("the SOR link on task modals", () => {
         }}
         onUpdateTask={vi.fn()}
         onDeleteTask={vi.fn()}
-      /></MemoryRouter>,
+      /><Address /></MemoryRouter>,
     )
 
     const link = await screen.findByRole("button", { name: /S04521/ })
     expect(link).toHaveAttribute("href", `/sors?record=${sor.id}`)
     fireEvent.click(link)
 
-    expect(onClose).toHaveBeenCalled()
+    expect(screen.getByTestId("address")).toHaveTextContent(`/sors?record=${sor.id}`)
+    expect(onClose).not.toHaveBeenCalled()
     expect(opened).toEqual([])
   })
 
@@ -77,14 +83,15 @@ describe("the SOR link on task modals", () => {
           members: [],
           opportunity_id: sor.id,
         }}
-      /></MemoryRouter>,
+      /><Address /></MemoryRouter>,
     )
 
     const link = await screen.findByRole("button", { name: /Open SOR.*Pasig City Hall/ })
     expect(link).toHaveAttribute("href", `/sors?record=${sor.id}`)
     fireEvent.click(link)
 
-    expect(onClose).toHaveBeenCalled()
+    expect(screen.getByTestId("address")).toHaveTextContent(`/sors?record=${sor.id}`)
+    expect(onClose).not.toHaveBeenCalled()
     expect(opened).toEqual([])
   })
 })

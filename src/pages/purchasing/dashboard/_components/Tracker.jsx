@@ -266,11 +266,11 @@ function trackerBar(f, { rows, orders, names }, columns, exportRows, sortBy) {
 }
 
 /**
- * `filters` is `useTrackerFilters()`; `handlers` open the record a line names
+ * `tabs` is the Dashboard's view switch. `filters` is `useTrackerFilters()`; `handlers` open the record a line names
  * (`onOpenRow`, `onOpenOrder`, `onOpenSor`). `suspended` hides the SOR panel
  * while a Purchase Request sits over it.
  */
-export default function Tracker({ filters: f, handlers, suspended = false }) {
+export default function Tracker({ filters: f, handlers, suspended = false, tabs }) {
   const { user } = useAuth();
   const data = useTrackerData();
   const labelOf = useStandingLabel();
@@ -294,7 +294,7 @@ export default function Tracker({ filters: f, handlers, suspended = false }) {
   const exportRows = useMemo(() => trackerExportRows(visible, today), [visible, today]);
 
   const page = (children, toolbar) => (
-    <PageShell title="Purchasing Dashboard" description="Where every project's buying stands, and what to do next." toolbar={toolbar}>
+    <PageShell title="Purchasing Dashboard" description="Where every project's buying stands, and what to do next." tabs={tabs} toolbar={toolbar}>
       {children}
     </PageShell>
   );

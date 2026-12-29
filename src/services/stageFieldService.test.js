@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it } from "vitest"
+import { beforeEach, describe, expect, it, vi } from "vitest"
 import { stageFieldService } from "./stageFieldService"
 import { db } from "@/test/db/store"
 import {
@@ -105,6 +105,18 @@ describe("stageFieldService", () => {
       expect(updated.is_required).toBe(true)
       expect(updated.source).toBe(field.source)
       expect(updated.field_type).toBe(field.field_type)
+    })
+
+    it("writes what the Retention release date mark was and became (#1986)", async () => {
+      const field = makeStageField({ stage_id: stage.id, label: "Release day", field_type: "date" })
+
+      await stageFieldService.update(field.id, { retentionRelease: true }, admin.id)
+
+      await vi.waitFor(() =>
+        expect(db.rows("system_audit_logs").map((l) => l.content)).toContain(
+          'Field updated: "Release day". Retention release date: No -> Yes.',
+        ),
+      )
     })
   })
 

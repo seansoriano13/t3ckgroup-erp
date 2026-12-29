@@ -10,6 +10,7 @@ import { Button } from "../ui/button";
 import StatusBadge from "../StatusBadge";
 import PageLoading from "@/components/ui/PageLoading";
 import Spinner from "../ui/Spinner";
+import { sorCodeOf } from "@/utils/sorCode";
 
 /**
  * One thing this viewer owes on the deal. Headline is the task's title, with
@@ -107,7 +108,9 @@ export default function OpportunityQuickView({
   const openConditions = checklist.filter(({ status }) => status === CONDITION_STATUS.UNSATISFIED);
 
   return (
+    <>
     <SlideOver
+      recordName={opportunity ? sorCodeOf(opportunity) || opportunity.project_title : undefined}
       record={isOpen ? (isLoading ? LOADING_RECORD : opportunity) : null}
       icon={Briefcase}
       crumb="SORs"
@@ -174,5 +177,6 @@ export default function OpportunityQuickView({
         </SlideOverBody>
       )}
     </SlideOver>
+    </>
   );
 }

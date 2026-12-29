@@ -1,4 +1,4 @@
-import { useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 
 import ProtectedRoute from "../../components/ProtectedRoute";
@@ -8,6 +8,7 @@ import TechnicalList from "../../components/technical/TechnicalList";
 import TechnicalSheet from "../../components/technical/TechnicalSheet";
 import { costingMatrixService } from "../../services/costingMatrixService";
 import { technicalKeys } from "../../utils/technicalList";
+import { useRecordClose } from "@/hooks/useRecordTrail";
 
 /**
  * One SOR's Technical sheet in the record window, over the Technical list (the same shape as the S0 Evaluation
@@ -16,15 +17,15 @@ import { technicalKeys } from "../../utils/technicalList";
  */
 function TechnicalWindow() {
   const { id } = useParams();
-  const navigate = useNavigate();
+  const close = useRecordClose("/technical");
 
   // The SOR's number for the window's crumb, from the same read the list uses.
   const { data: rows } = useQuery({ queryKey: technicalKeys.list, queryFn: () => costingMatrixService.technicalList(), retry: false });
   const sorNumber = rows?.find((row) => row.opportunityId === id)?.sorNumber ?? "SOR";
 
   return (
-    <ModalShell open exitFirst onOpenChange={(next) => !next && navigate("/technical")} size="record" crumbs={["Technical", sorNumber]}>
-      <TechnicalSheet opportunityId={id} onBack={() => navigate("/technical")} />
+    <ModalShell open exitFirst onOpenChange={(next) => !next && close()} size="record" crumbs={["Technical", sorNumber]}>
+      <TechnicalSheet opportunityId={id} onBack={() => close()} />
     </ModalShell>
   );
 }

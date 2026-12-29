@@ -1,7 +1,7 @@
 /**
  * Issue #440 — the Dashboard and Retail are Report-type Pages on PageShell:
  * the time range sits in the header, no gradient summary cards remain, and the
- * Dashboard's greeting banner (personalised from the Profile) sits above the
+ * Dashboard's top card (personalised from the Profile) sits above the
  * standard layout.
  */
 import { screen, within } from "@testing-library/react";
@@ -11,6 +11,8 @@ import Dashboard from "@/pages/index";
 import RetailPage from "@/pages/retail/index";
 import { renderWithProviders } from "@/test/support";
 import { makeEmployee } from "@/test/factories";
+import { approvalService } from "@/services/approvalService";
+import { opportunityService } from "@/services/opportunityService";
 
 const mockUser = vi.hoisted(() => ({ current: null }));
 
@@ -37,15 +39,25 @@ describe("Dashboard on PageShell", () => {
       </MemoryRouter>,
     );
 
-  it("keeps the greeting banner, personalised from the Profile, above the page header", async () => {
+  it("opens with one card: greeting from the Profile, then what waits, above the page header", async () => {
     renderDashboard();
 
-    const greeting = await screen.findByText("Hi Dana,");
+    const greeting = await screen.findByText("Hi Dana");
     expect(screen.getByText("Steady wins.")).toBeInTheDocument();
     const heading = screen.getByRole("heading", { name: /Private\s*Workflow/ });
     expect(
       Boolean(greeting.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true);
+  });
+
+  it("says nothing is waiting only once every count has arrived", async () => {
+    // The in-memory database has neither the engine list nor the lost SORs to try again (#1985), so both are answered here.
+    vi.spyOn(approvalService, "waitingForMe").mockResolvedValue([]);
+    vi.spyOn(opportunityService, "getTryAgainDue").mockResolvedValue([]);
+    renderDashboard();
+
+    expect(screen.queryByText("Nothing is waiting on you right now.")).toBeNull();
+    expect(await screen.findByText("Nothing is waiting on you right now.")).toBeInTheDocument();
   });
 
   it("puts the time range in the header, inline rather than floating", async () => {

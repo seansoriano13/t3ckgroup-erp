@@ -37,6 +37,8 @@ import { RequiredMark } from "@/components/ui/RequiredMark";
 import { sorCodeOf } from "../../../utils/sorCode";
 import { blockedLabels } from "./summary/shared";
 import { useIsPhone, useShortScreen } from "@/hooks/useScreenBand";
+import { RecordBackButton } from "@/components/record/recordBack";
+import ClientLink from "../../client/ClientLink";
 
 /**
  * Two rows: identity/actions (Sales Reference or Company, stage badge,
@@ -353,6 +355,7 @@ export default function SorModalHeader({
         <div className={cn("min-w-0 flex-1", isEditing ? "max-sm:basis-full" : "max-sm:contents")}>
           {/* Phones: the code line wraps (badge on its own line) instead of running under the buttons beside it. */}
           <div className={cn("flex min-w-0 items-center gap-x-2.5 max-sm:flex-wrap max-sm:gap-y-1", !(compact && !isEditing) && "mb-1")}>
+            <RecordBackButton />
             <div className="flex size-6 shrink-0 items-center justify-center rounded-md bg-primary/10 text-primary">
               <Target size={13} strokeWidth={2.5} />
             </div>
@@ -370,7 +373,10 @@ export default function SorModalHeader({
             {compact && !isEditing && (
               <h2 className="min-w-0 truncate text-base leading-tight font-black tracking-[-0.02em] text-foreground max-sm:hidden" title={opportunity.project_title}>
                 {opportunity.project_title}
-                <span className="font-medium text-muted-foreground"> · {opportunity.client_name}</span>
+                <span className="font-medium text-muted-foreground">
+                  {" · "}
+                  <ClientLink companyId={opportunity.client_company_id}>{opportunity.client_name}</ClientLink>
+                </span>
               </h2>
             )}
           </div>
@@ -402,7 +408,9 @@ export default function SorModalHeader({
             <>
               {/* Phones: the title wraps to two lines instead of being cut. */}
               <h2 className={cn("text-xl leading-tight font-black tracking-[-0.02em] text-foreground max-sm:col-span-2 max-sm:line-clamp-2 sm:truncate", compact && "sm:hidden")} title={opportunity.project_title}>{opportunity.project_title}</h2>
-              <p className={cn("truncate text-sm font-medium text-muted-foreground max-sm:col-span-2", compact && "sm:hidden")}>{opportunity.client_name}</p>
+              <p className={cn("truncate text-sm font-medium text-muted-foreground max-sm:col-span-2", compact && "sm:hidden")}>
+                <ClientLink companyId={opportunity.client_company_id}>{opportunity.client_name}</ClientLink>
+              </p>
             </>
           )}
         </div>

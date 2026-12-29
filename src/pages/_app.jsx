@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Navigate, Outlet, useLocation } from "react-router";
 import { routeTitle } from "../lib/routeTitle";
+import { PAPER_CHECK_PATH } from "../constants/paperCheck";
 import { useUsageTracker } from "../hooks/useUsageTracker";
 import SideNav from "../components/SideNav";
 import RouteProgress from "../components/RouteProgress";
@@ -87,7 +88,9 @@ export default function AppLayout() {
     isResetPasswordPath(location.pathname) ||
     location.pathname.startsWith("/verify/") ||
     // The supplier's private accreditation page (#1548): no login.
-    location.pathname === "/accreditation"
+    location.pathname === "/accreditation" ||
+    // The supplier's paper check (#2007): no login.
+    location.pathname === PAPER_CHECK_PATH
   ) {
     return <Outlet />;
   }

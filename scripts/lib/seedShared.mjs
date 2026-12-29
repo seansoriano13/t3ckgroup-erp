@@ -73,6 +73,9 @@ export const SEED_TABLES = [
   // points at.
   "flow_form_fields",
   "flow_snapshots",
+  // The client records an SOR links to (#1987), before the SORs, and their history after employees.
+  "client_companies",
+  "client_company_events",
   "sales_opportunities",
   "sor_stage_visits",
   "sor_stage_participants",
@@ -150,6 +153,9 @@ export const SEED_TABLES = [
   "ipas_payments",
   // The proof files of each payment (#1211): point at ipas_payments above and employees.
   "ipas_payment_files",
+  // The day each order is expected, and who was already told (#2004).
+  "ipas_expected_arrivals",
+  "ipas_arrival_notices",
   // Asks for payment (#1188): point at ipas and employees above.
   "ipas_payment_asks",
   "ipas_charges",
@@ -190,6 +196,17 @@ export const SEED_TABLES = [
   "transmittal_messages",
   "pms_handoff_events",
   "pms_evidence",
+  // The counts typed on a Transmittal (#2010).
+  "transmittal_line_counts",
+  // The Repair list (#2011): fed by transmittal_lines; photo rows hold storage paths, never the files.
+  "repairs",
+  "repair_events",
+  "repair_photos",
+  // Delivery checks (#2012): photo rows hold storage paths, never the files.
+  "delivery_checks",
+  "delivery_check_lines",
+  "delivery_check_photos",
+  "delivery_check_events",
   // Packing List files on a slip (#1535): rows hold storage paths, never the files (same as pms_evidence).
   "transmittal_packing_files",
   // Packing Lists (retired in #1539): the saved rows stay, so the restore still carries them.
@@ -224,6 +241,12 @@ export const SEED_TABLES = [
 
 /** Tables the migrations build that the seed deliberately leaves out, each with why. */
 export const SEED_EXCLUDED_TABLES = {
+  retail_order_lines:
+    "The products on Retail Orders (#1988). They point at retail_orders, which the seed leaves out.",
+  sor_retention:
+    "Who collects the retention money of an SOR (#1986). It follows sales_opportunities, and a local stack names its own.",
+  sor_retention_reminders:
+    "Which reminders were sent (#1986). A seeded copy would hold back a local reminder.",
   commission_releases:
     "Commission Releases (#1615, #1617): what was paid to real people, with Finance's reference number and proof file. Confidential; a local stack makes its own.",
   commission_release_lines:
@@ -411,6 +434,16 @@ export const SEED_EXCLUDED_TABLES = {
     "The thread on a Bug Report, and bug_reports itself is not seeded, so there is nothing for a note to hang on.",
   ipas_bank_details:
     "Suppliers' bank account numbers (#245). Narrow read policy by design (Purchasing, Finance, Super Admins and the section 1 and 3 approvers), and a local stack or a colleague's seed has no business carrying real account numbers. Type fresh ones locally on an IPAS.",
+  ipas_account_checks:
+    "Checks of suppliers' bank accounts (#2003), holding the account number. Same reason as ipas_bank_details: no real numbers in a local stack or a seed.",
+  ipas_paper_checks:
+    "Supplier paper check links (#2007): the hashes of live links to outsiders and our values as sent. Make a fresh link locally.",
+  ipas_paper_check_answers:
+    "Supplier paper check answers (#2007): belongs to ipas_paper_checks, which the seed leaves out.",
+  ipas_paper_check_limits:
+    "The paper check's brake (#2007): visitors' addresses, kept only to slow down misuse. Nothing to copy.",
+  transmittal_settings:
+    "The blind count switch (#2010): one row the migration inserts itself, like ipas_file_rules.",
   ipas_file_rules:
     "The two file switches on IPAS (#959): one row the migration inserts itself, so a seed would only replace it with whatever the remote held.",
   sor_action_runs:

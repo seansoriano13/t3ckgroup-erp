@@ -1,3 +1,4 @@
+import { daysPastLabel } from "@/utils/expectedArrival";
 import { Check } from "lucide-react";
 
 import { cn } from "@/lib/utils";
@@ -172,6 +173,9 @@ function OrderLine({ order, labelOf, onOpen, search }) {
         </span>
       )}
       <Age days={order.group === "filed" ? (order.ageDays ?? 0) : move.days} late={move.late} />
+      {order.daysPastDate > 0 && (
+        <span className="shrink-0 text-xs font-semibold text-destructive">{daysPastLabel(order.daysPastDate)}</span>
+      )}
     </LineButton>
   );
 }

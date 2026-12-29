@@ -1,4 +1,4 @@
-import { useLocation, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import { useQuery } from "@tanstack/react-query";
 
 import ProtectedRoute from "../../../components/ProtectedRoute";
@@ -10,6 +10,7 @@ import PmsSections from "../../../components/sor/modal/PmsSections";
 import { opportunityService } from "../../../services/opportunityService";
 import { costingMatrixService } from "../../../services/costingMatrixService";
 import { isRecordId, itemToRecordKey, withRecord } from "../../../utils/recordLink";
+import { useRecordClose } from "@/hooks/useRecordTrail";
 
 // Close with no earlier page to return to lands on the Purchasing Dashboard.
 const LIST_PATH = "/purchasing/dashboard";
@@ -30,8 +31,6 @@ function headerLabel(opportunity) {
 function PmsWindow() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const location = useLocation();
-  const returnTo = location.state?.returnTo?.path ?? null;
 
   // Same header read as the S0 Evaluation page: the full SOR, else the narrow header read (#836).
   const { data: opportunity, isLoading } = useQuery({
@@ -54,7 +53,7 @@ function PmsWindow() {
     retry: false,
   });
 
-  const close = () => navigate(returnTo || LIST_PATH);
+  const close = useRecordClose(LIST_PATH);
   const openSor = () => {
     const params = withRecord(new URLSearchParams(), itemToRecordKey({ id, type: "OPPORTUNITY" }), "pms");
     navigate({ pathname: "/sors", search: `?${params}` });

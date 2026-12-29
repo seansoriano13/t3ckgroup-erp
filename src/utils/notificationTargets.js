@@ -21,6 +21,8 @@ import { reelPath } from "@/components/release-notes/reels/reelPath";
 import { getPermissionContext } from "./permissions";
 import { openRecordWindow } from "./recordLink";
 import { TRANSMITTAL_CHAT_QUERY } from "./transmittals";
+import { repairPath } from "@/constants/repairs";
+import { deliveryPath } from "@/constants/deliveries";
 
 export const MODULES = ["tasks", "sors", "purchasing", "hr", "meetings", "chat", "other"];
 
@@ -79,15 +81,17 @@ const chatLink = (kind, id, navigate) => {
 /** A mention happens inside a Chat thread, not the detail view. */
 const taskMentionTarget = ({ notif, navigate }) => chatLink("task", notif.reference_id, navigate);
 const groupChatTarget = ({ notif, navigate }) => chatLink("group-task", notif.reference_id, navigate);
-const groupTaskTarget = ({ notif, navigate }) => {
-  navigate("/group-tasks");
-  openRecordWindow({ id: notif.reference_id, type: "GROUP_TASK" });
-};
+// One step, so unsaved work is asked about and Back returns to where the reader was.
+const groupTaskTarget = ({ notif, navigate }) =>
+  navigate(`/group-tasks?open=group-task:${encodeURIComponent(notif.reference_id)}`);
 
 /** Opens through the global window, which branches on access level (works outside the deal team). */
 const sorTarget = ({ notif }) => openRecordWindow({ id: notif.reference_id, type: "OPPORTUNITY" });
 /** #941: a Bid Decision opens the SOR on its PMS tab. */
 const sorPmsTarget = ({ notif }) => openRecordWindow({ id: notif.reference_id, type: "OPPORTUNITY", view: "pms" });
+/** #1986: reference_id is the SOR. */
+const retentionTarget = ({ notif, navigate }) =>
+  navigate(`/finance/retention?record=${encodeURIComponent(notif.reference_id)}`);
 /** #706: reference_id is the SOR. Opens the Technical sheet. */
 const technicalSheetTarget = ({ notif, navigate }) =>
   navigate(`/technical/${encodeURIComponent(notif.reference_id)}`);
@@ -118,6 +122,12 @@ const ipasChatTarget = ({ notif, navigate }) =>
 
 const accreditationTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/accreditations/${encodeURIComponent(notif.reference_id)}`);
+
+/** #2011: a hand-over opens the repair item. */
+const repairTarget = ({ notif, navigate }) => navigate(repairPath(notif.reference_id));
+
+/** #2012: "something is missing" opens the SOR's delivery check. */
+const deliveryCheckTarget = ({ notif, navigate }) => navigate(deliveryPath(notif.reference_id));
 
 const transmittalTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/transmittals/${encodeURIComponent(notif.reference_id)}`);
@@ -239,6 +249,8 @@ export const NOTIFICATION_TARGETS = {
   KPI_SCORE_QUESTION: { module: "sors", icon: "Target", target: kpiScoresTarget },
   // #1908: the other Final Approver agrees on what a score in the lowest row pays.
   KPI_SCORE_KEEP_PROPOSED: { module: "sors", icon: "Target", target: kpiScoresTarget },
+  // #1986: opens the SOR's line on the Retention money page, not the SOR: the person named may not see the SOR.
+  RETENTION_COLLECT_REMINDER: { module: "sors", icon: "Clock", target: retentionTarget },
   OPPORTUNITY_STAGE_REVERTED: { module: "sors", icon: "TrendingUp", target: sorTarget },
   OPPORTUNITY_ACTION_DECISION_DUE: { module: "sors", icon: "Briefcase", target: sorTarget },
   OPPORTUNITY_COSTING_INCHARGE_NEEDED: { module: "sors", icon: "Briefcase", target: sorTarget },
@@ -307,7 +319,14 @@ export const NOTIFICATION_TARGETS = {
   IPAS_SIGNOFF_READY: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_PO_CHANGED: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_ACCOUNT_FLAGGED: { module: "purchasing", icon: "FileText", target: ipasTarget },
+  IPAS_ACCOUNT_CALLED: { module: "purchasing", icon: "Clock", target: ipasTarget },
+  IPAS_ACCOUNT_CONFIRMED: { module: "purchasing", icon: "CheckCircle2", target: ipasTarget },
+  IPAS_ACCOUNT_REJECTED: { module: "purchasing", icon: "FileText", target: ipasTarget },
+  IPAS_PAPERS_ANSWERED: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_SECTION_3_CLEARED: { module: "purchasing", icon: "FileText", target: ipasTarget },
+  // #2004: the expected arrival day.
+  IPAS_ARRIVAL_TOMORROW: { module: "purchasing", icon: "Clock", target: ipasTarget },
+  IPAS_ARRIVAL_LATE: { module: "purchasing", icon: "Clock", target: ipasTarget },
   IPAS_PAYMENT_ASKED: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_MESSAGE: { module: "purchasing", icon: "MessageCircle", target: ipasChatTarget },
   IPAS_MENTION: { module: "purchasing", icon: "MessageCircle", target: ipasChatTarget },
@@ -317,6 +336,8 @@ export const NOTIFICATION_TARGETS = {
   PURCHASE_REQUEST_BUYER: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   PURCHASE_REQUEST_ITEM_ADDED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   IPAS_SENT_BACK: { module: "purchasing", icon: "FileText", target: ipasTarget },
+  REPAIR_HANDED_OVER: { module: "purchasing", icon: "FileText", target: repairTarget },
+  DELIVERY_CHECK_MISSING: { module: "purchasing", icon: "FileText", target: deliveryCheckTarget },
   PACKING_LIST_REQUESTED: { module: "purchasing", icon: "FileText", target: packingListTarget },
   // #1520: Transmittal checks in the approval engine.
   TRANSMITTAL_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: transmittalTarget },
@@ -328,6 +349,7 @@ export const NOTIFICATION_TARGETS = {
   TRANSMITTAL_STAGE_READY: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_CONFIRM_SIGNATURE: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_NA_RAISED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
+  TRANSMITTAL_COUNT_DIFFERENCE: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_CLOSED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_SIGNATURE_DECLINED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_SIGNATURE_UNDONE: { module: "purchasing", icon: "FileText", target: transmittalTarget },

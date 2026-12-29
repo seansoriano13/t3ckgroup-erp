@@ -171,6 +171,7 @@ function OpenMemo({ memo, index, total, onStep, onClose, canEdit }) {
 
   return (
     <ModalShell
+      windowKind="record"
       open
       exitFirst
       onOpenChange={(next) => !next && onClose()}

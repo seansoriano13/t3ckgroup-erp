@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { selectNeedsMe } from "@/utils/needsMe"
 
 /**
- * The "Needs me today" strip is the sidebar's counts as one list: the same
+ * "Needs me today" on the Dashboard is the sidebar's counts as one list: the same
  * entries, the same pages, only the ones with something waiting.
  */
 const groups = [
@@ -42,5 +42,11 @@ describe("selectNeedsMe", () => {
 
   it("is empty when nothing waits", () => {
     expect(selectNeedsMe(groups, {})).toEqual([])
+  })
+
+  it("adds a count that has no sidebar link, opening its own page", () => {
+    expect(selectNeedsMe(groups, { sorsToTryAgain: 2 })).toEqual([
+      { key: "sorsToTryAgain", badgeKey: "sorsToTryAgain", group: "sales", label: "Lost SORs to try again", count: 2, href: "/sors?tryAgain=due" },
+    ])
   })
 })

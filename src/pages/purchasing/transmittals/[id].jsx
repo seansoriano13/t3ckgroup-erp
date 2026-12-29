@@ -9,6 +9,7 @@ import { Pencil, Printer, XCircle } from "lucide-react";
 import ProtectedRoute from "../../../components/ProtectedRoute";
 import { Button } from "../../../components/ui/button";
 import ModalShell from "../../../components/ui/ModalShell";
+import ConfirmDialog from "../../../components/ui/ConfirmDialog";
 import PageLoading from "../../../components/ui/PageLoading";
 import QueryError from "../../../components/ui/QueryError";
 import { FieldBox } from "../../../components/ui/FieldBox";
@@ -37,7 +38,7 @@ import {
 import { useAuth } from "../../../context/AuthContext";
 import { getPermissionContext } from "../../../utils/permissions";
 import { transmittalService } from "../../../services/transmittalService";
-import { stagesOf } from "../../../utils/transmittals";
+import { firstStageOf, stagesOf } from "../../../utils/transmittals";
 import { openTransmittalPrintWindow, printTransmittal } from "../../../lib/pdf/transmittalPrinter";
 import { openTsrPrintWindow, printTsr } from "../../../lib/pdf/tsrPrinter";
 import {
@@ -49,6 +50,7 @@ import {
 } from "../../../constants/transmittals";
 import { ipasErrorMessage } from "../../../utils/ipas";
 import TransmittalsListPage from "./index";
+import { useRecordClose } from "@/hooks/useRecordTrail";
 
 const LIST_PATH = "/purchasing/transmittals";
 
@@ -78,6 +80,8 @@ function TransmittalPage({ onClose }) {
   const [undoReason, setUndoReason] = useState("");
   const [declining, setDeclining] = useState(null);
   const [declineReason, setDeclineReason] = useState("");
+  // Signing a checking stage with lines still to count asks first (#2010): { stage, form, from, lines }.
+  const [uncounted, setUncounted] = useState(null);
   const [busy, setBusy] = useState(false);
   // The sign form of each stage and the Odoo receipt reference: the card's move and the drawer's bar read the same fields.
   const [forms, setForms] = useState({});
@@ -207,29 +211,35 @@ function TransmittalPage({ onClose }) {
     setTimeout(() => transmittalService.flushNotices(), QUICK_UNDO_WINDOW_MS + 500);
   };
 
+  const signStage = (stage, form, from) =>
+    perform(
+      from,
+      async () => {
+        const result = await transmittalService.completeStage(t.id, {
+          stage,
+          otherSignerId: form.otherId || null,
+          otherSignerName: form.otherId ? null : form.otherName.trim() || null,
+          remarks: form.remarks.trim() || null,
+          noPicturesReason: form.noPicturesReason.trim() || null,
+          signAsSecond: choosesSlot(stage) && form.signAsSecond,
+        });
+        setForms((prev) => ({ ...prev, [stage]: undefined }));
+        return result;
+      },
+      { success: null, error: "The stage could not be signed.", after: () => showSignedToast(stage) },
+    );
+
   const on = {
     submit: (from) =>
       perform(from, () => transmittalService.submit(t.id), {
         success: (done) => `${done.number} submitted.`,
         error: "The Transmittal could not be submitted.",
       }),
-    signStage: (stage, form, from) =>
-      perform(
-        from,
-        async () => {
-          const result = await transmittalService.completeStage(t.id, {
-            stage,
-            otherSignerId: form.otherId || null,
-            otherSignerName: form.otherId ? null : form.otherName.trim() || null,
-            remarks: form.remarks.trim() || null,
-            noPicturesReason: form.noPicturesReason.trim() || null,
-            signAsSecond: choosesSlot(stage) && form.signAsSecond,
-          });
-          setForms((prev) => ({ ...prev, [stage]: undefined }));
-          return result;
-        },
-        { success: null, error: "The stage could not be signed.", after: () => showSignedToast(stage) },
-      ),
+    signStage: (stage, form, from) => {
+      const lines = stage === firstStageOf(t) ? t.lines.filter((line) => line.quantityHidden).length : 0;
+      if (lines > 0) return setUncounted({ stage, form, from, lines });
+      return signStage(stage, form, from);
+    },
     confirmStage: (stageId, value, from) => {
       // A co-signer's decline needs a reason (#1520): ask in the shared dialog, not a browser prompt.
       if (!value) {
@@ -415,7 +425,9 @@ function TransmittalPage({ onClose }) {
               Back to {backToIpas.number}
             </Button>
           )}
-          {t.state !== TRANSMITTAL_STATE.CANCELLED && rights.canChange && !editing && (
+          {t.state !== TRANSMITTAL_STATE.CANCELLED && rights.canChange && !editing &&
+            // An edit shows every quantity: not while the reader still has a line to count (#2010).
+            !t.lines.some((line) => line.quantityHidden) && (
             <Button variant="outline" size="sm" onClick={() => setEditing(true)}>
               <Pencil size={14} />
               Edit
@@ -488,6 +500,14 @@ function TransmittalPage({ onClose }) {
         </ModalShell>
       )}
 
+      <ConfirmDialog
+        open={uncounted !== null}
+        onOpenChange={(open) => !open && setUncounted(null)}
+        title={`${uncounted?.lines ?? 0} line${uncounted?.lines === 1 ? " isn't" : "s aren't"} counted. Complete anyway?`}
+        confirmLabel="Complete anyway"
+        onConfirm={() => signStage(uncounted.stage, uncounted.form, uncounted.from)}
+      />
+
       {cancelling && (
         <ModalShell
           open
@@ -512,13 +532,13 @@ function TransmittalPage({ onClose }) {
 }
 
 export default function TransmittalDetailPage() {
-  const navigate = useNavigate();
+  const close = useRecordClose(LIST_PATH);
   // The record is a modal over its list; the URL keeps working as a deep link.
   return (
     <>
       <TransmittalsListPage />
       <ProtectedRoute>
-        <TransmittalPage onClose={() => navigate(LIST_PATH)} />
+        <TransmittalPage onClose={close} />
       </ProtectedRoute>
     </>
   );

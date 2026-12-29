@@ -41,6 +41,7 @@ import ReadTick from "@/components/record/ReadTick";
 import { Link } from "react-router";
 import { sorHref } from "@/utils/sorLink";
 import IpasFilesList from "./IpasFilesList";
+import { PAPER_CHECK_CORRECT_BY_LABELS } from "@/constants/paperCheck";
 import { useBare, useEditable } from "@/components/record/sectionChrome";
 
 /** One numbered section of the IPAS, as the sheet draws it. */
@@ -880,6 +881,11 @@ function eventDetail(event) {
     }
     case "account_flagged":
       return "Differs from this supplier's last IPAS";
+    case "account_check_called":
+      return `Account ending ${detail.last4} · spoke to ${detail.spoke_to} on ${detail.called_on} · number from: ${detail.number_source}`;
+    case "account_check_confirmed":
+    case "account_check_rejected":
+      return `Account ending ${detail.last4}`;
     case "documents_suggested":
       return (detail.labels ?? []).join(", ") || null;
     case "document_added":
@@ -924,6 +930,21 @@ function eventDetail(event) {
     case "compliance_file_added":
     case "compliance_file_removed":
       return [detail.kind, detail.file_name].filter(Boolean).join(" · ");
+    case "paper_check_sent":
+      return `Version ${detail.version}: asks for ${(detail.facts ?? []).join(", ")}`;
+    case "paper_check_answered":
+      return `Try ${detail.try}: ${detail.different ? `${detail.different} of ${detail.total} different` : "everything matches"}`;
+    case "paper_check_cancelled":
+      return `Version ${detail.version}${detail.replaced ? ", replaced by a new link" : ""}`;
+    case "paper_check_correction_set": {
+      const who = (value) => PAPER_CHECK_CORRECT_BY_LABELS[value] ?? "Not decided";
+      const change = detail.from === detail.to ? who(detail.to) : `${who(detail.from)} → ${who(detail.to)}`;
+      return `${detail.label}: ${change}${detail.note ? `. Note: ${detail.note}` : ""}`;
+    }
+    case "expected_arrival_set":
+      return `${detail.from ? `${formatDay(detail.from)} → ` : ""}${formatDay(detail.to)}${detail.reason ? ` · “${detail.reason}”` : ""}`;
+    case "expected_arrival_skipped":
+      return detail.date ? `${formatDay(detail.date)} passed; asked again tomorrow` : "No date; asked again tomorrow";
     case "status_remark_changed":
       return detail.to ? `“${detail.to}”` : "cleared";
     case "status_date_changed":
@@ -965,7 +986,7 @@ export function IpasHistorySection({ events, ipas = null }) {
                 <span className="font-medium text-foreground">{IPAS_EVENT_LABELS[event.kind] || event.kind}</span>
                 {detail && <span className="text-muted-foreground">{detail}</span>}
                 <span className="ml-auto text-xs text-muted-foreground">
-                  {event.actor?.name ? `${event.actor.name} · ` : ""}
+                  {event.kind === "paper_check_answered" ? "The supplier · " : event.actor?.name ? `${event.actor.name} · ` : ""}
                   {formatDate(event.created_at)}
                 </span>
               </li>

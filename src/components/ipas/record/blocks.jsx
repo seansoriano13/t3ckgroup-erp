@@ -3,10 +3,12 @@
 // it (see sectionChrome.js). `ctx` is what the page hands the record:
 // { ipas, refreshing, can, rights, busy, on }.
 
+import IpasAccountCheck from "@/components/ipas/IpasAccountCheck";
 import { IpasBankDetails } from "@/components/ipas/IpasBankDetails";
 import { IpasDocuments } from "@/components/ipas/IpasDocuments";
 import { IpasFilingSection } from "@/components/ipas/IpasFiling";
 import { IpasLogisticsSection } from "@/components/ipas/IpasLogistics";
+import IpasPaperChecks from "@/components/ipas/IpasPaperChecks";
 import { IpasCostingSection } from "@/components/ipas/IpasMoneySections";
 import {
   IpasHeaderSection,
@@ -81,6 +83,7 @@ export function buildBlocks(ctx) {
     // 2 · Payments: what is still to pay, for the product and for charges, and to which account (ADR 0063).
     payments: (
       <div className="space-y-6">
+        <IpasAccountCheck ipas={ipas} />
         <PaymentQueue ipas={ipas} canRecord={can.record} on={on} />
         <IpasBankDetails ipas={ipas} canChange={can.change} onEdit={on.editBank} />
       </div>
@@ -99,8 +102,13 @@ export function buildBlocks(ctx) {
         {status}
       </div>
     ),
-    // 5 · Documents: every file, in one list.
-    documents,
+    // 5 · Documents: every file, in one list, and the supplier's check of their papers.
+    documents: (
+      <div className="space-y-6">
+        {documents}
+        <IpasPaperChecks ipas={ipas} canChange={can.change} />
+      </div>
+    ),
     // 6 · Sign-offs: who signed the final IPAS.
     signoffs: (
       <SignoffList

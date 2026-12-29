@@ -198,6 +198,7 @@ describe("the summary of an SOR's IPAS", () => {
             "compliance",
             "computation_status",
             "direct_delivery",
+            "expected_on",
             "ipas_id",
             "landed_cost_mark",
             "landed_cost_total_php",

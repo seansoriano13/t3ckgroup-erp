@@ -36,7 +36,7 @@ function Caption({ children, required }) {
  * may be left until the quote says it. The rate starts from today's Reference Rate and stays
  * whatever is typed over it.
  */
-export default function CanvassSupplierDialog({ open, onOpenChange, supplier = null, canReadMoney, onSubmit }) {
+export default function CanvassSupplierDialog({ open, onOpenChange, supplier = null, canReadMoney, onSubmit, step }) {
   const editing = Boolean(supplier);
   const [name, setName] = useState(supplier?.name ?? "");
   const [odooSupplierId, setOdooSupplierId] = useState(supplier?.odooSupplierId ?? null);
@@ -89,6 +89,7 @@ export default function CanvassSupplierDialog({ open, onOpenChange, supplier = n
 
   return (
     <ModalShell
+      step={step}
       open={open}
       onOpenChange={onOpenChange}
       crumbs={["Canvass", heading]}

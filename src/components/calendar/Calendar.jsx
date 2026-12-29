@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { format } from 'date-fns';
-import { CalendarDays, Maximize2, Minimize2 } from 'lucide-react';
+import { ArrowLeft, CalendarDays, CalendarPlus, Maximize2, Minimize2 } from 'lucide-react';
 import { toggleCalendarFullScreen, useCalendarFullScreenOn } from '@/lib/calendarFullScreen';
 import { useQuery } from '@tanstack/react-query';
 import { useLocation, useNavigate, useSearchParams } from 'react-router';
@@ -8,7 +8,6 @@ import { cn } from '@/lib/utils';
 import PageLoading from '@/components/ui/PageLoading';
 import QueryError from '@/components/ui/QueryError';
 import { Button } from '@/components/ui/button';
-import SidePanel from '@/components/ui/SidePanel';
 import TabGroup from '@/components/ui/TabGroup';
 import { useAuth } from '@/context/AuthContext';
 import { calendarService } from '@/services/calendarService';
@@ -18,8 +17,9 @@ import { manilaToday, parseManilaDate } from '@/lib/manilaDate.js';
 import CalendarMonth from '@/components/calendar/CalendarMonth';
 import CalendarAgenda from '@/components/calendar/CalendarAgenda';
 import CalendarGantt from '@/components/calendar/CalendarGantt';
-import DayRail from '@/components/calendar/DayRail';
+import CalendarDay from '@/components/calendar/CalendarDay';
 import EntryDetail from '@/components/calendar/EntryDetail';
+import { hasOpenRecord } from '@/utils/recordTrail';
 import { KindKey, LayoutSwitch, NavArrows } from '@/components/calendar/calendarParts.jsx';
 import CalendarFilters from '@/components/calendar/CalendarFilters';
 import { NO_PEOPLE, filterByPeople, peopleOptions, selectedIds } from '@/components/calendar/peopleFilter.js';
@@ -61,15 +61,17 @@ function WeeksSwitch({ weeks, onChange }) {
  * HR's Time Off & Overtime tab and My Requests all render it.
  *
  * Two layouts, picked with the Calendar | Gantt switch (`?layout=`, and
- * remembered in this browser): the month with the selected day in a side
- * panel that opens on a day click or "+N more", and a Gantt of rooms and people across two or four weeks. The
- * selected date lives in `?date=`, the Gantt's range in `?weeks=`.
+ * remembered in this browser): the month, and a Gantt of rooms and people across
+ * two or four weeks. The selected date lives in `?date=`, the Gantt's range in
+ * `?weeks=`. A third view, one day as a full page (`?layout=day`, never
+ * remembered), opens from a day click, "+N more" or the toolbar's day button.
+ * A phone lists the day under the month instead.
  *
  *   presetLayers  start from these layers (a filtered view) instead of the
  *                 viewer's remembered choice; the choice is then not saved
  *   onWithdraw    when given, the detail panel offers Withdraw on the viewer's
  *                 own approved, upcoming Time Off; called with the entry
- *   onPickSlot    when given, rooms can be booked from the rail and the Gantt;
+ *   onPickSlot    when given, rooms can be booked from the day page and the Gantt;
  *                 called with a pre-fill for the request form
  */
 export default function Calendar({ presetLayers = null, onWithdraw = null, onPickSlot = null, allowFullScreen = false, toolbarExtra = null }) {
@@ -86,7 +88,8 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   // The Gantt needs room; a phone always gets the month, as an Agenda.
   const layout = phone ? 'calendar' : parsed.layout;
   const ganttHidden = phone && parsed.layout === 'gantt';
-  const [panelOpen, setPanelOpen] = useState(false);
+  const location = useLocation();
+  const navigate = useNavigate();
   // Keep any other URL params (e.g. a host page's tab) when the layout or date changes.
   const go = (next) =>
     setParams(
@@ -97,7 +100,8 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
         out.delete('view'); // the old Month / People / Week / Day param
         return out;
       },
-      { replace: true },
+      // Keeps what Back needs to know (the month a day was opened from).
+      { replace: true, state: location.state },
     );
   const pickLayout = (key) => {
     try {
@@ -145,17 +149,19 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   };
   // The open entry is the address's `?entry=<kind>:<id>`: opening writes it (a new
   // history step, or a replace when another entry is already open), closing clears it.
-  const wanted = parseEntryAddress(params.get(ENTRY_PARAM));
+  const wanted = hasOpenRecord(params) ? null : parseEntryAddress(params.get(ENTRY_PARAM));
   const found = findEntry(all, wanted);
   const selected = found ? withSpan(found, all) : null;
   // An entry opened by a push from this page is closed by stepping Back, so Back
   // leaves the Calendar's open entry rather than replaying it. One that arrived by
   // a link (or was swapped for another) has no such step, so it just drops the address.
-  const location = useLocation();
-  const navigate = useNavigate();
   const openedHere = location.state?.entryOpenedHere === true;
-  // An SOR date (#1400) has no panel of its own: it opens the SOR.
+  // An SOR date (#1400) has no panel of its own: it opens the SOR. An arrival (#2004) opens its IPAS.
   const open = (e) => {
+    if (e.kind === 'IPAS_ARRIVAL') {
+      navigate(`/purchasing/ipas/${e.id}`);
+      return;
+    }
     if (e.kind === 'SOR_DATE' && e.details?.opportunity_id) {
       navigate(`/sors?open=sor:${e.details.opportunity_id}`);
       return;
@@ -197,33 +203,41 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   }, [outOfView, entryDate]);
   const entryMissing = lookupDate && dateFetched && !outOfView;
   const gantt = layout === 'gantt';
-  // Full screen: the month grid takes all the room the window gives it.
+  const dayView = layout === 'day';
+  // Full screen: the month grid or the day takes all the room the window gives it.
   const fill = fullScreen && !gantt && !phone;
   const dayEntries = entries.filter((e) => e.manila_date === anchor);
-  const dayDate = parseManilaDate(anchor);
   // The toolbar already has a Today button, so its day button names the date only.
-  const dayButtonLabel = format(dayDate, 'EEE · MMM d');
-  const openDay = (ymd) => {
-    go({ date: ymd });
-    if (!fullScreen) setPanelOpen(true);
-  };
-  const dayRail = (
-    <DayRail
-      ymd={anchor}
-      entries={entries}
-      layers={layers}
-      venues={venues}
-      todayYmd={todayYmd}
-      onOpenEntry={open}
-      onPickSlot={onPickSlot}
-      framed={false}
-    />
-  );
-  const unit = gantt ? 'week' : 'month';
+  const dayButtonLabel = format(parseManilaDate(anchor), 'EEE · MMM d');
+  // Opening a day is a new history step, so Back returns to the month as it was.
+  const dayFrom = location.state?.dayFrom;
+  const openDay = (ymd) =>
+    setParams(
+      (prev) => {
+        const out = new URLSearchParams(prev);
+        out.set('layout', 'day');
+        out.set('date', ymd);
+        out.delete('view');
+        return out;
+      },
+      { state: { dayFrom: anchor } },
+    );
+  // A day reached by its address has no month behind it: show the day's own month.
+  const closeDay = () => (dayFrom ? navigate(-1) : go({ layout: 'calendar' }));
+  const backLabel = format(parseManilaDate(dayFrom ?? anchor), 'MMMM yyyy');
+  const unit = gantt ? 'week' : dayView ? 'day' : 'month';
 
   const toolbar = (
     <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-      {!phone && <LayoutSwitch layout={layout} onChange={pickLayout} />}
+      {dayView ? (
+        // Takes focus when the day was opened from here, so a keyboard user is not left at the top of the app.
+        <Button variant="outline" size="sm" className="h-9 gap-2" autoFocus={Boolean(dayFrom)} onClick={closeDay} aria-label={`Back to ${backLabel}`}>
+          <ArrowLeft className="size-4" aria-hidden />
+          {backLabel}
+        </Button>
+      ) : (
+        !phone && <LayoutSwitch layout={layout} onChange={pickLayout} />
+      )}
       <h2 className="min-w-28 text-base font-semibold text-foreground" data-testid="calendar-title">
         {layoutTitle(layout, anchor, weeks)}
       </h2>
@@ -256,20 +270,22 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
           setShowRest={setShowRest}
           onClearAll={clearAllFilters}
         />
-        {!gantt && !fullScreen && !phone && (
-          <SidePanel
-            label={dayButtonLabel}
-            icon={CalendarDays}
-            badge={dayEntries.length}
-            inlineFrom={100000}
-            triggerClassName="h-9"
-            open={panelOpen}
-            onOpenChange={setPanelOpen}
-          >
-            {dayRail}
-          </SidePanel>
+        {layout === 'calendar' && !fullScreen && !phone && (
+          <Button type="button" variant="outline" size="sm" className="h-9 gap-2" onClick={() => openDay(anchor)}>
+            <CalendarDays className="size-4" aria-hidden />
+            {dayButtonLabel}
+            {dayEntries.length > 0 && (
+              <span className="rounded-full bg-foreground px-1.5 text-[11px] font-semibold leading-5 text-background">{dayEntries.length}</span>
+            )}
+          </Button>
         )}
-        {/* The page's own side panels (the Calendar page's My Activities) sit beside the day panel. */}
+        {dayView && onPickSlot && layers.meetings && (
+          <Button type="button" variant="outline" size="sm" className="h-9 gap-2" onClick={() => onPickSlot({ date: anchor })}>
+            <CalendarPlus className="size-4" aria-hidden />
+            Book a room
+          </Button>
+        )}
+        {/* The page's own side panels (the Calendar page's My Activities). */}
         {toolbarExtra}
         {allowFullScreen && (
           <Button
@@ -308,6 +324,22 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
         onPickSlot={onPickSlot}
       />
     );
+  else if (dayView)
+    body = isLoading ? (
+      <PageLoading />
+    ) : (
+      <CalendarDay
+        key={anchor}
+        ymd={anchor}
+        entries={entries}
+        unfiltered={all}
+        layers={layers}
+        venues={venues}
+        onOpenEntry={open}
+        onPickSlot={onPickSlot}
+        fill={fill}
+      />
+    );
   else if (phone)
     body = (
       <CalendarAgenda
@@ -316,7 +348,6 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
         todayYmd={todayYmd}
         selectedYmd={anchor}
         onSelectDay={(ymd) => go({ date: ymd })}
-        onOpenDay={openDay}
         onOpenEntry={open}
         loading={isLoading ? <PageLoading /> : null}
       />

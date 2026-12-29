@@ -37,6 +37,7 @@ export default function CanvassReasonDialog({ open, onOpenChange, badge, crumbs,
 
   return (
     <ModalShell
+      windowKind="confirm"
       open={open}
       onOpenChange={onOpenChange}
       badge={badge}

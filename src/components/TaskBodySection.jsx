@@ -29,7 +29,6 @@ export default function TaskBodySection({
   executeUpdate,
   task,
   user,
-  onClose,
   facilityDate,
   descriptionLocked = false,
 }) {
@@ -53,10 +52,10 @@ export default function TaskBodySection({
   // near the top with the other inputs; viewing puts it after the work itself.
   const sourceAndVoucher = (
     <>
-      <FacilityDayLink date={facilityDate} onClose={onClose} />
+      <FacilityDayLink date={facilityDate} />
 
       {/* --- OPPORTUNITY LINK --- */}
-      <SorLink opportunityId={task?.opportunityId || task?.opportunity_id} onClose={onClose} />
+      <SorLink opportunityId={task?.opportunityId || task?.opportunity_id} />
 
       {/* --- PAYMENT VOUCHER --- */}
       {((isEditing && taskDept?.toUpperCase() === "ADMIN") ||

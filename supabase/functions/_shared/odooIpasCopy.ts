@@ -33,6 +33,14 @@ type PoTree = any;
 
 const text = (value: unknown) => (typeof value === "string" ? value : "");
 
+/** An Odoo datetime ("YYYY-MM-DD HH:MM:SS", UTC) as its Manila day, or null. */
+const manilaDayOfOdoo = (value: unknown) => {
+  const at = new Date(`${text(value).replace(" ", "T")}Z`);
+  return text(value) && !Number.isNaN(at.getTime())
+    ? new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(at)
+    : null;
+};
+
 /** One purchase.order with everything an IPAS stores and everything an attach needs, in one read. */
 const poSpec = (withBrand: boolean) => ({
   name: {},
@@ -158,6 +166,8 @@ export async function ipasCopyFrom(order: PoTree): Promise<Row> {
       currency: linkedName(order.currency_id),
       origin: text(order.origin) || null,
       partner_ref: text(order.partner_ref) || null,
+      // Odoo's planned receipt day (#2004), offered when asking for the expected day.
+      date_planned: manilaDayOfOdoo(order.date_planned),
       // Stored on the copy so the IPAS can compare it with the P.I/QT Amount
       // (#596). Copies stored before this have none and fall back to the
       // sum of their line subtotals, marked as before tax.

@@ -33,6 +33,7 @@ import {
   ipasSectionLabel,
 } from "@/constants/ipas";
 import { formatAmount } from "@/utils/ipas";
+import { ACCOUNT_STOP_TEXT, accountStopped } from "@/utils/ipasAccountCheck";
 import { odooPoTotal } from "@/utils/ipasFigures";
 import { afterPercentEdit, formatPercent, parsePercentInput, paymentWarnings, percentApplies, percentBase, refillAmountsFromPercent } from "@/utils/ipasPaymentPercent";
 import { fileRulesOf, kindsToAdd, requiredKindsByPart } from "@/utils/ipasDocuments";
@@ -46,6 +47,8 @@ import { AskDraftFields, ChargeAskFields, PaidOrAskChoice } from "./AskRows";
 import { AttachFile, ChargeMoneyBoxes, ProofField, RateTypoNote } from "./MoneyBoxes";
 import { reducedMotion, scrollIntoViewGently } from "@/utils/scroll";
 import { GRID, PESOS_HINT, sentHint } from "./formHelpers";
+import TypoHint from "../TypoHint";
+import { knownRate, likelyPaymentTypo } from "@/utils/likelyTypo";
 import { BY_HAND, PAYMENT_MODE, chargeFromAsk, newChargeDraft, newDocumentDraft, newPaymentDraft, paymentFromAsk } from "./editFormModel";
 
 export const SHOW_HAS_TICKS = false;
@@ -132,9 +135,9 @@ function Titled({ title, action, children }) {
   );
 }
 
-function AddButton({ onClick, children, icon: Icon = Plus }) {
+function AddButton({ onClick, children, icon: Icon = Plus, disabled, title }) {
   return (
-    <Button type="button" size="sm" variant="outline" className="gap-1.5" onClick={onClick}>
+    <Button type="button" size="sm" variant="outline" className="gap-1.5" disabled={disabled} title={title} onClick={onClick}>
       <Icon size={14} />
       {children}
     </Button>
@@ -409,6 +412,14 @@ export function PaymentsFields({ ipas, form, rows, fresh, canRecord, saved = fal
   const base = percentBase({ piQtAmount: parseAmountInput(form.piQtAmount).value, poTotal });
   // A row picked as For payment is not paid: it counts toward nothing here.
   const warnings = paymentWarnings(form.payments.filter((row) => row.mode !== PAYMENT_MODE.ASK), base?.amount ?? null);
+  const overHint = warnings.amountOver
+    ? likelyPaymentTypo({
+        amounts: form.payments.filter((row) => row.mode !== PAYMENT_MODE.ASK).map((row) => parseAmountInput(row.amount).value),
+        order: warnings.amountOver.order,
+        currency,
+        rate: knownRate(ipas),
+      })
+    : null;
   // Said once: where a new payment is being typed, else with the paid ones.
   const typingNew = form.payments.some((row) => !row.id && row.mode === PAYMENT_MODE.PAID);
   const warnHere = typingNew !== saved;
@@ -429,7 +440,7 @@ export function PaymentsFields({ ipas, form, rows, fresh, canRecord, saved = fal
     // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the base amount changes
   }, [base?.amount]);
   return (
-    <Titled title={saved ? "Product, paid" : "For the product"} action={!saved && canRecord && <AddButton onClick={add}>Add payment</AddButton>}>
+    <Titled title={saved ? "Product, paid" : "For the product"} action={!saved && canRecord && <AddButton onClick={add} disabled={accountStopped(ipas)} title={accountStopped(ipas) ? ACCOUNT_STOP_TEXT : undefined}>Add payment</AddButton>}>
       {warnHere && warnings.percentOver && (
         <AmberNote testId="payment-percent-warning">
           The percents add up to {formatPercent(warnings.percentOver.total)}%, more than the whole order. You can still save.
@@ -440,6 +451,7 @@ export function PaymentsFields({ ipas, form, rows, fresh, canRecord, saved = fal
           The payments add up to {formatAmount(warnings.amountOver.paid, currency)}, which is {formatAmount(warnings.amountOver.over, currency)} more than the order amount of {formatAmount(warnings.amountOver.order, currency)}. You can still save.
         </AmberNote>
       )}
+      {warnHere && <TypoHint hint={overHint} />}
       {saved && mine.length === 0 && <EmptyNote>Nothing paid to the supplier yet.</EmptyNote>}
       {mine.map((row) => (
         <PaymentRow

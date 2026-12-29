@@ -1,7 +1,7 @@
 import RecordNotFound from "@/components/ui/RecordNotFound";
 import { isRecordId } from "@/utils/recordLink";
 import { useEffect, useRef, useState } from "react";
-import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 
@@ -61,9 +61,11 @@ import { isBlankCharge } from "../../../utils/ipasDocuments";
 import { notAskedYet } from "../../../utils/ipasPaymentQueue";
 import IpasStatusControl from "../../../components/ipas/IpasStatusControl";
 import IpasStatusRemark from "../../../components/ipas/IpasStatusRemark";
+import IpasExpectedArrival from "../../../components/ipas/IpasExpectedArrival";
 import IpasComplianceLine from "../../../components/ipas/IpasComplianceLine";
 import IpasPaymentStatusPill from "../../../components/ipas/IpasPaymentStatusPill";
 import AskForPaymentDialog from "../../../components/ipas/AskForPaymentDialog";
+import { accountStopped } from "../../../utils/ipasAccountCheck";
 import IpasStatusGuideButton from "../../../components/ipas/IpasStatusGuide";
 import { parseAmountInput } from "../../../utils/ipasPayments";
 import {
@@ -92,6 +94,7 @@ import {
   ipasSectionNo,
   ipasSectionWord,
 } from "../../../constants/ipas";
+import { useRecordClose } from "@/hooks/useRecordTrail";
 
 const LIST_PATH = "/purchasing/ipas";
 
@@ -168,7 +171,6 @@ function IpasPage({ onClose }) {
   const { id } = useParams();
   // A chat notification opens `?view=chat`: the page jumps to the chat.
   const [searchParams] = useSearchParams();
-  const location = useLocation();
   const chatFocus = searchParams.get("view") === "chat";
   const queryClient = useQueryClient();
   const { user } = useAuth();
@@ -1168,6 +1170,7 @@ function IpasPage({ onClose }) {
             number={ipas.number}
             figures={digest.figures}
             locks={askPurposeLocks(ipas)}
+            stopped={accountStopped(ipas)}
             onAsk={(values) => askPayment.mutateAsync(values)}
             onEdit={(askId, values) => editAsk.mutateAsync({ askId, ...values })}
             onWithdraw={(askId) => withdrawAsk.mutateAsync(askId)}
@@ -1221,7 +1224,7 @@ function IpasPage({ onClose }) {
                       }
                     : {}),
                   after: ipas.status ? <IpasStatusGuideButton open={statusGuide} onOpenChange={setStatusGuide} /> : null,
-                }, `${location.pathname}${location.search}`).concat(accreditationPill ?? [])}
+                }).concat(accreditationPill ?? [])}
               />
               {/* The Payment status (ADR 0055), beside the IPAS Status and separate from it. */}
               {digest.figures.paymentStatus && digest.figures.paymentStatus !== "not_due_yet" && (
@@ -1261,6 +1264,7 @@ function IpasPage({ onClose }) {
                   </p>
                 )}
                 {ipas.status && <IpasStatusRemark key={ipas.status_remark ?? ""} ipas={ipas} canEdit={canSetStatusStep} />}
+                <IpasExpectedArrival ipas={ipas} canSet={canSetStatusStep} />
                 {digest.figures.onHoldNote && (
                   <p className="text-xs text-muted-foreground" data-testid="ipas-record-on-hold-note">
                     {digest.figures.onHoldNote}
@@ -1494,12 +1498,12 @@ function IpasPage({ onClose }) {
 // no failure, dialog or sign-off from the last IPAS carries over.
 export default function IpasPageRoute() {
   const { id } = useParams();
-  const navigate = useNavigate();
+  const close = useRecordClose(LIST_PATH);
   return (
     <>
       <IpasListPage />
       <ProtectedRoute>
-        <IpasPage key={id} onClose={() => navigate(LIST_PATH)} />
+        <IpasPage key={id} onClose={close} />
       </ProtectedRoute>
     </>
   );

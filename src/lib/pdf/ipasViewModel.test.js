@@ -54,11 +54,11 @@ describe("bank details and account numbers", () => {
     expect(JSON.stringify(vm())).not.toContain("0012 3456 7890")
   })
 
-  it("prints the number in full only on the filing copy of a filed IPAS", () => {
+  it("prints the last four only, on the filing copy of a filed IPAS too", () => {
     const model = vm({ row: FILED }, { filingCopy: true })
 
     expect(model.filingCopy).toBe(true)
-    expect(model.section3.bank).toMatchObject({ accountNumber: "0012 3456 7890 4417", masked: false })
+    expect(model.section3.bank).toMatchObject({ accountNumber: "•••• 4417", masked: true })
   })
 
   it("ignores a filing copy request on an open or cancelled IPAS and prints it masked", () => {

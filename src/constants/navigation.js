@@ -30,8 +30,10 @@ import {
   Megaphone,
   FolderOpen,
   SprayCan,
+  PiggyBank,
+  Wrench,
 } from "lucide-react";
-import { canManageGroupTasks, getPermissionContext, isNavEntryVisible } from "@/utils/permissions";
+import { canManageGroupTasks, canReadRepairs, getPermissionContext, isNavEntryVisible } from "@/utils/permissions";
 import { fileableActivityTypes, newActivityLabel } from "@/utils/activityFiling";
 
 /** The Beta tag's hover on a screen that has nothing to do with purchasing (the same words as BetaTag's). */
@@ -265,6 +267,14 @@ export const NAV_MODULES = {
         isPermitted: (ctx) =>
           ctx.isSuperAdmin || ctx.canViewPurchasing || ctx.canViewFinance || ctx.hasLogisticsFlow || ctx.isIpasSigner,
       },
+      // Account checks (#2003): supplier bank accounts checked before paying.
+      {
+        key: "purchasing.accountChecks",
+        label: "Account checks",
+        link: "/purchasing/account-checks",
+        icon: ShieldCheck,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.hasPurchasingFlow || ctx.hasFinanceFlow,
+      },
       // Supplier Accreditation (#1548): the invited suppliers and their papers. Purchasing,
       // Finance and Super Admins; the database returns nothing to anyone else.
       {
@@ -292,6 +302,14 @@ export const NAV_MODULES = {
           ctx.isIpasApprover ||
           ctx.isTransmittalStaff,
       },
+      // The Repair list (#2011): items rated NA until they are fixed. Its own readers; the database refuses the rest.
+      {
+        key: "purchasing.repairs",
+        label: "Repairs",
+        link: "/repairs",
+        icon: Wrench,
+        isPermitted: (ctx) => canReadRepairs(ctx),
+      },
     ],
   },
   // Finance (#1244, spec #1241): the OPEX Reports, one per S0, read from Odoo. Finance
@@ -307,6 +325,14 @@ export const NAV_MODULES = {
         label: "OPEX",
         link: "/finance/opex",
         icon: Banknote,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.canViewFinance,
+      },
+      // #1986: the retention money still to collect, nearest date first.
+      {
+        key: "finance.retention",
+        label: "Retention money",
+        link: "/finance/retention",
+        icon: PiggyBank,
         isPermitted: (ctx) => ctx.isSuperAdmin || ctx.canViewFinance,
       },
     ],

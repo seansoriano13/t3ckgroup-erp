@@ -3,6 +3,7 @@ import { screen, within } from "@testing-library/react";
 import { MemoryRouter, Route, Routes } from "react-router";
 import IpasDetailPage from "@/pages/purchasing/ipas/[id]";
 import PmsPage from "@/pages/purchasing/pms/[id]";
+import RecordTrail from "@/components/record/RecordTrail";
 import { renderWithProviders, setupUser } from "@/test/support";
 import { makeEmployee, makeOpportunity } from "@/test/factories";
 import { db } from "@/test/db/store";
@@ -12,7 +13,7 @@ import { stubRoomyScreen } from "@/test/roomyScreen";
 import { opportunityService } from "@/services/opportunityService";
 
 /**
- * The SOR pill in the IPAS header (#1645): each S0 number links to that SOR's PMS file, Close there returns
+ * The SOR pill in the IPAS header (#1645): each S0 number links to that SOR's PMS file, Back there returns
  * to the IPAS, and a reader who may not open the SOR reaches the PMS page's own "not found" block.
  */
 
@@ -51,6 +52,7 @@ function renderDetail(id) {
         <Route path="/purchasing/pms/:id" element={<PmsPage />} />
         <Route path="/purchasing/ipas" element={<p>The IPAS list</p>} />
       </Routes>
+      <RecordTrail />
     </MemoryRouter>,
   );
 }
@@ -68,7 +70,7 @@ describe("the SOR pill on the IPAS record", () => {
 
   afterEach(() => vi.restoreAllMocks());
 
-  it("links the S0 number to the SOR's PMS file, and Close there returns to the IPAS", async () => {
+  it("links the S0 number to the SOR's PMS file, and Back there returns to the IPAS", async () => {
     const sor = makeOpportunity({ registered_by: salesperson.id, sales_reference: "S07920", project_title: "Capas LGU" });
     const row = ipasRow();
     db.seed("ipas_sors", { ipas_id: row.id, opportunity_id: sor.id });
@@ -81,7 +83,7 @@ describe("the SOR pill on the IPAS record", () => {
     await user.click(link);
     expect(await screen.findByTestId("pms-sections")).toHaveTextContent(sor.id);
 
-    await user.click(screen.getByRole("button", { name: /^Close/ }));
+    await user.click(await screen.findByRole("button", { name: /^Back to IPAS/ }));
     expect(await screen.findByRole("link", { name: "S07920" })).toBeInTheDocument();
     expect(screen.queryByTestId("pms-sections")).not.toBeInTheDocument();
   });

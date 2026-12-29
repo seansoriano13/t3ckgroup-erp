@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest"
-import { render, screen, waitFor } from "@testing-library/react"
+import { render, screen, waitFor, within } from "@testing-library/react"
 import userEvent from "@testing-library/user-event"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 
@@ -10,11 +10,15 @@ import { salesFlowService } from "../../services/salesFlowService"
 import toast from "react-hot-toast"
 
 vi.mock("../../services/opportunityService", () => ({
-    opportunityService: { reopen: vi.fn(), markLost: vi.fn() },
+    opportunityService: { reopen: vi.fn(), reopenWithOwner: vi.fn(), markLost: vi.fn() },
 }))
 vi.mock("../../services/salesFlowService", () => ({
     salesFlowService: { getFlow: vi.fn() },
 }))
+vi.mock("../../services/employeeService", () => ({
+    employeeService: { getAllEmployees: vi.fn(async () => [{ id: "me", name: "Sam Reyes" }]) },
+}))
+vi.mock("../../context/AuthContext", () => ({ useAuth: () => ({ user: { id: "me" } }) }))
 vi.mock("./RevertStageButton", () => ({ default: () => null }))
 vi.mock("react-hot-toast", () => ({ default: { success: vi.fn(), error: vi.fn() } }))
 
@@ -36,6 +40,23 @@ describe("Reopen button", () => {
         wrap(<ReopenButton opportunity={{ id: "opp-1" }} />)
         await userEvent.click(screen.getByRole("button", { name: /^reopen$/i }))
         await waitFor(() => expect(toast.error).toHaveBeenCalledWith("this deal is not Lost."))
+    })
+})
+
+describe("Reopen when the Deal Owner has left (#1985)", () => {
+    beforeEach(() => vi.clearAllMocks())
+
+    it("asks who takes it, suggesting the person reopening", async () => {
+        opportunityService.reopen.mockRejectedValue(Object.assign(new Error("Choose who the new Deal Owner is."), { needsDealOwner: true }))
+        opportunityService.reopenWithOwner.mockResolvedValue({ id: "opp-1" })
+        wrap(<ReopenButton opportunity={{ id: "opp-1" }} />)
+        await userEvent.click(screen.getByRole("button", { name: /^reopen$/i }))
+        const dialog = await screen.findByRole("dialog")
+        const confirm = within(dialog).getByRole("button", { name: /^reopen$/i })
+        await waitFor(() => expect(confirm).toBeEnabled())
+        await userEvent.click(confirm)
+        await waitFor(() => expect(opportunityService.reopenWithOwner).toHaveBeenCalledWith("opp-1", "me"))
+        expect(toast.error).not.toHaveBeenCalled()
     })
 })
 

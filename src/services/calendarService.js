@@ -18,6 +18,7 @@ const DATE_SOURCE = {
   OVERTIME: { table: 'overtime_requests', column: 'date' },
   UNDERTIME: { table: 'undertime_requests', column: 'date' },
   GROUP_TASK_DUE: { table: 'committee_tasks', column: 'due_date' },
+  IPAS_ARRIVAL: { table: 'ipas', column: 'expected_on' },
 };
 
 export const calendarService = {
@@ -29,7 +30,7 @@ export const calendarService = {
     if (error) throw error;
     const raw = data?.[source.column];
     if (!raw) return null;
-    if (source.column === 'date') return String(raw).slice(0, 10);
+    if (['date', 'expected_on'].includes(source.column)) return String(raw).slice(0, 10);
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(raw));
   },
 

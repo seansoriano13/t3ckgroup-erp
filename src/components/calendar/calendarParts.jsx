@@ -3,10 +3,8 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Switch } from '@/components/ui/switch';
 import TabGroup from '@/components/ui/TabGroup';
-import { manilaTime } from '@/lib/manilaDate.js';
 import { describeSeries } from '@/utils/activitySeries.js';
 import { ACTIVITY_TYPES, ENTRY_KINDS, LAYERS, activityTypeOf, kindOf, layerLabel, styleOf } from './entryKinds.jsx';
-import { formatEntryTime } from './entryFormat.js';
 import { initials } from './entrySpan.js';
 
 // Small parts both Calendar layouts share; each layout owns its own grid.
@@ -21,7 +19,7 @@ export function LayoutSwitch({ layout, onChange }) {
   return <TabGroup label="Layout" tabs={LAYOUT_SWITCH} activeTab={layout} onChange={onChange} />;
 }
 
-const LAYER_DOT = { meetings: 'bg-teal-9', timeOff: 'bg-green-9', overtime: 'bg-violet-9', sorDates: 'bg-orange-9', dueDates: 'bg-cyan-9' };
+const LAYER_DOT = { meetings: 'bg-teal-9', timeOff: 'bg-green-9', overtime: 'bg-violet-9', sorDates: 'bg-orange-9', dueDates: 'bg-cyan-9', arrivals: 'bg-crimson-9' };
 
 /** Layer toggles that double as the legend; each shows how many entries it holds in the loaded range. */
 export function LayerToggles({ layers, toggleLayer, all, offered = LAYERS }) {
@@ -198,66 +196,6 @@ export function KindKey({ offered = LAYERS }) {
         <span className="h-3 w-5 rounded border border-dashed border-mauve-9" />
         Pending
       </span>
-    </div>
-  );
-}
-
-const DAY_START = 8 * 60;
-const DAY_END = 19 * 60;
-const toMin = (iso) => {
-  const [h, m] = manilaTime(iso).split(':');
-  return Number(h) * 60 + Number(m);
-};
-const pct = (min) => `${((Math.min(Math.max(min, DAY_START), DAY_END) - DAY_START) / (DAY_END - DAY_START)) * 100}%`;
-const hh = (min) => `${String(Math.floor(min / 60)).padStart(2, '0')}:00`;
-
-/**
- * One Venue's day as a track from 8 AM to 7 PM. Meetings are blocks; when
- * `onPickSlot` is given, a click on free track asks for that hour.
- */
-export function VenueStrip({ venue, meetings, ymd, onOpen, onPickSlot }) {
-  const pick = (e) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const ratio = rect.width ? (e.clientX - rect.left) / rect.width : 0;
-    const min = DAY_START + Math.floor((ratio * (DAY_END - DAY_START)) / 60) * 60;
-    onPickSlot({ venueId: venue.id, date: ymd, start: hh(min), end: hh(Math.min(min + 60, 23 * 60)) });
-  };
-  return (
-    <div className="relative min-w-0" data-testid={`venue-strip-${venue.name}`}>
-      {onPickSlot ? (
-        <Button
-          variant="ghost"
-          onClick={pick}
-          aria-label={`Request ${venue.name} on ${ymd}`}
-          className="block h-8 w-full rounded-md bg-mauve-3 p-0 hover:bg-mauve-4"
-        />
-      ) : (
-        <div className="h-8 w-full rounded-md bg-mauve-3" />
-      )}
-      <div className="pointer-events-none absolute inset-x-0 top-0 flex h-8 justify-between px-px">
-        {Array.from({ length: 12 }, (_, i) => (
-          <span key={i} className="h-full w-px bg-mauve-5 first:opacity-0 last:opacity-0" />
-        ))}
-      </div>
-      {meetings.map((m) => {
-        const start = toMin(m.starts_at);
-        const end = toMin(m.ends_at);
-        const pending = m.status === 'PENDING';
-        return (
-          <Button
-            key={m.id}
-            variant="ghost"
-            onClick={() => onOpen(m)}
-            title={`${m.title} · ${formatEntryTime(m)}${pending ? ' (pending)' : ''}`}
-            aria-label={`${m.title}, ${formatEntryTime(m)}`}
-            className={cn(
-              'absolute top-0 h-8 rounded-md p-0',
-              pending ? 'border border-dashed border-teal-8 bg-teal-3 hover:bg-teal-4' : 'bg-teal-9 hover:bg-teal-10',
-            )}
-            style={{ left: pct(start), width: `calc(${pct(end)} - ${pct(start)})` }}
-          />
-        );
-      })}
     </div>
   );
 }
