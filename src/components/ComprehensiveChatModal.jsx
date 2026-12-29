@@ -65,6 +65,7 @@ import { teamChatService, EVERYONE } from "../services/teamChatService";
 import { storageService } from "../services/storageService";
 import DictateButton from "./log-task/DictateButton";
 import { JumpToMessage, TeamChatSearch } from "./chat/TeamChatTools";
+import TeamChatAskCard from "./chat/TeamChatAsk";
 
 // -------------------------------------------------------------
 //  HELPERS
@@ -579,11 +580,13 @@ export default function ComprehensiveChatModal({
   // -- Team chat ---------------------------------------------
   const isTeam = selectedChat?.entity_type === "TEAM";
   const teamId = isTeam ? selectedChat.entity_id : null;
-  // Its row in the list carries what changes while it is open: on or off, muted.
+  // Its row in the list carries what changes while it is open: its state, muted.
   const teamChat = isTeam
     ? activeChats.find((c) => c.entity_type === "TEAM" && c.entity_id === teamId)
     : null;
   const isTeamOff = teamChat?.status === "off";
+  // #1960: not open yet; the team is being asked whether to move here.
+  const isTeamAsking = teamChat?.status === "asking";
   const { data: teamPeople = [] } = useQuery({
     queryKey: ["teamChatPeople", teamId],
     queryFn: () => teamChatService.listPeople(teamId),
@@ -1386,7 +1389,7 @@ export default function ComprehensiveChatModal({
                         />
                       </h4>
                       <p className="text-xs text-muted-foreground truncate leading-relaxed">
-                        {chat.latest_message == null && "No messages yet"}
+                        {chat.latest_message == null && (chat.status === "asking" ? "Move the chat here? Open to answer." : "No messages yet")}
                         <span className={cn("font-bold text-foreground/80", chat.latest_message == null && "hidden")}>
                           <HighlightText
                             text={chat.latest_author || ""}
@@ -1600,7 +1603,7 @@ export default function ComprehensiveChatModal({
                       onReply={(entry) => setReplyingTo(buildReplySnapshot(entry))}
                       onReact={toggleReaction}
                       onUnsend={unsendMessage}
-                      readOnly={isTeamOff}
+                      readOnly={isTeamOff || isTeamAsking}
                     />
                   ))
                 )}
@@ -1619,7 +1622,9 @@ export default function ComprehensiveChatModal({
                   onFiles={addFiles}
                 />
 
-                {isTeamOff ? (
+                {isTeamAsking ? (
+                  <TeamChatAskCard groupId={teamId} userId={user?.id} />
+                ) : isTeamOff ? (
                   <div className="bg-muted border border-border rounded-xl p-3 text-center text-xs font-bold text-muted-foreground">
                     This team chat is off. You can still read it.
                   </div>

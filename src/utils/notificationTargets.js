@@ -409,6 +409,8 @@ export const NOTIFICATION_TARGETS = {
   // ---- chat ----
   // (chat mentions live with the record they belong to: TASK_MENTION, PURCHASE_REQUEST_MENTION, ...)
   // #1957: team chats belong to an Employee Group, not a record.
+  TEAM_CHAT_ASK: { module: "chat", icon: "MessageCircle", target: teamChatTarget },
+  TEAM_CHAT_OPENED: { module: "chat", icon: "MessageCircle", target: teamChatTarget },
   TEAM_CHAT_MENTION: { module: "chat", icon: "MessageCircle", target: teamChatTarget },
   TEAM_CHAT_MESSAGE: { module: "chat", icon: "MessageCircle", target: teamChatTarget },
   TEAM_CHAT_REACTION: { module: "chat", icon: "MessageCircle", target: teamChatTarget },

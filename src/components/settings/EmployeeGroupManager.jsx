@@ -8,16 +8,17 @@ import { Button } from "@/components/ui/button";
 import EmptyState from "@/components/ui/EmptyState";
 import PageLoading from "@/components/ui/PageLoading";
 import { RequiredMark } from "@/components/ui/RequiredMark";
-import { Switch } from "@/components/ui/switch";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import PeoplePicker from "@/components/ui/PeoplePicker";
 import { useAuth } from "@/context/AuthContext";
+import { useTeamChatAsks } from "@/hooks/useTeamChatAsks";
 import { employeeGroupService } from "@/services/employeeGroupService";
 import { teamChatService } from "@/services/teamChatService";
 import { refusal } from "@/utils/refusal";
 import { SELECTOR_TYPES } from "@/utils/resolvePeople";
 import { FieldBox } from "@/components/ui/FieldBox";
 import SettingsCard from "./SettingsCard";
+import TeamChatSetting from "./TeamChatSetting";
 
 
 /**
@@ -46,7 +47,13 @@ export default function EmployeeGroupManager() {
     queryFn: () => teamChatService.listOnGroupIds(),
   });
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["employeeGroups"] });
+  const { data: chatAsks = [] } = useTeamChatAsks();
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["employeeGroups"] });
+    // Asking, opening and membership all change what an ask shows.
+    queryClient.invalidateQueries({ queryKey: ["teamChatAsks"] });
+  };
   const onError = (err) => toast.error(refusal(err));
 
   const createMutation = useMutation({
@@ -158,6 +165,8 @@ export default function EmployeeGroupManager() {
                 onDelete={() => setPendingDelete(group)}
                 chatOn={chatOnIds.includes(group.id)}
                 onSetChat={(on) => change(() => teamChatService.setOn(group.id, on))}
+                chatAsk={chatAsks.find((a) => a.group_id === group.id)}
+                onAskChat={(needed, deadline) => change(() => teamChatService.ask(group.id, needed, deadline))}
               />
             ))}
           </div>
@@ -178,7 +187,7 @@ export default function EmployeeGroupManager() {
   );
 }
 
-function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSetTeams, onArchive, onRestore, onDelete, chatOn, onSetChat }) {
+function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSetTeams, onArchive, onRestore, onDelete, chatOn, onSetChat, chatAsk, onAskChat }) {
   const [name, setName] = useState(group.name);
   const [description, setDescription] = useState(group.description || "");
   const isArchived = Boolean(group.archived_at);
@@ -267,17 +276,7 @@ function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSe
             )}
           </div>
 
-          <div className="flex items-center justify-between gap-3 border-t border-border pt-3">
-            <div className="min-w-0">
-              <p className="text-xs font-bold text-foreground">Team chat</p>
-              <p className="text-xs text-muted-foreground">
-                {chatOn
-                  ? "On. Everyone in this group finds it under Chats."
-                  : "Off. Anything already said can still be read by the group."}
-              </p>
-            </div>
-            <Switch aria-label={`Team chat for ${group.name}`} checked={chatOn} disabled={busy} onCheckedChange={onSetChat} />
-          </div>
+          <TeamChatSetting group={group} chatOn={chatOn} ask={chatAsk} busy={busy} onSetChat={onSetChat} onAsk={onAskChat} />
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
             {isArchived ? (
