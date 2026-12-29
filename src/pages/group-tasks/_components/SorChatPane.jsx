@@ -6,6 +6,8 @@ import { opportunityService } from "@/services/opportunityService"
 import { usePagedChat } from "@/hooks/usePagedChat"
 import { useFileAttachments } from "@/hooks/useFileAttachments"
 import SorChatColumn from "@/components/sor/modal/SorChatColumn"
+import { useChatReferences } from "@/components/chat/useChatReferences"
+import { toStoredReferences } from "@/services/chatReferenceService"
 
 // The viewer may read an SOR at these levels (ADR 0021); "locked" and "none"
 // see no SOR chat.
@@ -21,6 +23,7 @@ export default function SorChatPane({ opportunityId, isOpen, employees = [] }) {
   const { user } = useAuth()
   const queryClient = useQueryClient()
   const attachments = useFileAttachments()
+  const references = useChatReferences()
   const fileInputRef = useRef(null)
   const [note, setNote] = useState("")
   const [noteMentions, setNoteMentions] = useState([])
@@ -41,11 +44,12 @@ export default function SorChatPane({ opportunityId, isOpen, employees = [] }) {
 
   const addNote = useMutation({
     mutationFn: ({ content, attachments: uploaded, mentions }) =>
-      opportunityService.addNote(opportunityId, user?.id, content, uploaded, mentions),
+      opportunityService.addNote(opportunityId, user?.id, content, uploaded, mentions, toStoredReferences(references.items)),
     onSuccess: () => {
       setNote("")
       setNoteMentions([])
       attachments.clear()
+      references.clear()
       queryClient.invalidateQueries({ queryKey: ["opportunityNotes", opportunityId] })
     },
     onError: (err) => toast.error(err.message),
@@ -55,7 +59,7 @@ export default function SorChatPane({ opportunityId, isOpen, employees = [] }) {
 
   const handlePostNote = async () => {
     const content = note.trim()
-    if (!content && attachments.files.length === 0) return
+    if (!content && attachments.files.length === 0 && references.items.length === 0) return
     if (attachments.isUploading || addNote.isPending) return
     let uploaded = []
     try {
@@ -89,6 +93,7 @@ export default function SorChatPane({ opportunityId, isOpen, employees = [] }) {
         fileInputRef={fileInputRef}
         isPosting={addNote.isPending}
         handlePostNote={handlePostNote}
+        references={references}
       />
     </div>
   )

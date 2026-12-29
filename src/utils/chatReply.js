@@ -10,6 +10,6 @@ export function buildReplySnapshot(entry) {
     id: entry.id,
     authorId: entry.authorId,
     authorName: entry.authorName || "Someone",
-    content: entry.content?.trim() ? entry.content : hasAttachments ? "📷 Photo" : "",
+    content: entry.content?.trim() ? entry.content : hasAttachments ? "📷 Photo" : entry.metadata?.recordRefs?.length ? "Reference" : "",
   };
 }

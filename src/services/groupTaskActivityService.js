@@ -107,7 +107,7 @@ export const groupTaskActivityService = {
     if (!taskId || !authorId) return null;
     const hasContent = content?.trim();
     const hasAttachments = metadata?.attachments?.length > 0;
-    if (!hasContent && !hasAttachments) return null;
+    if (!hasContent && !hasAttachments && !metadata?.recordRefs?.length) return null;
 
     const { data, error } = await supabase
       .from("committee_task_activity")
@@ -139,7 +139,9 @@ export const groupTaskActivityService = {
 
       const snippet = hasContent
         ? (content.length > 50 ? clipText(content, 50) + "..." : content)
-        : "📷 Sent a photo";
+        : hasAttachments
+          ? "📷 Sent a photo"
+          : "Sent a reference";
 
       if (ct) {
         const recipients = new Set();

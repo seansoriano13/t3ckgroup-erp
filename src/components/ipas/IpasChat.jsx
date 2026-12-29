@@ -24,6 +24,9 @@ import { ALLOWED_EXTENSIONS_STRING } from "@/utils/attachments";
 import { getPermissionContext, isViewOnlyIpas } from "@/utils/permissions";
 import { formatDateWith } from "@/utils/formatDate";
 import { ipasChatService } from "@/services/ipasChatService";
+import { AttachReferenceButton, PendingReferences, ReferenceCards } from "@/components/chat/References";
+import { useChatReferences, useReferenceCards } from "@/components/chat/useChatReferences";
+import { toStoredReferences } from "@/services/chatReferenceService";
 import { refusal } from "@/components/purchase-request/requestHooks";
 import { ipasChatPeopleKey, ipasMessagesKey } from "./ipasKeys";
 
@@ -95,7 +98,7 @@ function ChangeList({ changes }) {
 
 // An event line is posted by the database (a status change), never typed: it reads like the Purchase
 // Request chat's event lines, quiet and in italics, under whoever made the change.
-const Message = memo(function Message({ message, highlighted = false }) {
+const Message = memo(function Message({ message, cards, highlighted = false }) {
   const isEvent = !!message.metadata?.event;
   const changes = isEvent && message.metadata?.changes && Object.keys(message.metadata.changes).length ? message.metadata.changes : null;
   // With a change list the sentence stops at the closing bracket: the list carries the rest.
@@ -131,6 +134,7 @@ const Message = memo(function Message({ message, highlighted = false }) {
         />
         {changes ? <ChangeList changes={changes} /> : null}
         <AttachmentList attachments={message.metadata?.attachments} className={message.content ? "mt-2" : "mt-1"} />
+        <ReferenceCards references={message.metadata?.recordRefs} cards={cards} className="mt-1.5" />
       </div>
     </li>
   );
@@ -154,6 +158,7 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
   const fileInputRef = useRef(null);
   const [text, setText] = useState("");
   const [mentions, setMentions] = useState([]);
+  const references = useChatReferences();
 
   useTableRealtime("ipas_messages", {
     invalidateKeys: ipasId ? [ipasMessagesKey(ipasId)] : [],
@@ -171,6 +176,7 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
     staleTime: 5 * 60 * 1000,
   });
   const messages = messagesQuery.messages;
+  const cards = useReferenceCards(messages);
   const people = everyone.filter((p) => p.id !== user?.id);
 
   const [highlightId, setHighlightId] = useState(null);
@@ -202,11 +208,12 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
 
   const postMutation = useMutation({
     mutationFn: ({ content, uploaded }) =>
-      ipasChatService.postMessage(ipasId, user?.id, content, { attachments: uploaded, mentions }),
+      ipasChatService.postMessage(ipasId, user?.id, content, { attachments: uploaded, mentions, references: toStoredReferences(references.items) }),
     onSuccess: () => {
       setText("");
       setMentions([]);
       attachments.clear();
+      references.clear();
     },
     onError: (err) => toast.error(refusal(err)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: ipasMessagesKey(ipasId) }),
@@ -215,7 +222,7 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
 
   const handlePost = async () => {
     const content = text.trim();
-    if ((!content && files.length === 0) || isPosting) return;
+    if ((!content && files.length === 0 && references.items.length === 0) || isPosting) return;
     let uploaded = [];
     try {
       uploaded = await attachments.upload();
@@ -263,7 +270,7 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
         ) : (
           <ul className="space-y-3">
             {messages.map((m) => (
-              <Message key={m.id} message={m} highlighted={m.id === highlightId} />
+              <Message key={m.id} message={m} cards={cards} highlighted={m.id === highlightId} />
             ))}
           </ul>
         )}
@@ -286,6 +293,7 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
             </div>
           )}
           <UploadProgress attachments={attachments} className="mb-2" />
+          <PendingReferences references={references} onTextChange={setText} disabled={isPosting} className="mb-2" />
           <div className="flex w-full min-w-0 max-w-full flex-col rounded-2xl border border-border bg-card p-1.5 ring-mauve-8/20 transition-shadow focus-within:ring-2">
             <MentionTextarea
               rows={2}
@@ -295,7 +303,10 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
               people={people}
               mentions={mentions}
               onMentionsChange={setMentions}
-              onPaste={attachments.addFromPaste}
+              onPaste={(e) => {
+                attachments.addFromPaste(e);
+                references.onPaste(e);
+              }}
               onEnterSubmit={handlePost}
               autoFocus={focusOnMount}
               disabled={isPosting}
@@ -316,6 +327,7 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
                 >
                   <Paperclip size={15} />
                 </Button>
+                <AttachReferenceButton references={references} disabled={isPosting} />
                 <EmojiPicker onSelect={(emoji) => setText((prev) => prev + emoji)} disabled={isPosting} />
                 <span className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
                   <Clock size={10} /> Enter to send
@@ -324,7 +336,7 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
               <Button
                 type="submit"
                 size="sm"
-                disabled={(!text.trim() && files.length === 0) || isPosting}
+                disabled={(!text.trim() && files.length === 0 && references.items.length === 0) || isPosting}
                 className="h-8 gap-2 rounded-xl px-4 font-bold"
               >
                 {isUploading ? (
