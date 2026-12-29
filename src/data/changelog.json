@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-29",
+        "time": "11:55",
+        "title": "Commission: the part a client keeps is now called Retention",
+        "version": "1.123.1",
+        "changes": [
+            "\"Kept back for the warranty\" and \"Warranty Hold\" now both say Retention, on the Full Collection tick, the releases and your own commission page. Only the name changed: amounts, dates and who can record them are the same.",
+            "The help videos on this say Retention too."
+        ],
+        "link": "/sors/commission"
+    },
+    {
+        "date": "2026-12-29",
         "time": "10:09",
         "title": "What to chase, a full page for a Calendar day, and computations that remember their SOR",
         "version": "1.123.0",
