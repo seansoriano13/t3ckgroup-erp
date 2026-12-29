@@ -11,6 +11,7 @@ import { makeEmployee } from "@/test/factories"
 import { stubRpc } from "@/test/msw/server"
 import TransmittalChat from "@/components/transmittals/TransmittalChat"
 import { splitReferences, taskDescriptionOf } from "@/services/messageTaskService"
+import { CameFromChat } from "@/components/chat/MessageTasks"
 
 let authUser
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: authUser }) }))
@@ -101,5 +102,32 @@ describe("what the new task starts with", () => {
     expect(taskDescriptionOf("Sign this", [references[1]])).toBe(
       `Sign this\n\nMemo: ${window.location.origin}/memos?record=${SHUT_TASK}`,
     )
+  })
+})
+
+describe("in the task's window", () => {
+  const show = () =>
+    renderWithProviders(
+      <MemoryRouter>
+        <CameFromChat taskKind="TASK" taskId={OPEN_TASK} fromChatKind="TEAM" />
+      </MemoryRouter>,
+    )
+
+  it("offers the chat only when the database names it", async () => {
+    stubRpc("task_chat_source", () => [{ chat_kind: "TEAM", chat_id: SHUT_TASK }])
+    show()
+    expect(await screen.findByRole("button", { name: "Open the chat" })).toBeInTheDocument()
+  })
+
+  it("otherwise says only that it came from a chat", async () => {
+    let asked = false
+    stubRpc("task_chat_source", () => {
+      asked = true
+      return [{ chat_kind: "TEAM", chat_id: null }]
+    })
+    show()
+    await vi.waitFor(() => expect(asked).toBe(true))
+    expect(screen.getByText("Made from a chat message.")).toBeInTheDocument()
+    expect(screen.queryByRole("button", { name: "Open the chat" })).not.toBeInTheDocument()
   })
 })
