@@ -86,6 +86,10 @@ import SorLink from "@/components/sor/SorLink";
 import SorChatPane from "./SorChatPane";
 import { AttachReferenceButton, PendingReferences, ReferenceCards } from "@/components/chat/References";
 import { useChatReferences, useReferenceCards } from "@/components/chat/useChatReferences";
+import MakeTaskForms from "@/components/chat/MakeTaskForms";
+import { BecameTask, CameFromChat } from "@/components/chat/MessageTasks";
+import { useMakeTask } from "@/components/chat/useMakeTask";
+import { useMessageTasks } from "@/components/chat/useMessageTasks";
 import { toStoredReferences } from "@/services/chatReferenceService";
 import GroupTaskCalendarButton from "./GroupTaskCalendarButton";
 import { useGroupTaskCalendarAction } from "./useGroupTaskCalendarAction";
@@ -402,6 +406,8 @@ export default function GroupTaskDetailModal({
   });
   const rawMessages = chat.messages;
   const cards = useReferenceCards(rawMessages);
+  const became = useMessageTasks("GROUP_TASK", rawMessages);
+  const makeTask = useMakeTask("GROUP_TASK");
   const isLoadingChat = chat.isLoading;
 
   const { data: readReceipts = [] } = useQuery({
@@ -1032,6 +1038,8 @@ export default function GroupTaskDetailModal({
           {activeTab === "overview" ? (
             <>
               {/* References pinned at the top (#1607): hand-made tasks only. Creator and managers edit. */}
+              <CameFromChat taskKind="GROUP_TASK" taskId={task.id} fromChatKind={task.from_chat_kind} />
+
               <GroupTaskReferences task={task} canEdit={(isCreator || canManageTask) && !isReadOnly} />
 
               {isReadOnly && (
@@ -1614,6 +1622,8 @@ export default function GroupTaskDetailModal({
                           onReply={isMessageRemoved(m) ? undefined : () => setReplyingTo(buildReplySnapshot(m))}
                           onReact={isMessageRemoved(m) ? undefined : (emoji) => toggleReaction(m, emoji)}
                           onUnsend={canUnsend(m, user?.id) ? () => unsendMessage(m) : undefined}
+                          onMakeTask={makeTask.offers(m) ? () => makeTask.start(m, "TASK") : undefined}
+                          onMakeGroupTask={makeTask.offers(m) && makeTask.canGroup ? () => makeTask.start(m, "GROUP_TASK") : undefined}
                         >
                           <div
                             className={cn(
@@ -1665,6 +1675,7 @@ export default function GroupTaskDetailModal({
                             })}
                           </div>
                         )}
+                        <BecameTask tasks={became.get(m.id)} className="mt-1 px-1" />
                         <div className={cn("flex items-center gap-1 mt-0.5", isMe ? "flex-row-reverse" : "flex-row")}>
                           <span className="text-label text-muted-foreground/60 px-1 font-medium">
                             {timeAgo(m.createdAt)}
@@ -1784,6 +1795,8 @@ export default function GroupTaskDetailModal({
             </form>
           </div>
         )}
+
+        <MakeTaskForms make={makeTask} />
 
         {/* SOR CHAT PANEL (#753): only for SOR-sourced tasks the viewer may read */}
         {isSplitScreen && task.opportunity_id && (

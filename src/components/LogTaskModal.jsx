@@ -25,7 +25,20 @@ import { FieldBox } from "@/components/ui/FieldBox";
 // ═════════════════════════════════════════════════════════════
 import { categoryMatchesUnit, isSharedCategory } from "../lib/categoryScope";
 
-export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmitOverride, initialData }) {
+export default function LogTaskModal({
+  isOpen,
+  onClose,
+  mode = "normal",
+  onSubmitOverride,
+  initialData,
+  // For a form opened from a chat (#1959): where it stacks, and what it shows above the form.
+  layer = "record",
+  step,
+  extra,
+  keepDraft,
+  openOnSave,
+  prepare,
+}) {
   const { user } = useAuth();
 
   // Issue #204 Part 2 — held here rather than in useLogTaskHandlers' formData
@@ -93,6 +106,9 @@ export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmi
           })
       : onSubmitOverride,
     initialData,
+    keepDraft,
+    openOnSave,
+    prepare,
   });
 
   // ── Auto-scroll Helper ────────────────────────────────────
@@ -217,7 +233,8 @@ export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmi
     <ModalShell
       open={isOpen}
       onOpenChange={(open) => !open && handleClose()}
-      layer="record"
+      layer={layer}
+      step={step}
       size="compact"
       expandable
       badge={user?.department?.charAt(0)?.toUpperCase() || "T"}
@@ -228,12 +245,15 @@ export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmi
       bodyClassName="gap-0 overflow-hidden p-0"
       footerStart={
         <>
-          <FieldBox inline className="group flex cursor-pointer items-center gap-2">
-            <Checkbox checked={createMore} onCheckedChange={setCreateMore} />
-            <span className="text-[11px] font-semibold text-muted-foreground transition-colors group-hover:text-foreground">
-              Create more
-            </span>
-          </FieldBox>
+          {/* A form filled from one message makes one task at a time. */}
+          {keepDraft !== false && (
+            <FieldBox inline className="group flex cursor-pointer items-center gap-2">
+              <Checkbox checked={createMore} onCheckedChange={setCreateMore} />
+              <span className="text-[11px] font-semibold text-muted-foreground transition-colors group-hover:text-foreground">
+                Create more
+              </span>
+            </FieldBox>
+          )}
           <span className="hidden items-center gap-1.5 sm:flex">
             <kbd className="rounded border border-border bg-muted/80 px-1.5 py-0.5 font-sans text-[9px] text-muted-foreground">Ctrl</kbd>
             <span>+</span>
@@ -264,6 +284,8 @@ export default function LogTaskModal({ isOpen, onClose, mode = "normal", onSubmi
           onSubmit={(e) => handleSubmit(e, { isCommittee, isOthersGlobal })}
           className={`flex-1 overflow-y-auto px-5 py-3 flex flex-col min-h-0 ${openPopover ? "pb-[300px]" : "pb-6"}`}
         >
+          {extra}
+
           <LogTaskDetailsSection
             formData={formData}
             handleChange={handleChange}

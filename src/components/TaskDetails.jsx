@@ -6,6 +6,7 @@ import ManagementSection from "./ManagementSection"
 import StandardDetailsSection from "./StandardDetailsSection"
 import TaskBodySection from "./TaskBodySection"
 import TaskMetaDetails from "./TaskMetaDetails"
+import { CameFromChat } from "./chat/MessageTasks"
 import TaskEvaluationSection, { TaskGradeWork } from "./TaskEvaluationSection"
 import TaskActivityTimeline from "./TaskActivityTimeline"
 import { formatDate, toLocalDatetimeString } from "../utils/formatDate"
@@ -669,6 +670,8 @@ export default function TaskDetails({
                   cancelReason={task.cancelReason}
                 />
               )}
+
+              <CameFromChat taskKind="TASK" taskId={task.id} fromChatKind={activeTask?.fromChatKind || task.fromChatKind} />
 
               <RecordWithRail narrow="inline" rail={yourMove}>
                 <div className="space-y-4">

@@ -445,7 +445,7 @@ Headings are stable anchors; a lint message links to the heading of the Primitiv
 `ui/ReplyQuote.jsx`. Quoted snippet inside a chat bubble sent as a reply. Props: `replyTo` (`id`, `authorName`, `content`), `className`. Inside a ChatScroller it is a button that jumps to the quoted Message; elsewhere a plain quote.
 
 #### SwipeToReplyWrapper
-`ui/SwipeToReplyWrapper.jsx`. Wraps one chat bubble: swipe-to-reply and long-press reactions on touch, hover reply button on desktop. Props: `children`, `onReply`, `onReact(emoji)`, `isMe`, `className`.
+`ui/SwipeToReplyWrapper.jsx`. Wraps one chat bubble: swipe-to-reply and long-press reactions on touch, hover reply button on desktop. Props: `children`, `onReply`, `onReact(emoji)`, `onUnsend`, `onMakeTask`, `onMakeGroupTask`, `copyText`, `isMe`, `className`.
 
 #### SorLinkChip
 `ui/SorLinkChip.jsx`. Pill on a task row linked to an SOR; opens the SOR. Props: `opportunityId`, `opportunity`, `className`.

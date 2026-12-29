@@ -1,4 +1,5 @@
 import { checklistDueDateError } from "@/utils/checklist";
+import { fromMessageColumns } from "./messageTaskService";
 import { groupTaskApprovalEngine } from "./groupTaskApprovalEngine";
 import { supabase } from "../lib/supabase";
 import { fetchAllRows } from "../lib/fetchAllRows";
@@ -215,7 +216,7 @@ const getTaskDueDate = async (groupTaskId) => {
 export const groupTaskService = {
   // CREATE
   async createGroupTask(payload) {
-    const { title, description, dueDate, startDate, leadTime, createdBy, evaluatorId, members, templateId, opportunityId, stageActionId, stageVisitId } = payload;
+    const { title, description, dueDate, startDate, leadTime, createdBy, evaluatorId, members, templateId, opportunityId, stageActionId, stageVisitId, fromMessage } = payload;
 
     if (!members || members.length === 0) {
       throw new Error("Add at least one member to the group task");
@@ -239,6 +240,7 @@ export const groupTaskService = {
           // Visit that created this group task.
           stage_action_id: stageActionId ?? null,
           stage_visit_id: stageVisitId ?? null,
+          ...fromMessageColumns(fromMessage),
         },
       ])
       .select()
