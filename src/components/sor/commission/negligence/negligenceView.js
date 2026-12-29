@@ -62,7 +62,7 @@ export function outcomeLines(data, viewerId) {
     const { text, lines } = partOutcome({ ...data, outcome }, viewerId);
     if (outcome.state === "paid_outside") return { text: "No amount: it was paid outside the app.", lines };
     if (outcome.state !== "not_on_release" || !(outcome.percent > 0)) return { text, lines };
-    return { text: `It takes ${formatPercent(outcome.percent)} off ${warranty.length > 1 ? "the rest of that part" : "that part"} too, once it is on a release.`, lines };
+    return { text: `It takes ${formatPercent(outcome.percent)} off ${warranty.length > 1 ? "the rest of the retention" : "the retention"} too, once it is on a release.`, lines };
   };
   return { ...main, warranty: warranty.map(later) };
 }

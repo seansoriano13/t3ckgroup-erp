@@ -58,7 +58,7 @@ function Shares({ data }) {
           <h2 className="text-sm font-semibold text-foreground">Commission Shares</h2>
           <Tooltip content={`Live figures. A release fixes the amounts that are paid. ${paidIfRegular(data.isMine)}`}>
             <p tabIndex={0} className="w-fit rounded-sm text-xs text-muted-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-              An estimate · {formatPHP(total)} in all{rows.some((row) => row.cut || row.warranty?.cut) && `, ${formatPHP(paid)} after cuts`}{waits > 0 && `, of which ${formatPHP(waits)} waits for the warranty`}
+              An estimate · {formatPHP(total)} in all{rows.some((row) => row.cut || row.warranty?.cut) && `, ${formatPHP(paid)} after cuts`}{waits > 0 && `, of which ${formatPHP(waits)} waits for the retention`}
             </p>
           </Tooltip>
           {employment && !employment.regular && (

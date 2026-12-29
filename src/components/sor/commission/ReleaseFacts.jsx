@@ -35,7 +35,7 @@ export function ReleaseDatesList({ view, withCycle = false, className }) {
   if (hold) {
     const waits = stillWithClient(hold);
     facts.push({
-      label: "Warranty Hold",
+      label: "Retention",
       help: `${WARRANTY_HELP} It is ${formatPercent(hold.percent)} of the contract.${waits && ` ${waits}.`}`,
       value: hold.state === "returned" || hold.schedule?.release ? <ReleaseName schedule={hold.schedule} expected /> : `${formatPercent(hold.percent)}, ${warrantyBadge(hold).label.toLowerCase()}`,
     });
