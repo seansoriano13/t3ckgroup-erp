@@ -186,8 +186,9 @@ as $function$
 $function$;
 revoke all on function public._client_name_key(text) from public, anon, authenticated;
 
--- The retention money of one SOR, in one place: its release date, what a Warranty Hold still keeps back, and
--- whether it is still to come in. #1986's "collected" plugs in here.
+-- The retention money of one SOR, in one place: its release date and whether it is still to come in, as #1986
+-- works them out (its "collected" mark and what a Warranty Hold got back), and what the hold still keeps back.
+-- A Warranty Hold with no release date typed yet is still to come in.
 create or replace function public._client_sor_retention(p_opportunity_id uuid)
 returns table (release_date date, amount_left numeric, is_open boolean)
 language sql
@@ -195,21 +196,12 @@ stable
 security definer
 set search_path = public
 as $function$
-  select d.day,
+  select i.release_date,
          case when h.state in ('waiting', 'partly_returned') then h.held - coalesce(h.returned, 0) end,
-         case when h.state is null then d.day is not null else h.state in ('waiting', 'partly_returned') end
+         case when i.opportunity_id is not null then i.is_open
+              else coalesce(h.state in ('waiting', 'partly_returned'), false) end
     from (select 1) one
-    left join lateral (
-      select case when (val.value #>> '{}') ~ '^\d{4}-\d{2}-\d{2}$' then (val.value #>> '{}')::date end as day
-        from public.sor_stage_field_values val
-        join public.flow_stage_fields f on f.id = val.field_id and f.show_on_calendar and f.archived_at is null
-        join public.flow_stages s on s.id = f.stage_id
-        join public.sor_stage_visits vis on vis.id = val.stage_visit_id and vis.undone_at is null
-       where val.opportunity_id = p_opportunity_id
-         and (s.name ilike '%retention%' or f.label ilike '%retention%')
-       order by val.updated_at desc, val.id
-       limit 1
-    ) d on true
+    left join lateral public._retention_items(p_opportunity_id) i on true
     left join lateral public._commission_hold_of(p_opportunity_id) h on true
 $function$;
 revoke all on function public._client_sor_retention(uuid) from public, anon, authenticated;

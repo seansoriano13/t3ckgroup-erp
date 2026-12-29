@@ -3,6 +3,7 @@ import { cn } from "@/lib/utils";
 import { ListTodo } from "lucide-react";
 import StageChecklist from "../StageChecklist";
 import StageFieldsForm from "../StageFieldsForm";
+import RetentionMoney from "../RetentionMoney";
 import FollowUpPanel from "../FollowUpPanel";
 import PendingActionDecisions from "../PendingActionDecisions";
 import TaskRow from "./TaskRow";
@@ -201,6 +202,9 @@ export default function NowTab({ ctx }) {
           />
         </Section>
       )}
+
+      {/* #1986: renders nothing until the SOR has a Retention release date. */}
+      <RetentionMoney opportunityId={id} employees={employees} />
 
       {/*
         Renders nothing unless `getPendingActionsForActor` resolves the

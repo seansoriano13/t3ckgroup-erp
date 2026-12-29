@@ -230,6 +230,12 @@ export const SEED_TABLES = [
 
 /** Tables the migrations build that the seed deliberately leaves out, each with why. */
 export const SEED_EXCLUDED_TABLES = {
+  retail_order_lines:
+    "The products on Retail Orders (#1988). They point at retail_orders, which the seed leaves out.",
+  sor_retention:
+    "Who collects the retention money of an SOR (#1986). It follows sales_opportunities, and a local stack names its own.",
+  sor_retention_reminders:
+    "Which reminders were sent (#1986). A seeded copy would hold back a local reminder.",
   commission_releases:
     "Commission Releases (#1615, #1617): what was paid to real people, with Finance's reference number and proof file. Confidential; a local stack makes its own.",
   commission_release_lines:

@@ -62,7 +62,7 @@ beforeAll(async () => {
     retentionFieldId = await one(
         svc().from("flow_stage_fields").insert({
             stage_id: retentionStageId, label: "Retention release date", source: "custom", field_type: "date",
-            is_required: false, show_on_calendar: true,
+            is_required: false, show_on_calendar: true, retention_release: true,
         }),
         "field",
     )
@@ -88,6 +88,7 @@ beforeAll(async () => {
 afterAll(async () => {
     await svc().from("sor_stage_field_values").delete().in("opportunity_id", sorIds)
     await sql().query("delete from public.commission_release_conditions where opportunity_id = any($1)", [sorIds])
+    await sql().query("delete from public.sor_retention where opportunity_id = any($1)", [sorIds])
     await svc().from("sales_opportunity_logs").delete().in("opportunity_id", sorIds)
     await svc().from("sor_stage_visits").delete().in("opportunity_id", sorIds)
     await svc().from("sales_opportunities").delete().in("id", sorIds)
@@ -272,6 +273,14 @@ describe("delivered and still owed", () => {
         expect(seen.rows[0].amount).toBeNull()
         const full = await page("superAdmin", company, { p_list: "retention" })
         expect(Number(full.rows[0].amount)).toBe(5000)
+    })
+
+    it("drops retention money marked collected", async () => {
+        // Without a Warranty Hold, the collected day of #1986 is the record.
+        await sql().query("update public.commission_release_conditions set amount = null where opportunity_id = $1", [late.id])
+        expect((await page("superAdmin", company, { p_list: "retention" })).totals.retention.count).toBe(1)
+        await ok((await clientFor("superAdmin")).rpc("sor_retention_collected", { p_opportunity_id: late.id, p_collected_on: day(0) }), "collect")
+        expect((await page("superAdmin", company, { p_list: "retention" })).totals.retention.count).toBe(0)
     })
 })
 
