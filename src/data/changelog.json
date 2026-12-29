@@ -1,6 +1,18 @@
 [
     {
         "date": "2026-12-29",
+        "time": "10:09",
+        "title": "What to chase, a full page for a Calendar day, and computations that remember their SOR",
+        "version": "1.123.0",
+        "changes": [
+            "Dashboard, for HR and Heads: What to chase lists the oldest unfinished tasks first, by team for HR and by person for a Head. Press a line or a count to open those tasks.",
+            "Calendar: click a day to see all of it, with the hours down the side and a column for each room. Click an empty hour to book that room, or share the page's address. Back returns to your month with your filters.",
+            "Commission: a computation filled from an SOR now shows which SOR it came from, with a link if you may open it. Computations saved before this show no SOR."
+        ],
+        "link": "/calendar"
+    },
+    {
+        "date": "2026-12-29",
         "time": "09:27",
         "title": "One record at a time, and one card at the top of the Dashboard",
         "version": "1.122.0",
