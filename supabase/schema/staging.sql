@@ -948,6 +948,30 @@ create table if not exists public."costing_bid_decisions" (
   "evaluation_waived" boolean not null default false
 );
 
+create table if not exists public."costing_bid_similar_events" (
+  "id" uuid not null default gen_random_uuid(),
+  "matrix_id" uuid not null,
+  "opportunity_id" uuid not null,
+  "action" text not null,
+  "actor_id" uuid,
+  "created_at" timestamp with time zone not null default clock_timestamp()
+);
+
+create table if not exists public."costing_bid_still_time" (
+  "decision_id" uuid not null,
+  "estimate" jsonb not null,
+  "seen_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."costing_bid_time_steps" (
+  "matrix_id" uuid not null,
+  "step" text not null,
+  "days" integer not null,
+  "reason" text not null,
+  "typed_by" uuid,
+  "typed_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."costing_column_bands" (
   "table_name" text not null,
   "column_name" text not null,
@@ -1043,6 +1067,17 @@ create table if not exists public."costing_events" (
   "kind" text not null,
   "detail" jsonb not null,
   "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."costing_guess_oks" (
+  "matrix_id" uuid not null,
+  "table_name" text not null,
+  "row_id" uuid not null,
+  "column_name" text not null,
+  "amount" numeric(18,2) not null,
+  "source" text,
+  "confirmed_by" uuid,
+  "confirmed_at" timestamp with time zone not null default now()
 );
 
 create table if not exists public."costing_inclusions" (
@@ -1141,6 +1176,24 @@ create table if not exists public."costing_signoffs" (
   "cleared_at" timestamp with time zone,
   "cleared_reason" text,
   "signature_version" text
+);
+
+create table if not exists public."costing_suggestions" (
+  "id" uuid not null default gen_random_uuid(),
+  "matrix_id" uuid not null,
+  "table_name" text not null,
+  "row_id" uuid not null,
+  "column_name" text not null,
+  "amount" numeric(18,2) not null,
+  "was" numeric(18,2),
+  "reason" text not null,
+  "file_path" text,
+  "file_name" text,
+  "suggested_by" uuid,
+  "suggested_at" timestamp with time zone not null default now(),
+  "state" text not null default 'open'::text,
+  "answered_by" uuid,
+  "answered_at" timestamp with time zone
 );
 
 create table if not exists public."costing_tables" (
@@ -3520,6 +3573,9 @@ alter table company_form_revisions add constraint "company_form_revisions_pkey" 
 alter table company_forms add constraint "company_forms_pkey" PRIMARY KEY (id);
 alter table company_holidays add constraint "company_holidays_pkey" PRIMARY KEY (id);
 alter table costing_bid_decisions add constraint "costing_bid_decisions_pkey" PRIMARY KEY (id);
+alter table costing_bid_similar_events add constraint "costing_bid_similar_events_pkey" PRIMARY KEY (id);
+alter table costing_bid_still_time add constraint "costing_bid_still_time_pkey" PRIMARY KEY (decision_id);
+alter table costing_bid_time_steps add constraint "costing_bid_time_steps_pkey" PRIMARY KEY (matrix_id, step);
 alter table costing_column_bands add constraint "costing_column_bands_pkey" PRIMARY KEY (table_name, column_name);
 alter table costing_column_tiers add constraint "costing_column_tiers_pkey" PRIMARY KEY (table_name, column_name);
 alter table costing_component_costs add constraint "costing_component_costs_pkey" PRIMARY KEY (component_id);
@@ -3527,6 +3583,7 @@ alter table costing_components add constraint "costing_components_pkey" PRIMARY 
 alter table costing_cost_categories add constraint "costing_cost_categories_pkey" PRIMARY KEY (key);
 alter table costing_cost_rows add constraint "costing_cost_rows_pkey" PRIMARY KEY (id);
 alter table costing_events add constraint "costing_events_pkey" PRIMARY KEY (id);
+alter table costing_guess_oks add constraint "costing_guess_oks_pkey" PRIMARY KEY (table_name, row_id, column_name);
 alter table costing_inclusions add constraint "costing_inclusions_pkey" PRIMARY KEY (id);
 alter table costing_landed_defaults add constraint "costing_landed_defaults_pkey" PRIMARY KEY (id);
 alter table costing_markup_presets add constraint "costing_markup_presets_pkey" PRIMARY KEY (id);
@@ -3535,6 +3592,7 @@ alter table costing_matrix_money add constraint "costing_matrix_money_pkey" PRIM
 alter table costing_settings add constraint "costing_settings_pkey" PRIMARY KEY (id);
 alter table costing_signer_lists add constraint "costing_signer_lists_pkey" PRIMARY KEY (id);
 alter table costing_signoffs add constraint "costing_signoffs_pkey" PRIMARY KEY (id);
+alter table costing_suggestions add constraint "costing_suggestions_pkey" PRIMARY KEY (id);
 alter table costing_tables add constraint "costing_tables_pkey" PRIMARY KEY (table_name);
 alter table costing_tender_line_prices add constraint "costing_tender_line_prices_pkey" PRIMARY KEY (tender_line_id);
 alter table costing_tender_lines add constraint "costing_tender_lines_pkey" PRIMARY KEY (id);
@@ -3921,6 +3979,10 @@ alter table company_holidays add constraint "company_holidays_region_check" CHEC
 alter table costing_bid_decisions add constraint "costing_bid_decisions_cleared_chk" CHECK (((cleared_at IS NULL) = (cleared_reason IS NULL)));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table costing_bid_decisions add constraint "costing_bid_decisions_verdict_chk" CHECK ((verdict = ANY (ARRAY['go'::text, 'no_go'::text, 'revise'::text])));
+alter table costing_bid_similar_events add constraint "costing_bid_similar_events_action_chk" CHECK ((action = ANY (ARRAY['hidden'::text, 'shown'::text, 'added'::text, 'removed'::text])));
+alter table costing_bid_time_steps add constraint "costing_bid_time_steps_days_chk" CHECK (((days >= 0) AND (days <= 999)));
+alter table costing_bid_time_steps add constraint "costing_bid_time_steps_reason_chk" CHECK ((length(btrim(reason)) > 0));
+alter table costing_bid_time_steps add constraint "costing_bid_time_steps_step_chk" CHECK ((step = ANY (ARRAY['award'::text, 'order'::text, 'production'::text, 'shipping'::text, 'customs'::text, 'delivery'::text])));
 alter table costing_column_bands add constraint "costing_column_bands_bands_chk" CHECK ((bands <@ ARRAY['sales'::text, 'purchasing'::text, 'management'::text, 'technical'::text, 'finance'::text, 'super_admin_only'::text, 'markup'::text]));
 alter table costing_column_tiers add constraint "costing_column_tiers_tiers_chk" CHECK ((tiers <@ ARRAY['participant'::text, 'price'::text, 'cost'::text, 'closed_book'::text]));
 alter table costing_component_costs add constraint "costing_component_costs_acquire_chk" CHECK (((acquire_unit IS NULL) OR (acquire_unit >= (0)::numeric)));
@@ -3952,6 +4014,9 @@ alter table costing_cost_rows add constraint "costing_cost_rows_final_chk" CHECK
 alter table costing_cost_rows add constraint "costing_cost_rows_odoo_chk" CHECK (((odoo_unit IS NULL) OR (odoo_unit >= (0)::numeric)));
 alter table costing_cost_rows add constraint "costing_cost_rows_quantity_chk" CHECK ((quantity > (0)::numeric));
 alter table costing_events add constraint "costing_events_kind_chk" CHECK ((kind = ANY (ARRAY['added'::text, 'changed'::text, 'removed'::text])));
+alter table costing_guess_oks add constraint "costing_guess_oks_column_chk" CHECK ((column_name = ANY (ARRAY['acquire_unit'::text, 'final_acquire_unit'::text, 'marketing'::text])));
+alter table costing_guess_oks add constraint "costing_guess_oks_source_chk" CHECK (((source IS NULL) OR ((length(btrim(source)) >= 1) AND (length(btrim(source)) <= 200))));
+alter table costing_guess_oks add constraint "costing_guess_oks_table_chk" CHECK ((table_name = ANY (ARRAY['costing_component_costs'::text, 'costing_cost_rows'::text, 'costing_matrix_money'::text])));
 alter table costing_inclusions add constraint "costing_inclusions_completeness_chk" CHECK ((completeness = ANY (ARRAY['COVERED'::text, 'MISSING'::text, 'SUBSTITUTED'::text, 'NOT_REQUIRED'::text])));
 alter table costing_inclusions add constraint "costing_inclusions_quantity_chk" CHECK ((quantity > (0)::numeric));
 alter table costing_landed_defaults add constraint "costing_landed_defaults_import_chk" CHECK ((import_addon_percent >= (0)::numeric));
@@ -3980,6 +4045,11 @@ alter table costing_settings add constraint "costing_settings_vat_chk" CHECK ((v
 alter table costing_signer_lists add constraint "costing_signer_lists_key_chk" CHECK ((list_key = ANY (ARRAY['final_acquire'::text, 'evaluation'::text, 'markup'::text])));
 alter table costing_signoffs add constraint "costing_signoffs_cleared_chk" CHECK ((((cleared_at IS NULL) AND (cleared_reason IS NULL)) OR ((cleared_at IS NOT NULL) AND (NULLIF(btrim(cleared_reason), ''::text) IS NOT NULL))));
 alter table costing_signoffs add constraint "costing_signoffs_role_chk" CHECK ((role = ANY (ARRAY['prepared'::text, 'costed'::text, 'evaluation_approved'::text, 'final_approved'::text])));
+alter table costing_suggestions add constraint "costing_suggestions_amount_chk" CHECK ((amount >= (0)::numeric));
+alter table costing_suggestions add constraint "costing_suggestions_figure_chk" CHECK ((((table_name = 'costing_component_costs'::text) AND (column_name = ANY (ARRAY['acquire_unit'::text, 'final_acquire_unit'::text]))) OR ((table_name = 'costing_cost_rows'::text) AND (column_name = ANY (ARRAY['acquire_unit'::text, 'final_acquire_unit'::text]))) OR ((table_name = 'costing_matrix_money'::text) AND (column_name = 'marketing'::text)) OR ((table_name = 'costing_tender_line_prices'::text) AND (column_name = ANY (ARRAY['abc_unit'::text, 'final_offer_unit'::text]))) OR ((table_name = 'costing_matrices'::text) AND (column_name = ANY (ARRAY['abc_total'::text, 'offer_total'::text])))));
+alter table costing_suggestions add constraint "costing_suggestions_file_chk" CHECK (((file_path IS NULL) = (file_name IS NULL)));
+alter table costing_suggestions add constraint "costing_suggestions_reason_chk" CHECK (((length(btrim(reason)) >= 1) AND (length(btrim(reason)) <= 500)));
+alter table costing_suggestions add constraint "costing_suggestions_state_chk" CHECK ((state = ANY (ARRAY['open'::text, 'used'::text, 'kept'::text, 'closed'::text])));
 alter table costing_tender_line_prices add constraint "costing_tender_line_prices_abc_chk" CHECK (((abc_unit IS NULL) OR (abc_unit >= (0)::numeric)));
 alter table costing_tender_line_prices add constraint "costing_tender_line_prices_offer_chk" CHECK (((final_offer_unit IS NULL) OR (final_offer_unit >= (0)::numeric)));
 alter table costing_tender_lines add constraint "costing_tender_lines_quantity_chk" CHECK ((quantity > (0)::numeric));
@@ -4432,6 +4502,12 @@ alter table company_holidays add constraint "company_holidays_created_by_fkey" F
 alter table costing_bid_decisions add constraint "costing_bid_decisions_decided_by_fkey" FOREIGN KEY (decided_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
 alter table costing_bid_decisions add constraint "costing_bid_decisions_unlocked_by_fkey" FOREIGN KEY (unlocked_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table costing_bid_similar_events add constraint "costing_bid_similar_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
+alter table costing_bid_similar_events add constraint "costing_bid_similar_events_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
+alter table costing_bid_similar_events add constraint "costing_bid_similar_events_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE CASCADE;
+alter table costing_bid_still_time add constraint "costing_bid_still_time_decision_id_fkey" FOREIGN KEY (decision_id) REFERENCES costing_bid_decisions(id) ON DELETE CASCADE;
+alter table costing_bid_time_steps add constraint "costing_bid_time_steps_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
+alter table costing_bid_time_steps add constraint "costing_bid_time_steps_typed_by_fkey" FOREIGN KEY (typed_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_component_costs add constraint "costing_component_costs_acquire_from_offer_id_fkey" FOREIGN KEY (acquire_from_offer_id) REFERENCES request_canvass_quotes(id) ON DELETE SET NULL;
 alter table costing_component_costs add constraint "costing_component_costs_component_id_fkey" FOREIGN KEY (component_id) REFERENCES costing_components(id) ON DELETE CASCADE;
 alter table costing_components add constraint "costing_components_complied_by_fkey" FOREIGN KEY (complied_by) REFERENCES employees(id) ON DELETE SET NULL;
@@ -4445,6 +4521,8 @@ alter table costing_cost_rows add constraint "costing_cost_rows_category_key_fke
 alter table costing_cost_rows add constraint "costing_cost_rows_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
 alter table costing_events add constraint "costing_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id);
 alter table costing_events add constraint "costing_events_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
+alter table costing_guess_oks add constraint "costing_guess_oks_confirmed_by_fkey" FOREIGN KEY (confirmed_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table costing_guess_oks add constraint "costing_guess_oks_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
 alter table costing_inclusions add constraint "costing_inclusions_component_id_fkey" FOREIGN KEY (component_id) REFERENCES costing_components(id) ON DELETE CASCADE;
 alter table costing_landed_defaults add constraint "costing_landed_defaults_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_matrices add constraint "costing_matrices_compliance_by_fkey" FOREIGN KEY (compliance_by) REFERENCES employees(id) ON DELETE SET NULL;
@@ -4460,6 +4538,9 @@ alter table costing_settings add constraint "costing_settings_updated_by_fkey" F
 alter table costing_signer_lists add constraint "costing_signer_lists_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
 alter table costing_signoffs add constraint "costing_signoffs_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
 alter table costing_signoffs add constraint "costing_signoffs_signed_by_fkey" FOREIGN KEY (signed_by) REFERENCES employees(id);
+alter table costing_suggestions add constraint "costing_suggestions_answered_by_fkey" FOREIGN KEY (answered_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table costing_suggestions add constraint "costing_suggestions_matrix_id_fkey" FOREIGN KEY (matrix_id) REFERENCES costing_matrices(id) ON DELETE CASCADE;
+alter table costing_suggestions add constraint "costing_suggestions_suggested_by_fkey" FOREIGN KEY (suggested_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table costing_tables add constraint "costing_tables_parent_table_fkey" FOREIGN KEY (parent_table) REFERENCES costing_tables(table_name);
 alter table costing_tender_line_prices add constraint "costing_tender_line_prices_tender_line_id_fkey" FOREIGN KEY (tender_line_id) REFERENCES costing_tender_lines(id) ON DELETE CASCADE;
 alter table costing_tender_lines add constraint "costing_tender_lines_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id) ON DELETE SET NULL;
@@ -4952,18 +5033,24 @@ CREATE INDEX company_forms_file_path_idx ON public.company_forms USING btree (fi
 CREATE UNIQUE INDEX company_holidays_one_per_day_and_place ON public.company_holidays USING btree (holiday_date, COALESCE(region, ''::text));
 CREATE UNIQUE INDEX costing_bid_decisions_live_key ON public.costing_bid_decisions USING btree (matrix_id) WHERE (cleared_at IS NULL);
 CREATE INDEX costing_bid_decisions_matrix_idx ON public.costing_bid_decisions USING btree (matrix_id, decided_at);
+CREATE INDEX costing_bid_similar_events_matrix_idx ON public.costing_bid_similar_events USING btree (matrix_id, opportunity_id, created_at);
 CREATE INDEX costing_components_line_idx ON public.costing_components USING btree (tender_line_id, "position");
+CREATE INDEX costing_components_product_idx ON public.costing_components USING btree (odoo_product_id) WHERE (odoo_product_id IS NOT NULL);
 CREATE INDEX costing_cost_rows_matrix_idx ON public.costing_cost_rows USING btree (matrix_id, "position");
 CREATE INDEX costing_events_created_at_idx ON public.costing_events USING btree (created_at);
 CREATE INDEX costing_events_matrix_idx ON public.costing_events USING btree (matrix_id, created_at DESC);
+CREATE INDEX costing_guess_oks_matrix_idx ON public.costing_guess_oks USING btree (matrix_id);
 CREATE INDEX costing_inclusions_component_idx ON public.costing_inclusions USING btree (component_id, "position");
 CREATE UNIQUE INDEX costing_inclusions_legacy_key ON public.costing_inclusions USING btree (legacy_sor_inclusion_id) WHERE (legacy_sor_inclusion_id IS NOT NULL);
 CREATE UNIQUE INDEX costing_markup_presets_label_key ON public.costing_markup_presets USING btree (lower(btrim(label)));
 CREATE UNIQUE INDEX costing_matrices_s0_uidx ON public.costing_matrices USING btree (upper(btrim(s0_number))) WHERE (s0_number IS NOT NULL);
 CREATE UNIQUE INDEX costing_signoffs_live_key ON public.costing_signoffs USING btree (matrix_id, role) WHERE (cleared_at IS NULL);
 CREATE INDEX costing_signoffs_matrix_idx ON public.costing_signoffs USING btree (matrix_id, signed_at DESC);
+CREATE INDEX costing_suggestions_matrix_idx ON public.costing_suggestions USING btree (matrix_id);
+CREATE INDEX costing_suggestions_row_idx ON public.costing_suggestions USING btree (row_id);
 CREATE INDEX costing_tender_lines_matrix_idx ON public.costing_tender_lines USING btree (matrix_id, "position");
 CREATE UNIQUE INDEX costing_tender_lines_odoo_line_uidx ON public.costing_tender_lines USING btree (matrix_id, odoo_line_id) WHERE (odoo_line_id IS NOT NULL);
+CREATE INDEX costing_tender_lines_product_idx ON public.costing_tender_lines USING btree (odoo_product_id) WHERE (odoo_product_id IS NOT NULL);
 CREATE UNIQUE INDEX crm_pipeline_stages_one_anchor ON public.crm_pipeline_stages USING btree ((true)) WHERE is_anchor;
 CREATE UNIQUE INDEX crm_pipeline_stages_one_default ON public.crm_pipeline_stages USING btree ((true)) WHERE is_default;
 CREATE UNIQUE INDEX crm_pipeline_stages_one_itb_gate ON public.crm_pipeline_stages USING btree ((true)) WHERE is_itb_gate;
@@ -5163,9 +5250,12 @@ CREATE INDEX sales_opportunities_reg_date_idx ON public.sales_opportunities USIN
 CREATE INDEX sales_opportunities_registered_by_idx ON public.sales_opportunities USING btree (registered_by);
 CREATE INDEX sales_opportunities_sales_reference_idx ON public.sales_opportunities USING btree (sales_reference);
 CREATE INDEX sales_opportunities_status_idx ON public.sales_opportunities USING btree (status);
+CREATE INDEX sales_opportunities_title_words_idx ON public.sales_opportunities USING gin (to_tsvector('simple'::regconfig, project_title));
 CREATE INDEX sales_opportunities_try_again_idx ON public.sales_opportunities USING btree (try_again_on) WHERE (try_again_on IS NOT NULL);
 CREATE UNIQUE INDEX sales_opportunity_items_odoo_line_uidx ON public.sales_opportunity_items USING btree (opportunity_id, odoo_line_id) WHERE (odoo_line_id IS NOT NULL);
 CREATE INDEX sales_opportunity_items_opp_idx ON public.sales_opportunity_items USING btree (opportunity_id, sort_order);
+CREATE INDEX sales_opportunity_items_product_idx ON public.sales_opportunity_items USING btree (odoo_product_id) WHERE (odoo_product_id IS NOT NULL);
+CREATE INDEX sales_opportunity_items_words_idx ON public.sales_opportunity_items USING gin (to_tsvector('simple'::regconfig, product_name));
 CREATE INDEX sales_opportunity_logs_created_at_idx ON public.sales_opportunity_logs USING btree (created_at);
 CREATE INDEX sales_opportunity_logs_opp_idx ON public.sales_opportunity_logs USING btree (opportunity_id, created_at);
 CREATE INDEX sales_opportunity_logs_stage_visit_id_idx ON public.sales_opportunity_logs USING btree (stage_visit_id);
@@ -5321,6 +5411,9 @@ alter table public."company_form_revisions" enable row level security;
 alter table public."company_forms" enable row level security;
 alter table public."company_holidays" enable row level security;
 alter table public."costing_bid_decisions" enable row level security;
+alter table public."costing_bid_similar_events" enable row level security;
+alter table public."costing_bid_still_time" enable row level security;
+alter table public."costing_bid_time_steps" enable row level security;
 alter table public."costing_column_bands" enable row level security;
 alter table public."costing_column_tiers" enable row level security;
 alter table public."costing_component_costs" enable row level security;
@@ -5328,6 +5421,7 @@ alter table public."costing_components" enable row level security;
 alter table public."costing_cost_categories" enable row level security;
 alter table public."costing_cost_rows" enable row level security;
 alter table public."costing_events" enable row level security;
+alter table public."costing_guess_oks" enable row level security;
 alter table public."costing_inclusions" enable row level security;
 alter table public."costing_landed_defaults" enable row level security;
 alter table public."costing_markup_presets" enable row level security;
@@ -5336,6 +5430,7 @@ alter table public."costing_matrix_money" enable row level security;
 alter table public."costing_settings" enable row level security;
 alter table public."costing_signer_lists" enable row level security;
 alter table public."costing_signoffs" enable row level security;
+alter table public."costing_suggestions" enable row level security;
 alter table public."costing_tables" enable row level security;
 alter table public."costing_tender_line_prices" enable row level security;
 alter table public."costing_tender_lines" enable row level security;
@@ -6103,6 +6198,11 @@ create policy "costing_events_read" on public."costing_events"
   for select
   to authenticated
   using ((costing_tier(costing_matrix_opp(matrix_id)) = 'closed_book'::text));
+create policy "costing_guess_oks_read" on public."costing_guess_oks"
+  as permissive
+  for select
+  to authenticated
+  using (costing_guess_ok_readable(matrix_id, table_name, column_name));
 create policy "costing_inclusions_delete" on public."costing_inclusions"
   as permissive
   for delete
@@ -6203,6 +6303,11 @@ create policy "costing_signoffs_read" on public."costing_signoffs"
   for select
   to authenticated
   using (costing_can_read(costing_matrix_opp(matrix_id)));
+create policy "costing_suggestions_read" on public."costing_suggestions"
+  as permissive
+  for select
+  to authenticated
+  using (costing_guess_ok_readable(matrix_id, table_name, column_name));
 create policy "costing_tables_read" on public."costing_tables"
   as permissive
   for select
@@ -19861,6 +19966,209 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._costing_suggestion_decided(p_matrix_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select exists (
+    select 1 from public.costing_bid_decisions d
+     where d.matrix_id = p_matrix_id and d.cleared_at is null and d.verdict in ('go', 'no_go')
+  )
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_suggestion_event(p_suggestion costing_suggestions, p_actor uuid, p_said text, p_old numeric, p_new numeric)
+ RETURNS void
+ LANGUAGE sql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  insert into public.costing_events (matrix_id, actor_id, kind, detail)
+  values (p_suggestion.matrix_id, p_actor, 'changed', jsonb_build_object(
+    'table', p_suggestion.table_name, 'row', p_suggestion.row_id, 'column', p_suggestion.column_name,
+    'old', p_old, 'new', p_new, 'said', p_said, 'reason', p_suggestion.reason,
+    'suggestion', p_suggestion.id, 'suggested_by', p_suggestion.suggested_by,
+    'suggested_by_name', (select e.name from public.employees e where e.id = p_suggestion.suggested_by)
+  ))
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_suggestion_figure(p_table text, p_row uuid, p_column text, OUT matrix_id uuid, OUT amount numeric, OUT label text, OUT quantity numeric, OUT abc_pct numeric, OUT final_unit numeric)
+ RETURNS record
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  quantity := 1;
+  if p_table = 'costing_component_costs' and p_column in ('acquire_unit', 'final_acquire_unit') then
+    select l.matrix_id,
+           case p_column when 'acquire_unit' then 'Acquire' else 'Final Acquire' end
+             || ' of ' || coalesce(nullif(btrim(concat_ws(' ', c.brand, c.name)), ''), 'a part')
+      into matrix_id, label
+      from public.costing_components c
+      join public.costing_tender_lines l on l.id = c.tender_line_id
+     where c.id = p_row;
+    perform 1 from public.costing_matrices m where m.id = matrix_id for update;
+    select case p_column when 'acquire_unit' then k.acquire_unit else k.final_acquire_unit end
+      into amount
+      from public.costing_component_costs k where k.component_id = p_row
+       for update;
+  elsif p_table = 'costing_cost_rows' and p_column in ('acquire_unit', 'final_acquire_unit') then
+    -- An Other costs row is read as its amount: the unit cost times the quantity.
+    perform 1 from public.costing_matrices m
+      where m.id = (select r.matrix_id from public.costing_cost_rows r where r.id = p_row) for update;
+    select r.matrix_id, r.quantity, r.abc_pct, r.final_acquire_unit,
+           round(case p_column when 'acquire_unit' then r.acquire_unit else r.final_acquire_unit end * r.quantity, 2),
+           'the amount of ' || coalesce(nullif(btrim(r.description), ''), 'an other cost')
+      into matrix_id, quantity, abc_pct, final_unit, amount, label
+      from public.costing_cost_rows r where r.id = p_row
+       for update;
+  elsif p_table = 'costing_matrix_money' and p_column = 'marketing' then
+    select m.id, 'Marketing' into matrix_id, label
+      from public.costing_matrices m where m.id = p_row
+       for update;
+    select y.marketing into amount from public.costing_matrix_money y where y.matrix_id = p_row
+       for update;
+  elsif p_table = 'costing_tender_line_prices' and p_column in ('abc_unit', 'final_offer_unit') then
+    select l.matrix_id,
+           case p_column when 'abc_unit' then 'ABC' else 'Final Offer' end
+             || ' of ' || coalesce(nullif(btrim(split_part(l.tender_specification, E'\n', 1)), ''), 'a line')
+      into matrix_id, label
+      from public.costing_tender_lines l where l.id = p_row;
+    perform 1 from public.costing_matrices m where m.id = matrix_id for update;
+    select case p_column when 'abc_unit' then p.abc_unit else p.final_offer_unit end
+      into amount
+      from public.costing_tender_line_prices p where p.tender_line_id = p_row
+       for update;
+  elsif p_table = 'costing_matrices' and p_column in ('abc_total', 'offer_total') then
+    select m.id,
+           case p_column when 'abc_total' then m.abc_total else m.offer_total end,
+           case p_column when 'abc_total' then 'the ABC total' else 'the Final Offer total' end
+      into matrix_id, amount, label
+      from public.costing_matrices m where m.id = p_row
+       for update;
+  else
+    raise exception 'costing_suggest: that figure takes no suggestion' using errcode = '22023';
+  end if;
+  if matrix_id is null then
+    raise exception 'costing_suggest: the figure was not found' using errcode = '22023';
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_suggestion_owner(p_opportunity_id uuid, p_table text, p_column text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  select exists (
+    select 1
+      from public.costing_column_bands b
+     cross join lateral unnest(b.bands) as band
+     where b.table_name = p_table
+       and b.column_name = case when p_table = 'costing_cost_rows' then 'acquire_unit' else p_column end
+       and public.costing_in_band(p_opportunity_id, band)
+  )
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_suggestion_owners(p_matrix_id uuid, p_table text, p_row uuid, p_column text)
+ RETURNS SETOF uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  with bands as (
+    select distinct band
+      from public.costing_column_bands b
+     cross join lateral unnest(b.bands) as band
+     where b.table_name = p_table
+       and b.column_name = case when p_table = 'costing_cost_rows' then 'acquire_unit' else p_column end
+  ),
+  named as (
+    select coalesce(m.sales_incharge_id, o.deal_owner_id, m.created_by) as who
+      from public.costing_matrices m
+      left join public.sales_opportunities o on o.id = m.opportunity_id
+     where m.id = p_matrix_id and exists (select 1 from bands where band = 'sales')
+    union
+    select coalesce(c.purchasing_incharge_id, m.purchasing_incharge_id)
+      from public.costing_matrices m
+      left join public.costing_components c on p_table = 'costing_component_costs' and c.id = p_row
+     where m.id = p_matrix_id and exists (select 1 from bands where band = 'purchasing')
+    union
+    select l.employee_id from public.costing_signer_lists l
+     where l.list_key = 'final_acquire' and exists (select 1 from bands where band = 'management')
+  ),
+  live as (
+    select e.id from named n join public.employees e on e.id = n.who where e.is_deleted is not true
+  )
+  select id from live
+  union
+  select h.employee_id from public._access_held h
+   where h.right_key = 'purchasing' and h.level = 'full'
+     and not exists (select 1 from live)
+     and exists (select 1 from bands where band = 'purchasing')
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_suggestion_to_answer(p_id uuid)
+ RETURNS costing_suggestions
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  s public.costing_suggestions;
+begin
+  -- EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  if public.get_employee_id() is null then
+    raise exception 'costing_suggest: sign in first' using errcode = '42501';
+  end if;
+  perform 1 from public.costing_matrices m
+    where m.id = (select x.matrix_id from public.costing_suggestions x where x.id = p_id) for update;
+  select * into s from public.costing_suggestions where id = p_id for update;
+  if not found or not public.costing_guess_ok_readable(s.matrix_id, s.table_name, s.column_name)
+     or not public._costing_suggestion_owner(public.costing_matrix_opp(s.matrix_id), s.table_name, s.column_name) then
+    raise exception 'costing_suggest: only someone who may change this figure can answer a suggestion for it' using errcode = '42501';
+  end if;
+  if s.state <> 'open' then
+    raise exception 'costing_suggest: this suggestion is already answered or closed' using errcode = '22023';
+  end if;
+  return s;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_suggestions_close(p_ids uuid[], p_actor uuid, p_why text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  s public.costing_suggestions;
+begin
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  for s in
+    update public.costing_suggestions
+       set state = 'closed', answered_by = p_actor, answered_at = now()
+     where id = any (p_ids) and state = 'open'
+    returning *
+  loop
+    perform public._costing_suggestion_event(s, p_actor, 'A suggestion closed: ' || p_why, s.was, s.amount);
+    if s.suggested_by is not null and s.suggested_by is distinct from p_actor then
+      insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+      values (s.suggested_by, p_actor, 'COSTING_SUGGESTION_ANSWERED', 'Your suggested number was closed',
+              p_why || '. Open the S0 Evaluation to look.', public.costing_matrix_opp(s.matrix_id)::text);
+    end if;
+  end loop;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._costing_supplier_actor(p_component_id uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -25578,6 +25886,151 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._similar_done_on(p_opportunity_id uuid)
+ RETURNS date
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers, which check).
+  select coalesce(
+    greatest(
+      (select case when c.state = 'all_set' then (c.saved_at at time zone 'Asia/Manila')::date end
+         from public.delivery_checks c
+        where c.opportunity_id = p_opportunity_id and c.state <> 'open'
+        order by c.trip desc
+        limit 1),
+      (select max(coalesce(t.reached_on, i.delivered_on, i.arrived_in_whs_on))
+         from public.ipas_sors s
+         join public.ipas i on i.id = s.ipas_id and i.direct_delivery and i.state <> 'cancelled'
+         left join public.ipas_status_steps t on t.ipas_id = i.id and t.step = 'delivered'
+        where s.opportunity_id = p_opportunity_id)
+    ),
+    (select (v.left_at at time zone 'Asia/Manila')::date
+       from public._sor_delivery_deadlines_of(array[p_opportunity_id]) d
+       join public.sor_stage_visits v
+         on v.opportunity_id = d.opportunity_id
+        and v.undone_at is null
+        and v.entered_at = d.due_at - make_interval(days => d.days)
+        and v.left_at is not null
+        and v.revert_choice is null
+      -- Sent back is not delivered.
+      where not exists (select 1 from public.sor_stage_visits n
+                         where n.opportunity_id = v.opportunity_id and n.undone_at is null
+                           and n.sequence = v.sequence + 1 and n.return_choice is not null)
+      limit 1)
+  )
+$function$
+;
+CREATE OR REPLACE FUNCTION public._similar_finished(p_sor sales_opportunities)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers, which check).
+  select case
+    when p_sor.id is null or p_sor.is_deleted or p_sor.is_scratch or p_sor.is_retail then false
+    when public._commission_is_lost(p_sor) or not public._commission_is_past_won(p_sor) then false
+    -- Closed as won.
+    when p_sor.flow_snapshot_id is null and p_sor.status in ('COLLECTION', 'CLOSED_WON', 'RETENTION') then true
+    when exists (select 1 from public.flow_stages f
+                  where f.id = p_sor.flow_stage_id and f.is_terminal and f.terminal_outcome = 'won') then true
+    when public._similar_done_on(p_sor.id) is not null then true
+    -- A retention release date is only there once the goods are in.
+    else coalesce((select r.has_date from public._client_sor_retention(p_sor.id) r), false)
+  end
+$function$
+;
+CREATE OR REPLACE FUNCTION public._similar_item(p_opportunity_id uuid, p_full boolean)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = costing_similar_contracts, which checks).
+declare
+  v_sor      public.sales_opportunities;
+  v_done     date;
+  v_deadline date;
+  v_back     jsonb;
+  v_missing  jsonb;
+  v_item     jsonb;
+begin
+  select * into v_sor from public.sales_opportunities where id = p_opportunity_id;
+  v_done := public._similar_done_on(p_opportunity_id);
+  v_deadline := v_sor.date_of_delivery;
+  if v_deadline is null then
+    select (d.due_at at time zone 'Asia/Manila')::date into v_deadline
+      from public._sor_delivery_deadlines_of(array[p_opportunity_id]) d;
+  end if;
+
+  -- Left null, not empty, for a caller who may not read it: "nothing came back" is only said when we know.
+  if p_full or public.repair_can_read() then
+    select coalesce(jsonb_agg(jsonb_build_object('product', r.product, 'fault', r.fault, 'state', r.state)
+                              order by r.since, r.id), '[]'::jsonb)
+      into v_back
+      from public.repairs r
+     where r.opportunity_id = p_opportunity_id
+       and (r.transmittal_line_id is null
+            or r.transmittal_line_id not in (select public.transmittal_blind_line_ids()));
+  end if;
+  if public.delivery_can_read(p_opportunity_id) then
+    select coalesce(jsonb_agg(x.words order by x.words), '[]'::jsonb) into v_missing
+      from (
+        select l.description as words
+          from public.delivery_checks c
+          join public.delivery_check_lines l on l.check_id = c.id
+         where c.opportunity_id = p_opportunity_id and c.state = 'missing' and l.missing
+        union
+        select c.missing_note
+          from public.delivery_checks c
+         where c.opportunity_id = p_opportunity_id and c.state = 'missing' and c.missing_note is not null
+      ) x;
+  end if;
+
+  v_item := jsonb_build_object(
+    'id', v_sor.id,
+    'sor_code', v_sor.sor_code,
+    'sales_reference', v_sor.sales_reference,
+    'title', v_sor.project_title,
+    'client', v_sor.client_name,
+    'awarded_on', v_sor.date_of_award,
+    'done_on', v_done,
+    'deadline', v_deadline,
+    'days_taken', case when v_done >= v_sor.date_of_award then v_done - v_sor.date_of_award end,
+    'days_late', v_done - v_deadline,
+    'came_back', v_back,
+    'missing', v_missing
+  );
+  -- The amount is left out of the answer, not blanked (ADR 0065).
+  if p_full and v_sor.expected_value > 0 then
+    v_item := v_item || jsonb_build_object('amount', v_sor.expected_value);
+  end if;
+  return v_item;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._similar_words(p_text text)
+ RETURNS TABLE(word text)
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (it only splits text).
+  select distinct case when length(w) > 4 and w like '%s' and w not like '%ss' then left(w, -1) else w end
+    from regexp_split_to_table(lower(coalesce(p_text, '')), '[^a-z0-9]+') w
+   where length(w) >= 4
+     and w !~ '^[0-9]+'
+     and w <> all (array[
+       'accessories', 'assorted', 'brand', 'capacity', 'complete', 'contract', 'deliveries', 'delivery', 'department',
+       'duty', 'each', 'equipment', 'from', 'goods', 'government', 'heavy', 'include', 'included', 'includes', 'including',
+       'installation', 'item', 'items', 'lots', 'material', 'materials', 'model', 'office', 'other', 'others', 'package',
+       'phase', 'piece', 'pieces', 'procurement', 'project', 'projects', 'purchase', 'service', 'services', 'sets', 'size',
+       'special', 'specification', 'specifications', 'supplies', 'supply', 'system', 'systems', 'type', 'unit', 'units',
+       'various', 'with', 'without', 'work', 'works', 'year'])
+$function$
+;
 CREATE OR REPLACE FUNCTION public._sor_access_level_as(p_opportunity_id uuid, p_employee_id uuid, p_is_super_admin boolean, p_costing_lister boolean DEFAULT NULL::boolean)
  RETURNS text
  LANGUAGE sql
@@ -25752,6 +26205,63 @@ AS $function$
     (p_opp.sales_director_id, 'sales_director')
   ) as x (employee_id, role)
   where x.employee_id is not null;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._sor_delivery_deadlines_of(p_opportunity_ids uuid[])
+ RETURNS TABLE(opportunity_id uuid, due_at timestamp with time zone, days integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = other definers, which check).
+  with conds as (
+    select a.id as opportunity_id,
+           c.cond->>'stage_id' as stage_id,
+           (c.cond->'config'->>'days')::integer as days
+      from public.sales_opportunities a
+      join public.flow_snapshots fs on fs.id = a.flow_snapshot_id
+      cross join lateral (
+        select e.cond
+          from jsonb_array_elements(
+                 case jsonb_typeof(fs.snapshot_data->'conditions')
+                   when 'array' then fs.snapshot_data->'conditions'
+                   when 'object' then (
+                     select coalesce(jsonb_agg(x.val), '[]'::jsonb)
+                       from jsonb_each(fs.snapshot_data->'conditions') je,
+                            jsonb_array_elements(je.value) x(val)
+                      where jsonb_typeof(je.value) = 'array'
+                   )
+                   else '[]'::jsonb
+                 end
+               ) e(cond)
+         where e.cond->>'kind' = 'deadline'
+           and (e.cond->>'archived_at') is null
+           and (e.cond->'config'->>'days') ~ '^[0-9]+$'
+      ) c
+     where a.id = any (coalesce(p_opportunity_ids, '{}'::uuid[]))
+  ),
+  dated as (
+    select c.opportunity_id,
+           c.days,
+           (
+             select v.entered_at
+               from public.sor_stage_visits v
+              where v.opportunity_id = c.opportunity_id
+                and v.flow_stage_id::text = c.stage_id
+                and v.undone_at is null
+              order by v.entered_at desc
+              limit 1
+           ) as entered_at
+      from conds c
+     where c.days > 0
+  )
+  select distinct on (d.opportunity_id)
+         d.opportunity_id,
+         d.entered_at + (d.days || ' days')::interval as due_at,
+         d.days
+    from dated d
+   where d.entered_at is not null
+   order by d.opportunity_id, d.entered_at + (d.days || ' days')::interval;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._sor_first_stage(p_opportunity_id uuid)
@@ -26173,6 +26683,203 @@ begin
 
   return v_opp;
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._still_time_estimate(p_matrix_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+-- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = costing_still_time and the keep trigger).
+declare
+  v_today    date := public._ipas_today();
+  v_opp      uuid := public.costing_matrix_opp(p_matrix_id);
+  v_sor      public.sales_opportunities;
+  v_deadline date;
+  v_from     text;
+  v_left     integer;
+  v_kind     text;
+  v_unsaid   integer;
+  v_steps    jsonb;
+  v_usual    integer;
+  v_slow     integer;
+  v_unknown  integer;
+  v_verdict  text;
+begin
+  select * into v_sor from public.sales_opportunities where id = v_opp and not is_deleted;
+
+  if v_sor.date_of_delivery is not null then
+    v_deadline := v_sor.date_of_delivery;
+    v_from := 'date_of_delivery';
+  else
+    select (d.due_at at time zone 'Asia/Manila')::date into v_deadline
+      from public._sor_delivery_deadlines_of(array[v_opp]) d;
+    if v_deadline is not null then
+      v_from := 'stage_deadline';
+    end if;
+  end if;
+  v_left := v_deadline - v_today;
+
+  -- One imported part makes the bid take the imported road, which is the longer one.
+  select case when bool_or(c.source = 'import') then 'import'
+              when bool_or(c.source = 'local') then 'local' end,
+         count(*) filter (where c.source is null)
+    into v_kind, v_unsaid
+    from public.costing_components c
+    join public.costing_tender_lines t on t.id = c.tender_line_id
+   where t.matrix_id = p_matrix_id;
+
+  with past as (
+    select s.step,
+           count(*)::integer as orders,
+           percentile_disc(0.5) within group (order by s.days) as usual,
+           percentile_disc(0.8) within group (order by s.days) as slow
+      from public._still_time_samples(v_kind, v_opp) s
+     group by s.step
+  ),
+  road as (
+    select r.step, r.seq,
+           r.step = 'award' and v_sor.date_of_award is not null as done,
+           coalesce(p.orders, 0) as orders,
+           case when p.orders >= 5 then p.usual end as usual,
+           case when p.orders >= 5 then p.slow end as slow,
+           t.days as typed_days, t.reason, t.typed_by
+      from (values ('award', 1), ('order', 2), ('production', 3), ('shipping', 4), ('customs', 5), ('delivery', 6)) r(step, seq)
+      left join past p on p.step = r.step
+      left join public.costing_bid_time_steps t on t.matrix_id = p_matrix_id and t.step = r.step
+     where not (r.step = 'customs' and v_kind is not distinct from 'local')
+  ),
+  worked as (
+    select w.*,
+           case when w.done then 0 else coalesce(w.typed_days, w.usual) end as counted_usual,
+           case when w.done then 0 else coalesce(w.typed_days, w.slow) end as counted_slow
+      from road w
+  )
+  select jsonb_agg(jsonb_build_object(
+           'step', w.step,
+           'done', w.done,
+           'orders', w.orders,
+           'usual', w.usual,
+           'slow', w.slow,
+           'typed', case when w.typed_days is not null
+                         then jsonb_build_object('days', w.typed_days, 'reason', w.reason, 'by', w.typed_by) end
+         ) order by w.seq),
+         coalesce(sum(w.counted_usual), 0),
+         coalesce(sum(w.counted_slow), 0),
+         count(*) filter (where w.counted_usual is null)
+    into v_steps, v_usual, v_slow, v_unknown
+    from worked w;
+
+  -- With a step unknown, the known steps alone can already be too long; they can never show there is enough.
+  v_verdict := case
+    when v_deadline is null then null
+    when v_usual > v_left then 'not_enough'
+    when v_slow > v_left then 'tight'
+    when v_unknown > 0 then 'unknown'
+    else 'enough'
+  end;
+
+  return jsonb_build_object(
+    'as_of', v_today,
+    'deadline', v_deadline,
+    'deadline_from', v_from,
+    'days_left', v_left,
+    'kind', v_kind,
+    'parts_unsaid', coalesce(v_unsaid, 0),
+    'steps', v_steps,
+    'usual_total', v_usual,
+    'slow_total', v_slow,
+    'unknown_steps', v_unknown,
+    'verdict', v_verdict
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._still_time_samples(p_kind text, p_skip uuid)
+ RETURNS TABLE(step text, days integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = _still_time_estimate).
+  with orders as materialized (
+    select i.id, i.source, i.direct_delivery, i.delivered_on, i.arrived_in_whs_on, i.arrived_in_ph_on,
+           i.shipped_out_on, i.import_clearance_on, i.odoo_copy #>> '{po,ordered_on}' as odoo_ordered_on
+      from public.ipas i
+     where i.source = p_kind
+       and i.state <> 'cancelled'
+       and (i.state = 'filed' or public._ipas_has_arrived(i.status, i.status_before_payment, i.delivered_on))
+       and not exists (
+         select 1 from public.ipas_sors s
+           join public.sales_opportunities o on o.id = s.opportunity_id
+          where s.ipas_id = i.id and (o.is_scratch or o.id = p_skip))
+  ),
+  steps as (
+    select t.ipas_id,
+           -- An Ordered filled in by the switch-over (no person) is the day Odoo was read, not the day of the order.
+           max(t.reached_on) filter (where t.step = 'ordered' and t.set_by is not null) as ordered_on,
+           max(t.reached_on) filter (where t.step = 'ready_for_shipment') as ready_on,
+           max(t.reached_on) filter (where t.step = 'shipped') as shipped_on,
+           max(t.reached_on) filter (where t.step = 'customs') as customs_on,
+           max(t.reached_on) filter (where t.step = 'local_hub') as hub_on,
+           max(t.reached_on) filter (where t.step = 'delivered') as delivered_on
+      from public.ipas_status_steps t
+     where t.ipas_id in (select id from orders)
+     group by t.ipas_id
+  ),
+  dated as (
+    select o.id, o.source, o.direct_delivery,
+           (select min(so.date_of_award)
+              from public.ipas_sors s
+              join public.sales_opportunities so on so.id = s.opportunity_id
+             where s.ipas_id = o.id) as award_day,
+           coalesce(case when o.odoo_ordered_on ~ '^\d{4}-\d{2}-\d{2}$' then o.odoo_ordered_on::date end,
+                    st.ordered_on) as order_day,
+           coalesce(st.ready_on, st.shipped_on, o.shipped_out_on) as ready_day,
+           coalesce(st.customs_on, o.arrived_in_ph_on) as ph_day,
+           coalesce(st.hub_on, o.import_clearance_on) as cleared_day,
+           coalesce(st.delivered_on, o.delivered_on, o.arrived_in_whs_on) as arrived_day
+      from orders o
+      left join steps st on st.ipas_id = o.id
+  ),
+  ends as (
+    select d.*,
+           case
+             when d.direct_delivery then d.arrived_day
+             else (select min((c.saved_at at time zone 'Asia/Manila')::date)
+                     from public.delivery_checks c
+                     join public.ipas_sors s on s.opportunity_id = c.opportunity_id
+                    where s.ipas_id = d.id
+                      and c.state = 'all_set'
+                      and (c.saved_at at time zone 'Asia/Manila')::date >= d.arrived_day)
+           end as client_day,
+           case when d.source = 'import' then d.cleared_day
+                when not d.direct_delivery then d.arrived_day end as leaving_from
+      from dated d
+  ),
+  past as (
+    select v.step, v.days
+      from ends e
+      cross join lateral (values
+        ('order', e.order_day - e.award_day),
+        ('production', e.ready_day - e.order_day),
+        ('shipping', case when e.source = 'import' then e.ph_day else e.arrived_day end - e.ready_day),
+        ('customs', case when e.source = 'import' then e.cleared_day - e.ph_day end),
+        ('delivery', e.client_day - e.leaving_from)
+      ) v(step, days)
+    union all
+    select 'award', o.date_of_award - (min(d.decided_at) at time zone 'Asia/Manila')::date
+      from public.sales_opportunities o
+      join public.costing_matrices m on m.opportunity_id = o.id
+      join public.costing_bid_decisions d on d.matrix_id = m.id and d.verdict = 'go'
+     where o.date_of_award is not null
+       and not o.is_scratch
+       and not o.is_deleted
+       and o.id is distinct from p_skip
+     group by o.id
+  )
+  select p.step, p.days from past p where p.days >= 0
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._supplier_accreditation_state(p_supplier text)
@@ -36292,6 +36999,24 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_bid_still_time_keep()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  begin
+    insert into public.costing_bid_still_time (decision_id, estimate)
+    values (new.id, public._still_time_estimate(new.matrix_id))
+    on conflict (decision_id) do nothing;
+  exception when others then
+    raise warning 'costing_bid_still_time_keep: %', sqlerrm;
+  end;
+  return new;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_bid_totals(p_matrix_id uuid)
  RETURNS TABLE(final_offer_total numeric, abc_total numeric, line_count integer, missing_offer integer, missing_abc integer)
  LANGUAGE sql
@@ -36928,6 +37653,87 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_confirm_guess(p_table text, p_row uuid, p_column text, p_seen numeric, p_source text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_who     uuid := public.get_employee_id();
+  v_source  text := nullif(btrim(coalesce(p_source, '')), '');
+  v_matrix  uuid;
+  v_opp     uuid;
+  v_amount  numeric;
+  v_qty     numeric := 1;
+  v_columns text[] := array[p_column];
+  v_percent numeric;
+begin
+  if v_who is null then
+    raise exception 'costing_guess: sign in first' using errcode = '42501';
+  end if;
+
+  if p_table = 'costing_component_costs' and p_column in ('acquire_unit', 'final_acquire_unit') then
+    select case p_column when 'acquire_unit' then k.acquire_unit else k.final_acquire_unit end
+      into v_amount
+      from public.costing_component_costs k where k.component_id = p_row for update;
+    v_matrix := public.costing_matrix_of(p_table, jsonb_build_object('component_id', p_row));
+  elsif p_table = 'costing_cost_rows' and p_column in ('acquire_unit', 'final_acquire_unit') then
+    -- An Other costs row is read as its amount: the unit cost times the quantity.
+    select r.matrix_id, r.quantity, r.abc_pct,
+           round(case p_column when 'acquire_unit' then r.acquire_unit else r.final_acquire_unit end * r.quantity, 2)
+      into v_matrix, v_qty, v_percent, v_amount
+      from public.costing_cost_rows r where r.id = p_row for update;
+    -- A row typed as a percent of the ABC is changed through the percent too (#963).
+    if v_percent is not null and p_column = 'acquire_unit' then
+      v_columns := v_columns || 'abc_pct'::text;
+    end if;
+  elsif p_table = 'costing_matrix_money' and p_column = 'marketing' then
+    select m.matrix_id, m.marketing into v_matrix, v_amount
+      from public.costing_matrix_money m where m.matrix_id = p_row for update;
+  else
+    raise exception 'costing_guess: that figure takes no answer' using errcode = '22023';
+  end if;
+
+  v_opp := public.costing_matrix_opp(v_matrix);
+  if v_opp is null then
+    raise exception 'costing_guess: the figure was not found' using errcode = '22023';
+  end if;
+  if not public.costing_guess_ok_readable(v_matrix, p_table, p_column)
+     or not exists (
+       select 1
+         from public.costing_column_bands b
+        cross join lateral unnest(b.bands) as band
+        where b.table_name = p_table and b.column_name = any (v_columns)
+          and public.costing_in_band(v_opp, band)
+     ) then
+    raise exception 'costing_guess: only someone who may change this figure can say it is right' using errcode = '42501';
+  end if;
+  if exists (select 1 from public.costing_bid_decisions d
+              where d.matrix_id = v_matrix and d.cleared_at is null and d.verdict = 'go') then
+    raise exception 'costing_bid: the sheet is locked by a Go. Unlock it, with a reason, to change it' using errcode = '42501';
+  end if;
+  -- The answer is for the figure the person saw. A percent row's screen figure may differ by a centavo a unit.
+  if v_amount is null or p_seen is null or abs(v_amount - p_seen) > greatest(v_qty, 1) * 0.01 then
+    raise exception 'costing_guess: the figure has changed. Look at it again' using errcode = '22023';
+  end if;
+  if length(v_source) > 200 then
+    raise exception 'costing_guess: the source takes up to 200 characters' using errcode = '22023';
+  end if;
+
+  insert into public.costing_guess_oks (matrix_id, table_name, row_id, column_name, amount, source, confirmed_by)
+  values (v_matrix, p_table, p_row, p_column, v_amount, v_source, v_who)
+  on conflict (table_name, row_id, column_name) do update
+    set amount = excluded.amount, source = excluded.source, confirmed_by = excluded.confirmed_by, confirmed_at = now();
+
+  insert into public.costing_events (matrix_id, actor_id, kind, detail)
+  values (v_matrix, v_who, 'changed', jsonb_build_object(
+    'table', p_table, 'row', p_row, 'column', p_column, 'old', v_amount, 'new', v_amount,
+    'said', 'The round figure is right', 'source', v_source
+  ));
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_cost_categories_touch()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -37436,6 +38242,48 @@ begin
      and cc.final_acquire_percent is null;
   perform set_config('costing.bypass', v_was, true);
   return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_guess_ok_readable(p_matrix_id uuid, p_table text, p_column text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller's tier on this evaluation must be one that is sent the figure.
+  select exists (
+    select 1 from public.costing_column_tiers c
+    where c.table_name = p_table and c.column_name = p_column
+      and public.costing_tier(public.costing_matrix_opp(p_matrix_id)) = any (c.tiers)
+  )
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_guess_oks_clear()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_old jsonb := to_jsonb(old);
+  v_new jsonb := case when tg_op = 'DELETE' then null else to_jsonb(new) end;
+  v_row uuid;
+begin
+  v_row := (v_old ->> case tg_table_name
+    when 'costing_component_costs' then 'component_id'
+    when 'costing_cost_rows' then 'id'
+    else 'matrix_id'
+  end)::uuid;
+  delete from public.costing_guess_oks g
+   where g.table_name = tg_table_name and g.row_id = v_row
+     and (
+       tg_op = 'DELETE'
+       or (v_new -> g.column_name) is distinct from (v_old -> g.column_name)
+       -- An Other costs row's amount also moves with its quantity.
+       or (tg_table_name = 'costing_cost_rows' and (v_new -> 'quantity') is distinct from (v_old -> 'quantity'))
+     );
+  return null;
 end;
 $function$
 ;
@@ -39413,6 +40261,326 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_similar_contracts(p_opportunity_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+declare
+  v_me        uuid := public.get_employee_id();
+  v_super     boolean := coalesce(public.is_super_admin(), false);
+  v_lister    boolean;
+  v_matrix    uuid;
+  v_bid       public.sales_opportunities;
+  v_bid_full  boolean;
+  v_products  jsonb;
+  v_words     text[];
+  v_query     tsquery;
+  v_marks     jsonb;
+  v_found     jsonb := '[]'::jsonb;
+  v_items     jsonb := '[]'::jsonb;
+  v_need      integer;
+  v_nth       integer;
+  v_level     text;
+  v_size      boolean;
+  v_sor       public.sales_opportunities;
+  r           record;
+begin
+  if v_me is null
+     or coalesce(public.costing_tier(p_opportunity_id), '') not in ('price', 'closed_book')
+     or not public.costing_sees_bid(p_opportunity_id) then
+    return null;
+  end if;
+  v_matrix := public.costing_subject_matrix(p_opportunity_id);
+  if v_matrix is null then
+    return null;
+  end if;
+  v_lister := public.costing_on_list('final_acquire') or public.costing_on_list('evaluation');
+  select * into v_bid from public.sales_opportunities where id = p_opportunity_id;
+  v_bid_full := v_bid.id is not null and public._sor_access_level_as(v_bid.id, v_me, v_super, v_lister) = 'full';
+
+  -- This bid's Odoo products, and the words of what it offers.
+  with mine as (
+    select i.odoo_product_id as product, i.product_name as name
+      from public.sales_opportunity_items i
+     where i.opportunity_id = p_opportunity_id and not i.removed_from_s0
+    union all
+    select t.odoo_product_id, split_part(t.tender_specification, E'\n', 1)
+      from public.costing_tender_lines t
+     where t.matrix_id = v_matrix
+    union all
+    select c.odoo_product_id, c.name
+      from public.costing_components c
+      join public.costing_tender_lines t on t.id = c.tender_line_id
+     where t.matrix_id = v_matrix
+  )
+  select
+    (select coalesce(jsonb_object_agg(x.product, x.name), '{}'::jsonb)
+       from (select m.product, min(left(m.name, 80)) as name from mine m where m.product is not null group by m.product) x),
+    (select array_agg(x.word order by x.word)
+       from (select distinct w.word
+               from (select m.name from mine m union all select v_bid.project_title) n
+              cross join lateral public._similar_words(n.name) w
+              order by w.word
+              limit 60) x)
+    into v_products, v_words;
+  -- Words are letters and digits only, so they are safe to put in a query. Each also matches its longer forms.
+  v_query := to_tsquery('simple', coalesce(array_to_string(array(select w || ':*' from unnest(v_words) w), ' | '), ''));
+
+  -- What people changed for this bid: the newest line per SOR.
+  select coalesce(jsonb_object_agg(m.opportunity_id, jsonb_build_object('action', m.action, 'by', e.name, 'at', m.created_at)), '{}'::jsonb)
+    into v_marks
+    from (
+      select distinct on (s.opportunity_id) s.opportunity_id, s.action, s.actor_id, s.created_at
+        from public.costing_bid_similar_events s
+       where s.matrix_id = v_matrix
+       order by s.opportunity_id, s.created_at desc, s.id
+    ) m
+    left join public.employees e on e.id = m.actor_id;
+
+  -- Added by hand come first, to those who may open them.
+  for r in
+    select m.key::uuid as id, m.value as mark
+      from jsonb_each(v_marks) m
+     where m.value ->> 'action' = 'added'
+     order by (m.value ->> 'at')::timestamptz desc, m.key
+  loop
+    exit when jsonb_array_length(v_items) >= 5;
+    select * into v_sor from public.sales_opportunities where id = r.id;
+    continue when not public._similar_finished(v_sor);
+    v_level := public._sor_access_level_as(r.id, v_me, v_super, v_lister);
+    continue when v_level not in ('full', 'participant');
+    v_items := v_items || (public._similar_item(r.id, v_level = 'full')
+      || jsonb_build_object('added', r.mark - 'action', 'reasons', '{}'::jsonb));
+  end loop;
+  v_need := 5 - jsonb_array_length(v_items);
+
+  -- The candidates, best possible first. `score` uses nothing the caller may not see; `best` adds the size, which
+  -- only counts once it is known that they see the value of both SORs. So the walk can stop early.
+  for r in
+    with product as (
+      select p.key::integer as id, p.value as name from jsonb_each_text(v_products) p
+    ),
+    word as (
+      select w as word, to_tsquery('simple', w || ':*') as query from unnest(v_words) w
+    ),
+    hits as (
+      select o.id, true as same_client, null::integer as product, null::text as word
+        from public.sales_opportunities o
+       where o.client_company_id = v_bid.client_company_id
+      union all
+      select i.opportunity_id, false, i.odoo_product_id, null
+        from public.sales_opportunity_items i
+       where i.odoo_product_id in (select p.id from product p) and not i.removed_from_s0
+      union all
+      select m.opportunity_id, false, t.odoo_product_id, null
+        from public.costing_tender_lines t
+        join public.costing_matrices m on m.id = t.matrix_id
+       where t.odoo_product_id in (select p.id from product p)
+      union all
+      select m.opportunity_id, false, c.odoo_product_id, null
+        from public.costing_components c
+        join public.costing_tender_lines t on t.id = c.tender_line_id
+        join public.costing_matrices m on m.id = t.matrix_id
+       where c.odoo_product_id in (select p.id from product p)
+      union all
+      select x.opportunity_id, false, null, w.word
+        from (select i.opportunity_id, to_tsvector('simple'::regconfig, i.product_name) as words
+                from public.sales_opportunity_items i
+               where to_tsvector('simple'::regconfig, i.product_name) @@ v_query and not i.removed_from_s0) x
+        join word w on x.words @@ w.query
+      union all
+      select x.id, false, null, w.word
+        from (select o.id, to_tsvector('simple'::regconfig, o.project_title) as words
+                from public.sales_opportunities o
+               where to_tsvector('simple'::regconfig, o.project_title) @@ v_query) x
+        join word w on x.words @@ w.query
+    ),
+    matched as (
+      select h.id,
+             bool_or(h.same_client) as same_client,
+             array_agg(distinct h.product) filter (where h.product is not null) as products,
+             array_agg(distinct h.word) filter (where h.word is not null) as words
+        from hits h
+       where h.id is not null
+       group by h.id
+    ),
+    scored as (
+      select o.id, o.date_of_award, m.same_client, m.products, m.words,
+             o.sale_type_id = v_bid.sale_type_id as same_type,
+             case when m.same_client then 4 else 0 end
+               + case when m.products is not null then 5 else 0 end
+               + case when cardinality(m.words) >= 2 then 3 when m.words is not null then 2 else 0 end
+               + case when o.sale_type_id = v_bid.sale_type_id then 1 else 0 end as score,
+             coalesce(v_bid_full and v_bid.expected_value > 0
+                      and o.expected_value between v_bid.expected_value / 2 and v_bid.expected_value * 2, false) as near_size
+        from matched m
+        join public.sales_opportunities o on o.id = m.id
+       where o.id <> p_opportunity_id
+         and not o.is_deleted and not o.is_scratch and not o.is_retail
+         -- Only a cheap first sieve; _similar_finished decides.
+         and (o.flow_snapshot_id is not null or o.status in (
+           'AWARDED', 'PAYMENT_VERIFICATION', 'PO_RECEIVED', 'PROJECT_DELIVERY', 'COLLECTION', 'CLOSED_WON', 'RETENTION'))
+         and coalesce(v_marks -> o.id::text ->> 'action', '') not in ('hidden', 'added')
+    )
+    select s.*, s.score + case when s.near_size then 2 else 0 end as best
+      from scored s
+     order by best desc, s.date_of_award desc nulls last, s.id
+  loop
+    exit when v_need <= 0 or r.best < v_nth;
+    select * into v_sor from public.sales_opportunities where id = r.id;
+    continue when not public._similar_finished(v_sor);
+    v_level := public._sor_access_level_as(r.id, v_me, v_super, v_lister);
+    continue when v_level not in ('full', 'participant');
+    v_size := r.near_size and v_level = 'full';
+    v_found := v_found || jsonb_build_object(
+      'id', r.id,
+      'full', v_level = 'full',
+      'score', r.score + case when v_size then 2 else 0 end,
+      'awarded', r.date_of_award,
+      'reasons', jsonb_build_object(
+        'client', r.same_client,
+        'products', (select coalesce(jsonb_agg(v_products ->> p::text order by p), '[]'::jsonb) from unnest(r.products) p),
+        'words', to_jsonb(coalesce(r.words, '{}'::text[])),
+        'sale_type', case when r.same_type then (select t.name from public.sale_types t where t.id = v_bid.sale_type_id) end,
+        'size', v_size
+      ));
+    -- The score of the last one that would be listed, once there are enough.
+    select (f.value ->> 'score')::integer into v_nth
+      from jsonb_array_elements(v_found) f
+     order by 1 desc
+    offset v_need - 1
+     limit 1;
+  end loop;
+
+  for r in
+    select f.value as found
+      from jsonb_array_elements(v_found) f
+     order by (f.value ->> 'score')::integer desc, (f.value ->> 'awarded')::date desc nulls last, f.value ->> 'id'
+     limit greatest(v_need, 0)
+  loop
+    v_items := v_items || (public._similar_item((r.found ->> 'id')::uuid, (r.found ->> 'full')::boolean)
+      || jsonb_build_object('added', null, 'reasons', r.found -> 'reasons'));
+  end loop;
+
+  -- The "Not similar" ones and the history, only of SORs the caller may open.
+  return jsonb_build_object(
+    'items', v_items,
+    'hidden', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', o.id, 'sor_code', o.sor_code, 'sales_reference', o.sales_reference, 'title', o.project_title,
+               'by', m.value ->> 'by', 'at', m.value -> 'at')
+             order by (m.value ->> 'at')::timestamptz desc, o.id)
+        from jsonb_each(v_marks) m
+        join public.sales_opportunities o on o.id = m.key::uuid and not o.is_deleted
+       where m.value ->> 'action' = 'hidden'
+         and public._sor_access_level_as(o.id, v_me, v_super, v_lister) in ('full', 'participant')), '[]'::jsonb),
+    'history', coalesce((
+      select jsonb_agg(jsonb_build_object(
+               'id', s.id, 'action', s.action, 'at', s.created_at, 'by', e.name,
+               'sor_code', o.sor_code, 'sales_reference', o.sales_reference)
+             order by s.created_at desc, s.id)
+        from public.costing_bid_similar_events s
+        join public.sales_opportunities o on o.id = s.opportunity_id
+        left join public.employees e on e.id = s.actor_id
+       where s.matrix_id = v_matrix
+         and public._sor_access_level_as(o.id, v_me, v_super, v_lister) in ('full', 'participant')), '[]'::jsonb)
+  );
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_similar_mark(p_opportunity_id uuid, p_similar_id uuid, p_action text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me     uuid := public.get_employee_id();
+  v_matrix uuid;
+  v_sor    public.sales_opportunities;
+  v_now    text;
+begin
+  if v_me is null
+     or coalesce(public.costing_tier(p_opportunity_id), '') not in ('price', 'closed_book')
+     or not public.costing_sees_bid(p_opportunity_id) then
+    raise exception 'costing_bid: only the people who read the Bid Decision can change this list' using errcode = '42501';
+  end if;
+  if p_action is null or p_action not in ('hidden', 'shown', 'added', 'removed') then
+    raise exception 'costing_bid: that is not a change to this list' using errcode = '22023';
+  end if;
+  v_matrix := public.costing_subject_matrix(p_opportunity_id);
+  -- One answer for "not there" and "not yours to open", so it says nothing about which SORs exist.
+  select * into v_sor from public.sales_opportunities where id = p_similar_id and not is_deleted;
+  if v_matrix is null or v_sor.id is null or p_similar_id = p_opportunity_id
+     or public.sor_access_level(p_similar_id) not in ('full', 'participant')
+     or (p_action = 'added' and not public._similar_finished(v_sor)) then
+    raise exception 'costing_bid: that SOR can''t be used here' using errcode = '22023';
+  end if;
+
+  perform 1 from public.costing_matrices where id = v_matrix for update;
+  select s.action into v_now
+    from public.costing_bid_similar_events s
+   where s.matrix_id = v_matrix and s.opportunity_id = p_similar_id
+   order by s.created_at desc, s.id
+   limit 1;
+
+  -- Sent twice, or an undo of something not done: nothing to record.
+  if coalesce(v_now, '') = p_action
+     or (p_action = 'shown' and v_now is distinct from 'hidden')
+     or (p_action = 'removed' and v_now is distinct from 'added') then
+    return;
+  end if;
+
+  insert into public.costing_bid_similar_events (matrix_id, opportunity_id, action, actor_id)
+  values (v_matrix, p_similar_id, p_action, v_me);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_similar_search(p_opportunity_id uuid, p_term text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me     uuid := public.get_employee_id();
+  v_super  boolean := coalesce(public.is_super_admin(), false);
+  v_lister boolean;
+  v_like   text := '%' || regexp_replace(btrim(coalesce(p_term, '')), '([\\%_])', '\\\1', 'g') || '%';
+  v_found  jsonb := '[]'::jsonb;
+  v_sor    public.sales_opportunities;
+begin
+  if v_me is null
+     or coalesce(public.costing_tier(p_opportunity_id), '') not in ('price', 'closed_book')
+     or not public.costing_sees_bid(p_opportunity_id)
+     or length(btrim(coalesce(p_term, ''))) < 2 then
+    return '[]'::jsonb;
+  end if;
+  v_lister := public.costing_on_list('final_acquire') or public.costing_on_list('evaluation');
+
+  for v_sor in
+    select o.*
+      from public.sales_opportunities o
+     where o.id <> p_opportunity_id
+       and not o.is_deleted and not o.is_scratch and not o.is_retail
+       and (o.sor_code ilike v_like or o.sales_reference ilike v_like
+            or o.project_title ilike v_like or o.client_name ilike v_like)
+     order by o.date_of_award desc nulls last, o.registered_at desc, o.id
+  loop
+    continue when not public._similar_finished(v_sor);
+    continue when public._sor_access_level_as(v_sor.id, v_me, v_super, v_lister) not in ('full', 'participant');
+    v_found := v_found || jsonb_build_object(
+      'id', v_sor.id, 'sor_code', v_sor.sor_code, 'sales_reference', v_sor.sales_reference,
+      'title', v_sor.project_title, 'client', v_sor.client_name);
+    exit when jsonb_array_length(v_found) >= 8;
+  end loop;
+  return v_found;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_sor_line_now(p_tender_line_id uuid)
  RETURNS jsonb
  LANGUAGE sql
@@ -39688,6 +40856,35 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_still_time(p_opportunity_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_matrix uuid;
+  v_live   public.costing_bid_decisions;
+begin
+  if public.get_employee_id() is null
+     or coalesce(public.costing_tier(p_opportunity_id), '') not in ('price', 'closed_book')
+     or not public.costing_sees_bid(p_opportunity_id) then
+    return null;
+  end if;
+  v_matrix := public.costing_subject_matrix(p_opportunity_id);
+  if v_matrix is null then
+    return null;
+  end if;
+  select * into v_live from public.costing_bid_decisions where matrix_id = v_matrix and cleared_at is null;
+
+  return jsonb_build_object(
+    'now', public._still_time_estimate(v_matrix),
+    'seen', (select s.estimate from public.costing_bid_still_time s where s.decision_id = v_live.id),
+    'can_type', v_live.verdict is distinct from 'go'
+  );
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_subject_matrix(p_subject uuid)
  RETURNS uuid
  LANGUAGE sql
@@ -39695,6 +40892,192 @@ CREATE OR REPLACE FUNCTION public.costing_subject_matrix(p_subject uuid)
  SET search_path TO 'public'
 AS $function$
   select id from public.costing_matrices where opportunity_id = p_subject or (opportunity_id is null and id = p_subject)
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_suggest(p_table text, p_row uuid, p_column text, p_amount numeric, p_reason text, p_file_path text DEFAULT NULL::text, p_file_name text DEFAULT NULL::text)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_who    uuid := public.get_employee_id();
+  v_reason text := btrim(coalesce(p_reason, ''));
+  v_path   text := nullif(btrim(coalesce(p_file_path, '')), '');
+  v_amount numeric := round(p_amount, 2);
+  v_figure record;
+  v_opp    uuid;
+  s        public.costing_suggestions;
+begin
+  if v_who is null then
+    raise exception 'costing_suggest: sign in first' using errcode = '42501';
+  end if;
+  select * into v_figure from public._costing_suggestion_figure(p_table, p_row, p_column);
+  v_opp := public.costing_matrix_opp(v_figure.matrix_id);
+  if not public.costing_guess_ok_readable(v_figure.matrix_id, p_table, p_column) then
+    raise exception 'costing_suggest: only someone who can see this figure can suggest a number for it' using errcode = '42501';
+  end if;
+  if public._costing_suggestion_owner(v_opp, p_table, p_column) then
+    raise exception 'costing_suggest: you can change this figure yourself' using errcode = '42501';
+  end if;
+  if public._costing_suggestion_decided(v_figure.matrix_id) then
+    raise exception 'costing_suggest: this evaluation is decided, so it takes no suggestion' using errcode = '22023';
+  end if;
+  if v_amount is null or v_amount < 0 then
+    raise exception 'costing_suggest: type a number, 0 or more' using errcode = '22023';
+  end if;
+  if v_amount = v_figure.amount then
+    raise exception 'costing_suggest: that is already the figure' using errcode = '22023';
+  end if;
+  if length(v_reason) not between 1 and 500 then
+    raise exception 'costing_suggest: write why, in up to 500 characters' using errcode = '22023';
+  end if;
+  if v_path is not null and (
+    split_part(v_path, '/', 1) <> v_who::text
+    or not exists (select 1 from storage.objects o where o.bucket_id = 'costing-suggestion-files' and o.name = v_path)
+    or exists (select 1 from public.costing_suggestions x where x.file_path = v_path)
+  ) then
+    raise exception 'costing_suggest: that file was not uploaded for this suggestion' using errcode = '22023';
+  end if;
+
+  insert into public.costing_suggestions (matrix_id, table_name, row_id, column_name, amount, was, reason, file_path, file_name, suggested_by)
+  values (v_figure.matrix_id, p_table, p_row, p_column, v_amount, v_figure.amount, v_reason, v_path,
+          case when v_path is null then null else coalesce(nullif(btrim(coalesce(p_file_name, '')), ''), 'file') end, v_who)
+  returning * into s;
+
+  perform public._costing_suggestion_event(s, v_who, 'Suggested a number', v_figure.amount, v_amount);
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select o.who, v_who, 'COSTING_SUGGESTION', 'A number is suggested',
+         coalesce((select e.name from public.employees e where e.id = v_who), 'Someone')
+           || ' suggests a number for ' || v_figure.label || '. Open the S0 Evaluation to compare.',
+         v_opp::text
+    from public._costing_suggestion_owners(v_figure.matrix_id, p_table, p_row, p_column) as o(who)
+   where o.who <> v_who;
+  return s.id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_suggestion_keep(p_id uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_who    uuid := public.get_employee_id();
+  v_figure record;
+  s        public.costing_suggestions;
+begin
+  s := public._costing_suggestion_to_answer(p_id);
+  select * into v_figure from public._costing_suggestion_figure(s.table_name, s.row_id, s.column_name);
+
+  update public.costing_suggestions set state = 'kept', answered_by = v_who, answered_at = now() where id = s.id;
+  perform public._costing_suggestion_event(s, v_who, 'Kept their own number over a suggested one', v_figure.amount, v_figure.amount);
+  if s.suggested_by is not null and s.suggested_by <> v_who then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    values (s.suggested_by, v_who, 'COSTING_SUGGESTION_ANSWERED', 'Your suggested number was not used',
+            coalesce((select e.name from public.employees e where e.id = v_who), 'Someone')
+              || ' kept their own number for ' || v_figure.label || '.',
+            public.costing_matrix_opp(s.matrix_id)::text);
+  end if;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_suggestion_use(p_id uuid, p_seen numeric)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_who    uuid := public.get_employee_id();
+  v_figure record;
+  v_opp    uuid;
+  v_patch  jsonb;
+  v_others uuid[];
+  s        public.costing_suggestions;
+begin
+  s := public._costing_suggestion_to_answer(p_id);
+  select * into v_figure from public._costing_suggestion_figure(s.table_name, s.row_id, s.column_name);
+  v_opp := public.costing_matrix_opp(s.matrix_id);
+  -- The person answered what they saw. A percent row's screen figure may differ by a centavo a unit.
+  if (v_figure.amount is null) <> (p_seen is null)
+     or abs(v_figure.amount - p_seen) > greatest(v_figure.quantity, 1) * 0.01 then
+    raise exception 'costing_suggest: the figure has changed. Look at it again' using errcode = '22023';
+  end if;
+
+  update public.costing_suggestions set state = 'used', answered_by = v_who, answered_at = now() where id = s.id;
+
+  -- The write an ordinary edit makes, as this person.
+  if s.table_name = 'costing_matrices' then
+    execute format('update public.costing_matrices set %I = $1 where id = $2', s.column_name) using s.amount, s.row_id;
+  elsif s.table_name = 'costing_cost_rows' then
+    -- Typing the amount makes the row one lot of it: the percent, the quantity and a typed-over cost give way.
+    v_patch := jsonb_build_object('acquire_unit', s.amount);
+    if v_figure.abc_pct is not null then
+      v_patch := v_patch || jsonb_build_object('abc_pct', null);
+    end if;
+    if v_figure.quantity is distinct from 1 then
+      v_patch := v_patch || jsonb_build_object('quantity', 1);
+    end if;
+    if v_figure.final_unit is not null
+       and public.costing_guess_ok_readable(s.matrix_id, s.table_name, 'final_acquire_unit') then
+      v_patch := v_patch || jsonb_build_object('final_acquire_unit', null);
+    end if;
+    perform public.costing_set_money(s.table_name, s.row_id, v_patch);
+  else
+    perform public.costing_set_money(s.table_name, s.row_id, jsonb_build_object(s.column_name, s.amount));
+  end if;
+
+  perform public._costing_suggestion_event(s, v_who, 'Used a suggested number', v_figure.amount, s.amount);
+  if s.suggested_by is not null and s.suggested_by <> v_who then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    values (s.suggested_by, v_who, 'COSTING_SUGGESTION_ANSWERED', 'Your suggested number was used',
+            coalesce((select e.name from public.employees e where e.id = v_who), 'Someone')
+              || ' used your number for ' || v_figure.label || '.', v_opp::text);
+  end if;
+
+  -- An Other costs row has one amount on screen, whichever column it came from.
+  select array_agg(x.id) into v_others
+    from public.costing_suggestions x
+   where x.state = 'open' and x.table_name = s.table_name and x.row_id = s.row_id
+     and (x.column_name = s.column_name or s.table_name = 'costing_cost_rows');
+  perform public._costing_suggestions_close(v_others, v_who, 'Another number was used for this figure');
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_suggestions_close_decided()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if new.cleared_at is null and new.verdict in ('go', 'no_go') then
+    perform public._costing_suggestions_close(
+      (select array_agg(x.id) from public.costing_suggestions x where x.matrix_id = new.matrix_id and x.state = 'open'),
+      new.decided_by, 'The S0 Evaluation was decided');
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_suggestions_close_removed()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- When the whole evaluation goes, its suggestions go with it and there is nobody left to tell.
+  perform public._costing_suggestions_close(
+    (select array_agg(x.id)
+       from public.costing_suggestions x
+       join public.costing_matrices m on m.id = x.matrix_id
+      where x.row_id = old.id and x.table_name = tg_argv[0] and x.state = 'open'),
+    public.get_employee_id(), 'Its row was removed');
+  return null;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.costing_supplier_answer_guard()
@@ -39952,6 +41335,63 @@ AS $function$
 begin
   new.updated_at = now();
   return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.costing_type_bid_time_step(p_matrix_id uuid, p_step text, p_days integer DEFAULT NULL::integer, p_reason text DEFAULT NULL::text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_actor  uuid := public.get_employee_id();
+  v_opp    uuid := public.costing_matrix_opp(p_matrix_id);
+  v_reason text := nullif(btrim(coalesce(p_reason, '')), '');
+  v_old    public.costing_bid_time_steps;
+begin
+  if v_actor is null
+     or v_opp is null
+     or coalesce(public.costing_tier(v_opp), '') not in ('price', 'closed_book')
+     or not public.costing_sees_bid(v_opp) then
+    raise exception 'costing_bid: only the people who read the Bid Decision can type a step''s days' using errcode = '42501';
+  end if;
+  if p_step is null or p_step not in ('award', 'order', 'production', 'shipping', 'customs', 'delivery') then
+    raise exception 'costing_bid: that step is not one of the steps' using errcode = '22023';
+  end if;
+  if p_days is not null and p_days not between 0 and 999 then
+    raise exception 'costing_bid: type the days as a whole number from 0 to 999' using errcode = '22023';
+  end if;
+  if p_days is not null and v_reason is null then
+    raise exception 'costing_bid: write why you are typing the days' using errcode = '22023';
+  end if;
+
+  perform 1 from public.costing_matrices where id = p_matrix_id for update;
+  if exists (select 1 from public.costing_bid_decisions where matrix_id = p_matrix_id and cleared_at is null and verdict = 'go') then
+    raise exception 'costing_bid: the sheet is locked by a Go. Unlock it first' using errcode = '22023';
+  end if;
+
+  select * into v_old from public.costing_bid_time_steps where matrix_id = p_matrix_id and step = p_step;
+  if p_days is null then
+    if v_old.matrix_id is null then
+      return;
+    end if;
+    delete from public.costing_bid_time_steps where matrix_id = p_matrix_id and step = p_step;
+    v_reason := null;
+  else
+    if v_old.days = p_days and v_old.reason = v_reason then
+      return;
+    end if;
+    insert into public.costing_bid_time_steps (matrix_id, step, days, reason, typed_by)
+    values (p_matrix_id, p_step, p_days, v_reason, v_actor)
+    on conflict (matrix_id, step) do update
+      set days = excluded.days, reason = excluded.reason, typed_by = excluded.typed_by, typed_at = now();
+  end if;
+
+  insert into public.costing_events (matrix_id, actor_id, kind, detail)
+  values (p_matrix_id, v_actor, 'changed', jsonb_build_object(
+    'table', 'costing_bid_time_steps', 'row', p_step, 'column', 'days',
+    'old', v_old.days, 'new', p_days, 'old_reason', v_old.reason, 'reason', v_reason));
 end;
 $function$
 ;
@@ -58350,66 +59790,20 @@ CREATE OR REPLACE FUNCTION public.sor_delivery_deadlines(p_opportunity_ids uuid[
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
-  with asked as (
-    select o.id, o.flow_snapshot_id
-      from public.sales_opportunities o
-     where public.get_employee_id() is not null
-       and o.id = any (coalesce(p_opportunity_ids, '{}'::uuid[]))
-       and not o.is_deleted
-       and (
-         coalesce(public.can_view_purchasing(), false)
-         or coalesce(public.can_view_finance(), false)
-         or coalesce(public.is_super_admin(), false)
-         or coalesce(public.sor_access_level(o.id), 'none') <> 'none'
-       )
-  ),
-  conds as (
-    select a.id as opportunity_id,
-           c.cond->>'stage_id' as stage_id,
-           (c.cond->'config'->>'days')::integer as days
-      from asked a
-      join public.flow_snapshots fs on fs.id = a.flow_snapshot_id
-      cross join lateral (
-        select e.cond
-          from jsonb_array_elements(
-                 case jsonb_typeof(fs.snapshot_data->'conditions')
-                   when 'array' then fs.snapshot_data->'conditions'
-                   when 'object' then (
-                     select coalesce(jsonb_agg(x.val), '[]'::jsonb)
-                       from jsonb_each(fs.snapshot_data->'conditions') je,
-                            jsonb_array_elements(je.value) x(val)
-                      where jsonb_typeof(je.value) = 'array'
-                   )
-                   else '[]'::jsonb
-                 end
-               ) e(cond)
-         where e.cond->>'kind' = 'deadline'
-           and (e.cond->>'archived_at') is null
-           and (e.cond->'config'->>'days') ~ '^[0-9]+$'
-      ) c
-  ),
-  dated as (
-    select c.opportunity_id,
-           c.days,
-           (
-             select v.entered_at
-               from public.sor_stage_visits v
-              where v.opportunity_id = c.opportunity_id
-                and v.flow_stage_id::text = c.stage_id
-                and v.undone_at is null
-              order by v.entered_at desc
-              limit 1
-           ) as entered_at
-      from conds c
-     where c.days > 0
-  )
-  select distinct on (d.opportunity_id)
-         d.opportunity_id,
-         d.entered_at + (d.days || ' days')::interval as due_at,
-         d.days
-    from dated d
-   where d.entered_at is not null
-   order by d.opportunity_id, d.entered_at + (d.days || ' days')::interval;
+  select d.opportunity_id, d.due_at, d.days
+    from public._sor_delivery_deadlines_of(array(
+      select o.id
+        from public.sales_opportunities o
+       where public.get_employee_id() is not null
+         and o.id = any (coalesce(p_opportunity_ids, '{}'::uuid[]))
+         and not o.is_deleted
+         and (
+           coalesce(public.can_view_purchasing(), false)
+           or coalesce(public.can_view_finance(), false)
+           or coalesce(public.is_super_admin(), false)
+           or coalesce(public.sor_access_level(o.id), 'none') <> 'none'
+         )
+    )) d
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_due_follow_ups(p_now timestamp with time zone DEFAULT now())
@@ -66480,11 +67874,14 @@ CREATE TRIGGER committee_tasks_log_due_move AFTER UPDATE ON public.committee_tas
 CREATE TRIGGER trg_committee_tasks_guard_manage BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_manage();
 CREATE TRIGGER trg_committee_tasks_guard_review BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_review();
 CREATE TRIGGER costing_bid_decisions_approval_observe AFTER INSERT OR UPDATE OF cleared_at ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
+CREATE TRIGGER costing_bid_still_time_keep AFTER INSERT ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION costing_bid_still_time_keep();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION costing_write_events();
+CREATE TRIGGER costing_suggestions_close_decided AFTER INSERT ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION costing_suggestions_close_decided();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
 CREATE TRIGGER costing_bid_clear_component AFTER INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_bid_decisions_clear('A Final Acquire changed', 'final_acquire_unit');
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_go_lock BEFORE INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_refuse_when_locked();
+CREATE TRIGGER costing_guess_oks_clear AFTER DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_guess_oks_clear();
 CREATE TRIGGER costing_print_clear_acquire AFTER INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_clear_print_signoffs('costed', 'An Acquire changed', 'acquire_unit');
 CREATE TRIGGER costing_print_clear_factor AFTER INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_clear_print_signoffs('costed', 'A markup factor changed', 'markup_factor');
 CREATE TRIGGER costing_print_clear_final_acquire AFTER INSERT OR DELETE OR UPDATE ON public.costing_component_costs FOR EACH ROW EXECUTE FUNCTION costing_clear_print_signoffs('final_approved', 'A Final Acquire changed', 'final_acquire_unit');
@@ -66504,6 +67901,7 @@ CREATE TRIGGER costing_go_lock BEFORE INSERT OR DELETE OR UPDATE ON public.costi
 CREATE TRIGGER costing_notify_compliance_required AFTER INSERT OR UPDATE OF cr_answer, cr_kind_ids ON public.costing_components FOR EACH ROW EXECUTE FUNCTION _costing_notify_compliance_required();
 CREATE TRIGGER costing_notify_supplier_lacks AFTER INSERT OR UPDATE OF pr_answer ON public.costing_components FOR EACH ROW EXECUTE FUNCTION _costing_notify_supplier_lacks();
 CREATE TRIGGER costing_requirements_guard BEFORE INSERT OR UPDATE OF cr_answer, cr_kind_ids, cr_note, cr_files, cr_by, cr_at ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_requirements_guard();
+CREATE TRIGGER costing_suggestions_close_removed AFTER DELETE ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_suggestions_close_removed('costing_component_costs');
 CREATE TRIGGER costing_supplier_answer_guard BEFORE INSERT OR UPDATE OF cr_answer, cr_kind_ids, pr_answer, pr_note, pr_files, pr_by, pr_at ON public.costing_components FOR EACH ROW EXECUTE FUNCTION costing_supplier_answer_guard();
 CREATE TRIGGER trg_canvass_null_fill_mark BEFORE UPDATE OF offer_specification ON public.costing_components FOR EACH ROW EXECUTE FUNCTION canvass_null_fill_mark();
 CREATE TRIGGER trg_costing_final_acquire_status AFTER UPDATE OF status ON public.costing_components FOR EACH ROW WHEN ((old.status IS DISTINCT FROM new.status)) EXECUTE FUNCTION costing_final_acquire_touch_component();
@@ -66514,9 +67912,11 @@ CREATE TRIGGER costing_cost_rows_keep_category BEFORE UPDATE ON public.costing_c
 CREATE TRIGGER costing_cost_rows_percent_unit BEFORE INSERT OR UPDATE ON public.costing_cost_rows FOR EACH ROW EXECUTE FUNCTION costing_cost_rows_percent_unit();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_cost_rows FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_go_lock BEFORE INSERT OR DELETE OR UPDATE ON public.costing_cost_rows FOR EACH ROW EXECUTE FUNCTION costing_refuse_when_locked();
+CREATE TRIGGER costing_guess_oks_clear AFTER DELETE OR UPDATE ON public.costing_cost_rows FOR EACH ROW EXECUTE FUNCTION costing_guess_oks_clear();
 CREATE TRIGGER costing_print_clear_acquire AFTER INSERT OR DELETE OR UPDATE ON public.costing_cost_rows FOR EACH ROW EXECUTE FUNCTION costing_clear_print_signoffs('costed', 'An Acquire changed', 'acquire_unit');
 CREATE TRIGGER costing_print_clear_factor AFTER INSERT OR DELETE OR UPDATE ON public.costing_cost_rows FOR EACH ROW EXECUTE FUNCTION costing_clear_print_signoffs('costed', 'A markup factor changed', 'markup_factor');
 CREATE TRIGGER costing_print_clear_final_acquire AFTER INSERT OR DELETE OR UPDATE ON public.costing_cost_rows FOR EACH ROW EXECUTE FUNCTION costing_clear_print_signoffs('final_approved', 'A Final Acquire changed', 'final_acquire_unit');
+CREATE TRIGGER costing_suggestions_close_removed AFTER DELETE ON public.costing_cost_rows FOR EACH ROW EXECUTE FUNCTION costing_suggestions_close_removed('costing_cost_rows');
 CREATE TRIGGER costing_events_no_change BEFORE DELETE OR UPDATE ON public.costing_events FOR EACH ROW EXECUTE FUNCTION costing_events_append_only();
 CREATE TRIGGER costing_events_no_truncate BEFORE TRUNCATE ON public.costing_events FOR EACH STATEMENT EXECUTE FUNCTION costing_events_append_only();
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_inclusions FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
@@ -66544,6 +67944,7 @@ CREATE TRIGGER trg_zz_costing_matrices_default_addon BEFORE INSERT ON public.cos
 CREATE TRIGGER costing_bands BEFORE INSERT OR DELETE OR UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_enforce_bands();
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_go_lock BEFORE INSERT OR DELETE OR UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_refuse_when_locked();
+CREATE TRIGGER costing_guess_oks_clear AFTER DELETE OR UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_guess_oks_clear();
 CREATE TRIGGER costing_matrix_money_touch BEFORE UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_touch_updated_at();
 CREATE TRIGGER costing_print_clear_default_factor AFTER UPDATE ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_clear_print_signoffs('costed', 'A markup factor changed', 'default_factor');
 CREATE TRIGGER trg_costing_final_acquire_percent AFTER INSERT OR UPDATE OF final_acquire_percent ON public.costing_matrix_money FOR EACH ROW EXECUTE FUNCTION costing_final_acquire_touch_matrix();
@@ -66567,6 +67968,7 @@ CREATE TRIGGER costing_clear_evaluation_lines AFTER INSERT OR DELETE OR UPDATE O
 CREATE TRIGGER costing_events_write AFTER INSERT OR DELETE OR UPDATE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_write_events();
 CREATE TRIGGER costing_go_lock BEFORE INSERT OR DELETE OR UPDATE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_refuse_when_locked();
 CREATE TRIGGER costing_print_clear_quantity AFTER UPDATE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_clear_print_signoffs('prepared,final_approved', 'The Final Offer changed', 'quantity');
+CREATE TRIGGER costing_suggestions_close_removed AFTER DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_suggestions_close_removed('costing_tender_line_prices');
 CREATE TRIGGER costing_tender_line_delete_guard BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_delete_guard();
 CREATE TRIGGER costing_tender_line_derive AFTER DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_derive_trigger();
 CREATE TRIGGER costing_tender_line_product_guard BEFORE UPDATE OF odoo_product_id ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_line_product_guard();

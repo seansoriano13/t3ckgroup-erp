@@ -302,12 +302,18 @@ describe("saving", () => {
         expect((await logsOf(id))[0].content).toContain("something is missing. Missing: Winch (4 of 5 here)")
     })
 
-    it("never blocks: nothing else in the database reads a check", async () => {
+    it("never blocks: nothing in the database acts on a check", async () => {
         const readers = await query(
-            `select proname from pg_proc where pronamespace = 'public'::regnamespace
-              and prosrc ~ 'delivery_check' and proname !~ '^_?delivery_'`,
+            `select proname, provolatile from pg_proc where pronamespace = 'public'::regnamespace
+              and prosrc ~ 'delivery_check' and proname !~ '^_?delivery_' order by proname collate "C"`,
         )
-        expect(readers).toEqual([])
+        // How long past deliveries took (#1990), and when a similar contract was delivered and what was missing
+        // (#1991). Stable functions, so Postgres itself lets none of them write.
+        expect(readers).toEqual([
+            { proname: "_similar_done_on", provolatile: "s" },
+            { proname: "_similar_item", provolatile: "s" },
+            { proname: "_still_time_samples", provolatile: "s" },
+        ])
     })
 })
 

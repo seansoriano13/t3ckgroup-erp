@@ -25,6 +25,9 @@ import { ABC_MODE, BID_VERDICT, BID_VERDICT_LABEL, COSTING_TIER, readsBid, tierD
 import { offerVsAbc, extendedCentavos } from "../../../../utils/costingMath";
 import { formatDate } from "../../../../utils/formatDate";
 import { useEvaluationWarns } from "../../useEvaluationWarns";
+import SimilarContracts from "./SimilarContracts";
+import StillTime from "./StillTime";
+import { guessMarks } from "../../../../utils/guessMark";
 
 const VERDICT_THEME = { [BID_VERDICT.GO]: "green", [BID_VERDICT.REVISE]: "amber", [BID_VERDICT.NO_GO]: "red" };
 
@@ -78,7 +81,7 @@ function earlierWords(earlier) {
   return `Earlier ${verdict} was ${unlocked ? "unlocked" : "cleared"}${why ? `: ${why}` : ""}.`;
 }
 
-export default function DecisionCard({ matrix, c, fall, writes, nameOf, opportunity, onJump }) {
+export default function DecisionCard({ opportunityId, matrix, c, fall, writes, nameOf, opportunity, onJump }) {
   const { tier, bidDecision, bidDecisionHistory = [], totals, tenderLines, evaluation } = matrix;
   const [reason, setReason] = useState("");
   const [confirmingGo, setConfirmingGo] = useState(false);
@@ -102,6 +105,8 @@ export default function DecisionCard({ matrix, c, fall, writes, nameOf, opportun
   const underGoLine = Boolean(matrix.summary?.underGoLine);
   const low = offerVsAbc(tenderLines, matrix.abc, matrix.offer);
   const earlier = bidDecisionHistory[0] ?? null;
+  // #1992: round costs nobody has answered yet, among the figures this viewer is sent.
+  const guesses = [...guessMarks(matrix).values()];
   const offerTyped = matrix.offer?.mode === ABC_MODE.TOTAL_ONLY;
   const overLines = linesOverAbc(tenderLines, matrix.abc, matrix.offer);
   const overBy = totals.overAbc ? Math.round((Number(totals.finalOfferTotal) - Number(totals.abcTotal)) * 100) / 100 : 0;
@@ -157,7 +162,15 @@ export default function DecisionCard({ matrix, c, fall, writes, nameOf, opportun
 
       {!locked && closed && <Checks items={items} onJump={onJump} />}
 
+      <StillTime opportunityId={opportunityId} matrixId={matrix.matrixId} decided={Boolean(bidDecision)} writes={writes} nameOf={nameOf} />
+
       <div className="space-y-3 border-t border-border px-4 py-3">
+        {guesses.length > 0 && (
+          <Button type="button" variant="ghost" size="xs" className="-mx-1.5 h-auto justify-start gap-1.5 whitespace-normal px-1.5 py-0.5 text-left text-xs font-normal text-amber-11 hover:text-amber-12" onClick={() => onJump(guesses[0].step)} data-testid="corridor-decision-guesses">
+            <span className="font-bold" aria-hidden="true">~</span>
+            {guesses.length} {guesses.length === 1 ? "cost looks" : "costs look"} like a guess
+          </Button>
+        )}
         {/* What the decision is stamped with. */}
         {closed && (
         <dl className="grid grid-cols-3 gap-2 text-xs" data-testid="corridor-decision-figures">
@@ -303,6 +316,8 @@ export default function DecisionCard({ matrix, c, fall, writes, nameOf, opportun
           </p>
         )}
       </div>
+
+      <SimilarContracts opportunityId={opportunityId} writes={writes} />
 
       <ConfirmDialog
         open={confirmingGo}

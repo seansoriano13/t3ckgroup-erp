@@ -3,6 +3,7 @@ import { Calculator } from "lucide-react";
 import { costingMatrixService } from "../../services/costingMatrixService";
 import { MATRIX_MONEY_BANDS, inAnyBand, summaryLineShown } from "../../constants/costing";
 import { Cell } from "./GridCell";
+import Suggestable from "./SuggestNumber";
 import { costIncomplete, expensesIncomplete, offerIncomplete, opexIncomplete, pesos, revenueIncomplete } from "./gridFormat";
 
 /** A rate as the sheet labels it: 0.06 -> "6%", 0.075 -> "7.5%". */
@@ -172,17 +173,18 @@ export default function CostingSummary({ matrix, writes }) {
         )}
         {show("marketing") && (
         <Row label="Marketing" testId="summary-marketing">
-          <Cell
-            className="ml-auto w-40"
-            label="Marketing"
-            noun="Marketing"
-            value={summary.marketing}
-            numeric
-            money
-            align="right"
-            readOnly={!canType("marketing")}
-            onSave={(value) => saveMoney({ marketing: value })}
-          />
+          <Suggestable align="right" className="ml-auto w-40" matrix={matrix} figure={{ table: "costing_matrix_money", rowId: matrix.matrixId, column: "marketing" }} name="Marketing" writes={writes}>
+            <Cell
+              label="Marketing"
+              noun="Marketing"
+              value={summary.marketing}
+              numeric
+              money
+              align="right"
+              readOnly={!canType("marketing")}
+              onSave={(value) => saveMoney({ marketing: value })}
+            />
+          </Suggestable>
         </Row>
         )}
         {show("opex") && (
