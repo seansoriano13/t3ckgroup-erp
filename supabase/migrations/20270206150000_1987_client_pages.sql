@@ -205,6 +205,7 @@ stable
 security definer
 set search_path = public
 as $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the client page function, which checks).
   select case when v.visible then i.release_date end,
          case when h.state in ('waiting', 'partly_returned') then h.held - coalesce(h.returned, 0) end,
          case when i.opportunity_id is not null then i.is_open

@@ -96,6 +96,7 @@ stable
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers, which check).
   select d.opportunity_id, d.day, d.stage_visit_id, r.collector_id,
          case when h.state is null then r.collected_on is null else h.state in ('waiting', 'partly_returned') end,
          case when h.state is null then r.collected_on
@@ -132,6 +133,7 @@ stable
 security definer
 set search_path = public
 as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the open work list of #1954, which checks).
   select o.id, o.sales_reference, o.client_name, o.project_title, i.release_date
     from public._retention_items() i
     join public.sales_opportunities o on o.id = i.opportunity_id

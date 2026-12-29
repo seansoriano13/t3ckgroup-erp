@@ -92,6 +92,7 @@ language plpgsql
 security definer
 set search_path to ''
 as $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the Odoo sync, with the service role).
 declare
   v_today date := (now() at time zone 'Asia/Manila')::date;
   v_number text;

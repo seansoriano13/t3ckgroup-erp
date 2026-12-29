@@ -14612,6 +14612,7 @@ CREATE OR REPLACE FUNCTION public._client_sor_retention(p_opportunity_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the client page function, which checks).
   select case when v.visible then i.release_date end,
          case when h.state in ('waiting', 'partly_returned') then h.held - coalesce(h.returned, 0) end,
          case when i.opportunity_id is not null then i.is_open
@@ -25052,6 +25053,7 @@ CREATE OR REPLACE FUNCTION public._retention_items(p_opportunity_id uuid DEFAULT
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers, which check).
   select d.opportunity_id, d.day, d.stage_visit_id, r.collector_id,
          case when h.state is null then r.collected_on is null else h.state in ('waiting', 'partly_returned') end,
          case when h.state is null then r.collected_on
@@ -55360,6 +55362,7 @@ CREATE OR REPLACE FUNCTION public.retention_open_work(p_employee_id uuid)
  STABLE SECURITY DEFINER
  SET search_path TO 'public'
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the open work list of #1954, which checks).
   select o.id, o.sales_reference, o.client_name, o.project_title, i.release_date
     from public._retention_items() i
     join public.sales_opportunities o on o.id = i.opportunity_id
@@ -55605,6 +55608,7 @@ CREATE OR REPLACE FUNCTION public.save_retail_order_lines(p_order_id uuid, p_lin
  SECURITY DEFINER
  SET search_path TO ''
 AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the Odoo sync, with the service role).
 declare
   v_today date := (now() at time zone 'Asia/Manila')::date;
   v_number text;
