@@ -31,9 +31,10 @@ export default function ClientMerge({ company, duplicates }) {
   };
 
   const merge = useMutation({
-    mutationFn: () => clientService.merge(from.id, company.id),
-    onSuccess: () => {
-      toast.success(`${from.name} was merged into ${company.name}.`);
+    // The record travels with the call: the confirmation closes, and clears `from`, before the answer comes.
+    mutationFn: (other) => clientService.merge(other.id, company.id),
+    onSuccess: (_, other) => {
+      toast.success(`${other.name} was merged into ${company.name}.`);
       close();
       queryClient.invalidateQueries({ queryKey: ["clientPage"] });
       queryClient.invalidateQueries({ queryKey: ["clientOptions"] });
@@ -82,7 +83,7 @@ export default function ClientMerge({ company, duplicates }) {
         confirmLabel="Merge"
         tone="destructive"
         confirmDisabled={!from?.id || merge.isPending}
-        onConfirm={() => merge.mutate()}
+        onConfirm={() => merge.mutate(from)}
       >
         {picking && (
           <SearchSelect

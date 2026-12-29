@@ -30874,7 +30874,7 @@ begin
   base as materialized (
     select o.id, o.sor_code, o.sales_reference, o.project_title, o.contact_person, o.status, o.registered_at,
            o.lost_reason, o.lost_reason_code,
-           coalesce(fs.name, o.status) as stage_name,
+           coalesce(fs.name, ps.label, o.status) as stage_name,
            public._sor_access_level_as(o.id, v_me, v_super, v_costing) = 'full' as is_full,
            o.expected_value,
            public._commission_is_lost(o) as lost,
@@ -30890,6 +30890,7 @@ begin
                     where c.opportunity_id = o.id and c.condition = 'full_collection' and c.undone_at is null) as collected
       from sales_opportunities o
       left join flow_stages fs on fs.id = o.flow_stage_id
+      left join crm_pipeline_stages ps on ps.code = o.status
       left join deadlines dl on dl.opportunity_id = o.id
       cross join lateral public._client_sor_retention(o.id) r
      where o.id = any (v_ids)

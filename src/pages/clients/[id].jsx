@@ -181,11 +181,12 @@ function ClientPage() {
         </section>
 
         <section className="space-y-3">
+          {/* The lists of what is still owed are picked above; the open one joins the tabs. */}
           <TabGroup
             label="SORs"
             variant="underline"
             selectOnPhone
-            tabs={[...SOR_TABS, ...OWED].map(([value, label]) => ({ value, label: `${label} (${totals[value].count})` }))}
+            tabs={[...SOR_TABS, ...OWED.filter(([value]) => value === list)].map(([value, label]) => ({ value, label: `${label} (${totals[value].count})` }))}
             activeTab={list}
             onChange={showList}
           />

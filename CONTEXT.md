@@ -146,6 +146,10 @@ _Avoid_: Duplicate, Double entry
 The organization an SOR is being sold to — the account, not a human. Verified against Odoo's commercial partner whenever the SOR carries a Sales Reference.
 _Avoid_: Client, Client Name, Customer, Account
 
+**Client record**:
+One Company as the ERP keeps it, with its own page (`/clients/<id>`). The database links each SOR to one: by the Odoo partner when the SOR has one, else by the exact text typed; names that only look alike are suggested to a Super Admin, who can merge them. A merged record stays, hidden, and its address opens the winner. Retail and practice SORs have none. Its page shows only the SORs the reader may open.
+_Avoid_: Account, Customer record
+
 **Contact Person**:
 The individual at the Company that the salesperson actually deals with. Free text by design — it routinely carries a mobile number or a working nickname that Odoo does not hold.
 _Avoid_: Client, Contact Name

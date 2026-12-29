@@ -50,7 +50,7 @@ beforeAll(async () => {
     await ensureCastLoaded()
     // The local database may hold no pipeline stages.
     for (const [code, sort_order, is_lost] of [["LEAD", 10, false], ["CLOSED_LOST", 120, true]]) {
-        await ok(svc().from("crm_pipeline_stages").upsert({ code, label: code, sort_order, is_lost }, { onConflict: "code" }), code)
+        await ok(svc().from("crm_pipeline_stages").upsert({ code, label: code === "LEAD" ? "Lead" : "Lost", sort_order, is_lost }, { onConflict: "code" }), code)
     }
     saleTypeId = await one(svc().from("sale_types").insert({ name: `${MARKER} Client Page ${run}` }), "sale type")
     flowId = await one(svc().from("sales_flows").insert({ sale_type_id: saleTypeId }), "flow")
@@ -157,6 +157,8 @@ describe("client_company_page", () => {
         expect(mine.rows.map((r) => r.id)).toEqual([open])
         expect(mine.totals.open).toMatchObject({ count: 1, hidden: 0 })
         expect(Number(mine.totals.open.amount)).toBe(125000)
+        // An SOR with no Sales Flow reads with its stage's label, not its code.
+        expect(mine.rows[0].stageName).toBe("Lead")
         expect(mine.contacts).toEqual([{ name: "Dana Cruz", sorCount: 1 }])
         expect(mine).not.toHaveProperty("duplicates")
 
