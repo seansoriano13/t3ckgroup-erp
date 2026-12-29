@@ -25,6 +25,7 @@ import { ABC_MODE, BID_VERDICT, BID_VERDICT_LABEL, COSTING_TIER, readsBid, tierD
 import { offerVsAbc, extendedCentavos } from "../../../../utils/costingMath";
 import { formatDate } from "../../../../utils/formatDate";
 import { useEvaluationWarns } from "../../useEvaluationWarns";
+import StillTime from "./StillTime";
 
 const VERDICT_THEME = { [BID_VERDICT.GO]: "green", [BID_VERDICT.REVISE]: "amber", [BID_VERDICT.NO_GO]: "red" };
 
@@ -78,7 +79,7 @@ function earlierWords(earlier) {
   return `Earlier ${verdict} was ${unlocked ? "unlocked" : "cleared"}${why ? `: ${why}` : ""}.`;
 }
 
-export default function DecisionCard({ matrix, c, fall, writes, nameOf, opportunity, onJump }) {
+export default function DecisionCard({ opportunityId, matrix, c, fall, writes, nameOf, opportunity, onJump }) {
   const { tier, bidDecision, bidDecisionHistory = [], totals, tenderLines, evaluation } = matrix;
   const [reason, setReason] = useState("");
   const [confirmingGo, setConfirmingGo] = useState(false);
@@ -156,6 +157,8 @@ export default function DecisionCard({ matrix, c, fall, writes, nameOf, opportun
       </div>
 
       {!locked && closed && <Checks items={items} onJump={onJump} />}
+
+      <StillTime opportunityId={opportunityId} matrixId={matrix.matrixId} decided={Boolean(bidDecision)} writes={writes} nameOf={nameOf} />
 
       <div className="space-y-3 border-t border-border px-4 py-3">
         {/* What the decision is stamped with. */}
