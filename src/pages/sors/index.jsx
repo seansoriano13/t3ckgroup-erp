@@ -1262,7 +1262,7 @@ export default function OpportunitiesPage() {
                             >
                               {o.deal_owner ? (
                                 <span className="inline-flex items-center gap-1.5 max-w-full overflow-hidden">
-                                  <Avatar
+                                  <Avatar employeeId={o.deal_owner.id}
                                     name={o.deal_owner.name}
                                     src={o.deal_owner.avatar_path}
                                     size="xs"

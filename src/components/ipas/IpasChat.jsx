@@ -114,7 +114,7 @@ const Message = memo(function Message({ message, highlighted = false }) {
           <Sparkles size={12} />
         </div>
       ) : (
-        <Avatar name={message.author?.name || "?"} src={message.author?.avatar_path} size="sm" />
+        <Avatar employeeId={message.author?.id} name={message.author?.name || "?"} src={message.author?.avatar_path} size="sm" />
       )}
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-semibold text-muted-foreground">

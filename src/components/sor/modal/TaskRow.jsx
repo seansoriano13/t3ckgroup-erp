@@ -70,7 +70,7 @@ export default function TaskRow({ row }) {
 
         <div className="flex shrink-0 -space-x-1.5">
           {row.members.slice(0, MAX_AVATARS).map((m) => (
-            <Avatar key={m.id} name={m.name} src={m.avatarPath} size="xs" title={m.name} />
+            <Avatar employeeId={m.id} key={m.id} name={m.name} src={m.avatarPath} size="xs" title={m.name} />
           ))}
           {extraAvatars > 0 && (
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[9px] font-bold text-muted-foreground ring-1 ring-background">
@@ -102,7 +102,7 @@ export default function TaskRow({ row }) {
         <div className="space-y-1.5 border-t border-border/50 px-3 py-2">
           {row.members.map((m) => (
             <div key={m.id} className="flex items-center gap-2">
-              <Avatar name={m.name} src={m.avatarPath} size="xs" />
+              <Avatar employeeId={m.id} name={m.name} src={m.avatarPath} size="xs" />
               <div className="min-w-0 flex-1">
                 <p className="truncate text-[11px] font-medium text-foreground">
                   {m.name}

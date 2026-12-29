@@ -19,7 +19,7 @@ export const showNotificationPopup = (notif, navigate, user, avatarUrl, onOpen) 
       >
         <div className="relative shrink-0 mt-0.5">
           {notif.sender_id || notif.sender?.id ? (
-            <Avatar
+            <Avatar employeeId={notif.sender_id || notif.sender?.id}
               name={notif.sender?.name || "System"}
               src={avatarUrl}
               size="md"

@@ -191,7 +191,7 @@ export default function DeletedOpportunitiesView({ currentUserId, isSuperAdmin, 
                   <TableCell className="hidden lg:table-cell">
                     {row.deleted_by_employee ? (
                       <span className="inline-flex items-center gap-1.5">
-                        <Avatar name={row.deleted_by_employee.name} src={row.deleted_by_employee.avatar_path} size="xs" />
+                        <Avatar employeeId={row.deleted_by_employee.id} name={row.deleted_by_employee.name} src={row.deleted_by_employee.avatar_path} size="xs" />
                         <span className="text-xs font-semibold">{row.deleted_by_employee.name}</span>
                       </span>
                     ) : (

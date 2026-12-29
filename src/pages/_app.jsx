@@ -3,6 +3,7 @@ import { Navigate, Outlet, useLocation } from "react-router";
 import { routeTitle } from "../lib/routeTitle";
 import { PAPER_CHECK_PATH } from "../constants/paperCheck";
 import { useUsageTracker } from "../hooks/useUsageTracker";
+import { useWhosInChannel } from "../hooks/useWhosInChannel";
 import SideNav from "../components/SideNav";
 import RouteProgress from "../components/RouteProgress";
 import { useAuth } from "../context/AuthContext";
@@ -61,6 +62,9 @@ export default function AppLayout() {
 
   // Counts the pages this person opens by their plain name (never the address); sent in batches.
   useUsageTracker(location.pathname, Boolean(user));
+
+  // In now and the green dot (#1961): joined once here, for as long as someone is signed in.
+  useWhosInChannel(user?.id);
 
   // Editor screens fill the frame instead of sitting in the centred page
   // column: a canvas that pans and zooms wants every pixel of it, and its own

@@ -237,6 +237,7 @@ Compact, confident, and quiet unless they are *the* action.
 - **StatusBadge:** a pill (2px 8px) in the card color with a status-colored border and text, 11px bold uppercase tracked (`text-label`). Text uses Radix step 11 (step 12 for green, amber, and orange, which fall short of 4.5:1 at 11) so it passes 4.5:1 on the card. Mauve is the fallback for unknown statuses.
 - **PropertyPill:** a round pill with a border, 12px medium muted text. It darkens on hover, and its active state takes the muted fill and semibold text.
 - **State dot:** a small `Dot` (6–8px) may sit beside text in list rows and tabs to show state. It is never a pill: StatusBadge stays the only status pill. The dot always sits beside a visible state word and never carries the state alone.
+- **In now dot:** the Avatar's own small green dot (give it `employeeId`) while that person has the ERP open. The one dot with no visible word beside it: its words are read to screen readers and added to the tooltip.
 
 ### Cards / Containers
 - **Corner Style:** 16.8px (`xl`).

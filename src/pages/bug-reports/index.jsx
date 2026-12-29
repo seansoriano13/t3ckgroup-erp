@@ -149,7 +149,7 @@ function ReportRail({ report, meId, isReader, endRef }) {
     queryFn: () => bugReportService.listNotes(report.id),
   });
   const nameOf = (id, name) => (id === meId ? "You" : name || "Someone");
-  const avatarOf = (id, name) => <Avatar name={name} src={avatars.get(id)} size="sm" className="rounded-full ring-4 ring-background" />;
+  const avatarOf = (id, name) => <Avatar employeeId={id} name={name} src={avatars.get(id)} size="sm" className="rounded-full ring-4 ring-background" />;
   const isSenderNote = (n) => n.author_id === report.reporter_id;
 
   return (

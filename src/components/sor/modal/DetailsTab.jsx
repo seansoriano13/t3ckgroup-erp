@@ -125,7 +125,7 @@ function PeopleRoster({ opportunity }) {
       ) : (
         people.map(({ person, roles }) => (
           <div key={person.id} className="flex items-center gap-3">
-            <Avatar name={person.name} src={person.avatar_path} size="sm" />
+            <Avatar employeeId={person.id} name={person.name} src={person.avatar_path} size="sm" />
             <div className="min-w-0">
               <p className="text-sm font-semibold text-foreground truncate">{person.name}</p>
               <div className="flex flex-wrap gap-1 mt-0.5">

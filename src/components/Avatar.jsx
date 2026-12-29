@@ -2,6 +2,9 @@ import React from "react";
 import { Image } from "@/components/ui/image";
 import { CheckCircle2 } from "lucide-react";
 import { cloudinaryThumb } from "@/lib/cloudinaryThumb";
+import { useIsIn } from "@/hooks/useWhosIn";
+
+const DOT_SIZES = { xxs: "size-1.5", xs: "size-1.5", sm: "size-2", md: "size-2.5", lg: "size-2.5", xl: "size-3" };
 
 export default function Avatar({
   name,
@@ -12,6 +15,8 @@ export default function Avatar({
   onClick,
   showCheckOnSelect = false,
   title,
+  // Who this is. Given, a green dot shows while they have the ERP open (#1961).
+  employeeId,
   ...props
 }) {
   const sizeClasses = {
@@ -36,6 +41,8 @@ export default function Avatar({
   const defaultBg =
     !hasBg && !isSelected ? "bg-muted text-muted-foreground border-border" : "";
 
+  const isIn = useIsIn(employeeId);
+
   const [imgError, setImgError] = React.useState(false);
   // A note in brackets ("Ayla (local)") and stray punctuation are not part of the initials,
   // so the circle never shows "A(".
@@ -52,8 +59,9 @@ export default function Avatar({
   return (
     <div
       onClick={onClick}
-      title={title || name}
-      className={`relative shrink-0 flex items-center justify-center font-bold uppercase transition-[scale,box-shadow,border-color,background-color,color] duration-150 border overflow-hidden ${sizeClasses[size] || sizeClasses.md} ${isSelectedClasses} ${defaultBg} ${cursorClass} ${className}`}
+      title={isIn ? `${title || name}, in now` : title || name}
+      // With the dot the circle stops clipping, so the picture rounds itself.
+      className={`relative shrink-0 flex items-center justify-center font-bold uppercase transition-[scale,box-shadow,border-color,background-color,color] duration-150 border ${isIn ? "" : "overflow-hidden"} ${sizeClasses[size] || sizeClasses.md} ${isSelectedClasses} ${defaultBg} ${cursorClass} ${className}`}
       {...props}
     >
       {src && !isSelected && !imgError ? (
@@ -61,7 +69,7 @@ export default function Avatar({
           // 96px covers the largest size (48px) at 2x; the upload is up to 1920px.
           src={cloudinaryThumb(src, { width: 96, height: 96 })}
           alt={name || "Avatar"}
-          className="w-full h-full object-cover"
+          className="w-full h-full rounded-[inherit] object-cover"
           referrerPolicy="no-referrer"
           onError={() => setImgError(true)}
         />
@@ -97,6 +105,11 @@ export default function Avatar({
             {initials}
           </div>
         </>
+      )}
+      {isIn && (
+        <span className={`absolute -bottom-0.5 -right-0.5 rounded-full border border-card bg-green-9 ${DOT_SIZES[size] || DOT_SIZES.md}`}>
+          <span className="sr-only">In now</span>
+        </span>
       )}
     </div>
   );

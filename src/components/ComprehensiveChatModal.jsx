@@ -231,7 +231,7 @@ function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend }) {
         isMe ? "flex-row-reverse" : "flex-row",
       )}
     >
-      <Avatar
+      <Avatar employeeId={entry.authorId}
         name={entry.authorName || "?"}
         src={avatarMap.get(entry.authorId) ?? undefined}
         size="md"
@@ -367,7 +367,7 @@ function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend }) {
           {entry.seenBy?.length > 0 && (
             <div className={cn("flex items-center gap-0.5", isMe ? "mr-1" : "ml-1")}>
               {entry.seenBy.map(u => (
-                <Avatar
+                <Avatar employeeId={u.id}
                   key={u.id}
                   name={u.name || "?"}
                   src={u.src}

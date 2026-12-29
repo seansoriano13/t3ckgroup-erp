@@ -117,7 +117,7 @@ function ActivityEntry({ entry, currentUserId, avatarMap, onReply, onReact, onUn
   return (
     <div data-chat-message-id={entry.id} className={`flex gap-2.5 group ${isMe ? "flex-row-reverse" : "flex-row"}`}>
       {/* Avatar */}
-      <Avatar
+      <Avatar employeeId={entry.authorId}
         name={entry.authorName}
         src={avatarMap.get(entry.authorId) ?? undefined}
         className={`w-9 h-9 text-xs font-black border rounded-full ${entry.authorIsHead || entry.authorIsSuperAdmin
@@ -223,7 +223,7 @@ function ActivityEntry({ entry, currentUserId, avatarMap, onReply, onReact, onUn
           {entry.seenBy?.length > 0 && (
             <div className={`flex items-center gap-0.5 ${isMe ? "mr-1" : "ml-1"}`}>
               {entry.seenBy.map(u => (
-                <Avatar
+                <Avatar employeeId={u.id}
                   key={u.id}
                   name={u.name || "?"}
                   src={u.src}

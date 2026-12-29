@@ -133,7 +133,7 @@ export default function DealCommissionModal({ deal, onClose, access }) {
                     <li key={`${s.role}${i}`} className="flex items-center justify-between gap-4 py-2.5">
                       <span className="flex min-w-0 items-center gap-3">
                         {s.employee ? (
-                          <Avatar name={s.employee.name} src={s.employee.avatar_path || s.employee.avatarPath} size="md" />
+                          <Avatar employeeId={s.employee.id} name={s.employee.name} src={s.employee.avatar_path || s.employee.avatarPath} size="md" />
                         ) : (
                           <span className="h-8 w-8 shrink-0 rounded-xl border border-dashed border-border" aria-hidden />
                         )}

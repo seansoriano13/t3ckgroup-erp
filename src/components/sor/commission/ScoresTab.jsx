@@ -105,7 +105,7 @@ export default function ScoresTab() {
                   <TableRow key={p.employee.id} onClick={() => open(p.employee.id)} className="cursor-pointer">
                     <TableCell>
                       <span className="flex items-center gap-2.5">
-                        <Avatar name={p.employee.name} src={p.employee.avatarPath} size="sm" />
+                        <Avatar employeeId={p.employee.id} name={p.employee.name} src={p.employee.avatarPath} size="sm" />
                         <Button type="button" variant="link" className="h-auto min-w-0 justify-start p-0 font-medium text-foreground" onClick={(e) => { e.stopPropagation(); open(p.employee.id); }}>
                           <span className="truncate">{p.employee.name}</span>
                         </Button>

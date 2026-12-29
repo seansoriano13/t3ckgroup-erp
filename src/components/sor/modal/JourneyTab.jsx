@@ -48,7 +48,7 @@ function Person({ person }) {
   if (!person) return <span className="text-muted-foreground/60">someone</span>;
   return (
     <span className="inline-flex items-center gap-1 align-middle">
-      <Avatar name={person.name} src={person.avatar_path} size="xs" />
+      <Avatar employeeId={person.id} name={person.name} src={person.avatar_path} size="xs" />
       <span className="font-semibold text-foreground">{person.name}</span>
     </span>
   );

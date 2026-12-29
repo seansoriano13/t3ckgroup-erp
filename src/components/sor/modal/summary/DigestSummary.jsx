@@ -173,7 +173,7 @@ export function TeamAndQuote({ p }) {
           <ul className="space-y-2">
             {people.map(({ person, roles }) => (
               <li key={person.id} className="flex items-center gap-2">
-                <Avatar name={person.name} src={person.avatar_path} size="xs" />
+                <Avatar employeeId={person.id} name={person.name} src={person.avatar_path} size="xs" />
                 <span className="truncate text-[13px] font-semibold text-foreground">{person.name}</span>
                 <span className="truncate text-[11px] text-muted-foreground">{roles.join(" · ")}</span>
               </li>

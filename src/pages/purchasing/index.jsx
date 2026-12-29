@@ -250,7 +250,7 @@ function QueueRow({ row, selected, onOpen, canTake, stageTones, awardedOn, searc
       <TableCell className="max-md:items-center!">
         {row.buyer_id ? (
           <div className="flex items-center gap-2">
-            <Avatar src={row.buyer_avatar_path} name={row.buyer_name} size="xs" />
+            <Avatar employeeId={row.buyer_id} src={row.buyer_avatar_path} name={row.buyer_name} size="xs" />
             <span className="truncate text-xs font-medium text-foreground">
               <HighlightText text={row.buyer_name} search={search} />
             </span>

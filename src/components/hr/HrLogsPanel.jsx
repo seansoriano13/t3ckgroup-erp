@@ -254,7 +254,7 @@ export default function HrLogsPanel() {
                       {/* Phone cards: the label is centred on the avatar row (see the next cell too). */}
                       <TableCell className="max-md:items-center!">
                         <div className="flex items-center gap-1.5 whitespace-nowrap">
-                          <Avatar
+                          <Avatar employeeId={e.authorId}
                             name={e.authorName || "System"}
                             src={avatarMap.get(e.authorId)}
                             size="xxs"
@@ -268,7 +268,7 @@ export default function HrLogsPanel() {
                       <TableCell className="max-md:items-center!">
                         {involvedEmployee && involvedEmployee.id !== e.authorId ? (
                           <div className="flex items-center gap-1.5 whitespace-nowrap">
-                            <Avatar
+                            <Avatar employeeId={involvedEmployee.id}
                               name={involvedEmployee.name}
                               src={avatarMap.get(involvedEmployee.id)}
                               size="xxs"

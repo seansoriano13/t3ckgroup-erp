@@ -49,7 +49,7 @@ export default function HistoryView({ rows, loading, onOpen }) {
                       {r.status === 'REJECTED'
                         ? <XCircle size={20} className="shrink-0 text-red-9" />
                         : <CheckCircle2 size={20} className="shrink-0 text-green-9" />}
-                      <Avatar name={r.employee?.name} src={r.employee?.avatar_path} size="sm" />
+                      <Avatar employeeId={r.employee_id} name={r.employee?.name} src={r.employee?.avatar_path} size="sm" />
                       {/* On a phone the name takes the line, and the answer goes under it. */}
                       <div className="min-w-0 flex-1 max-sm:basis-[calc(100%-6rem)]">
                         <p className="truncate text-sm font-bold text-foreground">{r.employee?.name}</p>

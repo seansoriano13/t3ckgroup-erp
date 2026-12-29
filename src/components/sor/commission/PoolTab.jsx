@@ -267,7 +267,7 @@ export default function PoolTab({ access, departments }) {
                     <TableRow key={e.employeeId} onClick={() => navigate(canViewAllFinancials ? `/sors/commission/${e.employeeId}` : sorsHref({ employee: e.employeeId }))} className="cursor-pointer">
                       <TableCell>
                         <span className="flex items-center gap-2.5">
-                          <Avatar name={e.name} src={e.avatarPath} size="sm" />
+                          <Avatar employeeId={e.employeeId} name={e.name} src={e.avatarPath} size="sm" />
                           <span className="font-medium text-foreground">{e.name}</span>
                           {isMe && <span className="rounded bg-muted px-1.5 text-[10px] font-semibold text-muted-foreground">You</span>}
                         </span>

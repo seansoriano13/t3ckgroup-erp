@@ -312,7 +312,7 @@ export default function TaskTableView({
                         rule lined it up with the avatar's bottom edge, so it sat lower than the name). */}
                     <TableCell className="md:max-lg:hidden max-md:items-center!">
                       <div className="flex items-center gap-2">
-                        <Avatar
+                        <Avatar employeeId={task.loggedById}
                           name={task.loggedByName || "User"}
                           src={avatarMap.get(task.loggedById) || task.loggedByAvatar}
                           size="xs"

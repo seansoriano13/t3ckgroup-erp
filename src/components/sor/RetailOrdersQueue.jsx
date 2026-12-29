@@ -206,7 +206,7 @@ function QueueRow({ item, onApprove, onDismiss, isApproving, isDismissing }) {
         <TableCell>
           {item.deal_owner ? (
             <div className="flex items-center gap-2">
-              <Avatar name={item.deal_owner.name} size="xs" />
+              <Avatar employeeId={item.deal_owner.id} name={item.deal_owner.name} size="xs" />
               <span className="text-xs font-medium text-foreground">{item.deal_owner.name}</span>
             </div>
           ) : item.odoo_salesperson_name ? (
