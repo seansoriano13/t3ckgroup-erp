@@ -87,7 +87,8 @@ describe("the printed S0 Evaluation, view model", () => {
     expect(money.lines[0]).toMatchObject({
       number: "1",
       abc: "3,200,000.00",
-      acquire: "2,238,500.00",
+      // One of its parts has a round Acquire nobody has answered (#1992).
+      acquire: "~2,238,500.00",
       finalAcquire: "2,238,500.00",
       finalOffer: "2,980,000.00",
       achieved: "×1.3312",

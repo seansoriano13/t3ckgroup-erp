@@ -187,7 +187,9 @@ function figures(money) {
     .map((r) => row(r.label, r.value, { hint: r.hint, strong: r.strong, note: String(r.value).startsWith('Incomplete') }))
     .join('')}</div></div>`;
   return `${margin}${summary}
-    <div class="fine">Every figure on this sheet is the bid estimate. Landed Cost replaces nothing: it prints beside these once the purchases are made.</div>`;
+    <div class="fine">Every figure on this sheet is the bid estimate. Landed Cost replaces nothing: it prints beside these once the purchases are made.</div>${
+      money.hasGuesses ? '<div class="fine">~ Looks like a round guess, or holds a cost that does.</div>' : ''
+    }`;
 }
 
 function moneySheet(vm, forms) {
