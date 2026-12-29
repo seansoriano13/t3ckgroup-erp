@@ -94,7 +94,7 @@ describe("the printed S0 Evaluation, view model", () => {
       achieved: "×1.3312",
       landedCost: "awaiting purchase",
     });
-    expect(money.costRows).toEqual([expect.objectContaining({ number: "C1", description: "Delivery Charge", acquire: "100,000.00", finalAcquire: "100,000.00", factor: "×1.00" })]);
+    expect(money.costRows).toEqual([expect.objectContaining({ number: "C1", description: "Delivery Charge", acquire: "100,000.00", finalAcquire: "~100,000.00", factor: "×1.00" })]);
     expect(money.strip).toMatchObject({ finalOffer: "PHP 2,980,000.00", cost: "PHP 2,238,500.00", abcPercent: "93.1%", landedCost: "awaiting purchase" });
     expect(money.strip.abcBar).toBeCloseTo(93.13, 1);
     expect(money.summary.find((r) => r.label === "Final Offer").value).toBe("PHP 2,980,000.00");
