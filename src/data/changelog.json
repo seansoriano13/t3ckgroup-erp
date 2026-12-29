@@ -1,6 +1,16 @@
 [
     {
         "date": "2026-12-29",
+        "time": "11:00",
+        "title": "Calendar: SOR dates fixed",
+        "version": "1.122.1",
+        "changes": [
+            "One wrong date on an SOR, such as February 31, no longer stops the Calendar from loading for everyone.",
+            "Dates of an SOR marked Lost no longer show on the Calendar."
+        ]
+    },
+    {
+        "date": "2026-12-29",
         "time": "09:27",
         "title": "One record at a time, and one card at the top of the Dashboard",
         "version": "1.122.0",

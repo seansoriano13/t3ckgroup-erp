@@ -24850,6 +24850,22 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._safe_date(p_text text)
+ RETURNS date
+ LANGUAGE plpgsql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+begin
+  if p_text is null or p_text !~ '^\d{4}-\d{2}-\d{2}$' then
+    return null;
+  end if;
+  return make_date(substr(p_text, 1, 4)::int, substr(p_text, 6, 2)::int, substr(p_text, 9, 2)::int);
+exception when others then
+  return null;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._seed_request_approvers()
  RETURNS integer
  LANGUAGE plpgsql
@@ -29456,7 +29472,7 @@ begin
     -- ---- SOR_DATE: a date Stage Field marked "Show on Calendar" (#1197) -------
     -- The SOR's latest value for the field, all day on that date. Only a caller who can see the Stage Visit
     -- the value sits on (ADR 0021) gets a row; everyone else gets nothing, not a blank slot. Deleted,
-    -- scratch and Lost SORs, archived fields, and a cleared or non-date value give none.
+    -- scratch and Lost SORs, archived fields, and a cleared, impossible or non-date value give none.
     select
       'SOR_DATE'::text,
       sv.id,
@@ -29480,7 +29496,7 @@ begin
     from (
       select distinct on (val.opportunity_id, val.field_id)
              val.id, val.opportunity_id, val.field_id, val.stage_visit_id, f.label,
-             case when (val.value #>> '{}') ~ '^\d{4}-\d{2}-\d{2}$' then (val.value #>> '{}')::date end as d
+             public._safe_date(val.value #>> '{}') as d
         from public.sor_stage_field_values val
         join public.flow_stage_fields f on f.id = val.field_id and f.show_on_calendar and f.archived_at is null
         join public.sor_stage_visits vis on vis.id = val.stage_visit_id and vis.undone_at is null
@@ -29490,7 +29506,7 @@ begin
     where sv.d between p_from and p_to
       and not coalesce(o.is_deleted, false)
       and not coalesce(o.is_scratch, false)
-      and not exists (select 1 from public.crm_pipeline_stages ps where ps.code = o.status and ps.is_lost)
+      and not public._commission_is_lost(o)
       and exists (
         select 1 from public._sor_visible_visit_ids_as(o.id, v_viewer, v_super) as vv(id)
         where vv.id = sv.stage_visit_id
@@ -29532,7 +29548,7 @@ begin
     where sd.d between p_from and p_to
       and not coalesce(o.is_deleted, false)
       and not coalesce(o.is_scratch, false)
-      and not exists (select 1 from public.crm_pipeline_stages ps where ps.code = o.status and ps.is_lost)
+      and not public._commission_is_lost(o)
       and (
         v_super
         or coalesce(public.sor_is_deal_team(o, v_viewer), false)
