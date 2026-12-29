@@ -69,6 +69,28 @@ describe("a team chat in the Conversations window", () => {
     expect(screen.queryByPlaceholderText(/Write a message/)).not.toBeInTheDocument();
   });
 
+  it("asks whether to move here, takes the answer and can take it back (#1960)", async () => {
+    const user = setupUser();
+    const sent = [];
+    let mine = false;
+    stubRpc("get_team_chat_asks", () => [
+      { group_id: GROUP, needed: 3, deadline: "2027-01-05T15:59:00Z", answered: mine ? 2 : 1, members: 4, mine, can_answer: true },
+    ]);
+    stubRpc("answer_team_chat_ask", (args) => {
+      sent.push(args.p_in);
+      mine = args.p_in;
+      return "asking";
+    });
+    open([row({ status: "asking", latest_message: null, unread_count: 0, is_unread: false })], { address: `/?chat=team:${GROUP}` });
+
+    const card = await screen.findByRole("region", { name: "Move the chat here?" });
+    expect(card).toHaveTextContent("1 of 3 needed have said I'm in. Answer by Jan 5, 2027.");
+    expect(screen.queryByPlaceholderText(/Write a message/)).not.toBeInTheDocument();
+    await user.click(screen.getByRole("button", { name: "I'm in" }));
+    await user.click(await screen.findByRole("button", { name: "Take it back" }));
+    await waitFor(() => expect(sent).toEqual([true, false]));
+  });
+
   it("says a chat the person is not in was not found", async () => {
     open([], { address: `/?chat=team:${GROUP}` });
     expect(await screen.findByText("This chat was not found.")).toBeInTheDocument();

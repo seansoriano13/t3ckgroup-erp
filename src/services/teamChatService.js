@@ -107,6 +107,14 @@ export const teamChatService = {
   setMuted: (groupId, muted) => call("set_team_chat_mute", { p_group_id: groupId, p_muted: muted }),
   setOn: (groupId, on) => call("set_team_chat", { p_group_id: groupId, p_on: on }),
 
+  /** "I'm in" (#1960): the running asks, each with its total and only the reader's own answer. */
+  async listAsks() {
+    return (await call("get_team_chat_asks")) || [];
+  },
+  ask: (groupId, needed, deadline) => call("ask_team_chat", { p_group_id: groupId, p_needed: needed, p_deadline: deadline }),
+  /** Says I'm in, or takes it back. Resolves to the chat's state afterwards. */
+  answer: (groupId, isIn) => call("answer_team_chat_ask", { p_group_id: groupId, p_in: isIn }),
+
   /** Which groups have a chat turned on. A Super Admin reads every row. */
   async listOnGroupIds() {
     const { data, error } = await supabase.from("team_chats").select("group_id").eq("state", "on");
