@@ -241,6 +241,16 @@ export const SEED_TABLES = [
 
 /** Tables the migrations build that the seed deliberately leaves out, each with why. */
 export const SEED_EXCLUDED_TABLES = {
+  team_chats:
+    "Which Employee Groups have a team chat (#1957). Its messages are private to the group; a local stack turns on its own.",
+  team_chat_messages:
+    "What people wrote in a team chat (#1957). Only the members of the group may read it.",
+  team_chat_mutes:
+    "Who muted a team chat (#1957). It follows team_chats, which the seed leaves out.",
+  team_chat_joins:
+    "Since when each member reads the chat (#1957). The database keeps it itself from the Employee Groups.",
+  team_chat_answers:
+    "Who answered I am in (#1960). Nobody may see it, so no copy is ever made.",
   retail_order_lines:
     "The products on Retail Orders (#1988). They point at retail_orders, which the seed leaves out.",
   sor_retention:
