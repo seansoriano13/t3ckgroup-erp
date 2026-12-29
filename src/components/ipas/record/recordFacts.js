@@ -31,12 +31,11 @@ const statusFact = (figures) => {
 
 /**
  * The headline pills, in order. A fact with no value is left out by PropertyPills. `status` is merged
- * into the Status pill: the picker's options, onChange, footer and the guide beside it. `returnTo` is the
- * IPAS's own path, so Close on an SOR's PMS file lands back here. Each S0 number links to that SOR's PMS
- * file. The app cannot tell beforehand who may open it, so the link stays and the PMS page shows its own
+ * into the Status pill: the picker's options, onChange, footer and the guide beside it. Each S0 number
+ * links to that SOR's PMS file, which replaces the IPAS with a Back to it (ADR 0068). The app cannot tell beforehand who may open it, so the link stays and the PMS page shows its own
  * "not found, or not yours to see" block to a reader who may not.
  */
-export function ipasPills(ipas, figures, status = {}, returnTo = null) {
+export function ipasPills(ipas, figures, status = {}) {
   return [
     { key: "entity", label: "Entity", value: ipas.entity },
     { key: "priority", label: "Priority", value: IPAS_PRIORITY_LABELS[ipas.priority] },
@@ -52,7 +51,6 @@ export function ipasPills(ipas, figures, status = {}, returnTo = null) {
           key: sor.id,
           text: sor.salesReference,
           to: sor.id ? `/purchasing/pms/${sor.id}` : undefined,
-          state: returnTo ? { returnTo: { path: returnTo } } : undefined,
         })),
     },
     // Every submitted Transmittal that carries this IPAS, each number opening its record window (#1646).

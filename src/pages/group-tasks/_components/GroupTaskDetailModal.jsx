@@ -736,7 +736,7 @@ export default function GroupTaskDetailModal({
     return selectedMemberId;
   }, [isOpen, orderedMembers, selectedMemberId, draft]);
 
-  useUnsavedRecordWork(isOpen && isEditingTask, "Group Task changes");
+  useUnsavedRecordWork(isOpen && isEditingTask, "Discard your changes to this Group Task?");
 
   if (!task) return recordWindowSkeleton({ label: "Group Task", isOpen, onClose });
 

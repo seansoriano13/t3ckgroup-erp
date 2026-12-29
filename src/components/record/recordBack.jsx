@@ -4,7 +4,7 @@ import { useInRouterContext, useLocation, useNavigate } from "react-router";
 
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
-import { noteRecordName } from "@/utils/recordTrail";
+import { noteRecordName, stillBehind } from "@/utils/recordTrail";
 
 function NoteName({ name }) {
   const { key } = useLocation();
@@ -22,13 +22,14 @@ export function RecordOnScreen({ name }) {
 function BackButton({ className }) {
   const from = useLocation().state?.recordFrom;
   const navigate = useNavigate();
-  if (!from) return null;
+  // No Back without a name to show, or once the entry behind has stopped showing that record.
+  if (!from?.name || !stillBehind(from)) return null;
   return (
     <Button
       type="button"
       variant="outline"
       size="sm"
-      onClick={() => navigate(-1)}
+      onClick={() => navigate(-from.steps)}
       aria-label={`Back to ${from.name}`}
       title={`Back to ${from.name}`}
       className={cn("h-8 min-w-0 max-w-[260px] shrink gap-1.5 px-2.5 text-xs font-semibold max-sm:h-10 max-sm:max-w-[150px]", className)}

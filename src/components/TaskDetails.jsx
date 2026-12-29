@@ -218,7 +218,7 @@ export default function TaskDetails({
     }
   }, [isOpen])
 
-  useUnsavedRecordWork(isOpen && isEditing, "Task changes")
+  useUnsavedRecordWork(isOpen && isEditing, "Discard your changes to this Task?")
 
   if (!task) return recordWindowSkeleton({ label: "Task", isOpen, onClose })
 

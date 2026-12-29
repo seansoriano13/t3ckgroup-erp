@@ -6,6 +6,7 @@ import { commissionService } from "../../../services/commissionService";
 import { useRecordParam } from "../../../hooks/useRecordParam";
 import { usePaging } from "../../../hooks/usePaging";
 import { manilaDate } from "@/lib/manilaDate.js";
+import { RELEASE_PARAMS } from "@/utils/recordTrail";
 import StatusBadge from "../../StatusBadge";
 import { Button } from "../../ui/button";
 import ConfirmDialog from "../../ui/ConfirmDialog";
@@ -82,9 +83,7 @@ export default function ReleaseList() {
     setParams(
       (prev) => {
         const next = new URLSearchParams(prev);
-        next.delete("release");
-        next.delete("line");
-        next.delete("lines");
+        RELEASE_PARAMS.forEach((name) => next.delete(name));
         return next;
       },
       { replace: true },

@@ -29,7 +29,6 @@ export default function TaskBodySection({
   executeUpdate,
   task,
   user,
-  onClose,
   facilityDate,
   descriptionLocked = false,
 }) {
@@ -56,7 +55,7 @@ export default function TaskBodySection({
       <FacilityDayLink date={facilityDate} />
 
       {/* --- OPPORTUNITY LINK --- */}
-      <SorLink opportunityId={task?.opportunityId || task?.opportunity_id} onClose={onClose} />
+      <SorLink opportunityId={task?.opportunityId || task?.opportunity_id} />
 
       {/* --- PAYMENT VOUCHER --- */}
       {((isEditing && taskDept?.toUpperCase() === "ADMIN") ||
