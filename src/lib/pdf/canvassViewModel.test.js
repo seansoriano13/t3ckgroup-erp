@@ -216,3 +216,13 @@ describe('cancelled and bought lines', () => {
     expect(html.match(/Bought with no Canvass/g)).toHaveLength(2); // on the line and under the grid
   });
 });
+
+describe('the backup supplier (#1998)', () => {
+  it('is named under its line’s winner, with why it lost', () => {
+    const vm = build(canvass(3, { backups: [{ item_id: 'l1', supplier_id: 's3', reason: 'Slower to deliver' }] }));
+    expect(vm.reasons[0].backup).toEqual({ supplier: 'Supplier 3', reason: 'Slower to deliver' });
+    expect(vm.reasons[1].backup).toBeNull();
+    const html = buildCanvassDocument(vm);
+    expect(html).toContain('Backup: <b>Supplier 3</b> — lost because Slower to deliver');
+  });
+});

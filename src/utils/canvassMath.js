@@ -11,6 +11,8 @@
 
 import { DEFAULT_CURRENCY, MIN_CANVASS_OFFERS } from "../constants/canvass";
 import { extended } from "./costingMath";
+import { differenceInCalendarDays } from "date-fns";
+import { formatManilaDate, manilaToday, parseManilaDate } from "../lib/manilaDate.js";
 
 const isBlank = (value) => value === null || value === undefined || value === "";
 
@@ -71,12 +73,6 @@ export function moreOffersWarning(offers = [], marks = []) {
   return `${lead} — below the three-offer minimum`;
 }
 
-const todayIso = () => {
-  const now = new Date();
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
-};
-
 const isoDay = (value) => {
   if (value instanceof Date) {
     const pad = (n) => String(n).padStart(2, "0");
@@ -85,10 +81,20 @@ const isoDay = (value) => {
   return String(value).slice(0, 10);
 };
 
-/** Whether the Offer's quote has lapsed: on and after its valid-until date. No date, never. */
-export function isExpired(offer, today = todayIso()) {
+/** Whether the Offer's quote has lapsed: on and after its valid-until date, by the Manila day. No date, never. */
+export function isExpired(offer, today = manilaToday()) {
   if (!offer || isBlank(offer.valid_until)) return false;
   return isoDay(today) >= isoDay(offer.valid_until);
+}
+
+/** How long a quote still holds, in words, by the Manila day (#1998): `{ expired, text }`. */
+export function quoteHold(validUntil, today = manilaToday()) {
+  if (isBlank(validUntil)) return { expired: false, text: "No date for how long the quote holds" };
+  const until = parseManilaDate(validUntil);
+  const day = formatManilaDate(until);
+  if (isExpired({ valid_until: validUntil }, today)) return { expired: true, text: `Its quote expired: it held until ${day}` };
+  const left = differenceInCalendarDays(until, parseManilaDate(today));
+  return { expired: false, text: `Quote holds until ${day} (${left} more ${left === 1 ? "day" : "days"})` };
 }
 
 const normaliseBrand = (value) => String(value ?? "").trim().replace(/\s+/g, " ");

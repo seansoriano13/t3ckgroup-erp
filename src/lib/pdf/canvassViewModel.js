@@ -129,6 +129,8 @@ export function buildCanvassViewModel({ canvass, request = {}, lines = [], peopl
   const quoteAt = new Map(quotes.map((q) => [`${q.supplier_id}:${q.item_id}`, q]));
   const winnerAt = new Map(winners.map((w) => [w.item_id, w]));
   const supplierById = new Map(suppliers.map((s) => [s.id, s]));
+  const backupAt = new Map((canvass.backups ?? []).map((b) => [b.item_id, b]));
+  const nameOf = (supplier) => text(supplier.supplier_name) ?? BLANK;
 
   const lineRows = lines.map((line, index) => {
     const winner = winnerAt.get(line.id) ?? null;
@@ -156,6 +158,10 @@ export function buildCanvassViewModel({ canvass, request = {}, lines = [], peopl
               : 'unquoted',
       winnerSupplier: !cancelled && winnerSupplier ? (text(winnerSupplier.supplier_name) ?? BLANK) : null,
       reason: !cancelled && winner ? text(winner.reason) : null,
+      backup:
+        !cancelled && winnerSupplier && supplierById.has(backupAt.get(line.id)?.supplier_id)
+          ? { supplier: nameOf(supplierById.get(backupAt.get(line.id).supplier_id)), reason: text(backupAt.get(line.id).reason) }
+          : null,
     };
   });
   const openLineCount = lineRows.filter((row) => !row.cancelled).length;
@@ -194,6 +200,7 @@ export function buildCanvassViewModel({ canvass, request = {}, lines = [], peopl
       outcome: row.outcome,
       supplier: row.winnerSupplier,
       reason: row.reason,
+      backup: row.backup,
     })),
     noOtherSupplier: note
       ? { reason: text(note.reason) ?? BLANK, by: [text(note.actor?.name), when].filter(Boolean).join(' · ') || null }

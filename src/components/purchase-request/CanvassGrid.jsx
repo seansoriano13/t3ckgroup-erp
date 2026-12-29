@@ -34,6 +34,7 @@ import {
   pickBlockedReason,
   sortByLeadTime,
 } from "../../utils/canvassGrid";
+import { quoteHold } from "../../utils/canvassMath";
 import { leadTimeText } from "../../utils/leadTime";
 import { projectOffer } from "../../utils/offerProjection";
 import { getPermissionContext } from "../../utils/permissions";
@@ -237,6 +238,31 @@ function CellLiner({ line, supplier, cell, editable, canReadMoney, save, onRemov
         </Button>
       </div>
       <Projection projection={projection} />
+    </div>
+  );
+}
+
+/** The line's second choice (#1998): who, why it lost, and how long its quote still holds. */
+function BackupLiner({ line, supplier, editable, onSaveReason, onRemove }) {
+  const hold = quoteHold(supplier?.validUntil);
+  return (
+    <div className={LINER} data-testid="backup-liner">
+      <div className="min-w-[10rem]">
+        <Caption>Backup</Caption>
+        <p className="text-sm font-semibold text-foreground">{supplier?.name}</p>
+      </div>
+      <Labeled caption="Why it lost" required className="basis-72">
+        <Cell label={`Why the backup lost, ${line.item.name}`} noun="The reason" value={line.backup.reason} readOnly={!editable} onSave={onSaveReason} />
+      </Labeled>
+      <div className="flex min-w-0 flex-wrap items-center gap-2 pb-1">
+        {hold.expired ? <StatusBadge label="Quote expired" theme="red" /> : <span className={HINT}>{hold.text}</span>}
+        {editable && (
+          <Button type="button" variant="ghost" size="sm" aria-label={`Remove the backup on ${line.item.name}`} onClick={onRemove} className="h-7 px-2 text-xs text-muted-foreground">
+            <X size={12} aria-hidden="true" />
+            Remove backup
+          </Button>
+        )}
+      </div>
     </div>
   );
 }
@@ -549,6 +575,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
                           <div className="flex flex-wrap items-center gap-1">
                             {cell.cheapest && <StatusBadge label="Cheapest" theme="blue" title="The lowest quote on this line, compared in PHP" />}
                             {cell.winner && <StatusBadge label="Winner" theme="green" />}
+                            {cell.backup && <StatusBadge label="Backup" theme="violet" />}
                           </div>
                           <div className="flex flex-wrap items-center gap-1">
                             {(editable || cell.quoted) && (
@@ -593,6 +620,18 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
                                   Pick
                                 </Button>
                               ))}
+                            {canEdit && line.winner && cell.quoted && !cell.winner && !cell.backup && (
+                              <Button
+                                type="button"
+                                variant="ghost"
+                                size="sm"
+                                aria-label={`Mark ${supplier.name} as backup on ${item.name}`}
+                                onClick={() => ask({ kind: "backup", line, supplier })}
+                                className="h-7 px-2 text-xs"
+                              >
+                                Backup
+                              </Button>
+                            )}
                           </div>
                         </div>
                       );
@@ -619,6 +658,20 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
                           </Labeled>
                           <Projection projection={projectionOf(line, winnerCell)} label="Winner would give" />
                         </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {line.backup && (
+                    <div role="row" className="col-span-full">
+                      <div className="sticky left-0 max-w-[calc(100vw-4rem)]">
+                        <BackupLiner
+                          line={line}
+                          supplier={suppliers.find((s) => s.id === line.backup.supplierId)}
+                          editable={canEdit}
+                          onSaveReason={(value) => winner.saveBackupReason(line, value)}
+                          onRemove={() => winner.removeBackup(line)}
+                        />
                       </div>
                     </div>
                   )}

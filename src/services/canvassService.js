@@ -148,6 +148,9 @@ const SUPPLIER_MIN_QUERY = 2;
 const sortSuppliers = (a, b) =>
   a.sort_order - b.sort_order || String(a.created_at).localeCompare(String(b.created_at));
 
+/** The reason as one line: the database keeps a backup's on one. */
+const oneLine = (value) => text(String(value ?? "").replace(/\s+/g, " "));
+
 export const canvassService = {
   /**
    * Odoo suppliers whose name matches `query`, as `[{ id, name }]` (at most 10), for the supplier
@@ -253,11 +256,23 @@ export const canvassService = {
       winners = data || [];
     }
 
+    // #1998: each line's backup supplier, read like the winners.
+    let backups = [];
+    if (suppliers.length > 0) {
+      const { data, error: backupError } = await supabase
+        .from("request_canvass_backups")
+        .select("*")
+        .in("supplier_id", suppliers.map((s) => s.id));
+      if (backupError) throw backupError;
+      backups = data || [];
+    }
+
     return {
       ...canvass,
       suppliers,
       quotes,
       winners,
+      backups,
       noOtherSupplier: noOtherResult.data ?? null,
       canReadMoney: Boolean(canReadMoney),
     };
@@ -528,6 +543,30 @@ export const canvassService = {
       .single();
     if (error) throw error;
     return data;
+  },
+
+  /**
+   * Marks a supplier that quoted the line as its backup, with one line on why it lost, replacing
+   * the line's backup if it has one (#1998). The database refuses the winner, a line with no
+   * winner and a blank reason; it drops the mark by itself when the backup becomes the winner,
+   * loses its quote, or the winner is cleared.
+   */
+  async setBackup(itemId, supplierId, reason) {
+    requireIds({ "line id": itemId, "supplier id": supplierId });
+    const { data, error } = await supabase
+      .from("request_canvass_backups")
+      .upsert({ item_id: itemId, supplier_id: supplierId, reason: oneLine(reason) }, { onConflict: "item_id" })
+      .select()
+      .single();
+    if (error) throw error;
+    return data;
+  },
+
+  /** Takes the backup mark off a line. */
+  async removeBackup(itemId) {
+    requireIds({ "line id": itemId });
+    const { error } = await supabase.from("request_canvass_backups").delete().eq("item_id", itemId);
+    if (error) throw error;
   },
 
   /** Un-picks a line's winner, leaving none. What the winner filled on the Component stays. */
