@@ -1,6 +1,22 @@
 [
     {
         "date": "2026-12-29",
+        "time": "10:54",
+        "title": "Clients after the deal: try again, retention money, a page for each client, and Retail products",
+        "version": "1.124.0",
+        "modules": [
+            "sales"
+        ],
+        "changes": [
+            "When you mark an SOR as Lost, you can say when to try again. On that day it shows at the top of the Dashboard. If the Deal Owner has left, the head of Sales gets it, and Reopen asks who takes it over.",
+            "An SOR with a Retention release date asks who collects the money. That person is reminded 30 days before, on the day, and every week until it is marked collected. Finance has a new Retention money page.",
+            "Click a client's name to see their page: contacts, SORs won and lost, and what is still owed. Super Admins can merge two records of the same client.",
+            "Retail orders show their products, read from Odoo. Choose By product to see what sold, and how many in each shop."
+        ],
+        "link": "/sors"
+    },
+    {
+        "date": "2026-12-29",
         "time": "10:09",
         "title": "What to chase, a full page for a Calendar day, and computations that remember their SOR",
         "version": "1.123.0",
