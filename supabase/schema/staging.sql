@@ -871,7 +871,9 @@ create table if not exists public."committee_tasks" (
   "evaluator_id" uuid,
   "auto_evaluation" boolean not null default true,
   "awaiting_evaluation_at" timestamp with time zone,
-  "evaluation_reminders_sent" integer not null default 0
+  "evaluation_reminders_sent" integer not null default 0,
+  "from_chat_kind" text,
+  "from_message_id" uuid
 );
 
 create table if not exists public."companies" (
@@ -2087,6 +2089,16 @@ create table if not exists public."memos" (
   "last_reminded_by" uuid
 );
 
+create table if not exists public."message_tasks" (
+  "id" uuid not null default gen_random_uuid(),
+  "chat_kind" text not null,
+  "message_id" uuid not null,
+  "task_id" uuid,
+  "group_task_id" uuid,
+  "made_by" uuid,
+  "made_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."notifications" (
   "id" uuid not null default gen_random_uuid(),
   "recipient_id" uuid not null,
@@ -3109,7 +3121,9 @@ create table if not exists public."tasks" (
   "carried_from_visit_id" uuid,
   "cancelled_by_visit_id" uuid,
   "converted_to_group_task_id" uuid,
-  "facility_date" date
+  "facility_date" date,
+  "from_chat_kind" text,
+  "from_message_id" uuid
 );
 
 create table if not exists public."team_chat_answers" (
@@ -3591,6 +3605,7 @@ alter table memo_settings add constraint "memo_settings_pkey" PRIMARY KEY (id);
 alter table memo_version_edits add constraint "memo_version_edits_pkey" PRIMARY KEY (id);
 alter table memo_versions add constraint "memo_versions_pkey" PRIMARY KEY (id);
 alter table memos add constraint "memos_pkey" PRIMARY KEY (id);
+alter table message_tasks add constraint "message_tasks_pkey" PRIMARY KEY (id);
 alter table notifications add constraint "notifications_pkey" PRIMARY KEY (id);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_pkey" PRIMARY KEY (id);
 alter table offset_leaves add constraint "offset_leaves_pkey" PRIMARY KEY (id);
@@ -3730,6 +3745,8 @@ alter table lwop_leaves add constraint "lwop_leaves_verification_token_key" UNIQ
 alter table memo_acknowledgements add constraint "memo_acknowledgements_version_id_employee_id_key" UNIQUE (version_id, employee_id);
 alter table memo_versions add constraint "memo_versions_memo_id_version_key" UNIQUE (memo_id, version);
 alter table memos add constraint "memos_number_key" UNIQUE (number);
+alter table message_tasks add constraint "message_tasks_group_task_id_key" UNIQUE (group_task_id);
+alter table message_tasks add constraint "message_tasks_task_id_key" UNIQUE (task_id);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_odoo_so_number_key" UNIQUE (odoo_so_number);
 alter table offset_leaves add constraint "offset_leaves_verification_token_key" UNIQUE (verification_token);
 alter table overtime_requests add constraint "overtime_requests_verification_token_key" UNIQUE (verification_token);
@@ -3892,6 +3909,8 @@ alter table commission_splits add constraint "commission_splits_percent_range" C
 alter table commission_splits add constraint "commission_splits_project_type_chk" CHECK ((project_type = ANY (ARRAY['SSP'::text, 'CP'::text, 'STRATEGIC'::text])));
 alter table commission_splits add constraint "commission_splits_share_role_chk" CHECK ((share_role = ANY (ARRAY['deal_owner'::text, 'supporting_salesperson'::text, 'closing_salesperson'::text, 'sales_director'::text])));
 alter table committee_task_references add constraint "committee_task_references_kind_check" CHECK ((kind = ANY (ARRAY['PURCHASE_REQUEST'::text, 'SOR'::text, 'IPAS'::text, 'CANVASS'::text])));
+alter table committee_tasks add constraint "committee_tasks_from_chat_kind_check" CHECK ((from_chat_kind = ANY (ARRAY['TASK'::text, 'GROUP_TASK'::text, 'SOR'::text, 'IPAS'::text, 'PURCHASE_REQUEST'::text, 'TRANSMITTAL'::text, 'TEAM'::text])));
+alter table committee_tasks add constraint "committee_tasks_from_message_check" CHECK (((from_chat_kind IS NULL) = (from_message_id IS NULL)));
 alter table company_form_events add constraint "company_form_events_action_check" CHECK ((action = ANY (ARRAY['ADDED'::text, 'EDITED'::text, 'NEW_REVISION'::text, 'RETIRED'::text])));
 alter table company_forms add constraint "company_forms_name_check" CHECK ((btrim(name) <> ''::text));
 alter table company_holidays add constraint "company_holidays_kind_check" CHECK ((kind = ANY (ARRAY['REGULAR'::text, 'SPECIAL_NON_WORKING'::text, 'SPECIAL_WORKING'::text])));
@@ -4125,6 +4144,7 @@ alter table memo_versions add constraint "memo_versions_pictures_check" CHECK ((
 alter table memo_versions add constraint "memo_versions_subject_check" CHECK ((btrim(subject) <> ''::text));
 alter table memos add constraint "memos_audience_named" CHECK ((audience_all OR (cardinality(audience_departments) > 0)));
 alter table memos add constraint "memos_pinned_hours_check" CHECK (((pinned_hours >= 1) AND (pinned_hours <= 720)));
+alter table message_tasks add constraint "message_tasks_one_task_check" CHECK ((num_nonnulls(task_id, group_task_id) = 1));
 alter table odoo_retail_queue add constraint "odoo_retail_queue_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'dismissed'::text])));
 alter table offset_leaves add constraint "offset_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table offset_leaves add constraint "offset_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
@@ -4230,6 +4250,8 @@ alter table sor_stage_visits add constraint "sor_stage_visits_revert_choice_chec
 alter table stage_conditions add constraint "stage_conditions_kind_chk" CHECK ((kind = ANY (ARRAY['attachment'::text, 'field'::text, 'tickbox'::text, 'assignment'::text, 'deadline'::text, 'project_evaluation'::text, 'inclusions'::text, 'purchasing'::text, 'purchasing_settled'::text, 'costing_settled'::text, 'costing_priced'::text, 'goods_checked'::text, 'orders_filed'::text, 'costing_evaluation_approved'::text, 'costing_compliance_answered'::text])));
 alter table task_activity add constraint "task_activity_type_check" CHECK (((type)::text = ANY (ARRAY[('SYSTEM'::character varying)::text, ('COMMENT'::character varying)::text, ('APPROVAL'::character varying)::text, ('HR_NOTE'::character varying)::text])));
 alter table task_tags add constraint "task_tags_color_check" CHECK ((color = ANY (ARRAY['mauve'::text, 'amber'::text, 'blue'::text, 'red'::text, 'violet'::text, 'orange'::text, 'green'::text])));
+alter table tasks add constraint "tasks_from_chat_kind_check" CHECK ((from_chat_kind = ANY (ARRAY['TASK'::text, 'GROUP_TASK'::text, 'SOR'::text, 'IPAS'::text, 'PURCHASE_REQUEST'::text, 'TRANSMITTAL'::text, 'TEAM'::text])));
+alter table tasks add constraint "tasks_from_message_check" CHECK (((from_chat_kind IS NULL) = (from_message_id IS NULL)));
 alter table team_chats add constraint "team_chats_ask_check" CHECK (((state <> 'asking'::text) OR ((ask_needed IS NOT NULL) AND (ask_deadline IS NOT NULL))));
 alter table team_chats add constraint "team_chats_state_check" CHECK ((state = ANY (ARRAY['off'::text, 'on'::text, 'asking'::text])));
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_kind_chk" CHECK ((kind = ANY (ARRAY['stage'::text, 'odoo'::text, 'check_by'::text])));
@@ -4580,6 +4602,9 @@ alter table memo_versions add constraint "memo_versions_created_by_fkey" FOREIGN
 alter table memo_versions add constraint "memo_versions_memo_id_fkey" FOREIGN KEY (memo_id) REFERENCES memos(id);
 alter table memos add constraint "memos_last_reminded_by_fkey" FOREIGN KEY (last_reminded_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table memos add constraint "memos_posted_by_fkey" FOREIGN KEY (posted_by) REFERENCES employees(id);
+alter table message_tasks add constraint "message_tasks_group_task_id_fkey" FOREIGN KEY (group_task_id) REFERENCES committee_tasks(id) ON DELETE CASCADE;
+alter table message_tasks add constraint "message_tasks_made_by_fkey" FOREIGN KEY (made_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table message_tasks add constraint "message_tasks_task_id_fkey" FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE;
 alter table notifications add constraint "notifications_recipient_id_fkey" FOREIGN KEY (recipient_id) REFERENCES employees(id);
 alter table notifications add constraint "notifications_sender_id_fkey" FOREIGN KEY (sender_id) REFERENCES employees(id);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_deal_owner_id_fkey" FOREIGN KEY (deal_owner_id) REFERENCES employees(id);
@@ -5053,6 +5078,7 @@ CREATE INDEX memo_version_edits_memo_idx ON public.memo_version_edits USING btre
 CREATE INDEX memo_versions_pdf_path_idx ON public.memo_versions USING btree (pdf_path) WHERE (pdf_path IS NOT NULL);
 CREATE INDEX memo_versions_pictures_idx ON public.memo_versions USING gin (pictures jsonb_path_ops);
 CREATE INDEX memos_posted_at_idx ON public.memos USING btree (posted_at DESC);
+CREATE INDEX message_tasks_message_idx ON public.message_tasks USING btree (chat_kind, message_id);
 CREATE INDEX odoo_retail_queue_created_at_idx ON public.odoo_retail_queue USING btree (created_at DESC);
 CREATE INDEX odoo_retail_queue_status_idx ON public.odoo_retail_queue USING btree (status);
 CREATE INDEX offset_leaves_attachments_gin ON public.offset_leaves USING gin (attachments jsonb_path_ops);
@@ -5380,6 +5406,7 @@ alter table public."memo_settings" enable row level security;
 alter table public."memo_version_edits" enable row level security;
 alter table public."memo_versions" enable row level security;
 alter table public."memos" enable row level security;
+alter table public."message_tasks" enable row level security;
 alter table public."notifications" enable row level security;
 alter table public."odoo_retail_queue" enable row level security;
 alter table public."offset_leaves" enable row level security;
@@ -6845,6 +6872,11 @@ create policy "memos_read" on public."memos"
   using ((memo_is_poster() OR (EXISTS ( SELECT 1
    FROM memo_acknowledgements a
   WHERE ((a.memo_id = memos.id) AND (a.employee_id = get_employee_id())))) OR memo_audience_covers(audience_all, audience_departments, get_employee_id())));
+create policy "message_tasks_read" on public."message_tasks"
+  as permissive
+  for select
+  to authenticated
+  using ((chat_message_chat_id(chat_kind, message_id) IS NOT NULL));
 create policy "Authenticated users can dispatch a notification as themselves" on public."notifications"
   as permissive
   for insert
@@ -23790,6 +23822,65 @@ AS $function$
   select case when btrim(coalesce(p_text, '')) ~ '^-?[0-9]+(\.[0-9]+)?$' then btrim(p_text)::numeric end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._message_task_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'UPDATE' then
+    if new.from_chat_kind is distinct from old.from_chat_kind or new.from_message_id is distinct from old.from_message_id then
+      raise exception 'Where a task came from cannot be changed.' using errcode = '42501';
+    end if;
+  elsif new.from_chat_kind is not null or new.from_message_id is not null then
+    if public.chat_message_chat_id(new.from_chat_kind, new.from_message_id) is null then
+      raise exception 'You cannot open that message, so no task can be made from it.' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._message_task_record()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_details jsonb := jsonb_build_object('event', 'MADE_FROM_MESSAGE', 'chat', new.from_chat_kind);
+begin
+  if tg_table_name = 'tasks' then
+    insert into public.message_tasks (chat_kind, message_id, task_id, made_by)
+    values (new.from_chat_kind, new.from_message_id, new.id, v_me);
+    insert into public.task_activity (task_id, author_id, type, content, metadata)
+    values (new.id, v_me, 'SYSTEM', 'Made from a message in a chat.', v_details);
+  else
+    insert into public.message_tasks (chat_kind, message_id, group_task_id, made_by)
+    values (new.from_chat_kind, new.from_message_id, new.id, v_me);
+    insert into public.committee_task_activity (task_id, author_id, type, content, metadata)
+    values (new.id, v_me, 'SYSTEM', 'Made from a message in a chat.', v_details);
+    insert into public.committee_task_logs (committee_task_id, action, details, actor_id)
+    values (new.id, 'MADE_FROM_MESSAGE', jsonb_build_object('chat', new.from_chat_kind), v_me);
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._message_task_unrecord()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  delete from public.committee_task_activity where task_id = old.id and metadata->>'event' = 'MADE_FROM_MESSAGE';
+  delete from public.committee_task_logs where committee_task_id = old.id and action = 'MADE_FROM_MESSAGE';
+  return old;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._packing_list_editable(p_packing_list_id uuid)
  RETURNS packing_lists
  LANGUAGE plpgsql
@@ -31754,6 +31845,49 @@ begin
     'approved_people', v_people
   );
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.chat_message_chat_id(p_chat_kind text, p_message_id uuid)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select case p_chat_kind
+    when 'TASK' then (select a.task_id from public.task_activity a where a.id = p_message_id)
+    when 'GROUP_TASK' then (select a.task_id from public.committee_task_activity a where a.id = p_message_id)
+    when 'SOR' then (select l.opportunity_id from public.sales_opportunity_logs l where l.id = p_message_id)
+    when 'IPAS' then (select m.ipas_id from public.ipas_messages m where m.id = p_message_id)
+    when 'PURCHASE_REQUEST' then (select m.request_id from public.purchase_request_messages m where m.id = p_message_id)
+    when 'TRANSMITTAL' then (select m.transmittal_id from public.transmittal_messages m where m.id = p_message_id)
+    when 'TEAM' then (select m.group_id from public.team_chat_messages m where m.id = p_message_id)
+  end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.chat_message_tasks(p_chat_kind text, p_message_ids uuid[])
+ RETURNS TABLE(message_id uuid, kind text, record_id uuid, state text, title text, status text)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  with links as (
+    select m.message_id,
+           case when m.task_id is not null then 'TASK' else 'GROUP_TASK' end as kind,
+           coalesce(m.task_id, m.group_task_id) as record_id,
+           m.made_at
+      from public.message_tasks m
+     where m.chat_kind = p_chat_kind and m.message_id = any (p_message_ids)
+  ),
+  cards as (
+    select c.kind, c.record_id, c.state, c.title, c.status
+      from public.chat_reference_cards(
+             (select coalesce(jsonb_agg(jsonb_build_object('kind', l.kind, 'id', l.record_id)), '[]'::jsonb) from links l)
+           ) c
+  )
+  select l.message_id, l.kind, l.record_id, coalesce(c.state, 'gone'), c.title, c.status
+    from links l
+    left join cards c on c.kind = l.kind and c.record_id = l.record_id
+   order by l.made_at, l.record_id;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.chat_message_update_guard()
@@ -61895,6 +62029,23 @@ AS $function$
   )
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.task_chat_source(p_task_kind text, p_task_id uuid)
+ RETURNS TABLE(chat_kind text, chat_id uuid)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select s.from_chat_kind, public.chat_message_chat_id(s.from_chat_kind, s.from_message_id)
+    from (
+      select t.from_chat_kind, t.from_message_id from public.tasks t
+       where p_task_kind = 'TASK' and t.id = p_task_id
+      union all
+      select g.from_chat_kind, g.from_message_id from public.committee_tasks g
+       where p_task_kind = 'GROUP_TASK' and g.id = p_task_id
+    ) s
+   where s.from_chat_kind is not null;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.task_head_can_manage(p_owner uuid, p_reported_to uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -65918,6 +66069,9 @@ CREATE TRIGGER committee_tasks_approval_ask AFTER INSERT ON public.committee_tas
 CREATE TRIGGER committee_tasks_approval_observe AFTER UPDATE ON public.committee_tasks FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.hr_verified IS DISTINCT FROM new.hr_verified) OR (old.hr_remarks IS DISTINCT FROM new.hr_remarks))) EXECUTE FUNCTION _approval_observe_group_task();
 CREATE TRIGGER committee_tasks_cancel_closes_windows AFTER UPDATE OF status ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_cancel_closes_windows();
 CREATE TRIGGER committee_tasks_log_due_move AFTER UPDATE ON public.committee_tasks FOR EACH ROW WHEN ((old.due_date IS DISTINCT FROM new.due_date)) EXECUTE FUNCTION committee_tasks_log_due_move();
+CREATE TRIGGER message_task_guard BEFORE INSERT OR UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION _message_task_guard();
+CREATE TRIGGER message_task_record AFTER INSERT ON public.committee_tasks FOR EACH ROW WHEN ((new.from_message_id IS NOT NULL)) EXECUTE FUNCTION _message_task_record();
+CREATE TRIGGER message_task_unrecord BEFORE DELETE ON public.committee_tasks FOR EACH ROW WHEN ((old.from_message_id IS NOT NULL)) EXECUTE FUNCTION _message_task_unrecord();
 CREATE TRIGGER trg_committee_tasks_guard_manage BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_manage();
 CREATE TRIGGER trg_committee_tasks_guard_review BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_review();
 CREATE TRIGGER costing_bid_decisions_approval_observe AFTER INSERT OR UPDATE OF cleared_at ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
@@ -66228,6 +66382,8 @@ CREATE TRIGGER sor_stock_snapshots_flag_short_available AFTER INSERT OR UPDATE O
 CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.task_activity FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER trg_task_activity_update_guard BEFORE UPDATE ON public.task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER enforce_task_verification_security BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION protect_task_verification();
+CREATE TRIGGER message_task_guard BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION _message_task_guard();
+CREATE TRIGGER message_task_record AFTER INSERT ON public.tasks FOR EACH ROW WHEN ((new.from_message_id IS NOT NULL)) EXECUTE FUNCTION _message_task_record();
 CREATE TRIGGER tasks_approval_ask AFTER INSERT ON public.tasks FOR EACH ROW EXECUTE FUNCTION _approval_observe_task();
 CREATE TRIGGER tasks_approval_observe AFTER UPDATE ON public.tasks FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.hr_verified IS DISTINCT FROM new.hr_verified) OR (old.evaluated_by IS DISTINCT FROM new.evaluated_by) OR (old.grade IS DISTINCT FROM new.grade))) EXECUTE FUNCTION _approval_observe_task();
 CREATE TRIGGER tasks_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_broadcast_change();
