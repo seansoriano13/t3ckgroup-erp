@@ -2532,6 +2532,14 @@ create table if not exists public."repairs" (
   "updated_at" timestamp with time zone not null default now()
 );
 
+create table if not exists public."request_canvass_backups" (
+  "item_id" uuid not null,
+  "supplier_id" uuid not null,
+  "reason" text not null,
+  "marked_by" uuid,
+  "marked_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."request_canvass_line_unlocks" (
   "id" uuid not null default gen_random_uuid(),
   "item_id" uuid not null,
@@ -3534,6 +3542,7 @@ alter table release_reel_views add constraint "release_reel_views_pkey" PRIMARY 
 alter table repair_events add constraint "repair_events_pkey" PRIMARY KEY (id);
 alter table repair_photos add constraint "repair_photos_pkey" PRIMARY KEY (id);
 alter table repairs add constraint "repairs_pkey" PRIMARY KEY (id);
+alter table request_canvass_backups add constraint "request_canvass_backups_pkey" PRIMARY KEY (item_id);
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_pkey" PRIMARY KEY (id);
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_pkey" PRIMARY KEY (canvass_id);
 alter table request_canvass_quote_prices add constraint "request_canvass_quote_prices_pkey" PRIMARY KEY (quote_id);
@@ -4096,6 +4105,7 @@ alter table repairs add constraint "repairs_fault_check" CHECK ((length(btrim(fa
 alter table repairs add constraint "repairs_product_check" CHECK ((length(btrim(product)) > 0));
 alter table repairs add constraint "repairs_quantity_check" CHECK ((quantity > (0)::numeric));
 alter table repairs add constraint "repairs_state_check" CHECK ((state = ANY (ARRAY['open'::text, 'fixed'::text, 'replaced'::text, 'returned'::text, 'written_off'::text])));
+alter table request_canvass_backups add constraint "request_canvass_backups_reason_chk" CHECK ((((length(btrim(reason)) >= 1) AND (length(btrim(reason)) <= 200)) AND (reason !~ '[\r\n]'::text)));
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_reason_chk" CHECK ((length(btrim(reason)) > 0));
 alter table request_canvass_quote_prices add constraint "request_canvass_quote_prices_price_chk" CHECK (((unit_price IS NULL) OR (unit_price >= (0)::numeric)));
@@ -4552,6 +4562,9 @@ alter table repairs add constraint "repairs_holder_id_fkey" FOREIGN KEY (holder_
 alter table repairs add constraint "repairs_ipas_id_fkey" FOREIGN KEY (ipas_id) REFERENCES ipas(id) ON DELETE SET NULL;
 alter table repairs add constraint "repairs_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE SET NULL;
 alter table repairs add constraint "repairs_transmittal_id_fkey" FOREIGN KEY (transmittal_id) REFERENCES transmittals(id) ON DELETE CASCADE;
+alter table request_canvass_backups add constraint "request_canvass_backups_item_id_fkey" FOREIGN KEY (item_id) REFERENCES purchase_request_items(id) ON DELETE CASCADE;
+alter table request_canvass_backups add constraint "request_canvass_backups_marked_by_fkey" FOREIGN KEY (marked_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table request_canvass_backups add constraint "request_canvass_backups_quote_fkey" FOREIGN KEY (supplier_id, item_id) REFERENCES request_canvass_quotes(supplier_id, item_id) ON UPDATE CASCADE ON DELETE CASCADE;
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table request_canvass_line_unlocks add constraint "request_canvass_line_unlocks_item_id_fkey" FOREIGN KEY (item_id) REFERENCES purchase_request_items(id) ON DELETE CASCADE;
 alter table request_canvass_no_other_supplier add constraint "request_canvass_no_other_supplier_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
@@ -5277,6 +5290,7 @@ alter table public."release_reel_views" enable row level security;
 alter table public."repair_events" enable row level security;
 alter table public."repair_photos" enable row level security;
 alter table public."repairs" enable row level security;
+alter table public."request_canvass_backups" enable row level security;
 alter table public."request_canvass_line_unlocks" enable row level security;
 alter table public."request_canvass_no_other_supplier" enable row level security;
 alter table public."request_canvass_quote_prices" enable row level security;
@@ -7078,6 +7092,27 @@ create policy "repairs_read" on public."repairs"
   for select
   to authenticated
   using ((repair_can_read() AND ((transmittal_line_id IS NULL) OR (NOT (transmittal_line_id IN ( SELECT transmittal_blind_line_ids() AS transmittal_blind_line_ids))))));
+create policy "request_canvass_backups_delete" on public."request_canvass_backups"
+  as permissive
+  for delete
+  to authenticated
+  using ((canvass_can_write() AND canvass_item_can_read(item_id)));
+create policy "request_canvass_backups_insert" on public."request_canvass_backups"
+  as permissive
+  for insert
+  to authenticated
+  with check ((canvass_can_write() AND canvass_item_can_read(item_id)));
+create policy "request_canvass_backups_read" on public."request_canvass_backups"
+  as permissive
+  for select
+  to authenticated
+  using (canvass_item_can_read(item_id));
+create policy "request_canvass_backups_update" on public."request_canvass_backups"
+  as permissive
+  for update
+  to authenticated
+  using ((canvass_can_write() AND canvass_item_can_read(item_id)))
+  with check ((canvass_can_write() AND canvass_item_can_read(item_id)));
 create policy "request_canvass_line_unlocks_read" on public."request_canvass_line_unlocks"
   as permissive
   for select
@@ -14424,6 +14459,20 @@ begin
                                    or l.employee_id = t.check_by_first_id
                                    or l.employee_id = t.check_by_second_id)));
 end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._canvass_drop_backup(p_item_id uuid, p_supplier_id uuid, p_why text)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  perform set_config('canvass.backup_drop', p_why, true);
+  delete from public.request_canvass_backups
+   where item_id = p_item_id and (p_supplier_id is null or supplier_id = p_supplier_id);
+  perform set_config('canvass.backup_drop', '', true);
+end
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._canvass_item_component(p_requested_item_id uuid)
@@ -53399,6 +53448,117 @@ AS $function$
    order by r.since, r.id;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_backups_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_status text;
+  v_winner uuid;
+begin
+  -- A quote moving to another line ("Is this yours?") carries its mark with it, winner and all.
+  if tg_op = 'UPDATE' and pg_trigger_depth() > 1
+     and new.supplier_id = old.supplier_id and new.reason = old.reason then
+    return new;
+  end if;
+
+  if auth.uid() is not null and not public.canvass_can_write() then
+    raise exception 'You are not allowed to mark a backup supplier.' using errcode = '42501';
+  end if;
+  if tg_op = 'UPDATE' and new.item_id <> old.item_id then
+    raise exception 'A backup stays on its line.' using errcode = '42501';
+  end if;
+
+  select i.status into v_status from public.purchase_request_items i where i.id = new.item_id;
+  if v_status = 'cancelled' then
+    raise exception 'A cancelled line can''t take a backup.' using errcode = '22023';
+  end if;
+  select w.supplier_id into v_winner from public.request_canvass_winners w where w.item_id = new.item_id;
+  if v_winner is null then
+    raise exception 'Pick the winner first, then the backup.' using errcode = '22023';
+  end if;
+  if v_winner = new.supplier_id then
+    raise exception 'The winner can''t also be the backup.' using errcode = '22023';
+  end if;
+  if not exists (
+    select 1 from public.request_canvass_quotes q where q.supplier_id = new.supplier_id and q.item_id = new.item_id
+  ) then
+    raise exception 'That supplier did not quote this line.' using errcode = '23503';
+  end if;
+
+  new.reason := btrim(coalesce(new.reason, ''));
+  if new.reason = '' then
+    raise exception 'Say why this supplier lost.' using errcode = '22023';
+  end if;
+  if auth.uid() is not null then
+    new.marked_by := public.get_employee_id();
+    new.marked_at := now();
+  end if;
+  return new;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_backups_history()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_row  public.request_canvass_backups;
+  v_item public.purchase_request_items;
+  v_from text;
+  v_to   text;
+  v_why  text := coalesce(current_setting('canvass.backup_drop', true), '');
+  v_text text;
+begin
+  if tg_op = 'DELETE' then v_row := old; else v_row := new; end if;
+  if tg_op = 'UPDATE' and new.supplier_id = old.supplier_id and new.reason = old.reason then
+    return null;
+  end if;
+
+  -- The line or the whole request is going (a cascade): there is no history left to write on.
+  select * into v_item from public.purchase_request_items where id = v_row.item_id;
+  if v_item.id is null or not exists (select 1 from public.purchase_requests r where r.id = v_item.request_id) then
+    return null;
+  end if;
+
+  if tg_op <> 'INSERT' then
+    select coalesce(s.supplier_name, 'a supplier') into v_from
+      from public.request_canvass_suppliers s where s.id = old.supplier_id;
+    v_from := coalesce(v_from, 'a supplier');
+  end if;
+  if tg_op <> 'DELETE' then
+    select s.supplier_name into v_to from public.request_canvass_suppliers s where s.id = new.supplier_id;
+  end if;
+
+  if tg_op = 'INSERT' then
+    v_text := format('%s: %s marked as backup. Why it lost: %s', v_item.name, v_to, new.reason);
+  elsif tg_op = 'UPDATE' and new.supplier_id <> old.supplier_id then
+    v_text := format('%s: backup %s → %s. Why it lost: %s', v_item.name, v_from, v_to, new.reason);
+  elsif tg_op = 'UPDATE' then
+    v_text := format('%s: why the backup %s lost: "%s" → "%s".', v_item.name, v_from, old.reason, new.reason);
+  else
+    v_text := case v_why
+      when 'winner' then format('%s: %s was the backup and is now the winner.', v_item.name, v_from)
+      when 'cleared' then format('%s: backup %s removed, because the winner was cleared.', v_item.name, v_from)
+      when 'quote' then format('%s: backup %s removed with its quote.', v_item.name, v_from)
+      else format('%s: backup %s removed.', v_item.name, v_from)
+    end;
+  end if;
+
+  perform public._purchase_request_post_event(
+    v_item.request_id,
+    public.get_employee_id(),
+    v_text,
+    jsonb_build_object('event', 'canvass_backup', 'item_id', v_item.id, 'from', v_from, 'to', v_to)
+  );
+  return null;
+end
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_no_other_supplier_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -53579,6 +53739,18 @@ begin
 end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.request_canvass_quotes_drop_backup()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  perform public._canvass_drop_backup(old.item_id, old.supplier_id, 'quote');
+  return old;
+end
+$function$
+;
 CREATE OR REPLACE FUNCTION public.request_canvass_quotes_guard_locked()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -53672,6 +53844,22 @@ begin
     raise exception 'Clear the comparison rate before changing a supplier to PHP.' using errcode = '23514';
   end if;
   return new;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_drop_backup()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_item uuid;
+begin
+  for v_item in select item_id from public.request_canvass_backups where supplier_id = old.id order by item_id loop
+    perform public._canvass_drop_backup(v_item, old.id, 'quote');
+  end loop;
+  return old;
 end
 $function$
 ;
@@ -53802,6 +53990,22 @@ AS $function$
 begin
   new.updated_at := now();
   return new;
+end
+$function$
+;
+CREATE OR REPLACE FUNCTION public.request_canvass_winners_drop_backup()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'DELETE' then
+    perform public._canvass_drop_backup(old.item_id, null, 'cleared');
+  else
+    perform public._canvass_drop_backup(new.item_id, new.supplier_id, 'winner');
+  end if;
+  return null;
 end
 $function$
 ;
@@ -63927,6 +64131,8 @@ CREATE TRIGGER trg_purchase_requests_keep_number BEFORE UPDATE ON public.purchas
 CREATE TRIGGER trg_purchase_requests_sync_items AFTER INSERT ON public.purchase_requests FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_sync_items();
 CREATE TRIGGER push_subscriptions_one_owner AFTER INSERT OR UPDATE OF endpoint, employee_id ON public.push_subscriptions FOR EACH ROW EXECUTE FUNCTION push_subscriptions_one_owner();
 CREATE TRIGGER repair_events_no_change BEFORE DELETE OR UPDATE ON public.repair_events FOR EACH ROW EXECUTE FUNCTION repair_events_append_only();
+CREATE TRIGGER trg_request_canvass_backups_guard BEFORE INSERT OR UPDATE ON public.request_canvass_backups FOR EACH ROW EXECUTE FUNCTION request_canvass_backups_guard();
+CREATE TRIGGER trg_request_canvass_backups_history AFTER INSERT OR DELETE OR UPDATE ON public.request_canvass_backups FOR EACH ROW EXECUTE FUNCTION request_canvass_backups_history();
 CREATE TRIGGER trg_request_canvass_no_other_supplier_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_guard();
 CREATE TRIGGER trg_request_canvass_no_other_supplier_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_no_other_supplier FOR EACH ROW EXECUTE FUNCTION request_canvass_no_other_supplier_stamp();
 CREATE TRIGGER trg_request_canvass_quote_prices_guard_locked BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_quote_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_quote_prices_guard_locked();
@@ -63937,6 +64143,7 @@ CREATE TRIGGER trg_request_canvass_quotes_check_line BEFORE INSERT OR UPDATE OF 
 CREATE TRIGGER trg_request_canvass_quotes_guard_locked BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_guard_locked();
 CREATE TRIGGER trg_request_canvass_quotes_refill_winner AFTER UPDATE OF description, brochure ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_refill_winner();
 CREATE TRIGGER trg_request_canvass_quotes_touch BEFORE UPDATE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
+CREATE TRIGGER trg_request_canvass_quotes_zz_drop_backup BEFORE DELETE ON public.request_canvass_quotes FOR EACH ROW EXECUTE FUNCTION request_canvass_quotes_drop_backup();
 CREATE TRIGGER trg_request_canvass_supplier_prices_check_rate BEFORE INSERT OR UPDATE ON public.request_canvass_supplier_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_supplier_prices_check_rate();
 CREATE TRIGGER trg_request_canvass_supplier_prices_refill_winner AFTER INSERT OR UPDATE OF comparison_rate ON public.request_canvass_supplier_prices FOR EACH ROW EXECUTE FUNCTION request_canvass_supplier_prices_refill_winner();
 CREATE TRIGGER trg_request_canvass_suppliers_check_currency BEFORE UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_check_currency();
@@ -63946,6 +64153,8 @@ CREATE TRIGGER trg_request_canvass_suppliers_lead_time_history AFTER INSERT OR U
 CREATE TRIGGER trg_request_canvass_suppliers_read_lead_days BEFORE INSERT OR UPDATE OF lead_time, lead_time_days ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_read_lead_days();
 CREATE TRIGGER trg_request_canvass_suppliers_refill_winner AFTER UPDATE OF currency ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_refill_winner();
 CREATE TRIGGER trg_request_canvass_suppliers_touch BEFORE UPDATE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_touch();
+CREATE TRIGGER trg_request_canvass_suppliers_zz_drop_backup BEFORE DELETE ON public.request_canvass_suppliers FOR EACH ROW EXECUTE FUNCTION request_canvass_suppliers_drop_backup();
+CREATE TRIGGER trg_request_canvass_winners_drop_backup AFTER INSERT OR DELETE OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_drop_backup();
 CREATE TRIGGER trg_request_canvass_winners_fill AFTER INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_fill();
 CREATE TRIGGER trg_request_canvass_winners_guard BEFORE INSERT OR DELETE OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_guard();
 CREATE TRIGGER trg_request_canvass_winners_stamp BEFORE INSERT OR UPDATE ON public.request_canvass_winners FOR EACH ROW EXECUTE FUNCTION request_canvass_winners_stamp();
