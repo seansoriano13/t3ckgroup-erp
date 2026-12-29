@@ -1112,6 +1112,13 @@ export const costingMatrixService = {
     if (!data?.length) throw new Error("The in-charge could not be changed.");
   },
 
+  /** Today's holders of the Compliance Officer Commission Position, as employee ids: the SOR's own, else the company's (#1595). */
+  async getComplianceOfficerHolders(opportunityId) {
+    const { data, error } = await supabase.rpc("costing_compliance_officer_holders", { p_opportunity_id: opportunityId });
+    if (error) fail(error);
+    return data ?? [];
+  },
+
   /**
    * Sets the evaluation's default percent on the Odoo SRP (#962; starts at -20). Written by the decider list;
    * every line without its own percent and not typed over is worked again by the database.
