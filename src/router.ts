@@ -57,6 +57,7 @@ export type Path =
   | `/purchasing/packing-lists`
   | `/purchasing/packing-lists/:id`
   | `/purchasing/pms/:id`
+  | `/purchasing/suppliers/:odooSupplierId`
   | `/purchasing/transmittals`
   | `/purchasing/transmittals/:id`
   | `/purchasing/transmittals/new`
@@ -91,6 +92,7 @@ export type Params = {
   '/purchasing/ipas/:id': { id: string }
   '/purchasing/packing-lists/:id': { id: string }
   '/purchasing/pms/:id': { id: string }
+  '/purchasing/suppliers/:odooSupplierId': { odooSupplierId: string }
   '/purchasing/transmittals/:id': { id: string }
   '/sors/commission/:employeeId': { employeeId: string }
   '/sors/commission/cases/:caseId': { caseId: string }

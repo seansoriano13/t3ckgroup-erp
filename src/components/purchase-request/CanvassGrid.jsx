@@ -21,8 +21,13 @@ import { useScrollCue } from "../../hooks/useScrollCue";
 import { COSTING_TIER } from "../../constants/costing";
 import { MEMBER_SIDE } from "../../constants/purchaseRequest";
 import { canvassService } from "../../services/canvassService";
+import { supplierService } from "../../services/supplierService";
+import LinkSupplierButton from "../supplier/LinkSupplierButton";
+import SupplierName from "../supplier/SupplierName";
+import { supplierKeys } from "../supplier/supplierKeys";
 import { purchaseRequestService } from "../../services/purchaseRequestService";
 import { storageService } from "../../services/storageService";
+import { canvassHref } from "../../utils/canvassList";
 import { CANVASS_STATE_LABEL } from "../../utils/canvassStatus";
 import {
   LINE_STATE_THEME,
@@ -268,12 +273,14 @@ function BackupLiner({ line, supplier, editable, onSaveReason, onRemove }) {
 }
 
 /** One supplier's header: who, currency, rate, how long it holds, lead time, quality, and its actions. */
-function SupplierHeader({ supplier, canReadMoney, canEdit, wins, winsBlocked, onEdit, onRemove, onWinsAll }) {
+function SupplierHeader({ supplier, supplierId, linkable, canvassNumber, backPath, canReadMoney, canEdit, wins, winsBlocked, onEdit, onRemove, onWinsAll }) {
   const leadTime = leadTimeText(supplier.leadTimeDays, supplier.leadTime);
   return (
     <div role="columnheader" className="flex min-w-0 flex-col gap-1 border-b border-r border-border bg-card px-3 py-2" data-testid={`supplier-${supplier.id}`}>
       <div className="flex items-start justify-between gap-2">
-        <p className="min-w-0 break-words text-sm font-semibold text-foreground">{supplier.name}</p>
+        <p className="min-w-0 break-words text-sm font-semibold text-foreground">
+          <SupplierName supplierId={supplierId} name={supplier.name} from={canvassNumber ?? "the Canvass"} backPath={backPath} />
+        </p>
         {canEdit && (
           <div className="flex shrink-0 items-center">
             <Button type="button" variant="ghost" size="icon-sm" aria-label={`Edit ${supplier.name}`} onClick={onEdit} className="h-6 w-6">
@@ -285,6 +292,7 @@ function SupplierHeader({ supplier, canReadMoney, canEdit, wins, winsBlocked, on
           </div>
         )}
       </div>
+      {canEdit && linkable && <LinkSupplierButton name={supplier.name} step="Canvass" />}
       <div className="flex flex-wrap items-center gap-1">
         <StatusBadge label={supplier.currency} theme={supplier.foreign ? "violet" : "mauve"} title="Currency" />
         {supplier.expired && <StatusBadge label="Quote expired" theme="red" />}
@@ -353,6 +361,15 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
     enabled: Boolean(requestId) && !canvass,
   });
   const canEdit = actor?.side === MEMBER_SIDE.PURCHASING;
+
+  // #1996: a supplier typed by hand may have been linked to its Odoo supplier since.
+  const typedNames = (canvass?.suppliers ?? []).filter((s) => !s.odoo_supplier_id).map((s) => s.supplier_name).join("\n");
+  const { data: supplierLinks } = useQuery({
+    queryKey: supplierKeys.canvassLinks(canvass?.id, typedNames),
+    queryFn: () => supplierService.getCanvassLinks(canvass.id),
+    enabled: Boolean(canvass?.id && typedNames),
+  });
+  const linkedTo = new Map((supplierLinks ?? []).filter((l) => l.odoo_supplier_id).map((l) => [l.supplier_id, l.odoo_supplier_id]));
 
   const lockedCandidates = items.filter((i) => ["purchased", "received"].includes(i.status));
   const { data: unlockedIds } = useQuery({
@@ -495,6 +512,10 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
                 <SupplierHeader
                   key={supplier.id}
                   supplier={supplier}
+                  supplierId={supplier.odooSupplierId ?? linkedTo.get(supplier.id)}
+                  canvassNumber={canvass?.number}
+                  backPath={canvassHref({ requestId })}
+                  linkable={!supplier.odooSupplierId && supplierLinks !== undefined && !linkedTo.has(supplier.id)}
                   canReadMoney={canReadMoney}
                   canEdit={canEdit}
                   wins="Wins every line"

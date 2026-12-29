@@ -166,6 +166,8 @@ export async function ipasCopyFrom(order: PoTree): Promise<Row> {
       currency: linkedName(order.currency_id),
       origin: text(order.origin) || null,
       partner_ref: text(order.partner_ref) || null,
+      // The day the order was placed (#1996), for "took n days". An RFQ's date is its deadline, so none.
+      ordered_on: ["purchase", "done"].includes(order.state) ? manilaDayOfOdoo(order.date_order) : null,
       // Odoo's planned receipt day (#2004), offered when asking for the expected day.
       date_planned: manilaDayOfOdoo(order.date_planned),
       // Stored on the copy so the IPAS can compare it with the P.I/QT Amount
