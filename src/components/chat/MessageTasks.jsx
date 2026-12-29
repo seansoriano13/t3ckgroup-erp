@@ -73,14 +73,17 @@ const CHAT_PAGES = {
  * In a task's window: it was made from a chat message. The way back is offered only when the database
  * says this person can read that message; its text is never shown here.
  */
-export function CameFromChat({ taskKind, taskId, fromChatKind, className }) {
+export function CameFromChat({ fromChatKind, ...props }) {
+  return fromChatKind ? <ChatOrigin {...props} /> : null;
+}
+
+function ChatOrigin({ taskKind, taskId, className }) {
   const navigate = useNavigate();
   const { data } = useQuery({
     queryKey: ["taskChatSource", taskKind, taskId],
     queryFn: () => messageTaskService.source(taskKind, taskId),
-    enabled: !!fromChatKind && !!taskId,
+    enabled: !!taskId,
   });
-  if (!fromChatKind) return null;
 
   const open = () => {
     const { chat_kind: kind, chat_id: id } = data;
