@@ -22,6 +22,8 @@ import { SelectField } from "../../../ui/SelectField";
 import { Table, TableBody, TableCell, TableHeader, TableRow } from "../../../ui/table";
 import RecordHeader from "../../../record/RecordHeader";
 import { Cell, SelectCell } from "../../GridCell";
+import Guessed from "../../GuessMark";
+import { guessKey, guessMarks } from "../../../../utils/guessMark";
 import { factorLabel, pesos } from "../../gridFormat";
 import { costingKeys } from "../../costingKeys";
 import EvaluationBar from "../../EvaluationBar";
@@ -219,7 +221,8 @@ const CELL = "border-b border-border px-3 py-3 align-top text-sm";
 const NUM = "text-right tabular-nums whitespace-nowrap";
 
 /** A part as one line: name and quantity, its Odoo SRP, then the one box this step fills (or the figure, greyed). */
-function PartLiner({ part, step, save, canWrite, canStatus, factor, faPercent }) {
+function PartLiner({ part, step, save, writes, marks, canWrite, canStatus, factor, faPercent }) {
+  const guess = (column) => marks.get(guessKey("costing_component_costs", part.id, column));
   const srp = num(part.odoo_unit);
   const fa = num(costUnit(part));
   const markupCol = step === "costs" && factor != null;
@@ -254,9 +257,13 @@ function PartLiner({ part, step, save, canWrite, canStatus, factor, faPercent })
         </div>
       )}
       {step === "costs" ? (
-        <Cell label={`Acquire / unit ${partName(part)}`} noun="Acquire" value={part.acquire_unit} numeric money align="right" placeholder="Supplier price" readOnly={!canWrite} onSave={(v) => save.part(part.id, { acquireUnit: v })} />
+        <Guessed mark={guess("acquire_unit")} name={`Acquire / unit ${partName(part)}`} writes={writes}>
+          <Cell label={`Acquire / unit ${partName(part)}`} noun="Acquire" value={part.acquire_unit} numeric money align="right" placeholder="Supplier price" readOnly={!canWrite} onSave={(v) => save.part(part.id, { acquireUnit: v })} />
+        </Guessed>
       ) : step === "finalAcquire" ? (
-        <Cell label={`Final Acquire / unit ${partName(part)}`} noun="Final Acquire" value={part.final_acquire_unit} numeric money align="right" placeholder={ruleHint} readOnly={!canWrite} onSave={(v) => save.part(part.id, { finalAcquireUnit: v })} />
+        <Guessed mark={guess("final_acquire_unit")} name={`Final Acquire / unit ${partName(part)}`} writes={writes}>
+          <Cell label={`Final Acquire / unit ${partName(part)}`} noun="Final Acquire" value={part.final_acquire_unit} numeric money align="right" placeholder={ruleHint} readOnly={!canWrite} onSave={(v) => save.part(part.id, { finalAcquireUnit: v })} />
+        </Guessed>
       ) : (
         <span className="text-right tabular-nums text-muted-foreground">FA {money(fa)}</span>
       )}
@@ -270,7 +277,7 @@ function PartLiner({ part, step, save, canWrite, canStatus, factor, faPercent })
   );
 }
 
-function LineRow({ row, step, save, bands, sees, open, onToggle, abcByLine, offerByLine, factor, faPercent, onOpenLine, floorLabel = "Go floor", phone = false }) {
+function LineRow({ row, step, save, writes, marks, bands, sees, open, onToggle, abcByLine, offerByLine, factor, faPercent, onOpenLine, floorLabel = "Go floor", phone = false }) {
   const { line, kids, parts, qty } = row;
   const showAbc = sees.abc && abcByLine;
   const showBar = sees.abc || sees.closed;
@@ -345,7 +352,7 @@ function LineRow({ row, step, save, bands, sees, open, onToggle, abcByLine, offe
   const partList = (
     <ul className="max-w-3xl divide-y divide-border/60 md:max-lg:max-w-lg lg:ml-8">
       {parts.map(({ part }) => (
-        <PartLiner key={part.id} part={part} step={step} save={save} canWrite={canPart} canStatus={canStatus} factor={factor} faPercent={faPercent} />
+        <PartLiner key={part.id} part={part} step={step} save={save} writes={writes} marks={marks} canWrite={canPart} canStatus={canStatus} factor={factor} faPercent={faPercent} />
       ))}
       {parts.length === 0 && <li className="py-1.5 text-[13px] text-muted-foreground">No part yet. Open the line to add one.</li>}
     </ul>
@@ -429,7 +436,7 @@ function PhoneRange({ range, share }) {
  * #723), named, renamed or removed, and the category's range is checked on its rows together. Marketing is the
  * last row. They all count in OPEX, so every amount moves the Go floor as it is typed.
  */
-function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, floorPartial }) {
+function OtherCostsPanel({ matrix, save, writes, marks, bands, abcTotal, expenses, floorTotal, floorPartial }) {
   const { data: categories = [] } = useQuery({ queryKey: costingKeys.costCategories(), queryFn: () => costingMatrixService.listCostCategories(), staleTime: 60_000 });
   const [removing, setRemoving] = useState(null);
   const rows = matrix.costRows ?? [];
@@ -526,6 +533,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
                   {!l.more && <RangeCell range={l.range} share={l.share} />}
                 </TableCell>
                 <TableCell className={cn(CELL, "w-28 py-1.5 sm:w-44")}>
+                  <Guessed mark={l.row && marks.get(guessKey("costing_cost_rows", l.row.id, l.row.final_acquire_unit != null ? "final_acquire_unit" : "acquire_unit"))} name={`Amount of ${nameOf(l)}`} writes={writes} className="max-sm:flex-col max-sm:items-end">
                   <Cell
                     label={`Amount of ${nameOf(l)}`}
                     noun="The amount"
@@ -537,6 +545,7 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
                     readOnly={!can("acquire_unit")}
                     onSave={(v) => saveAmount(l, v)}
                   />
+                  </Guessed>
                 </TableCell>
                 <TableCell className={cn(CELL, "w-20 py-1.5 sm:w-28")}>
                   <Cell
@@ -568,7 +577,9 @@ function OtherCostsPanel({ matrix, save, bands, abcTotal, expenses, floorTotal, 
               </TableCell>
               <TableCell className={cn(CELL, NUM, "py-1.5 align-middle text-muted-foreground max-sm:hidden")}>—</TableCell>
               <TableCell className={cn(CELL, "py-1.5")}>
-                <Cell label="Marketing" noun="Marketing" value={marketing} numeric money align="right" placeholder="0.00" readOnly={!canMarketing} onSave={(v) => save.marketing(v)} />
+                <Guessed mark={marks.get(guessKey("costing_matrix_money", matrix.matrixId, "marketing"))} name="Marketing" writes={writes} className="max-sm:flex-col max-sm:items-end">
+                  <Cell label="Marketing" noun="Marketing" value={marketing} numeric money align="right" placeholder="0.00" readOnly={!canMarketing} onSave={(v) => save.marketing(v)} />
+                </Guessed>
               </TableCell>
               <TableCell className={cn(CELL, NUM, "py-1.5 align-middle text-muted-foreground")}>{marketing === null || !abcTotal ? "—" : `${pctOf(share(marketing))}%`}</TableCell>
               {canRows && <TableCell className={cn(CELL, "py-1.5")} />}
@@ -629,6 +640,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
   const actorId = user?.id ?? null;
   const incharge = useInchargeOptions(opportunity);
   const c = useCorridor(matrix);
+  const marks = useMemo(() => guessMarks(matrix), [matrix]);
   // The deal bar's height, handed to the table heading so it sticks right under the bar (#1038).
   const dealRef = useRef(null);
   const [dealH, setDealH] = useState(0);
@@ -814,7 +826,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
             })}
           </ol>
 
-          {step === "otherCosts" && <OtherCostsPanel matrix={matrix} save={save} bands={bands} abcTotal={c.abcTotal} expenses={c.expenses} floorTotal={c.floorTotal} floorPartial={c.floorPartial} />}
+          {step === "otherCosts" && <OtherCostsPanel matrix={matrix} save={save} writes={writes} marks={marks} bands={bands} abcTotal={c.abcTotal} expenses={c.expenses} floorTotal={c.floorTotal} floorPartial={c.floorPartial} />}
 
           {step === "specs" && (
             <div className="space-y-4" data-testid="corridor-specs">
@@ -890,7 +902,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
               {phone ? (
                 <ul className="divide-y divide-border overflow-hidden rounded-xl border border-border bg-card" aria-label="S0 lines">
                   {c.rows.map((row) => (
-                    <LineRow key={row.line.id} phone row={row} step={step} save={save} bands={bands} sees={sees} open={open.has(row.line.id)} onToggle={() => toggle(row.line.id)} abcByLine={abcByLine} offerByLine={offerByLine} factor={closed ? factor : null} faPercent={Number(matrix.finalAcquirePercent ?? -20)} onOpenLine={onOpenLine} floorLabel={c.floorPartial ? "Go floor so far" : "Go floor"} />
+                    <LineRow key={row.line.id} phone row={row} step={step} save={save} writes={writes} marks={marks} bands={bands} sees={sees} open={open.has(row.line.id)} onToggle={() => toggle(row.line.id)} abcByLine={abcByLine} offerByLine={offerByLine} factor={closed ? factor : null} faPercent={Number(matrix.finalAcquirePercent ?? -20)} onOpenLine={onOpenLine} floorLabel={c.floorPartial ? "Go floor so far" : "Go floor"} />
                   ))}
                 </ul>
               ) : (
@@ -908,7 +920,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                   </TableHeader>
                   <TableBody>
                     {c.rows.map((row) => (
-                      <LineRow key={row.line.id} row={row} step={step} save={save} bands={bands} sees={sees} open={open.has(row.line.id)} onToggle={() => toggle(row.line.id)} abcByLine={abcByLine} offerByLine={offerByLine} factor={closed ? factor : null} faPercent={Number(matrix.finalAcquirePercent ?? -20)} onOpenLine={onOpenLine} floorLabel={c.floorPartial ? "Go floor so far" : "Go floor"} />
+                      <LineRow key={row.line.id} row={row} step={step} save={save} writes={writes} marks={marks} bands={bands} sees={sees} open={open.has(row.line.id)} onToggle={() => toggle(row.line.id)} abcByLine={abcByLine} offerByLine={offerByLine} factor={closed ? factor : null} faPercent={Number(matrix.finalAcquirePercent ?? -20)} onOpenLine={onOpenLine} floorLabel={c.floorPartial ? "Go floor so far" : "Go floor"} />
                     ))}
                   </TableBody>
                 </Table>

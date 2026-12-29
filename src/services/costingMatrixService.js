@@ -1,7 +1,7 @@
 import { supabase } from "../lib/supabase";
 import { fetchAllRows } from "../lib/fetchAllRows";
 import { REFUSAL } from "../constants/refusal";
-import { ABC_MODE, BID_VERDICT, COMPLIANCE_NOTE_MAX, COMPLIANCE_REQUIREMENTS_ANSWER, COSTING_SIGNER_LIST, DEFAULT_COSTING_SETTINGS, FINAL_ACQUIRE_PERCENT_HIGH, FINAL_ACQUIRE_PERCENT_LOW, STANDALONE_START_PROBLEM, SUPPLIER_ANSWER, bandRefusalMessage, readsBid, tierReadsBidDecision, tierReadsLandedCost, tierReadsSummary } from "../constants/costing";
+import { ABC_MODE, BID_VERDICT, COMPLIANCE_NOTE_MAX, COMPLIANCE_REQUIREMENTS_ANSWER, COSTING_SIGNER_LIST, DEFAULT_COSTING_SETTINGS, FINAL_ACQUIRE_PERCENT_HIGH, FINAL_ACQUIRE_PERCENT_LOW, STANDALONE_START_PROBLEM, SUPPLIER_ANSWER, bandRefusalMessage, readsBid, tierReadsBidDecision, tierReadsCost, tierReadsLandedCost, tierReadsSummary } from "../constants/costing";
 import { DEFAULT_FINAL_ACQUIRE_PERCENT, abcSettingOf, offerSettingOf, applyPercentRows, projectExpensesTotal, complianceRollup, componentMarkup, componentTotals, costRowsTotals, costRowTotals, lineMarkup, lineTotals, markupPriceSum, landedCostRollup, matrixMarkup, matrixTotals, revenueComparison, revenueInputs, summary } from "../utils/costingMath";
 import { shapeMatrixPage } from "../utils/costingMatrixPage";
 import { numberOrNull } from "../utils/numberOrNull";
@@ -98,7 +98,7 @@ export class CostingRuleError extends Error {
   }
 }
 
-const RULE_MESSAGE = /^costing_(?:inclusion|move_inclusion|incharge|technical|requirements|bid|team|line|cost_row): (.+)$/;
+const RULE_MESSAGE = /^costing_(?:inclusion|move_inclusion|incharge|technical|requirements|bid|team|line|cost_row|guess): (.+)$/;
 // The CHECK on costing_components that wants a note whenever the verdict is Deviates (#271).
 const DEVIATION_NOTE_CHECK = /costing_components_deviation_note_chk/;
 
@@ -109,7 +109,7 @@ const DEVIATION_NOTE_CHECK = /costing_components_deviation_note_chk/;
 export function toRuleError(error) {
   // A CHECK violation (23514), a rule a matrix function refuses (22023, #556), or a Bid Decision refused to someone who may not take it (42501).
   const ruleRefusal = error?.code === REFUSAL.INVALID && RULE_MESSAGE.test(error?.message ?? "");
-  if (error?.code !== "23514" && !ruleRefusal && !(error?.code === REFUSAL.NOT_ALLOWED && /^costing_(?:bid|team|technical|requirements): /.test(error?.message ?? ""))) return null;
+  if (error?.code !== "23514" && !ruleRefusal && !(error?.code === REFUSAL.NOT_ALLOWED && /^costing_(?:bid|team|technical|requirements|guess): /.test(error?.message ?? ""))) return null;
   if (DEVIATION_NOTE_CHECK.test(error.message ?? "")) return new CostingRuleError("A deviation needs a note.", error.code);
   const match = RULE_MESSAGE.exec(error.message ?? "");
   if (!match) return null;
@@ -592,6 +592,18 @@ function shapeLandedCost(row) {
   };
 }
 
+/**
+ * The round costs somebody already said are right (#1992), for `utils/guessMark`. Read by the tiers that
+ * are sent costs; the database sends each only to those who are sent its figure.
+ */
+async function withGuessOks(shaped) {
+  if (!shaped || !tierReadsCost(shaped.tier, "acquire_unit")) return shaped;
+  const { data, error } = await supabase.from("costing_guess_oks").select("table_name, row_id, column_name").eq("matrix_id", shaped.matrixId);
+  if (error) throw error;
+  shaped.guessOks = data ?? [];
+  return shaped;
+}
+
 /** Requested Items grouped by the Component they name: a Map of component id -> items, oldest first. */
 export function requestsByComponent(requests) {
   return groupBy(requests, "component_id");
@@ -653,7 +665,7 @@ export const costingMatrixService = {
     // #880: only the Bid Decision's deciders need to know whether a Go on a loss is theirs to take.
     const lossRight = shaped && tierReadsBidDecision(shaped.tier) ? costingMatrixService.canDecideLoss() : Promise.resolve(false);
     // Canvass and purchases touch different fields of the matrix, so they read side by side.
-    const [canLoss] = await Promise.all([lossRight, withCanvass(shaped, opportunityId), withPurchases(shaped, opportunityId)]);
+    const [canLoss] = await Promise.all([lossRight, withCanvass(shaped, opportunityId), withPurchases(shaped, opportunityId), withGuessOks(shaped)]);
     if (shaped) shaped.canDecideLoss = Boolean(canLoss);
     return shaped;
   },
@@ -1373,6 +1385,21 @@ export const costingMatrixService = {
     const { data, error } = await supabase.rpc("costing_sign", { p_matrix_id: matrixId, p_role: role, p_decline_signature: Boolean(declineSignature) });
     if (error) fail(error);
     return data?.signoff ?? null;
+  },
+
+  /**
+   * "It's right" on a round cost (#1992): `mark` is one from `utils/guessMark`, `source` is optional. The
+   * database checks that the caller may change the figure and that it is still the one they saw.
+   */
+  async confirmGuess({ table, rowId, column, amount }, source = "") {
+    const { error } = await supabase.rpc("costing_confirm_guess", {
+      p_table: table,
+      p_row: rowId,
+      p_column: column,
+      p_seen: amount,
+      p_source: blankText(source),
+    });
+    if (error) fail(error);
   },
 
   /**

@@ -28,6 +28,7 @@ import { ABC_MODE, COSTING_TIER, BID_VERDICT_LABEL, COMPONENT_SOURCE_LABEL, COMP
 import { costIncomplete, expensesIncomplete, factorLabel, finalAcquireTotal, marketingIncomplete, offerIncomplete, opexIncomplete, revenueIncomplete } from '../../utils/costingMath';
 import { printAmount, printDate, printDateTime } from './ipasViewModel';
 import { LANDED_COST_MARK_LABEL } from '../../utils/landedCost';
+import { guessKey, guessMarks } from '../../utils/guessMark';
 
 const BLANK = '—';
 const LANDED_COST = 'awaiting purchase';
@@ -49,6 +50,8 @@ const text = (value) => {
 const peso = (value) => printAmount(value, 'PHP');
 /** A table figure: the column head says the sheet is in PHP, so the cell carries the number alone. */
 const figure = (value) => printAmount(value);
+/** #1992: "~" in front of a figure that is, or holds, a round cost nobody has answered. */
+const guessed = (value, on) => (on ? `~${value}` : value);
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const percentText = (value) => (value === null || value === undefined ? BLANK : `${Number(value).toFixed(1)}%`);
 
@@ -108,7 +111,7 @@ export function signoffBox(block, signoff, matrix, people) {
 
 // ── Sheet 1: money ───────────────────────────────────────────────────────────
 
-function summaryRows(matrix) {
+function summaryRows(matrix, marks) {
   const { summary, rates } = matrix;
   const offerNote = offerIncomplete(summary.incomplete);
   const costNote = costIncomplete(summary.incomplete);
@@ -132,7 +135,7 @@ function summaryRows(matrix) {
     { key: 'collected', label: 'Collected Amount', value: offer(summary.collected) },
     { key: 'landedCost', label: 'Landed Cost (planned)', hint: 'Final Acquire total', value: cost(summary.landedCost) },
     { key: 'projectExpenses', label: 'Project expenses', hint: 'Other costs', value: expenses(summary.projectExpenses) },
-    { key: 'marketing', label: 'Marketing', value: marketingFigure(summary.marketing) },
+    { key: 'marketing', label: 'Marketing', value: guessed(marketingFigure(summary.marketing), marks.has(guessKey('costing_matrix_money', matrix.matrixId, 'marketing'))) },
     { key: 'opex', label: 'OPEX (planned)', hint: 'retention + landed cost + expenses + marketing', value: opexFigure(summary.opex) },
     { key: 'itr', label: `ITR ${rate(rates.itrRate)}`, hint: `of the offer above ${peso(Number(rates.itrAllowance))}`, value: offer(summary.itr) },
     {
@@ -182,6 +185,9 @@ function moneySheet(matrix, people) {
   const { summary } = matrix;
   const abcInTotal = matrix.abc?.mode === ABC_MODE.TOTAL_ONLY;
   const offerInTotal = matrix.offer?.mode === ABC_MODE.TOTAL_ONLY;
+  const marks = guessMarks(matrix);
+  const marked = (table, id, column) => marks.has(guessKey(table, id, column));
+  const lineGuess = (line, column) => line.components.some((c) => marked('costing_component_costs', c.id, column));
   const lines = matrix.tenderLines.map((line) => ({
     number: String(line.number),
     name: lineName(line),
@@ -191,8 +197,8 @@ function moneySheet(matrix, people) {
       'inclusions',
     )}`,
     abc: abcInTotal ? IN_THE_TOTAL : figure(line.totals.abcTotal),
-    acquire: figure(line.totals.acquireTotal),
-    finalAcquire: figure(finalAcquireTotal(line.components)),
+    acquire: guessed(figure(line.totals.acquireTotal), lineGuess(line, 'acquire_unit')),
+    finalAcquire: guessed(figure(finalAcquireTotal(line.components)), lineGuess(line, 'final_acquire_unit')),
     finalOffer: offerInTotal ? IN_THE_TOTAL : figure(line.totals.finalOfferTotal),
     achieved: factorLabel(line.markup.achievedFactor),
     ...landedOf(line.totals.landedCost, figure),
@@ -201,8 +207,9 @@ function moneySheet(matrix, people) {
   const costRows = matrix.costRows.map((row) => ({
     number: `C${row.number}`,
     description: text(row.description) ?? 'Cost only',
-    acquire: figure(row.totals.acquireTotal),
-    finalAcquire: figure(finalAcquireTotal([row])),
+    acquire: guessed(figure(row.totals.acquireTotal), marked('costing_cost_rows', row.id, 'acquire_unit')),
+    // A row with no typed Final Acquire counts its Acquire there, mark and all.
+    finalAcquire: guessed(figure(finalAcquireTotal([row])), marked('costing_cost_rows', row.id, 'acquire_unit') || marked('costing_cost_rows', row.id, 'final_acquire_unit')),
     factor: factorLabel(row.markup.factor),
     landedCost: '',
   }));
@@ -226,7 +233,8 @@ function moneySheet(matrix, people) {
     costRows,
     // "Incomplete — N rows have no cost" and its offer-side twin: the summary still prints, saying why.
     incomplete: [offerNote, costNote, expensesIncomplete(summary.incomplete), marketingIncomplete(summary.incomplete)].filter(Boolean),
-    summary: summaryRows(matrix),
+    summary: summaryRows(matrix, marks),
+    hasGuesses: marks.size > 0,
     strip: {
       finalOffer: summary.finalOfferTotal === null || summary.finalOfferTotal === undefined ? (offerNote ?? BLANK) : peso(summary.finalOfferTotal),
       cost: summary.landedCost === null || summary.landedCost === undefined ? (costNote ?? BLANK) : peso(summary.landedCost),

@@ -87,13 +87,14 @@ describe("the printed S0 Evaluation, view model", () => {
     expect(money.lines[0]).toMatchObject({
       number: "1",
       abc: "3,200,000.00",
-      acquire: "2,238,500.00",
+      // One of its parts has a round Acquire nobody has answered (#1992).
+      acquire: "~2,238,500.00",
       finalAcquire: "2,238,500.00",
       finalOffer: "2,980,000.00",
       achieved: "×1.3312",
       landedCost: "awaiting purchase",
     });
-    expect(money.costRows).toEqual([expect.objectContaining({ number: "C1", description: "Delivery Charge", acquire: "100,000.00", finalAcquire: "100,000.00", factor: "×1.00" })]);
+    expect(money.costRows).toEqual([expect.objectContaining({ number: "C1", description: "Delivery Charge", acquire: "100,000.00", finalAcquire: "~100,000.00", factor: "×1.00" })]);
     expect(money.strip).toMatchObject({ finalOffer: "PHP 2,980,000.00", cost: "PHP 2,238,500.00", abcPercent: "93.1%", landedCost: "awaiting purchase" });
     expect(money.strip.abcBar).toBeCloseTo(93.13, 1);
     expect(money.summary.find((r) => r.label === "Final Offer").value).toBe("PHP 2,980,000.00");
