@@ -211,9 +211,9 @@ export default {
       level: "tricky",
       action: { label: "Open Commission", to: "/sors/commission?tab=releases" },
       steps: [
-        "This is called a Warranty Hold. The commission does not have to wait for all of the money.",
+        "This is called Retention. The commission does not have to wait for all of the money.",
         "Finance: open Commission, then Releases, and press the SOR. Under Full Collection, pick the day the client paid everything else.",
-        "Beside it, under Kept back for the warranty, type the amount the client keeps. Then press Tick.",
+        "Beside it, under Retention, type the amount the client keeps. Then press Tick.",
         "The SOR joins its release as usual, without that part. The same part of every share waits.",
         "Everyone with a share sees how much of theirs waits, on My commission.",
         "When the client returns the money, Finance presses Record payment, picks the day, checks the amount, and presses Save payment.",
@@ -253,20 +253,20 @@ export default {
         await page.waitForTimeout(1500)
         await dated("2026-09-21")
         await again(page, "HR Clearance")
-        const hold = condition(page, "Warranty Hold")
+        const hold = condition(page, "Retention")
         await mark(hold, "hold-at")
         await shot(page, "held")
         await makeRelease("released")
         const ana = await open("ana", "/sors/commission/mine", "Commission Shares")
         await ana.waitForTimeout(1500)
-        const waits = part(ana, "Commission Shares").getByText(/waits for the warranty/).first()
+        const waits = part(ana, "Commission Shares").getByText(/waits for the retention/).first()
         await mark(waits, "waits-at")
         await see(ana, waits, 0.45)
         await shot(ana, "share")
         page = await open("ella", `/sors/commission?tab=projects`, "Won projects")
         await page.waitForTimeout(1200)
         await openSale(page, "Sample Tower")
-        const kept = condition(page, "Warranty Hold")
+        const kept = condition(page, "Retention")
         const ready = async () => {
           await mark(kept, "hold-at")
           await see(page, kept, 0.3)

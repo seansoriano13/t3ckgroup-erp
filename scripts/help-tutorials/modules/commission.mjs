@@ -392,7 +392,7 @@ export default {
       steps: [
         "Open Commission, then the Releases tab. Not ready yet lists each SOR and what it is missing. Press one.",
         "Finance: under Full Collection, pick the date the client finished paying. Then press Tick. That date decides which release the SOR joins.",
-        "Does the client keep back a part until the warranty ends? Type that amount beside the date. The same part of every share waits until the client returns it.",
+        "Does the client keep back a part until the warranty ends? Type that amount under Retention, beside the date. The same part of every share waits until the client returns it.",
         "Finance: press Tick on Finance Validation too.",
         "Operations: the holder of an Operations position ticks Project Completion.",
         "HR: tick HR Clearance.",

@@ -105,12 +105,12 @@ export default function WarrantyHold({ opportunityId, hold }) {
   const undo = (condition, paymentId) => (reason) => change.mutate(() => commissionService.undoReleaseCondition(opportunityId, condition, reason, paymentId));
 
   return (
-    <li aria-label="Warranty Hold" className="space-y-1.5 py-2.5">
+    <li aria-label="Retention" className="space-y-1.5 py-2.5">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <div className="min-w-0">
           <Tooltip content={WARRANTY_HELP}>
             <p tabIndex={0} className="w-fit rounded-sm text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
-              Warranty Hold <span className="text-xs font-normal text-muted-foreground">· {formatPercent(hold.percent)} of the contract{hold.held != null && `, ${formatPHP(hold.held)}`}</span>
+              Retention <span className="text-xs font-normal text-muted-foreground">· {formatPercent(hold.percent)} of the contract{hold.held != null && `, ${formatPHP(hold.held)}`}</span>
             </p>
           </Tooltip>
           {hold.state === "partly_returned" && (

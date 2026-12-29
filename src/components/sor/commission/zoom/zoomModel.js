@@ -148,7 +148,7 @@ function contractPieces({ rates, contract, revenue, pool, ...model }) {
   ]).filter((p) => p.size > 0);
 }
 
-const HELD_WORDS = { waiting: ["Waits for the warranty", "Waits"], partly_returned: ["The part kept back", "Kept back"], returned: ["The part kept back", "Kept back"], not_returned: ["Never returned"] };
+const HELD_WORDS = { waiting: ["Waits for the retention", "Waits"], partly_returned: ["Retention"], returned: ["Retention"], not_returned: ["Never returned"] };
 
 /** The last level: who shares a position (`within`), or what one share comes to after its cuts. */
 function lastPieces(model, piece) {

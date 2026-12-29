@@ -8,9 +8,9 @@
     "to": "/sors/commission?tab=releases"
   },
   "steps": [
-    "This is called a Warranty Hold. The commission does not have to wait for all of the money.",
+    "This is called Retention. The commission does not have to wait for all of the money.",
     "Finance: open Commission, then Releases, and press the SOR. Under Full Collection, pick the day the client paid everything else.",
-    "Beside it, under Kept back for the warranty, type the amount the client keeps. Then press Tick.",
+    "Beside it, under Retention, type the amount the client keeps. Then press Tick.",
     "The SOR joins its release as usual, without that part. The same part of every share waits.",
     "Everyone with a share sees how much of theirs waits, on My commission.",
     "When the client returns the money, Finance presses Record payment, picks the day, checks the amount, and presses Save payment.",
