@@ -241,6 +241,7 @@ export const SEED_TABLES = [
   "costing_signoffs",
   "costing_events",
   "costing_guess_oks",
+  "costing_suggestions",
   "currency_rate_currencies",
   "currency_rates",
 ]
