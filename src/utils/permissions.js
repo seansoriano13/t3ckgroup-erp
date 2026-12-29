@@ -1,5 +1,18 @@
 import { TRANSMITTAL_STAFF_LIST } from "../constants/transmittals";
 
+/**
+ * Who reads the Repair list (#2011): Purchasing and Finance access, Logistics, Super Admins and the
+ * Transmittal Warehouse and Technical lists. The database (`repair_can_read`) is the gate.
+ */
+export function canReadRepairs(ctx) {
+  return !!(ctx?.canViewFinance || ctx?.canViewPurchasing) || canWriteRepairs(ctx);
+}
+
+/** Who changes it: the readers without Finance and View only (`repair_can_write`). */
+export function canWriteRepairs(ctx) {
+  return !!(ctx?.isSuperAdmin || ctx?.hasPurchasingFlow || ctx?.hasLogisticsFlow || ctx?.isTransmittalWarehouse || ctx?.isTransmittalTechnical);
+}
+
 /** The Transmittal staff list keys the person is on, for `standingLabel` (#588). */
 export function transmittalListsOf(ctx) {
   return [

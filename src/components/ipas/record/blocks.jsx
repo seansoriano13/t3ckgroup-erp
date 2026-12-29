@@ -8,6 +8,7 @@ import { IpasBankDetails } from "@/components/ipas/IpasBankDetails";
 import { IpasDocuments } from "@/components/ipas/IpasDocuments";
 import { IpasFilingSection } from "@/components/ipas/IpasFiling";
 import { IpasLogisticsSection } from "@/components/ipas/IpasLogistics";
+import IpasPaperChecks from "@/components/ipas/IpasPaperChecks";
 import { IpasCostingSection } from "@/components/ipas/IpasMoneySections";
 import {
   IpasHeaderSection,
@@ -101,8 +102,13 @@ export function buildBlocks(ctx) {
         {status}
       </div>
     ),
-    // 5 · Documents: every file, in one list.
-    documents,
+    // 5 · Documents: every file, in one list, and the supplier's check of their papers.
+    documents: (
+      <div className="space-y-6">
+        {documents}
+        <IpasPaperChecks ipas={ipas} canChange={can.change} />
+      </div>
+    ),
     // 6 · Sign-offs: who signed the final IPAS.
     signoffs: (
       <SignoffList

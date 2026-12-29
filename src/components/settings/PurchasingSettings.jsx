@@ -4,6 +4,7 @@ import TabGroup from "../ui/TabGroup";
 import IpasOptionListEditor from "../ipas/IpasOptionListEditor";
 import { Link } from "react-router";
 import TransmittalFirstNumber from "../transmittals/TransmittalFirstNumber";
+import TransmittalBlindCount from "../transmittals/TransmittalBlindCount";
 import NextIpasNumber from "./NextIpasNumber";
 import OrderAgeingRules from "./OrderAgeingRules";
 import DeliveryDeadlineSetting from "./DeliveryDeadlineSetting";
@@ -93,6 +94,7 @@ export default function PurchasingSettings({ isSuperAdmin = false, readOnly = fa
       <div className="grid gap-4 md:grid-cols-2">
         <NextIpasNumber isSuperAdmin={isSuperAdmin} />
         {isSuperAdmin && <TransmittalFirstNumber />}
+        {isSuperAdmin && <TransmittalBlindCount />}
       </div>
 
       <section className="rounded-xl border border-border bg-card p-4 shadow-sm sm:p-5">

@@ -50,7 +50,6 @@ export function useIpasAccreditationPill(ipas) {
       {
         text: state.label,
         to: `/purchasing/accreditations/${data.accreditation_id}`,
-        state: { returnTo: { path: `/purchasing/ipas/${ipas.id}` } },
       },
     ],
   };

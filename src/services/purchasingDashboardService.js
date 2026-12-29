@@ -5,7 +5,7 @@ import { fetchAllRows } from "../lib/fetchAllRows";
  * The Purchasing Dashboard (#322). The database works out the groups and
  * decides who may read them (Purchasing access, Finance access, Super Admins);
  * this only fetches the rows and the names behind their Buyer and Canvasser ids.
- * No money is ever sent.
+ * The tracker's rows carry no money.
  */
 export const purchasingDashboardService = {
   async rows() {
@@ -19,6 +19,22 @@ export const purchasingDashboardService = {
         .order("target_id", { ascending: true })
         .order("opportunity_id", { ascending: true }),
     );
+  },
+
+  /** Paid but not here (#2005), longest wait first. Amounts come back null for those who may not see them. */
+  async paidNotHere() {
+    return fetchAllRows(() =>
+      supabase
+        .rpc("paid_not_here_rows")
+        .order("days_waited", { ascending: false })
+        .order("ipas_number", { ascending: true })
+        .order("ipas_id", { ascending: true }),
+    );
+  },
+
+  /** Total needed (#2006): one row per Requested Item still to buy. No prices. */
+  async totalNeeded() {
+    return fetchAllRows(() => supabase.rpc("total_needed_rows").order("item_id", { ascending: true }));
   },
 
   /** Names for the Buyer and Canvasser filters, keyed by employee id. */

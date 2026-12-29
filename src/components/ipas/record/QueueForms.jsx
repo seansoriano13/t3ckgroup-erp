@@ -15,6 +15,8 @@ import { askCurrency, askWhat } from "@/utils/ipasPaymentAsk";
 import { afterPercentEdit, percentBase } from "@/utils/ipasPaymentPercent";
 import { isOthersMethod, optionsForPicker, parseAmountInput } from "@/utils/ipasPayments";
 import { isPhpCurrency, toCents } from "@/utils/landedCost";
+import { knownRate, likelyTypo } from "@/utils/likelyTypo";
+import TypoHint from "../TypoHint";
 import { ChargeAskFields } from "./AskRows";
 import { Field, PickField } from "./FormFields";
 import { AttachFile, ChargeMoneyBoxes, ProofField, RateTypoNote } from "./MoneyBoxes";
@@ -124,7 +126,10 @@ function differenceNote(ask, ipas, row, isCharge) {
   const off = toCents(paid.value) - toCents(Number(ask.amount));
   if (off === 0) return null;
   const text = formatAmount(Math.abs(off) / 100, currency);
-  return off < 0 ? `${text} less than asked. The request still leaves the queue, so ask again for the rest.` : `${text} more than asked.`;
+  return {
+    text: off < 0 ? `${text} less than asked. The request still leaves the queue, so ask again for the rest.` : `${text} more than asked.`,
+    hint: likelyTypo({ typed: paid.value, expected: Number(ask.amount), currency, expectedCurrency: currency, rate: knownRate(ipas) }),
+  };
 }
 
 /**
@@ -160,7 +165,12 @@ export function RecordPaidForm({ ask = null, reminder = null, ipas, onSave, onCa
       ) : (
         <PaymentBoxes id={id} row={row} patch={patch} ipas={ipas} ask={ask} />
       )}
-      {note && <p className="text-xs text-muted-foreground" data-testid="paid-against-asked">{note}</p>}
+      {note && (
+        <div className="space-y-1">
+          <p className="text-xs text-muted-foreground" data-testid="paid-against-asked">{note.text}</p>
+          <TypoHint hint={note.hint} />
+        </div>
+      )}
     </RowForm>
   );
 }

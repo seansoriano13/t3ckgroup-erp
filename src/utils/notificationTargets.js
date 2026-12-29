@@ -21,6 +21,8 @@ import { reelPath } from "@/components/release-notes/reels/reelPath";
 import { getPermissionContext } from "./permissions";
 import { openRecordWindow } from "./recordLink";
 import { TRANSMITTAL_CHAT_QUERY } from "./transmittals";
+import { repairPath } from "@/constants/repairs";
+import { deliveryPath } from "@/constants/deliveries";
 
 export const MODULES = ["tasks", "sors", "purchasing", "hr", "meetings", "chat", "other"];
 
@@ -79,10 +81,9 @@ const chatLink = (kind, id, navigate) => {
 /** A mention happens inside a Chat thread, not the detail view. */
 const taskMentionTarget = ({ notif, navigate }) => chatLink("task", notif.reference_id, navigate);
 const groupChatTarget = ({ notif, navigate }) => chatLink("group-task", notif.reference_id, navigate);
-const groupTaskTarget = ({ notif, navigate }) => {
-  navigate("/group-tasks");
-  openRecordWindow({ id: notif.reference_id, type: "GROUP_TASK" });
-};
+// One step, so unsaved work is asked about and Back returns to where the reader was.
+const groupTaskTarget = ({ notif, navigate }) =>
+  navigate(`/group-tasks?open=group-task:${encodeURIComponent(notif.reference_id)}`);
 
 /** Opens through the global window, which branches on access level (works outside the deal team). */
 const sorTarget = ({ notif }) => openRecordWindow({ id: notif.reference_id, type: "OPPORTUNITY" });
@@ -118,6 +119,12 @@ const ipasChatTarget = ({ notif, navigate }) =>
 
 const accreditationTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/accreditations/${encodeURIComponent(notif.reference_id)}`);
+
+/** #2011: a hand-over opens the repair item. */
+const repairTarget = ({ notif, navigate }) => navigate(repairPath(notif.reference_id));
+
+/** #2012: "something is missing" opens the SOR's delivery check. */
+const deliveryCheckTarget = ({ notif, navigate }) => navigate(deliveryPath(notif.reference_id));
 
 const transmittalTarget = ({ notif, navigate }) =>
   navigate(`/purchasing/transmittals/${encodeURIComponent(notif.reference_id)}`);
@@ -310,6 +317,7 @@ export const NOTIFICATION_TARGETS = {
   IPAS_ACCOUNT_CALLED: { module: "purchasing", icon: "Clock", target: ipasTarget },
   IPAS_ACCOUNT_CONFIRMED: { module: "purchasing", icon: "CheckCircle2", target: ipasTarget },
   IPAS_ACCOUNT_REJECTED: { module: "purchasing", icon: "FileText", target: ipasTarget },
+  IPAS_PAPERS_ANSWERED: { module: "purchasing", icon: "FileText", target: ipasTarget },
   IPAS_SECTION_3_CLEARED: { module: "purchasing", icon: "FileText", target: ipasTarget },
   // #2004: the expected arrival day.
   IPAS_ARRIVAL_TOMORROW: { module: "purchasing", icon: "Clock", target: ipasTarget },
@@ -323,6 +331,8 @@ export const NOTIFICATION_TARGETS = {
   PURCHASE_REQUEST_BUYER: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   PURCHASE_REQUEST_ITEM_ADDED: { module: "purchasing", icon: "FileText", target: purchaseRequestTarget() },
   IPAS_SENT_BACK: { module: "purchasing", icon: "FileText", target: ipasTarget },
+  REPAIR_HANDED_OVER: { module: "purchasing", icon: "FileText", target: repairTarget },
+  DELIVERY_CHECK_MISSING: { module: "purchasing", icon: "FileText", target: deliveryCheckTarget },
   PACKING_LIST_REQUESTED: { module: "purchasing", icon: "FileText", target: packingListTarget },
   // #1520: Transmittal checks in the approval engine.
   TRANSMITTAL_APPROVAL_NEEDED: { module: "purchasing", icon: "Clock", target: transmittalTarget },
@@ -334,6 +344,7 @@ export const NOTIFICATION_TARGETS = {
   TRANSMITTAL_STAGE_READY: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_CONFIRM_SIGNATURE: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_NA_RAISED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
+  TRANSMITTAL_COUNT_DIFFERENCE: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_CLOSED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_SIGNATURE_DECLINED: { module: "purchasing", icon: "FileText", target: transmittalTarget },
   TRANSMITTAL_SIGNATURE_UNDONE: { module: "purchasing", icon: "FileText", target: transmittalTarget },

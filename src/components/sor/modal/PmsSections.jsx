@@ -3,6 +3,7 @@ import CostingMatrixSection from "../../costing/CostingMatrixSection";
 import { useCostingMatrix, useCostingTier } from "../../costing/useCostingMatrix";
 import IpasSorSection from "../../ipas/IpasSorSection";
 import HandoffsSorSection from "../HandoffsSorSection";
+import RepairsSorSection from "../RepairsSorSection";
 import DirectRequestsSorSection from "../DirectRequestsSorSection";
 import PurchaseRequestCard from "./PurchaseRequestCard";
 
@@ -34,6 +35,9 @@ export default function PmsSections({ opportunityId, opportunity, headerAction =
 
       {/* #249: renders nothing when no IPAS names this SOR (or the viewer cannot read it). */}
       <IpasSorSection opportunityId={opportunityId} />
+
+      {/* #2011: "1 item in repair"; renders nothing when none is open. */}
+      <RepairsSorSection opportunityId={opportunityId} />
 
       {/* #257: renders nothing when no Transmittal names this SOR. */}
       <HandoffsSorSection opportunityId={opportunityId} />

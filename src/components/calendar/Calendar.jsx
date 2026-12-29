@@ -19,6 +19,7 @@ import CalendarAgenda from '@/components/calendar/CalendarAgenda';
 import CalendarGantt from '@/components/calendar/CalendarGantt';
 import CalendarDay from '@/components/calendar/CalendarDay';
 import EntryDetail from '@/components/calendar/EntryDetail';
+import { hasOpenRecord } from '@/utils/recordTrail';
 import { KindKey, LayoutSwitch, NavArrows } from '@/components/calendar/calendarParts.jsx';
 import CalendarFilters from '@/components/calendar/CalendarFilters';
 import { NO_PEOPLE, filterByPeople, peopleOptions, selectedIds } from '@/components/calendar/peopleFilter.js';
@@ -148,7 +149,7 @@ export default function Calendar({ presetLayers = null, onWithdraw = null, onPic
   };
   // The open entry is the address's `?entry=<kind>:<id>`: opening writes it (a new
   // history step, or a replace when another entry is already open), closing clears it.
-  const wanted = parseEntryAddress(params.get(ENTRY_PARAM));
+  const wanted = hasOpenRecord(params) ? null : parseEntryAddress(params.get(ENTRY_PARAM));
   const found = findEntry(all, wanted);
   const selected = found ? withSpan(found, all) : null;
   // An entry opened by a push from this page is closed by stepping Back, so Back

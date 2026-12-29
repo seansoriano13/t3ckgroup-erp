@@ -35,6 +35,8 @@ const CHILDREN = [
     ["ipas_status_steps", "ipas_id"],
     ["ipas_expected_arrivals", "ipas_id"],
     ["ipas_arrival_notices", "ipas_id"],
+    ["ipas_paper_check_answers", "ipas_id"],
+    ["ipas_paper_checks", "ipas_id"],
     ["ipas_compliance_requirements", "ipas_id"],
 ]
 

@@ -142,7 +142,7 @@ export default function TransmittalForm({ existing = null, defaultOrigin = "", o
   useEffect(() => {
     onDirtyChange?.(dirty);
   }, [dirty, onDirtyChange]);
-  useUnsavedRecordWork(Boolean(dirty), "Transmittal changes");
+  useUnsavedRecordWork(Boolean(dirty), "Discard your changes to this Transmittal?");
 
   const { data: options = [] } = useQuery({
     queryKey: transmittalKeys.options,
