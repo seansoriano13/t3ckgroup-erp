@@ -51,7 +51,6 @@ export default function RecordTrail() {
   const location = useLocation();
   const action = useNavigationType();
   const navigate = useNavigate();
-  window.__nav = navigate; // TEMP-BROWSER
   const question = useSyncExternalStore(watchUnsaved, unsavedWork);
   const last = useRef(location);
   // What the current history entry should carry, held here too: a page may rewrite its own address

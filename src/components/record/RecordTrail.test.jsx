@@ -3,13 +3,14 @@
  * browser, returns to the first; a link opens a record alone; unsaved work is asked about.
  */
 import { useState } from "react";
-import { act, screen, waitFor } from "@testing-library/react";
-import { createMemoryRouter, Link, Outlet, RouterProvider, useSearchParams } from "react-router";
+import { act, renderHook, screen, waitFor } from "@testing-library/react";
+import { createMemoryRouter, Link, MemoryRouter, Outlet, RouterProvider, useSearchParams } from "react-router";
 import { describe, expect, it } from "vitest";
 
 import RecordTrail from "./RecordTrail";
 import ModalShell from "@/components/ui/ModalShell";
 import SlideOver from "@/components/ui/SlideOver";
+import { useRecordParam } from "@/hooks/useRecordParam";
 import { useRecordClose } from "@/hooks/useRecordTrail";
 import { renderWithProviders, setupUser } from "@/test/support";
 import { pageUnder, recordIdentity, unstacked } from "@/utils/recordTrail";
@@ -210,6 +211,14 @@ describe("a record opened from a slide-over", () => {
     await waitFor(() => expect(address()).toBe("/queue?record=Q-1"));
     expect(screen.queryByTestId("window")).not.toBeInTheDocument();
   });
+});
+
+it("reads a slide-over as shut while a record is named beside it", () => {
+  const at = (path) =>
+    renderHook(() => useRecordParam(), { wrapper: ({ children }) => <MemoryRouter initialEntries={[path]}>{children}</MemoryRouter> }).result.current.recordId;
+  expect(at("/queue?record=Q-1&open=task:B")).toBeNull();
+  // On the IPAS page `?open=` names a section, not a record.
+  expect(at("/queue?record=Q-1&open=items")).toBe("Q-1");
 });
 
 describe("Back and close stay true", () => {

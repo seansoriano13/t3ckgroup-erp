@@ -30,6 +30,12 @@ const openKey = (params) => {
   return recordKeyToItem(key) ? key : null;
 };
 
+/**
+ * Whether `?open=` names a record. A slide-over still named beside it reads as shut at once: the router
+ * takes a moment to drop its param, and for that moment there would be two windows.
+ */
+export const hasOpenRecord = (params) => Boolean(openKey(params));
+
 /** Which record an address shows, or null. The same record on another tab gives the same answer. */
 export function recordIdentity({ pathname, search }) {
   const params = new URLSearchParams(search);
