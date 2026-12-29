@@ -170,7 +170,7 @@ export default function GroupTaskCard({
           edge and squeezing the creator's name away (its avatar ended up under the member avatars). */}
       <div className="mt-auto pt-4 border-t border-border flex flex-wrap items-center justify-between gap-x-2 gap-y-2 text-xs text-muted-foreground font-medium">
         <div className="flex items-center gap-1.5 min-w-0" title="Head/Creator">
-          <Avatar
+          <Avatar employeeId={task.created_by}
             name={task.creator?.name || "Unknown"}
             size="xs"
             src={avatarMap.get(task.created_by) ?? undefined}

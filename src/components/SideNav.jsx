@@ -415,7 +415,7 @@ export default function SideNav() {
                     }`}
                 >
                   <div className="flex items-center gap-2.5 overflow-hidden w-full group cursor-pointer transition-opacity">
-                    <Avatar
+                    <Avatar employeeId={user?.id}
                       src={user?.picture}
                       name={user?.name || "U"}
                       size="md"

@@ -1572,7 +1572,7 @@ export default function GroupTaskDetailModal({
                       data-chat-message-id={m.id}
                       className={cn("flex gap-2 px-3 py-1.5", isMe ? "flex-row-reverse" : "flex-row")}
                     >
-                      <Avatar
+                      <Avatar employeeId={m.authorId}
                         name={m.authorName || "?"}
                         src={avatarMap.get(m.authorId) ?? undefined}
                         size="sm"
@@ -1659,7 +1659,7 @@ export default function GroupTaskDetailModal({
                           {m.seenBy?.length > 0 && (
                             <div className={cn("flex items-center gap-0.5", isMe ? "mr-1" : "ml-1")}>
                               {m.seenBy.map(u => (
-                                <Avatar
+                                <Avatar employeeId={u.id}
                                   key={u.id}
                                   name={u.name || "?"}
                                   src={u.src}

@@ -109,6 +109,8 @@ async function ready() {
   return false
 }
 
+// The broadcast receive policy, then the "who's in" Presence policies: the migration that makes
+// them skips a database with no realtime.messages yet, so it is run again here.
 const POLICY_SQL = `
 do $$
 begin
@@ -122,7 +124,7 @@ begin
       on "realtime"."messages" for select to authenticated using (true);
   end if;
 end $$;
-`
+` + readFileSync(join(repoRoot, "supabase", "migrations", "20270207110000_1961_whos_in_now.sql"), "utf8")
 
 async function start() {
   if (run("docker", ["inspect", dbContainer], { allowFail: true }).status !== 0) {

@@ -532,7 +532,7 @@ export default function SuperAdminActivityLogPage() {
                         with the avatar's bottom edge, where it sat lower than the name. */}
                     <TableCell className="max-md:items-center!">
                       <div className="flex items-center gap-1.5 whitespace-nowrap">
-                        <Avatar
+                        <Avatar employeeId={e.authorId}
                           name={e.authorName || "System"}
                           src={avatarMap.get(e.authorId)}
                           size="xxs"

@@ -245,7 +245,7 @@ function LatestComments() {
         {data.map((c) => (
           <li key={c.id}>
             <Link to={reelPath(c.reel_id, c.id)} className="flex gap-3 rounded-lg px-2 py-3 hover:bg-muted/60">
-              <Avatar name={c.author?.name || "?"} src={c.author?.avatar_path} size="sm" />
+              <Avatar employeeId={c.author?.id} name={c.author?.name || "?"} src={c.author?.avatar_path} size="sm" />
               <span className="min-w-0 flex-1">
                 <span className="block text-xs text-muted-foreground">
                   <span className="font-semibold text-foreground">{c.author?.name || "Someone"}</span> on {titleOf(c.reel_id) ?? "an older reel"}, {formatWhenShort(c.created_at)}

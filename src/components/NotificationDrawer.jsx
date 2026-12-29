@@ -427,7 +427,7 @@ function NotifItem({
         {/* Avatar / Icon */}
         <div className="relative shrink-0">
           {notif.sender_id || notif.sender?.id ? (
-            <Avatar
+            <Avatar employeeId={notif.sender_id || notif.sender?.id}
               name={notif.sender?.name || "User"}
               src={
                 avatarMap.get(notif.sender_id || notif.sender?.id) ?? undefined

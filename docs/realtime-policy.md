@@ -112,6 +112,15 @@ subscribe-on-mount / tear-down-on-unmount discipline the hook exists to
 standardise. The rule above still binds every consumer that *is* watching a
 table.
 
+`useWhosInChannel` (#1961) is the second: one private Presence channel, `whos-in`, joined once by
+the app shell while someone is signed in, behind In now on the Dashboard and the green dot on the
+Avatar. The presence key is the employee id, so tabs and devices count as one person, and nothing
+about it is written to the database. `20270207110000_1961_whos_in_now.sql` lets only signed-in
+employees join and announce. A tab that closes leaves at once; one that goes silent is dropped by
+Realtime's heartbeat timeout, and every viewer then keeps the person for 20 seconds more
+(`LINGER_MS`) so a reconnect does not blink. The client beats from a Web Worker so hidden tabs stay
+connected. "Don't show me" is kept on the device and untracks every open tab there.
+
 (Flow Plans, #116–#117, once added a second such channel — `useFlowPlanDoc`,
 moving CRDT document updates between people editing one plan. The Sandbox and
 its `flow_plans` table were removed with [ADR 0019](adr/0019-flow-canvas-is-one-editing-surface.md);

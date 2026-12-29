@@ -284,7 +284,7 @@ export default function GroupTaskTableView({
                         rule lined it up with the avatar's bottom edge, so it sat lower than the name). */}
                     <TableCell className="align-middle hidden lg:table-cell max-md:items-center!">
                       <div className="flex items-center gap-2">
-                        <Avatar
+                        <Avatar employeeId={task.created_by}
                           name={task.creator?.name || "Unknown"}
                           src={avatarMap.get(task.created_by) ?? undefined}
                           size="xs"

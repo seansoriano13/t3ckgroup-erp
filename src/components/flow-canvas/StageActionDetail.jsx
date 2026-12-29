@@ -168,7 +168,7 @@ export default function StageActionDetail({
                     key={member.employeeId ?? i}
                     className="flex items-start gap-3 rounded-xl bg-mauve-a2 p-4"
                   >
-                    <Avatar name={employee?.name} src={employee?.avatarPath} size="md" />
+                    <Avatar employeeId={member.employeeId} name={employee?.name} src={employee?.avatarPath} size="md" />
                     <div className="min-w-0 flex-1 space-y-3">
                       <div className="space-y-1.5">
                         <p className="text-[13px] font-bold leading-tight text-foreground">

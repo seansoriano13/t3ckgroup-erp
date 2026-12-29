@@ -184,6 +184,9 @@ if (!globalThis._supabaseInstance) {
       },
       // Aggressive heartbeat to detect dropped connections (default is 15s)
       heartbeatIntervalMs: 8000, 
+      // Beat from a worker: a hidden tab's own timers are slowed to once a minute, which would
+      // drop it from In now and bring it back again (#1961). Node (tests) has no Worker.
+      worker: typeof Worker !== "undefined",
     },
   });
 }

@@ -53,7 +53,7 @@ export default function DocumentCenterTab(props) {
               return (
                 <li key={key}>
                   <FieldBox inline className={`gap-3 rounded-xl px-3 py-3 transition-colors hover:bg-muted/60 ${on ? 'bg-muted' : ''}`}>
-                    <Avatar name={req.employee?.name} src={req.employee?.avatar_path} size="sm" />
+                    <Avatar employeeId={req.employee_id} name={req.employee?.name} src={req.employee?.avatar_path} size="sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate text-sm font-bold text-foreground">
                         <HighlightText text={req.employee?.name} search={search} />

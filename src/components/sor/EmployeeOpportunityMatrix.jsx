@@ -309,7 +309,7 @@ export default function EmployeeOpportunityMatrix({
                 className="cursor-pointer flex flex-col lg:flex-row lg:items-center justify-between transition-colors hover:bg-mauve-3 border border-border rounded-lg px-4 py-3 gap-4"
               >
                 <div className="flex items-center gap-3 min-w-[200px] w-full lg:w-1/4">
-                  <Avatar
+                  <Avatar employeeId={emp.id}
                     className="bg-white shrink-0"
                     size="sm"
                     name={emp.name}
@@ -401,7 +401,7 @@ export default function EmployeeOpportunityMatrix({
                   >
                     #{index + 1}
                   </div>
-                  <Avatar
+                  <Avatar employeeId={emp.id}
                     className="bg-white shrink-0"
                     size="sm"
                     name={emp.name}
@@ -473,7 +473,7 @@ export default function EmployeeOpportunityMatrix({
               >
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex min-w-0 items-center gap-2.5">
-                    <Avatar className="bg-white shrink-0" size="sm" name={emp.name} src={emp.avatarPath} />
+                    <Avatar employeeId={emp.id} className="bg-white shrink-0" size="sm" name={emp.name} src={emp.avatarPath} />
                     <h3 className="line-clamp-1 text-sm font-semibold text-foreground">
                       <HighlightText text={emp.name} search={searchTerm} />
                     </h3>
@@ -524,7 +524,7 @@ export default function EmployeeOpportunityMatrix({
               {/* Header: Avatar, Name, Dept & Value Pill */}
               <div className="flex justify-between items-center gap-2">
                 <div className="flex gap-2.5 items-center min-w-0">
-                  <Avatar
+                  <Avatar employeeId={emp.id}
                     className="bg-white shrink-0"
                     size="sm"
                     name={emp.name}

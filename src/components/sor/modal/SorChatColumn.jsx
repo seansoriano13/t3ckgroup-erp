@@ -127,7 +127,7 @@ export default function SorChatColumn({
                       <Sparkles size={12} />
                     </div>
                   ) : (
-                    <Avatar name={n.author?.name} src={n.author?.avatar_path} size="sm" />
+                    <Avatar employeeId={n.author?.id} name={n.author?.name} src={n.author?.avatar_path} size="sm" />
                   )}
                   <div className="min-w-0 flex-1">
                     <p className="text-[11px] font-semibold text-muted-foreground">

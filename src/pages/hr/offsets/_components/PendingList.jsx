@@ -67,7 +67,7 @@ export default function PendingList({ rows, total, loading, availableHoursFor, a
                   >
                     <TableCell>
                       <span className="flex min-w-0 items-center gap-3">
-                        <Avatar name={r.employee?.name} src={r.employee?.avatar_path} size="sm" />
+                        <Avatar employeeId={r.employee_id} name={r.employee?.name} src={r.employee?.avatar_path} size="sm" />
                         <span className="min-w-0">
                           <span className="block truncate font-bold text-foreground">{r.employee?.name}</span>
                           <span className="block truncate text-xs font-medium text-muted-foreground max-md:hidden">{r.employee?.department}</span>

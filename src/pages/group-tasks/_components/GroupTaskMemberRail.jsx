@@ -101,7 +101,7 @@ export default function GroupTaskMemberRail({
                   : "hover:bg-muted/60"
               } ${member.isRemoving ? "opacity-0 scale-95" : "opacity-100 scale-100"}`}
             >
-              <Avatar
+              <Avatar employeeId={employee?.id}
                 name={employee?.name || "?"}
                 src={avatarMap?.get(employee?.id) ?? undefined}
                 size="sm"
