@@ -3,11 +3,10 @@
  * counts add up to the total and no count is shown twice.
  */
 import { screen, within } from "@testing-library/react"
-import { MemoryRouter } from "react-router"
+import { MemoryRouter, useLocation } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import DashboardStats from "./DashboardStats.jsx"
-import WaitingWork from "./dashboard/WaitingWork.jsx"
-import { renderWithProviders } from "@/test/support"
+import { renderWithProviders, setupUser } from "@/test/support"
 import { makeEmployee, makeTask } from "@/test/factories"
 
 const mockUser = vi.hoisted(() => ({ current: null }))
@@ -85,57 +84,80 @@ describe("DashboardStats", () => {
   })
 })
 
-// The headline is what waits on this person now, from any month: the same
-// number as the top card above it and the sidebar badge.
-describe("DashboardStats headline", () => {
+describe("DashboardStats: What to chase", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T10:00:00+08:00") })
     return () => vi.useRealTimers()
   })
 
-  const headline = async (label) => {
-    const p = await screen.findByText(label, { selector: "p" })
-    return p.nextElementSibling.textContent
+  const hrUser = () => {
+    const hr = makeEmployee({ name: "Hana HR", department: "ADMIN", sub_department: "HR", accessRights: { hr: "full" } })
+    mockUser.current = { ...hr, accessRights: { hr: "full" } }
+    return hr
   }
 
-  it("Head: counts tasks from earlier months and from other departments that report to them", async () => {
-    const head = makeEmployee({ name: "Sales Head", department: "SALES", is_head: true })
-    const own = makeEmployee({ name: "Sales Rep", department: "SALES" })
-    const other = makeEmployee({ name: "Ops Staff", department: "OPERATIONS" })
-    mockUser.current = { ...head, isHead: true }
-    // Waiting since October, so outside the picked month.
-    makeTask({ logged_by: own.id, reported_to: head.id, status: "AWAITING APPROVAL", created_at: "2026-10-05T09:00:00+08:00" })
-    // This month, from someone in another department who reports to this head.
-    makeTask({ logged_by: other.id, reported_to: head.id, status: "AWAITING APPROVAL", created_at: at })
-    // Waiting on another head: not this head's.
-    const otherHead = makeEmployee({ name: "Ops Head", department: "OPERATIONS", is_head: true })
-    makeTask({ logged_by: other.id, reported_to: otherHead.id, status: "AWAITING APPROVAL", created_at: at })
-
+  function Address() {
+    const { pathname, search } = useLocation()
+    return <output data-testid="address">{pathname + search}</output>
+  }
+  const renderWithAddress = () =>
     renderWithProviders(
       <MemoryRouter>
-        <WaitingWork />
         <DashboardStats selectedRange={range} />
+        <Address />
       </MemoryRouter>,
     )
+  const address = () => new URL(screen.getByTestId("address").textContent, "http://x")
 
-    expect(await headline("Waiting on you")).toBe("2")
-    // The card above it shows the same number.
-    const cell = await screen.findByTestId("needs-me-taskApprovals")
-    expect(cell).toHaveTextContent(/^2/)
+  it("HR: a line per team and reason, which opens that team's tasks of the month", async () => {
+    hrUser()
+    const staff = makeEmployee({ name: "Staff One", department: "OPERATIONS", sub_department: "WAREHOUSE" })
+    makeTask({ logged_by: staff.id, status: "AWAITING APPROVAL", created_at: at })
+    makeTask({ logged_by: staff.id, status: "AWAITING APPROVAL", created_at: at })
+    makeTask({ logged_by: staff.id, status: "INCOMPLETE", end_at: past, created_at: "2026-12-02T09:00:00+08:00" })
+
+    renderWithAddress()
+
+    const lines = within(await screen.findByRole("list")).getAllByRole("button")
+    expect(lines[0]).toHaveTextContent("20 days agoWAREHOUSE1 overdue, not submitted")
+    expect(lines[1]).toHaveTextContent("12 days agoWAREHOUSE2 waiting on their Head")
+    expect(within(lines[1]).getAllByTestId("chase-dot")).toHaveLength(2)
+    expect(screen.getByText(/Days are counted from the day each task was logged, Manila time/)).toBeInTheDocument()
+
+    await setupUser().click(lines[0])
+    expect(address().pathname).toBe("/tasks")
+    expect(Object.fromEntries(address().searchParams)).toEqual({
+      report: "2026-12-01_2027-01-01",
+      status: "OVERDUE",
+      department: "OPERATIONS",
+      subDepartment: "WAREHOUSE",
+    })
   })
 
-  it("HR: counts graded tasks waiting to be verified from earlier months", async () => {
-    const hr = makeEmployee({ name: "Hana HR", department: "ADMIN", sub_department: "HR", accessRights: { hr: "full" } })
-    const head = makeEmployee({ name: "Hugo Head", department: "ADMIN", is_head: true })
+  it("Head: a line per person, and a count opens its list", async () => {
+    const head = makeEmployee({ name: "Hugo Head", department: "ADMIN", sub_department: "ADMIN", is_head: true })
+    mockUser.current = { ...head, isHead: true }
+    seedTeam(head)
+
+    renderWithAddress()
+
+    const lines = within(await screen.findByRole("list")).getAllByRole("button")
+    expect(lines[0]).toHaveTextContent("Staff One")
+    await setupUser().click(screen.getByRole("button", { name: /HR verified/ }))
+    expect(address().searchParams.get("status")).toBe("COMPLETE_VERIFIED")
+  })
+
+  it("says there is nothing to chase and still shows the strip", async () => {
+    hrUser()
     const staff = makeEmployee({ name: "Staff One", department: "ADMIN" })
-    mockUser.current = { ...hr, accessRights: { hr: "full" } }
-    makeTask({ logged_by: staff.id, reported_to: head.id, status: "COMPLETED", hr_verified: false, evaluated_by: head.id, created_at: "2026-09-10T09:00:00+08:00" })
-    makeTask({ logged_by: staff.id, reported_to: head.id, status: "COMPLETED", hr_verified: false, evaluated_by: head.id, created_at: at })
-    makeTask({ logged_by: staff.id, reported_to: head.id, status: "COMPLETED", hr_verified: true, evaluated_by: head.id, created_at: at })
+    makeTask({ logged_by: staff.id, status: "COMPLETED", hr_verified: true, created_at: at })
 
     renderStats()
 
-    expect(await headline("Waiting on HR")).toBe("2")
+    expect(await screen.findByText("Nothing to chase. No task is overdue or waiting on a Head.")).toBeInTheDocument()
+    expect(await countOf("HR verified")).toBe("1")
+    // The card above the report shows what waits on the reader; the report no longer repeats it.
+    expect(screen.queryByText(/^Waiting on (you|HR)$/)).toBeNull()
   })
 })
 

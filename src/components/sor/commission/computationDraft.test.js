@@ -83,7 +83,7 @@ it("knows what changed, and not what only looks different", () => {
 });
 
 it("copies one without its dates", () => {
-  expect(duplicateOf({ clientName: "A", collectedOn: "2026-01-01", releasedOn: "2026-02-01" })).toEqual({ clientName: "A", collectedOn: "", releasedOn: "" });
+  expect(duplicateOf({ clientName: "A", collectedOn: "2026-01-01", releasedOn: "2026-02-01", opportunityId: "d1" }, "c1")).toEqual({ clientName: "A", collectedOn: "", releasedOn: "", opportunityId: "d1", copyOf: "c1" });
 });
 
 it("says what is missing before it can be saved", () => {

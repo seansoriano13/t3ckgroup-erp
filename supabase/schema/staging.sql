@@ -455,7 +455,9 @@ create table if not exists public."commission_computations" (
   "updated_by" uuid,
   "updated_at" timestamp with time zone,
   "deleted_by" uuid,
-  "deleted_at" timestamp with time zone
+  "deleted_at" timestamp with time zone,
+  "opportunity_id" uuid,
+  "sor_reference" text
 );
 
 create table if not exists public."commission_cut_start" (
@@ -4215,6 +4217,7 @@ alter table commission_computation_events add constraint "commission_computation
 alter table commission_computation_events add constraint "commission_computation_events_computation_id_fkey" FOREIGN KEY (computation_id) REFERENCES commission_computations(id) ON DELETE CASCADE;
 alter table commission_computations add constraint "commission_computations_created_by_fkey" FOREIGN KEY (created_by) REFERENCES employees(id);
 alter table commission_computations add constraint "commission_computations_deleted_by_fkey" FOREIGN KEY (deleted_by) REFERENCES employees(id);
+alter table commission_computations add constraint "commission_computations_opportunity_id_fkey" FOREIGN KEY (opportunity_id) REFERENCES sales_opportunities(id) ON DELETE SET NULL;
 alter table commission_computations add constraint "commission_computations_updated_by_fkey" FOREIGN KEY (updated_by) REFERENCES employees(id);
 alter table commission_kpi_events add constraint "commission_kpi_events_actor_id_fkey" FOREIGN KEY (actor_id) REFERENCES employees(id) ON DELETE SET NULL;
 alter table commission_kpi_events add constraint "commission_kpi_events_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
@@ -4762,6 +4765,7 @@ CREATE INDEX bug_reports_created_at_idx ON public.bug_reports USING btree (creat
 CREATE UNIQUE INDEX calendar_venues_name_lower_key ON public.calendar_venues USING btree (lower(name));
 CREATE INDEX commission_change_log_sor_idx ON public.commission_change_log USING btree (opportunity_id, created_at DESC);
 CREATE INDEX commission_computation_events_idx ON public.commission_computation_events USING btree (computation_id, created_at DESC);
+CREATE INDEX commission_computations_opportunity_idx ON public.commission_computations USING btree (opportunity_id);
 CREATE INDEX commission_kpi_events_person_idx ON public.commission_kpi_events USING btree (employee_id, cycle_start, id);
 CREATE INDEX commission_negligence_case_events_case_idx ON public.commission_negligence_case_events USING btree (case_id, created_at);
 CREATE INDEX commission_negligence_case_files_case_idx ON public.commission_negligence_case_files USING btree (case_id);
@@ -14614,7 +14618,8 @@ AS $function$
     ('Pool rate', trim_scale(p.pool_percent)::text || '%', 7),
     ('Date collected', to_char(p.collected_on, 'FMMon FMDD, YYYY'), 8),
     ('Date released', to_char(p.released_on, 'FMMon FMDD, YYYY'), 9),
-    ('Note', p.note, 10)
+    ('Note', p.note, 10),
+    ('SOR', p.sor_reference, 11)
   ) f (field, value, place)
   union all
   select d.value ->> 'name', trim_scale((d.value ->> 'percent')::numeric)::text || '%', 100 * d.ordinality::integer
@@ -32771,6 +32776,8 @@ declare
   v_old commission_computations;
   v_new commission_computations;
   v_changes jsonb;
+  v_sor public.sales_opportunities;
+  v_sor_id uuid := nullif(p_values ->> 'opportunityId', '')::uuid;
 begin
   if not public._commission_full_view(v_actor) then
     raise exception 'Only a Super Admin, the Commission Management list or Finance access can save a Commission Computation.' using errcode = '42501';
@@ -32796,6 +32803,25 @@ begin
   v_new.released_on := nullif(p_values ->> 'releasedOn', '')::date;
   v_new.note := nullif(btrim(coalesce(p_values ->> 'note', '')), '');
 
+  -- The SOR it was filled from. It is only ever added or swapped, never cleared: an app copy opened before
+  -- this sends no SOR, and a deleted SOR leaves no id to send. A copy takes the SOR of the one it came
+  -- from, also after that SOR was deleted. The reference is read here, never taken from the caller.
+  if p_id is null and nullif(p_values ->> 'copyOf', '') is not null then
+    select c.opportunity_id, c.sor_reference into v_new.opportunity_id, v_new.sor_reference
+      from commission_computations c where c.id = (p_values ->> 'copyOf')::uuid;
+  end if;
+  if v_sor_id is distinct from v_new.opportunity_id then
+    select * into v_sor from sales_opportunities where id = v_sor_id;
+    -- One that is gone altogether is passed over, so a form that still holds it can be saved.
+    if found then
+      if v_sor.is_deleted is true or not public._commission_may_see_sor(v_sor, v_actor) then
+        raise exception 'You can''t link that SOR. It was deleted, or you may not see it.' using errcode = '42501';
+      end if;
+      v_new.opportunity_id := v_sor.id;
+      v_new.sor_reference := coalesce(v_sor.sor_code, 'SOR-' || v_sor.serial_no);
+    end if;
+  end if;
+
   if v_new.client_name = '' then
     raise exception 'Give the client''s name.' using errcode = '22023';
   end if;
@@ -32813,9 +32839,11 @@ begin
 
   if p_id is null then
     insert into commission_computations (client_name, project_title, contract_value, project_type, vat_percent,
-      withholding_percent, pool_percent, departments, collected_on, released_on, note, created_by)
+      withholding_percent, pool_percent, departments, collected_on, released_on, note, created_by,
+      opportunity_id, sor_reference)
     values (v_new.client_name, v_new.project_title, v_new.contract_value, v_new.project_type, v_new.vat_percent,
-      v_new.withholding_percent, v_new.pool_percent, v_new.departments, v_new.collected_on, v_new.released_on, v_new.note, v_actor)
+      v_new.withholding_percent, v_new.pool_percent, v_new.departments, v_new.collected_on, v_new.released_on, v_new.note, v_actor,
+      v_new.opportunity_id, v_new.sor_reference)
     returning * into v_new;
     insert into commission_computation_events (computation_id, action, actor_id) values (v_new.id, 'created', v_actor);
     return v_new.id;
@@ -32835,7 +32863,8 @@ begin
      set client_name = v_new.client_name, project_title = v_new.project_title, contract_value = v_new.contract_value,
          project_type = v_new.project_type, vat_percent = v_new.vat_percent, withholding_percent = v_new.withholding_percent,
          pool_percent = v_new.pool_percent, departments = v_new.departments, collected_on = v_new.collected_on,
-         released_on = v_new.released_on, note = v_new.note, updated_by = v_actor, updated_at = now()
+         released_on = v_new.released_on, note = v_new.note,
+         opportunity_id = v_new.opportunity_id, sor_reference = v_new.sor_reference, updated_by = v_actor, updated_at = now()
    where id = p_id;
   insert into commission_computation_events (computation_id, action, changes, actor_id)
   values (p_id, 'changed', v_changes, v_actor);
@@ -57140,6 +57169,18 @@ AS $function$
         where exists (select 1 from public.employee_group_member_ids(gid) m where m = p_employee_id)
       )
     )
+$function$
+;
+CREATE OR REPLACE FUNCTION public.sor_link_id(p commission_computations)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select o.id from sales_opportunities o
+   where o.id = p.opportunity_id
+     and o.is_deleted is not true
+     and public.sor_access_level(o.id) in ('full', 'participant');
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.sor_link_label(p_opportunity_id uuid)

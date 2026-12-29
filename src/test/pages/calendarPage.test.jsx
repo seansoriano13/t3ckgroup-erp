@@ -1,7 +1,7 @@
 /**
  * #615 (spec #609), redesigned: the Calendar page. Entries come from the server
  * projection (mocked here), are drawn from the kind registry, and honour the
- * layer toggles. Multi-day Time Off is one bar in the month; the day rail lists
+ * layer toggles. Multi-day Time Off is one bar in the month; the day page lists
  * who is out. The detail panel shows a reason only when the data carries one,
  * and a multi-day request's whole range.
  */
@@ -42,10 +42,10 @@ const entry = (kind, id, name, details = {}, manila_date = day) => ({
   details,
 });
 
-// The day panel is a side panel at every width: open it from the toolbar's day button.
+// Open the selected day's page from the toolbar's day button.
 const openDayPanel = async (user) => {
   await user.click(await screen.findByRole("button", { name: /^[A-Z][a-z]{2} · [A-Z][a-z]{2} \d+/ }));
-  return screen.findByTestId("day-rail");
+  return screen.findByTestId("calendar-day");
 };
 
 const renderPage = () =>
@@ -84,7 +84,7 @@ describe("Calendar page", () => {
     return <output data-testid="path">{pathname + search}</output>;
   };
 
-  it("lists an SOR date in the day panel", async () => {
+  it("lists an SOR date on the day page", async () => {
     const user = userEvent.setup();
     mocks.entries = [sorDateEntry()];
     renderPage();
@@ -147,7 +147,7 @@ describe("Calendar page", () => {
     expect(within(week).getByText("Dino U. undertime")).toBeInTheDocument();
   });
 
-  it("lists the selected day in the rail: who is out, and overtime", async () => {
+  it("lists the selected day above the hours: who is out, and overtime", async () => {
     const user = userEvent.setup();
     renderPage();
     const rail = await openDayPanel(user);
@@ -158,14 +158,43 @@ describe("Calendar page", () => {
     expect(within(within(rail).getByRole("region", { name: "Overtime" })).getByText("Cara Tan")).toBeInTheDocument();
   });
 
-  it("moves the rail to the day that is clicked, without opening the panel by itself", async () => {
+  it("opens the day that is clicked, and Back returns to the month", async () => {
     const user = userEvent.setup();
     renderPage();
     await user.click(await screen.findByTestId(`day-${nextDay}`));
-    expect(screen.queryByTestId("day-rail")).toBeNull();
-    const out = within(await openDayPanel(user)).getByRole("region", { name: "Out of office" });
+    const out = within(await screen.findByTestId("calendar-day")).getByRole("region", { name: "Out of office" });
     expect(within(out).getByText("Dino Uy")).toBeInTheDocument();
     expect(within(out).queryByText("Ana Cruz")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Back to / }));
+    expect(await screen.findByTestId("calendar-month")).toBeInTheDocument();
+  });
+
+  it("keeps the filters when a day opens and when going back", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByText("Cara T. overtime");
+    await user.click(screen.getByRole("button", { name: /^Filters/ }));
+    await user.click(screen.getByRole("checkbox", { name: "Ana Cruz" }));
+    await user.keyboard("{Escape}");
+    await user.click(screen.getByTestId(`day-${day}`));
+    const page = await screen.findByTestId("calendar-day");
+    expect(within(page).getByText("Ana Cruz")).toBeInTheDocument();
+    expect(within(page).queryByText("Ben Lim")).toBeNull();
+    await user.click(screen.getByRole("button", { name: /^Back to / }));
+    await screen.findByTestId("calendar-month");
+    expect(screen.getByRole("button", { name: "Remove filter Ana Cruz" })).toBeInTheDocument();
+    expect(screen.queryByText("Cara T. overtime")).toBeNull();
+  });
+
+  it("opens the day with Enter after arrowing to it", async () => {
+    const user = userEvent.setup();
+    renderPage();
+    const cell = await screen.findByTestId(`day-${day}`);
+    cell.focus();
+    await user.keyboard("{ArrowRight}");
+    expect(screen.queryByTestId("calendar-day")).toBeNull();
+    await user.keyboard("{Enter}");
+    expect(within(await screen.findByTestId("calendar-day")).getByText("Dino Uy")).toBeInTheDocument();
   });
 
   it("hides a layer's entries when it is turned off, and remembers the choice", async () => {

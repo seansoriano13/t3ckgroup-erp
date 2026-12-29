@@ -1,7 +1,7 @@
 /**
  * #1065 (spec #1062): Activities with no Venue (Admin Task, Operations Task, Event, Online
- * Meeting) show in the day panel and on the Gantt's people rows; a room Meeting also stays on
- * its Venue's row. "+N more" opens the day panel at a wide and at a laptop width.
+ * Meeting) show on the day page and on the Gantt's people rows; a room Meeting also stays on
+ * its Venue's row. "+N more" opens the day page at a wide and at a laptop width.
  */
 import { screen, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -79,13 +79,13 @@ beforeEach(() => {
   mocks.entries = four();
 });
 
-describe("Calendar day panel", () => {
+describe("Calendar day page", () => {
   it("lists each Activity without a Venue, and clicking one opens its details", async () => {
     stubScreen(1920);
     const user = userEvent.setup();
     renderAt(`date=${day}`);
     await user.click(await dayButton());
-    const none = within(await screen.findByTestId("day-rail")).getByRole("region", { name: "No venue" });
+    const none = within(await screen.findByTestId("calendar-day")).getByRole("region", { name: "No room" });
     for (const title of ["ADMIN_TASK a1", "OPERATIONS_TASK o1", "EVENT e1", "MEETING m1"]) {
       expect(within(none).getByText(title)).toBeInTheDocument();
     }
@@ -96,13 +96,13 @@ describe("Calendar day panel", () => {
   it.each([
     ["a 1920px screen", 1920],
     ["a 1366px laptop", 1366],
-  ])("opens the day panel from +N more on %s", async (_name, width) => {
+  ])("opens the day page from +N more on %s", async (_name, width) => {
     stubScreen(width);
     mocks.entries = [...four(), activity("a2", "ADMIN_TASK"), activity("a3", "ADMIN_TASK")];
     const user = userEvent.setup();
     renderAt(`date=${day}`);
     await user.click(await screen.findByRole("button", { name: /\+\d+ more/ }));
-    expect(await screen.findByTestId("day-rail")).toBeInTheDocument();
+    expect(await screen.findByTestId("calendar-day")).toBeInTheDocument();
   });
 });
 
@@ -190,7 +190,7 @@ describe("A date of a repeating series (story 18)", () => {
     expect(screen.queryAllByRole("img", { name: /^Repeats/ }).every((m) => m.getAttribute("aria-label") === label)).toBe(true);
   });
 
-  it("shows it on the Gantt bar and the day panel, and on no other Activity", async () => {
+  it("shows it on the Gantt bar and the day page, and on no other Activity", async () => {
     stubScreen(1920);
     mocks.entries = [repeating(), activity("a1", "ADMIN_TASK")];
     renderAt(`layout=gantt&weeks=2&date=${day}`);

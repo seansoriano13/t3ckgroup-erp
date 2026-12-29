@@ -162,8 +162,10 @@ describe("Meeting Request journey", () => {
             </MemoryRouter>,
         )
         await user.click(await screen.findByRole("button", { name: /^[A-Z][a-z]{2} · [A-Z][a-z]{2} \d+/ }))
-        const rooms = within(await screen.findByTestId("day-rail")).getByRole("region", { name: "Rooms" })
-        expect(await within(rooms).findByText("Quarterly planning")).not.toHaveClass("italic")
-        expect(within(rooms).queryByText(/Waiting for/)).not.toBeInTheDocument()
+        const day = await screen.findByTestId("calendar-day")
+        const block = (await within(day).findByText("Quarterly planning")).closest('[data-testid="day-block"]')
+        expect(block).not.toHaveAttribute("data-pending")
+        expect(block).not.toHaveClass("italic")
+        expect(within(day).queryByText(/Waiting for|pending/)).not.toBeInTheDocument()
     })
 })

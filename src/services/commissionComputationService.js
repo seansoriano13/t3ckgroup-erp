@@ -4,7 +4,8 @@ import { supabase } from "../lib/supabase";
 // database serves them to the full view only (ADR 0065) and keeps the history of every change.
 const COLUMNS =
   "id, number, client_name, project_title, contract_value, project_type, vat_percent, withholding_percent, pool_percent, " +
-  "departments, collected_on, released_on, note, created_at, updated_at, maker:employees!created_by(name)";
+  "departments, collected_on, released_on, note, created_at, updated_at, maker:employees!created_by(name), " +
+  "opportunity_id, sor_reference, sor_link_id";
 
 const fromRow = (row) => ({
   id: row.id,
@@ -23,6 +24,10 @@ const fromRow = (row) => ({
   createdAt: row.created_at,
   updatedAt: row.updated_at,
   madeBy: row.maker?.name ?? null,
+  opportunityId: row.opportunity_id,
+  sorReference: row.sor_reference,
+  // Null when this viewer may not open the SOR, or it was deleted: then only the reference shows.
+  sorLinkId: row.sor_link_id,
 });
 
 /** The saved computations, newest first. */

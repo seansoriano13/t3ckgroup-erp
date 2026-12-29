@@ -518,6 +518,7 @@ PageShell also owns phone behaviour (header stacks, level-1 tabs scroll sideways
 - **Narrow**: the Config type's column, max 56rem, centred; header, tabs and body all sit in it.
 - **Full-width**: SOR Register, Order Monitoring, Flow Canvas and flow version pages. Full-width stays an explicit per-route list in the app layout, so a new Page never becomes full-width by accident.
 - The Dashboard's top card sits above the standard layout (`components/dashboard/`): the person's photo (or the default one) under a black layer that is darkest behind the words (65% to 56%) and lighter above them with "Hi <first name>", today's date and their quote (hidden below 768px) in white, then "Needs me today": one cell per kind of work waiting (count, words, arrow), four a row from 1024px, two from 640px, one below, split by thin lines drawn by the cells so an empty place stays plain card. With nothing waiting it says "Nothing is waiting on you right now.", and only once every count has arrived. A new kind of work is one entry in `utils/needsMe`.
+- Under it, for HR and Heads, the Accomplishment Report's summary (`components/DashboardStats.jsx`): **What to chase** (`components/dashboard/ChaseList.jsx`), one line per team (HR) or person (Head) and reason, showing days since its oldest task was logged (Manila), the name, "N overdue, not submitted" or "N waiting on their Head", and one dot per task (amber-a8 overdue, violet-a7 waiting; the words carry the meaning). Oldest first, then the bigger count, seven lines, then "N more in M teams". Under them one strip (`TaskStatusBreakdown`): the month's total and six status counts that add up to it. Lines and counts open All Tasks holding exactly what was counted (`utils/whatToChase.js`). No headline "waiting on you" figure: the top card has it. Everyone else sees their own counts.
 
 ### Title
 Compact is the only title size, last word in Signal Red. The large variant is removed from PageHeader. The description sits directly under the title on every Page.
@@ -568,6 +569,10 @@ Every Purchasing list (Purchase Requests, Canvasses, IPAS, Transmittals, Packing
 
 ### Report layout
 One headline figure with its supporting stats beside the chart, then the breakdown. The time range control sits in the header's action slot (the Dashboard's uses `FloatingMonthPicker` `inline`). Built from `ReportFigure`. No gradient summary cards.
+
+### Calendar day
+
+One day of the Calendar is a full view of its own (`calendar/CalendarDay.jsx`, `?layout=day&date=`), not a side panel. A click or Enter on a day of the month, "+N more" and the toolbar's day button open it; a Back button names the month it returns to, and the filters stay as they were. The toolbar has previous day, next day, Today and Book a room. Above the hours, one bordered list with a labelled row each, only for what the day has: Holiday, Out of office, Arrivals, Due Dates, SOR dates, Overtime. Under it, the hours down the side with a column for each room and one for "No room": 8 AM to 7 PM, stretched to hold earlier and later entries, overlapping entries side by side, pending ones dashed and italic. An empty hour in a room opens the Activity form with that room, day and hour. The hours scroll sideways and down inside their frame, with room names and hour labels held in place, and are left out when Activities are filtered off. An empty day says so. A phone keeps the list of the day under the month.
 
 ### Empty state
 One form: muted icon, title, one line. No box, no dashed border.
