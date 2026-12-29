@@ -72,6 +72,8 @@ export default function SlideOver({
         {current && (
           <div ref={focusRef} tabIndex={-1} className="flex min-h-0 flex-1 flex-col outline-none">
             {!overModal && record && <RecordOnScreen name={recordName ?? (who.monoRef === false ? who.title : who.ref)} />}
+            {/* On a phone Back has its own line, so the crumb keeps its width. */}
+            {!overModal && <RecordBackButton className="mx-4 mt-3 max-w-[calc(100%-2rem)] self-start max-sm:max-w-[calc(100%-2rem)] md:hidden" />}
             <div className="flex items-start gap-3 border-b border-border px-6 py-5 max-md:flex-wrap max-md:px-4 max-md:py-4">
               {Icon && (
                 <div className="grid size-10 shrink-0 place-items-center rounded-xl bg-muted text-foreground">
@@ -80,7 +82,7 @@ export default function SlideOver({
               )}
               <div className="min-w-0 flex-1 max-md:contents">
                 <p className="flex items-center gap-1 text-[11px] text-muted-foreground max-md:min-w-0 max-md:flex-1 max-md:self-center">
-                  {!overModal && <RecordBackButton className="mr-1.5" />}
+                  {!overModal && <RecordBackButton className="mr-1.5 max-md:hidden" />}
                   <Button variant="link" size="xs" className="h-auto p-0 text-[11px] text-muted-foreground" onClick={onClose}>
                     {crumb}
                   </Button>
