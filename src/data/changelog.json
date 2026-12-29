@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-29",
+        "time": "09:55",
+        "title": "The Compliance Officer is named for you",
+        "version": "1.123.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "A new S0 Evaluation starts with the Compliance Officer already named, when one person holds that Commission Position. You can still change it.",
+            "The Compliance Officer list shows the Position Holder first."
+        ]
+    },
+    {
+        "date": "2026-12-29",
         "time": "09:27",
         "title": "One record at a time, and one card at the top of the Dashboard",
         "version": "1.122.0",
