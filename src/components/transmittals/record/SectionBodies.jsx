@@ -130,7 +130,7 @@ export function LinesBody({ t }) {
                 <TableCell>{line.poNumber ?? "Typed"}</TableCell>
                 <TableCell>{line.sor?.salesReference ?? "—"}</TableCell>
                 <TableCell>
-                  {line.quantity} {line.unit ?? ""}
+                  {line.quantityHidden ? "Not counted" : `${line.quantity} ${line.unit ?? ""}`}
                 </TableCell>
                 <TableCell>{line.serialNumbers || "—"}</TableCell>
                 <TableCell>{line.boxQuantity || "—"}</TableCell>

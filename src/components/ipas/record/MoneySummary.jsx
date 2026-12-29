@@ -5,6 +5,7 @@ import { cn } from "@/lib/utils";
 import { formatAmount } from "@/utils/ipas";
 import { BILL_CHECK_KIND } from "@/utils/ipasBillCheck";
 import { IPAS_AMOUNT_SOURCE, paidLeftText } from "@/utils/ipasFigures";
+import TypoHint from "../TypoHint";
 
 const SOURCE_WORDS = {
   [IPAS_AMOUNT_SOURCE.PI_QT]: "P.I/QT Amount",
@@ -98,12 +99,13 @@ function BillCheck({ bill, beforeTax }) {
         <Icon size={14} aria-hidden="true" className="mt-px shrink-0" />
         {bill.verdict}
       </p>
+      {differs && <TypoHint hint={bill.hint} />}
     </section>
   );
 }
 
 /** One figure that opens the section it comes from. */
-function Stat({ label, value, sub, onOpen }) {
+function Stat({ label, value, sub, hint, onOpen }) {
   return (
     <li className="min-w-0">
       <Button
@@ -118,6 +120,7 @@ function Stat({ label, value, sub, onOpen }) {
         <span className={FIGURE}>{value}</span>
         {sub && <span className="block text-xs text-muted-foreground">{sub}</span>}
       </Button>
+      <TypoHint hint={hint} className="mt-1" />
     </li>
   );
 }
@@ -160,6 +163,7 @@ export default function MoneySummary({ digest, onOpen }) {
                 ? "Settled"
                 : `${paidLeftText(figures) ? `${paidLeftText(figures)} · ` : ""}of ${formatAmount(figures.amount, currency)} (${SOURCE_WORDS[figures.amountSource]}${figures.amountBeforeTax ? ", before tax" : ""})`
           }
+          hint={overpaid ? money.overpaidHint : null}
           onOpen={() => onOpen("payments")}
         />
         <Stat

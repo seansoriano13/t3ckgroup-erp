@@ -469,6 +469,8 @@ export const IPAS_NOTIFICATION = {
   // Written by the database (#2004): the Warehouse the day before, Purchasing once per date that passed.
   ARRIVAL_TOMORROW: "IPAS_ARRIVAL_TOMORROW",
   ARRIVAL_LATE: "IPAS_ARRIVAL_LATE",
+  // Written by the database (#2007): the supplier answered a paper check.
+  PAPERS_ANSWERED: "IPAS_PAPERS_ANSWERED",
   SIGNOFF_READY: "IPAS_SIGNOFF_READY",
   SENT_BACK: "IPAS_SENT_BACK",
   APPROVAL_UNDONE: "IPAS_APPROVAL_UNDONE",
@@ -755,6 +757,10 @@ export const IPAS_EVENT_LABELS = {
   status_changed: "Status changed",
   status_date_changed: "Status date changed",
   status_remark_changed: "Status remark changed",
+  paper_check_sent: "Paper check link made",
+  paper_check_answered: "Supplier checked the papers",
+  paper_check_cancelled: "Paper check link cancelled",
+  paper_check_correction_set: "Paper check correction set",
   expected_arrival_set: "Expected day set",
   expected_arrival_skipped: "Expected day skipped",
   actual_checking_stamped: "Actual Checking stamped",
