@@ -28,9 +28,15 @@ describe("SupplierHistoryLine", () => {
     expect(screen.queryByRole("link")).not.toBeInTheDocument()
   })
 
+  it("says why a typed name nobody linked has no orders", () => {
+    show(row({ odoo_supplier_id: null, no_orders: true }))
+    expect(screen.getByText("No orders yet: not linked to Odoo")).toBeInTheDocument()
+    expect(screen.queryByRole("link")).not.toBeInTheDocument()
+  })
+
   it.each([
     ["a supplier with orders and no problems", row({})],
-    ["a name nobody linked", undefined],
+    ["a supplier the database says nothing of", undefined],
   ])("shows no line for %s", (_who, history) => {
     show(history)
     expect(screen.queryByTestId("past-problems")).not.toBeInTheDocument()

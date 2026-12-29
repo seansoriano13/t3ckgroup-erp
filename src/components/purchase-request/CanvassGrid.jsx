@@ -216,7 +216,7 @@ function OfferFiles({ files, readOnly, onChange }) {
  */
 function CellLiner({ line, supplier, cell, editable, canReadMoney, save, onRemove, onClose, projection }) {
   // #2000: the database sends no link or file of a covered supplier, and takes none from this person.
-  const closed = supplier.covered;
+  const closed = supplier.nameHidden;
   const quote = cell.quote ?? {};
   const tag = `${supplier.name}, ${line.item.name}`;
   const field = (key, caption, extra = {}) => (
@@ -329,7 +329,7 @@ function SupplierHeader({ supplier, supplierId, history, accreditation, linkable
       <div className="flex items-start justify-between gap-2">
         <p className="min-w-0 break-words text-sm font-semibold text-foreground">
           <SupplierName supplierId={supplierId} name={supplier.name} from={canvassNumber ?? "the Canvass"} backPath={backPath} />
-          {supplier.letter && !supplier.covered && (
+          {supplier.letter && !supplier.nameHidden && (
             <span className="block text-xs font-normal text-muted-foreground">Others see {supplier.letter}</span>
           )}
         </p>

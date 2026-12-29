@@ -12,8 +12,10 @@ alter table public.request_canvasses add column if not exists first_winner_at ti
 
 -- ── Where the real values wait ──────────────────────────────────────────
 
+-- No foreign key to the supplier: a row stays when its supplier is removed, so a letter is never
+-- given twice on a Canvass and the reveal can still say who it was.
 create table if not exists public.request_canvass_covered_suppliers (
-  supplier_id      uuid primary key references public.request_canvass_suppliers (id) on delete cascade deferrable initially deferred,
+  supplier_id      uuid primary key,
   canvass_id       uuid not null references public.request_canvasses (id) on delete cascade,
   letter_no        integer not null,
   supplier_name    text,
@@ -91,6 +93,43 @@ revoke all on function public._canvass_letter(integer) from public, anon, authen
 revoke all on function public._canvass_moving() from public, anon, authenticated;
 revoke all on function public._canvass_is_covered(uuid) from public, anon, authenticated;
 
+-- ── Three different suppliers ───────────────────────────────────────────
+
+-- How many DIFFERENT suppliers a Canvass has, leaving out `p_except`. Two people covering may each add
+-- the same one (refusing it would say the name), so it counts once: by Odoo id, else by the
+-- normalised name. A typed name counts with the Odoo supplier it is linked to, or that another row of
+-- the same name has.
+create or replace function public._canvass_supplier_count(p_canvass_id uuid, p_except uuid default null)
+returns integer language sql stable set search_path = public as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = the three-supplier rules).
+  with named as (
+    select public._supplier_name_key(
+             -- Its hidden name while covered, and after a reveal that had to number it, "Name (2)".
+             case when h.supplier_name is not null
+                   and (c.covered or left(s.supplier_name, length(h.supplier_name) + 2) = h.supplier_name || ' (')
+               then h.supplier_name else s.supplier_name end) as name_key,
+           case when c.covered and h.supplier_name is not null then h.odoo_supplier_id else s.odoo_supplier_id end as odoo
+      from public.request_canvass_suppliers s
+      join public.request_canvasses c on c.id = s.canvass_id
+      left join public.request_canvass_covered_suppliers h on h.supplier_id = s.id
+     where s.canvass_id = p_canvass_id and s.id is distinct from p_except
+  )
+  select count(distinct coalesce(
+           coalesce(n.odoo,
+                    (select min(o.odoo) from named o where o.name_key = n.name_key),
+                    (select l.odoo_supplier_id from public.supplier_name_links l where l.name_key = n.name_key))::text,
+           'name ' || n.name_key))::integer
+    from named n
+$$;
+revoke all on function public._canvass_supplier_count(uuid, uuid) from public, anon, authenticated;
+
+create or replace function public.canvass_suppliers_covered(p_canvass_id uuid)
+returns boolean language sql stable security definer set search_path = public as $$
+  select s.n >= 3
+      or (s.n >= 1 and exists (select 1 from public.request_canvass_no_other_supplier m where m.canvass_id = p_canvass_id))
+    from (select public._canvass_supplier_count(p_canvass_id) as n) s
+$$;
+
 -- ── Guards: what may be written while covered ───────────────────────────
 
 -- The flag and its two stamps are written only by the functions here, and the working sheet's files
@@ -121,9 +160,9 @@ $$;
 create or replace function public.request_canvass_suppliers_cover()
 returns trigger language plpgsql security definer set search_path = public as $$
 declare
-  v_me     uuid := public.get_employee_id();
-  v_secret public.request_canvass_covered_suppliers;
-  v_no     integer;
+  v_me      uuid := public.get_employee_id();
+  v_covered boolean;
+  v_no      integer;
 begin
   if public._canvass_moving() then
     return new;
@@ -132,21 +171,20 @@ begin
      and (public._canvass_is_covered(old.canvass_id) or public._canvass_is_covered(new.canvass_id)) then
     raise exception 'A supplier stays on its Canvass.' using errcode = '42501';
   end if;
+  if tg_op = 'UPDATE' and new.supplier_name is not distinct from old.supplier_name
+     and new.odoo_supplier_id is not distinct from old.odoo_supplier_id then
+    return new;
+  end if;
+  -- Under a row lock: a cover or uncover under way finishes first, and this reads what it left.
+  select c.covered into v_covered from public.request_canvasses c where c.id = new.canvass_id for share;
   -- A blank name is left for the table's own rules to refuse.
-  if not public._canvass_is_covered(new.canvass_id) or nullif(btrim(new.supplier_name), '') is null then
+  if not coalesce(v_covered, false) or nullif(btrim(new.supplier_name), '') is null then
     return new;
   end if;
 
-  if tg_op = 'UPDATE' then
-    if new.supplier_name is not distinct from old.supplier_name
-       and new.odoo_supplier_id is not distinct from old.odoo_supplier_id then
-      return new;
-    end if;
-    select * into v_secret from public.request_canvass_covered_suppliers where supplier_id = old.id;
-    if auth.uid() is not null and (v_me is null or old.created_by is distinct from v_me) then
-      raise exception 'Only the person who added this supplier can change who it is while names are covered.'
-        using errcode = '42501';
-    end if;
+  if tg_op = 'UPDATE' and auth.uid() is not null and (v_me is null or old.created_by is distinct from v_me) then
+    raise exception 'Only the person who added this supplier can change who it is while names are covered.'
+      using errcode = '42501';
   end if;
 
   -- Said only about the caller's own names, so it gives away nobody else's.
@@ -189,6 +227,7 @@ declare
   v_files boolean;
   v_quote uuid;
   v_owner uuid;
+  v_covered boolean;
 begin
   if public._canvass_moving() then
     return new;
@@ -197,13 +236,17 @@ begin
      and (public._canvass_is_covered(old.canvass_id) or public._canvass_is_covered(new.canvass_id)) then
     raise exception 'A quote stays on its Canvass.' using errcode = '42501';
   end if;
-  if not public._canvass_is_covered(new.canvass_id) then
-    return new;
-  end if;
   v_link := nullif(btrim(coalesce(new.source_link, '')), '') is not null;
   v_files := coalesce(new.brochure, '[]'::jsonb) <> '[]'::jsonb;
   if not v_link and not v_files then
-    new.source_link := null;
+    if public._canvass_is_covered(new.canvass_id) then
+      new.source_link := null;
+    end if;
+    return new;
+  end if;
+  -- Under a row lock, as for a supplier: a link must not slip in while the Canvass is being covered.
+  select c.covered into v_covered from public.request_canvasses c where c.id = new.canvass_id for share;
+  if not coalesce(v_covered, false) then
     return new;
   end if;
 
@@ -233,6 +276,9 @@ $$;
 create or replace function public.canvass_covered_offer_clear(p_quote_id uuid, p_quote jsonb)
 returns void language plpgsql security definer set search_path = public as $$
 begin
+  if auth.uid() is not null and not public.canvass_can_write() then
+    raise exception 'Only Purchasing changes a quote.' using errcode = '42501';
+  end if;
   update public.request_canvass_covered_offers o
      set source_link = case when p_quote ? 'source_link' and nullif(btrim(coalesce(p_quote ->> 'source_link', '')), '') is null
                             then null else o.source_link end,
@@ -242,7 +288,7 @@ begin
     join public.request_canvass_suppliers s on s.id = q.supplier_id
    where o.quote_id = p_quote_id and q.id = o.quote_id
      and s.created_by = public.get_employee_id()
-     and public.canvass_can_write() and public.canvass_can_read(q.canvass_id);
+     and public.canvass_can_read(q.canvass_id);
 end
 $$;
 revoke all on function public.canvass_covered_offer_clear(uuid, jsonb) from public, anon;
@@ -318,7 +364,8 @@ begin
         v_value := v_meta ->> v_key;
         if v_meta ->> 'event' = 'canvass_backup' and v_value is not null then
           v_value := coalesce((select public._canvass_letter(c.letter_no) from public.request_canvass_covered_suppliers c
-                                where c.canvass_id = p_canvass_id and c.supplier_name = v_value), 'a supplier');
+                                where c.canvass_id = p_canvass_id and c.supplier_name = v_value
+                                order by c.letter_no limit 1), 'a supplier');
           -- A supplier since removed or renamed.
           if v_value = 'a supplier' then
             v_content := replace(v_content, v_meta ->> v_key, v_value);
@@ -361,6 +408,53 @@ begin
 end
 $$;
 
+-- The winners' files, which waited while covered, go onto their Components, whoever caused the
+-- reveal. Only the files: no money, nothing returned, and nobody can call it. A sheet locked by a Go
+-- stays as it is, as it would refuse a pick.
+create or replace function public._canvass_fill_winner_files(p_canvass_id uuid)
+returns void language plpgsql set search_path = public as $$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated below (caller = _canvass_uncover).
+declare
+  v_win    record;
+  v_comp   public.costing_components;
+  v_docs   jsonb;
+  v_bypass text := coalesce(current_setting('costing.bypass', true), '');
+begin
+  for v_win in
+    select coalesce(i.component_id, public._canvass_item_component(i.id)) as component_id, q.id as quote_id, q.brochure
+      from public.request_canvass_winners w
+      join public.request_canvass_quotes q on q.supplier_id = w.supplier_id and q.item_id = w.item_id
+      join public.purchase_request_items i on i.id = w.item_id
+     where q.canvass_id = p_canvass_id and q.brochure <> '[]'::jsonb and jsonb_typeof(q.brochure) = 'array'
+       and not public.canvass_item_is_locked(i.id)
+     order by w.item_id
+  loop
+    select * into v_comp from public.costing_components where id = v_win.component_id for update;
+    if not found then
+      continue;
+    end if;
+    if exists (select 1 from public.costing_bid_decisions d
+                where d.matrix_id = public.costing_matrix_of('costing_components', to_jsonb(v_comp))
+                  and d.cleared_at is null and d.verdict = 'go') then
+      continue;
+    end if;
+    -- As canvass_fill_from_winner: documents that cite a quote are the Canvass's, the rest the user's.
+    select coalesce(jsonb_agg(d), '[]'::jsonb) into v_docs
+      from jsonb_array_elements(case when jsonb_typeof(v_comp.documents) = 'array' then v_comp.documents else '[]'::jsonb end) d
+     where not (jsonb_typeof(d) = 'object' and d ? 'offer_id');
+    v_docs := v_docs || (select jsonb_agg(b || jsonb_build_object('offer_id', v_win.quote_id))
+                           from jsonb_array_elements(v_win.brochure) b);
+    if v_docs is distinct from v_comp.documents then
+      -- The person who caused the reveal may hold no right on the sheet, and gets none.
+      perform set_config('costing.bypass', 'on', true);
+      update public.costing_components set documents = v_docs where id = v_comp.id;
+      perform set_config('costing.bypass', v_bypass, true);
+    end if;
+  end loop;
+end
+$$;
+revoke all on function public._canvass_fill_winner_files(uuid) from public, anon, authenticated;
+
 -- Moves everything back and writes the history line, which says which letter was who.
 create or replace function public._canvass_uncover(p_canvass_id uuid, p_by_winners boolean)
 returns void language plpgsql security definer set search_path = public as $$
@@ -371,24 +465,29 @@ declare
   v_name    text;
   v_n       integer;
   v_key     text;
-  v_supplier uuid;
 begin
   select * into v_canvass from public.request_canvasses where id = p_canvass_id for update;
   if v_canvass.id is null or not v_canvass.covered then
     return;
   end if;
-  select string_agg(public._canvass_letter(c.letter_no) || ' is ' || c.supplier_name, ', ' order by c.letter_no)
+  -- Suppliers removed while covered too: history lines written then still say their letters.
+  select string_agg(public._canvass_letter(c.letter_no) || ' is ' || c.supplier_name
+                    || case when s.id is null then ' (since removed)' else '' end, ', ' order by c.letter_no)
     into v_key
     from public.request_canvass_covered_suppliers c
-    join public.request_canvass_suppliers s on s.id = c.supplier_id
-   where c.canvass_id = p_canvass_id;
+    left join public.request_canvass_suppliers s on s.id = c.supplier_id
+   where c.canvass_id = p_canvass_id and c.supplier_name is not null;
 
   perform set_config('canvass.cover_move', 'on', true);
-  update public.request_canvass_suppliers set supplier_name = 'covering ' || id::text where canvass_id = p_canvass_id;
+  -- Only a supplier with a saved name is renamed: nothing else has anything to come back.
+  update public.request_canvass_suppliers s set supplier_name = 'covering ' || s.id::text
+   where s.canvass_id = p_canvass_id
+     and exists (select 1 from public.request_canvass_covered_suppliers c
+                  where c.supplier_id = s.id and c.supplier_name is not null);
   for v_row in
     select c.* from public.request_canvass_covered_suppliers c
       join public.request_canvass_suppliers s on s.id = c.supplier_id
-     where c.canvass_id = p_canvass_id order by c.letter_no
+     where c.canvass_id = p_canvass_id and c.supplier_name is not null order by c.letter_no
   loop
     -- Someone who couldn't see a name may have added it again.
     v_name := v_row.supplier_name;
@@ -424,24 +523,18 @@ begin
   delete from public.request_canvass_covered_files where canvass_id = p_canvass_id;
   perform set_config('canvass.cover_move', '', true);
 
-  -- The winners' files can reach their Components now. Only for someone who may write the Canvass.
-  if public.canvass_can_write() then
-    for v_supplier in select s.id from public.request_canvass_suppliers s where s.canvass_id = p_canvass_id order by s.id loop
-      perform public._canvass_refill_winners(v_supplier);
-    end loop;
-  end if;
+  perform public._canvass_fill_winner_files(p_canvass_id);
 
-  if v_actor is not null then
-    perform public._purchase_request_post_event(
-      v_canvass.request_id,
-      v_actor,
-      case when p_by_winners
-        then format('%s: every line has a winner, so the supplier names are shown.', v_canvass.number)
-        else format('%s: supplier names shown before every line had a winner.', v_canvass.number)
-      end || coalesce(' ' || v_key || '.', ''),
-      jsonb_build_object('event', 'canvass_cover', 'covered', false, 'by_winners', p_by_winners)
-    );
-  end if;
+  -- With no employee signed in the line has no author, which the table allows.
+  perform public._purchase_request_post_event(
+    v_canvass.request_id,
+    v_actor,
+    case when p_by_winners
+      then format('%s: every line has a winner, so the supplier names are shown.', v_canvass.number)
+      else format('%s: supplier names shown before every line had a winner.', v_canvass.number)
+    end || coalesce(' ' || v_key || '.', ''),
+    jsonb_build_object('event', 'canvass_cover', 'covered', false, 'by_winners', p_by_winners)
+  );
 end
 $$;
 
@@ -524,6 +617,7 @@ declare
   v_item    uuid;
   v_request uuid;
   v_canvass uuid;
+  v_covered boolean;
 begin
   if tg_table_name = 'request_canvass_winners' then
     v_item := new.item_id;
@@ -531,7 +625,11 @@ begin
   else
     v_request := case when tg_op = 'DELETE' then old.request_id else new.request_id end;
   end if;
-  select c.id into v_canvass from public.request_canvasses c where c.request_id = v_request and c.covered;
+  -- Covered now, or covered once and shown early: both ask a new reason from here on.
+  select c.id, c.covered into v_canvass, v_covered from public.request_canvasses c
+   where c.request_id = v_request
+     and (c.covered or (c.names_revealed_at is null and exists (
+            select 1 from public.request_canvass_covered_suppliers h where h.canvass_id = c.id)));
   if v_canvass is null then
     return null;
   end if;
@@ -547,7 +645,13 @@ begin
           and not public.canvass_item_is_locked(i.id)
           and not exists (select 1 from public.request_canvass_winners w where w.item_id = i.id))
   then
-    perform public._canvass_uncover(v_canvass, true);
+    if v_covered then
+      perform public._canvass_uncover(v_canvass, true);
+    else
+      perform set_config('canvass.cover_move', 'on', true);
+      update public.request_canvasses set names_revealed_at = now() where id = v_canvass;
+      perform set_config('canvass.cover_move', '', true);
+    end if;
   end if;
   return null;
 end
@@ -843,3 +947,143 @@ begin
   );
 end
 $function$;
+
+-- ── The three-supplier rules count different suppliers ──────────────────
+
+CREATE OR REPLACE FUNCTION public.request_canvass_no_other_supplier_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_canvass uuid := case when tg_op = 'DELETE' then old.canvass_id else new.canvass_id end;
+  v_count   integer;
+begin
+  -- The Canvass is going (a cascade): nothing left to protect.
+  if not exists (select 1 from public.request_canvasses where id = v_canvass) then
+    return coalesce(new, old);
+  end if;
+  v_count := public._canvass_supplier_count(v_canvass); -- (#2000) different suppliers
+
+  if tg_op = 'DELETE' then
+    if v_count < 3 and exists (
+      select 1
+        from public.request_canvass_winners w
+        join public.purchase_request_items i on i.id = w.item_id
+        join public.request_canvasses c on c.request_id = i.request_id
+       where c.id = v_canvass
+    ) then
+      raise exception 'A winner depends on this note. Take the winners off first, or add the missing suppliers.'
+        using errcode = '22023';
+    end if;
+    return old;
+  end if;
+
+  if v_count = 0 then
+    raise exception 'The first supplier can''t be explained away. Add a supplier first.' using errcode = '22023';
+  end if;
+  if v_count >= 3 then
+    raise exception 'This Canvass already has three suppliers, so there is nothing to explain.' using errcode = '22023';
+  end if;
+  return new;
+end
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.request_canvass_suppliers_keep_winners_covered()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_left integer;
+begin
+  -- The Canvass is going (a cascade): nothing left to protect.
+  if not exists (select 1 from public.request_canvasses where id = old.canvass_id) then
+    return old;
+  end if;
+
+  v_left := public._canvass_supplier_count(old.canvass_id, old.id); -- (#2000) different suppliers
+
+  if v_left >= 3 or v_left = 0 then
+    return old;
+  end if;
+  if exists (select 1 from public.request_canvass_no_other_supplier m where m.canvass_id = old.canvass_id) then
+    return old;
+  end if;
+
+  if exists (
+    select 1
+      from public.request_canvass_winners w
+      join public.request_canvass_quotes q on q.item_id = w.item_id and q.supplier_id = w.supplier_id
+     where q.canvass_id = old.canvass_id
+       and w.supplier_id <> old.id
+  ) then
+    raise exception 'A winner needs three suppliers. Take the winners off first, add another supplier, or add a No other supplier note.'
+      using errcode = '22023';
+  end if;
+  return old;
+end
+$function$
+;
+
+CREATE OR REPLACE FUNCTION public.request_canvass_winners_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_item   uuid := case when tg_op = 'DELETE' then old.item_id else new.item_id end;
+  v_status text;
+  v_canvass uuid;
+begin
+  select i.status into v_status from public.purchase_request_items i where i.id = v_item;
+  -- The line is going (a cascade): nothing left to protect.
+  if not found then
+    return coalesce(new, old);
+  end if;
+
+  if public.canvass_lock_applies() and public.canvass_item_is_locked(v_item) then
+    raise exception 'This line is Purchased, so its winner and reason can''t change. A Super Admin can unlock it.'
+      using errcode = '55000';
+  end if;
+
+  if tg_op = 'DELETE' then
+    return old;
+  end if;
+
+  -- The person first: someone without Purchasing is not allowed, whatever the supplier count.
+  if auth.uid() is not null and not public.canvass_can_write() then
+    raise exception 'You are not allowed to pick a Canvass winner.' using errcode = '42501';
+  end if;
+
+  if v_status = 'cancelled' then
+    raise exception 'A cancelled line can''t get a winner.' using errcode = '22023';
+  end if;
+  if length(btrim(coalesce(new.reason, ''))) = 0 then
+    raise exception 'A winner needs a reason.' using errcode = '22023';
+  end if;
+
+  select q.canvass_id into v_canvass
+    from public.request_canvass_quotes q
+   where q.supplier_id = new.supplier_id and q.item_id = new.item_id;
+  if v_canvass is null then
+    raise exception 'That supplier did not quote this line.' using errcode = '23503';
+  end if;
+  if not public.canvass_suppliers_covered(v_canvass) then
+    -- (#2000) Three or more in the columns, fewer than three different ones. No name is said.
+    if (select count(*) from public.request_canvass_suppliers s where s.canvass_id = v_canvass) >= 3 then
+      raise exception 'Some of these suppliers are the same one. Add a different supplier before picking a winner.'
+        using errcode = '22023';
+    end if;
+    raise exception 'A winner needs three suppliers, or a No other supplier note for the missing ones.' using errcode = '22023';
+  end if;
+
+  new.reason := btrim(new.reason);
+  return new;
+end
+$function$
+;

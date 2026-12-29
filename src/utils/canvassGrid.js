@@ -40,9 +40,9 @@ function supplierColumn(supplier, canReadMoney) {
     leadTimeDays: supplier.lead_time_days ?? null,
     qualityNote: supplier.quality_note ?? null,
     odooSupplierId: supplier.odoo_supplier_id ?? null,
-    // #2000: set only while the Canvass is covered. `covered` means this reader has the letter only.
+    // #2000: set only while the Canvass is covered. `nameHidden` means this reader has the letter only.
     letter: supplier.covered_letter ?? null,
-    covered: Boolean(supplier.covered_letter) && !supplier.covered_own,
+    nameHidden: Boolean(supplier.covered_letter) && !supplier.covered_own,
     rate: null,
     rateMissing: false,
   };

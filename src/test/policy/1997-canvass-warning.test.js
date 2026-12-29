@@ -140,10 +140,10 @@ describe("canvass_supplier_history", () => {
         expect(by[supplierIds.old]).toMatchObject({ no_orders: false, damaged: 0 })
     })
 
-    it("says which supplier has no order at all, and nothing of a name nobody linked", async () => {
+    it("says which supplier has no order at all, and which name nobody linked", async () => {
         const by = await history("outsider")
         expect(by[supplierIds.never]).toMatchObject({ no_orders: true, late: 0, damaged: 0, short: 0 })
-        expect(by[supplierIds.typed]).toBeUndefined()
+        expect(by[supplierIds.typed]).toMatchObject({ odoo_supplier_id: null, no_orders: true, late: 0, damaged: 0, short: 0 })
     })
 
     it("claims no history to a reader of the Canvass who reads no IPAS", async () => {

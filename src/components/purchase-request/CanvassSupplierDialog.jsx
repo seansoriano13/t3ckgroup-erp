@@ -114,7 +114,7 @@ export default function CanvassSupplierDialog({ open, onOpenChange, supplier = n
 
       <div className="space-y-1.5">
         <Caption required>Supplier</Caption>
-        {supplier?.covered ? (
+        {supplier?.nameHidden ? (
           <p className="text-sm text-foreground">
             {supplier.name}
             <span className="block text-xs text-muted-foreground">The name is covered. Only the person who added it can change it.</span>

@@ -42,12 +42,24 @@ export function problemsSummary({ needs_attention: attention, short, late }) {
 }
 
 /**
+ * Whether a problem's day is one the Canvass's line counts: the last 12 months by the Manila day, as
+ * canvass_supplier_history reckons them. `now` is for tests.
+ */
+export function inLastTwelveMonths(day, now = new Date()) {
+  if (!day) return false;
+  const [year, month, date] = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Manila" }).format(now).split("-");
+  // A year before Feb 29 is Feb 28, as the database says it.
+  return day >= `${year - 1}-${month}-${month === "02" && date === "29" ? "28" : date}`;
+}
+
+/**
  * The Canvass's one line about a supplier's past (#1997), from a `canvass_supplier_history` row:
  * "No orders yet", the problems of the last 12 months, or null when there is nothing to say.
  */
 export function canvassHistoryText(row) {
   if (!row) return null;
-  if (row.no_orders) return "No orders yet";
+  // A typed name nobody linked has no Odoo id: its orders can't be found.
+  if (row.no_orders) return row.odoo_supplier_id === null ? "No orders yet: not linked to Odoo" : "No orders yet";
   const count = (n, one, many) => n > 0 && `${n} ${n === 1 ? one : many}`;
   const parts = [
     count(row.late, "late order", "late orders"),

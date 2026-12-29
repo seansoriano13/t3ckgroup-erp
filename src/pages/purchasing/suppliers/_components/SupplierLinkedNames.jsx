@@ -4,7 +4,7 @@ import toast from "react-hot-toast";
 import { Link2 } from "lucide-react";
 
 import LinerList from "@/components/record/LinerList";
-import { supplierKeys } from "@/components/supplier/supplierKeys";
+import { refreshSupplierLinks } from "@/components/supplier/refreshSupplierLinks";
 import { Button } from "@/components/ui/button";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import SectionHeader from "@/components/ui/SectionHeader";
@@ -20,7 +20,7 @@ export default function SupplierLinkedNames({ names }) {
     onSuccess: () => {
       toast.success("Name unlinked");
       setUnlinking(null);
-      queryClient.invalidateQueries({ queryKey: supplierKeys.all });
+      refreshSupplierLinks(queryClient);
     },
     onError: (error) => toast.error(error.message),
   });

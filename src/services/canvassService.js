@@ -1,6 +1,6 @@
 import { supabase } from "../lib/supabase";
 import { fetchAllRows, fetchAllRowsIn } from "../lib/fetchAllRows";
-import { DEFAULT_CURRENCY, MAX_LEAD_DAYS } from "../constants/canvass";
+import { DEFAULT_CURRENCY, MAX_LEAD_DAYS, MAX_BACKUP_REASON } from "../constants/canvass";
 import { isExpired, phpFigure } from "../utils/canvassMath";
 
 /**
@@ -603,9 +603,12 @@ export const canvassService = {
    */
   async setBackup(itemId, supplierId, reason) {
     requireIds({ "line id": itemId, "supplier id": supplierId });
+    const line = oneLine(reason);
+    // Said here: the database's own refusal of a long one names a constraint.
+    if (line?.length > MAX_BACKUP_REASON) throw new Error(`Keep the reason to ${MAX_BACKUP_REASON} characters or fewer.`);
     const { data, error } = await supabase
       .from("request_canvass_backups")
-      .upsert({ item_id: itemId, supplier_id: supplierId, reason: oneLine(reason) }, { onConflict: "item_id" })
+      .upsert({ item_id: itemId, supplier_id: supplierId, reason: line }, { onConflict: "item_id" })
       .select()
       .single();
     if (error) throw error;

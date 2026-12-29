@@ -103,3 +103,20 @@ describe("Use the backup on the request", () => {
         expect(screen.queryByRole("button", { name: "Use the backup" })).not.toBeInTheDocument()
     })
 })
+
+describe("why the backup lost, edited in the line", () => {
+    it("says plainly that a reason over 200 characters is too long, and saves nothing", async () => {
+        const user = setupUser()
+        seed()
+        render(<CanvassGrid request={REQUEST} />)
+
+        const box = await screen.findByRole("textbox", { name: "Why the backup lost, Test chair" })
+        await user.clear(box)
+        await user.click(box)
+        await user.paste("x".repeat(201))
+        await user.tab()
+
+        expect(await screen.findByText("Keep the reason to 200 characters or fewer.")).toBeInTheDocument()
+        expect(db.rows("request_canvass_backups")[0].reason).toBe("Slower to deliver")
+    })
+})

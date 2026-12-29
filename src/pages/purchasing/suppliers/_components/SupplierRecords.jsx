@@ -14,7 +14,7 @@ import { supplierService } from "@/services/supplierService";
 import { canvassHref } from "@/utils/canvassList";
 import { formatAmount } from "@/utils/canvassGrid";
 import { formatDateOnly, formatDateWith } from "@/utils/formatDate";
-import { PROBLEM_KINDS, promisedTook } from "@/utils/supplierPage";
+import { inLastTwelveMonths, PROBLEM_KINDS, promisedTook } from "@/utils/supplierPage";
 
 const LINK = "underline decoration-border underline-offset-2 hover:decoration-foreground";
 
@@ -132,7 +132,7 @@ export function SupplierProblems({ supplierId, name }) {
       icon={TriangleAlert}
       title="Problems"
       noun="problems"
-      description="Damaged or short items on Transmittals, and orders later than promised."
+      description="Damaged or short items on Transmittals, and orders later than promised. All time, newest first; a Canvass counts those marked Last 12 months."
       empty="No problems found."
       queryKey={(paging) => supplierKeys.problems(supplierId, paging)}
       read={(paging) => supplierService.getProblems(supplierId, paging)}
@@ -150,6 +150,7 @@ export function SupplierProblems({ supplierId, name }) {
                 {p.reference}
               </RecordLink>
               {[formatDateOnly(p.happened_on), p.detail].filter(Boolean).map((part) => ` · ${part}`)}
+              {inLastTwelveMonths(p.happened_on) && <span className="font-semibold text-foreground"> · Last 12 months</span>}
             </>
           ),
           subWrap: true,

@@ -296,8 +296,10 @@ function writeArgs() {
     const money = { p_paid_on: day, p_amount: 10, p_method_id: null, p_check_no: null, p_proof_url: null }
     return {
         canvass_add_supplier: { p_request_id: request, p_supplier: { supplier_name: "Another" } },
+        canvass_covered_offer_clear: { p_quote_id: id, p_quote: {} },
         canvass_pick_supplier_for_all: { p_canvass_id: canvass, p_supplier_id: supplier, p_reason: "cheapest" },
         canvass_save_quote: { p_supplier_id: supplier, p_item_id: item, p_quote: { brand: "Y" } },
+        canvass_set_cover: { p_canvass_id: canvass, p_covered: true },
         canvass_unlock_line: { p_item_id: item, p_reason: "again" },
         canvass_use_same_reason: { p_canvass_id: canvass, p_reason: "cheapest" },
         ipas_add_charge: { ...ofIpas, p_kind_id: id, p_charged_on: day, p_amount_php: 1 },

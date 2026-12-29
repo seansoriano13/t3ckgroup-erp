@@ -10,8 +10,9 @@
  */
 import { describe, it, expect, beforeAll, afterAll } from "vitest"
 import { ids, clientFor, ensureCastLoaded } from "./support/cast.js"
-import { serviceClient } from "./support/stack.js"
-import { MARKER } from "./support/rows.js"
+import { serviceClient, sql } from "./support/stack.js"
+import { MARKER, makeSor } from "./support/rows.js"
+import { purgeCostingForSors } from "./support/costing.js"
 
 const svc = () => serviceClient()
 const requestIds = []
@@ -335,5 +336,125 @@ describe("turned off early", () => {
         await ok(cover(all.canvass, true), "cover")
         await ok((await as("outsider")).rpc("canvass_pick_supplier_for_all", { p_canvass_id: all.canvass, p_supplier_id: all.suppliers[0], p_reason: "Has both" }), "all")
         expect((await stateOf(all.canvass)).covered).toBe(false)
+    })
+})
+
+const add = async (who, request, supplier) =>
+    ok((await as(who)).rpc("canvass_add_supplier", { p_request_id: request, p_supplier: supplier, p_price: {} }), "add")
+const nameOf = async (id) => (await ok(svc().from("request_canvass_suppliers").select("supplier_name").eq("id", id).single(), "name")).supplier_name
+const lastCoverLine = async (request) =>
+    ok(
+        svc().from("purchase_request_messages").select("content, author_id").eq("request_id", request).eq("metadata->>event", "canvass_cover").order("created_at", { ascending: false }).limit(1).single(),
+        "cover line",
+    )
+
+describe("added while the Canvass is being covered", () => {
+    it("waits for the cover, takes a letter, and keeps its real name after the reveal", async () => {
+        const req = await canvassed("Race")
+        const covering = await sql().connect()
+        let adding
+        try {
+            await covering.query("begin")
+            await covering.query("select public._canvass_cover($1)", [req.canvass])
+            adding = sql().query(
+                "insert into public.request_canvass_suppliers (canvass_id, supplier_name, currency, sort_order, created_by) values ($1, 'Latecomer Goods', 'PHP', 3, $2) returning id",
+                [req.canvass, ids.outsider],
+            )
+            await new Promise((resolve) => setTimeout(resolve, 500))
+            await covering.query("commit")
+        } finally {
+            covering.release()
+        }
+        const { rows } = await adding
+        expect(await nameOf(rows[0].id)).toBe("Supplier D")
+        await ok(cover(req.canvass, false), "off")
+        expect(await nameOf(rows[0].id)).toBe("Latecomer Goods")
+    })
+})
+
+describe("the same supplier twice, and letters", () => {
+    it("counts one supplier added by two people once, and says no name", async () => {
+        const req = await canvassed("Twice", 1)
+        await ok(svc().from("request_canvass_suppliers").delete().eq("id", req.suppliers[2]), "third off")
+        await ok(cover(req.canvass, true), "cover")
+        const again = await add("stageParticipant", req.id, { supplier_name: `  ${NAMES[0].toUpperCase()} ` })
+        const refused = await pick(req.items[0], req.suppliers[0])
+        expect(refused.error.message).toMatch(/same one/)
+        expect(refused.error.message).not.toContain(NAMES[0])
+        expect((await stateOf(req.canvass)).covered).toBe(true)
+        // Two different ones are short of three, so the note that says why is taken.
+        await ok((await as("outsider")).from("request_canvass_no_other_supplier").insert({ canvass_id: req.canvass, reason: "Only two sell it", actor_id: ids.outsider }).select(), "note")
+        await ok(pick(req.items[0], req.suppliers[0]), "pick")
+        expect(await nameOf(again.supplier.id)).toBe(`${NAMES[0].toUpperCase()} (2)`)
+    })
+
+    it("never gives a letter twice, and says who a removed one was", async () => {
+        const req = await canvassed("Letters")
+        await ok(cover(req.canvass, true), "cover")
+        const gone = await add("outsider", req.id, { supplier_name: "Brixlow Works" })
+        await ok((await as("outsider")).from("request_canvass_suppliers").delete().eq("id", gone.supplier.id), "remove")
+        const next = await add("outsider", req.id, { supplier_name: "Harnby Goods" })
+        expect([gone.supplier.supplier_name, next.supplier.supplier_name]).toEqual(["Supplier D", "Supplier E"])
+        await ok(cover(req.canvass, false), "off")
+        expect((await lastCoverLine(req.id)).content).toMatch(/Supplier D is Brixlow Works \(since removed\), Supplier E is Harnby Goods/)
+
+        // Shown early, then every line is won: a change needs its own reason from here on.
+        expect((await stateOf(req.canvass)).names_revealed_at).toBeNull()
+        await ok(pick(req.items[0], req.suppliers[0]), "pick")
+        await ok(pick(req.items[1], req.suppliers[1]), "pick")
+        expect((await stateOf(req.canvass)).names_revealed_at).not.toBeNull()
+        expect((await pick(req.items[0], req.suppliers[1])).error.message).toMatch(/new reason/)
+    })
+
+    it("writes the reveal's line with no author when no employee caused it", async () => {
+        const req = await canvassed("Nobody")
+        await ok(cover(req.canvass, true), "cover")
+        await ok(pick(req.items[0], req.suppliers[0]), "pick")
+        await sql().query("update public.purchase_request_items set status = 'cancelled' where id = $1", [req.items[1]])
+        const line = await lastCoverLine(req.id)
+        expect(line.author_id).toBeNull()
+        expect(line.content).toMatch(/every line has a winner/)
+    })
+})
+
+describe("revealed by someone who can't write the Canvass", () => {
+    let sorId, component, request
+
+    afterAll(async () => {
+        await svc().from("request_canvasses").delete().eq("request_id", request)
+        await svc().from("purchase_request_items").delete().eq("request_id", request)
+        await svc().from("purchase_requests").delete().eq("id", request)
+        await purgeCostingForSors([sorId])
+        await svc().from("sales_opportunities").delete().eq("id", sorId)
+    })
+
+    it("still puts the winner's files on its Component", async () => {
+        sorId = await makeSor({ registeredBy: ids.dealOwner, dealOwnerId: ids.dealOwner })
+        const matrix = await ok(svc().rpc("costing_open_matrix", { p_opportunity_id: sorId }), "matrix")
+        const line = await ok(svc().from("costing_tender_lines").insert({ matrix_id: matrix, position: 1, tender_specification: "Trolley", quantity: 1 }).select("id").single(), "line")
+        component = (await ok(svc().from("costing_components").insert({ tender_line_id: line.id, position: 1, name: "Trolley", quantity: 1 }).select("id").single(), "component")).id
+        request = (await ok(svc().from("purchase_requests").insert({ opportunity_id: sorId, created_by: ids.dealOwner }).select("id").single(), "request")).id
+        for (const [who, side] of [["outsider", "purchasing"], ["dealOwner", "sales"]]) {
+            await ok(svc().from("purchase_request_members").upsert({ request_id: request, employee_id: ids[who], side }, { onConflict: "request_id,employee_id" }), "member")
+        }
+        const item = async (values) =>
+            (await ok(svc().from("purchase_request_items").insert({ request_id: request, quantity: 1, requested_by: ids.dealOwner, ...values }).select("id").single(), "item")).id
+        const won = await item({ source: "component", component_id: component, name: "Trolley" })
+        const open = await item({ source: "new", name: "Strap" })
+        const suppliers = []
+        for (const n of [0, 1, 2]) {
+            const added = await add("outsider", request, { supplier_name: NAMES[n] })
+            suppliers.push(added.supplier.id)
+        }
+        const canvass = (await ok(svc().from("request_canvasses").select("id").eq("request_id", request).single(), "canvass")).id
+        await save("outsider", suppliers[0], won, { brochure: FILES(0) }, 100)
+        await ok(cover(canvass, true), "cover")
+        await ok(pick(won, suppliers[0]), "pick")
+        const documents = async () => JSON.stringify((await ok(svc().from("costing_components").select("documents").eq("id", component).single(), "documents")).documents)
+        expect(await documents()).not.toContain("hidden-file-0")
+
+        await ok((await as("dealOwner")).rpc("purchase_request_remove_item", { p_item_id: open }), "remove")
+        expect((await stateOf(canvass)).covered).toBe(false)
+        expect(await documents()).toContain("hidden-file-0")
     })
 })

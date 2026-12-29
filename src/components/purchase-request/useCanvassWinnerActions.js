@@ -1,6 +1,7 @@
 import { useState } from "react";
 import toast from "react-hot-toast";
 
+import { MAX_BACKUP_REASON } from "../../constants/canvass";
 import { canvassService } from "../../services/canvassService";
 import { quoteHold } from "../../utils/canvassMath";
 
@@ -50,7 +51,7 @@ export function reasonDialogCopy(ask, note) {
         title: `${ask.supplier.name} is the backup for ${ask.line.item.name}?`,
         intro: `The one to call next. Say in one line why it lost; it is printed on the Canvass.${expiredNote(ask.supplier)}`,
         label: "Why it lost",
-        maxLength: 200,
+        maxLength: MAX_BACKUP_REASON,
         confirmLabel: "Mark backup",
       };
     case "all":
