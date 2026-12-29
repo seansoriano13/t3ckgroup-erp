@@ -16,7 +16,8 @@ import { costingMatrixService } from "../../services/costingMatrixService";
 import { figureAmount, isDecided, isSent, mayChange, movedSince, suggestionsFor, totalPreview } from "../../utils/suggestNumber";
 import { pesos, refusalMessage } from "./gridFormat";
 
-const ACCEPT = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv";
+// The types the private bucket takes.
+const ACCEPT = ".jpg,.jpeg,.png,.webp,.heic,.heif,.pdf,.doc,.docx,.xls,.xlsx,.csv";
 const POPOVER = "w-72 rounded-xl border border-border bg-muted shadow-lg popover-enter";
 // The popover itself clips, so what is inside it scrolls.
 const SCROLL = "min-h-0 overflow-y-auto text-left font-sans";
@@ -133,7 +134,7 @@ function Suggestion({ suggestion, matrix, figure, canAnswer, writes, by }) {
       {total && (
         <p className="text-xs tabular-nums text-muted-foreground" data-testid="suggestion-total">
           {total.label} would be <span className="font-semibold text-foreground">{pesos(total.then)}</span>
-          {total.now !== null && ` (now ${pesos(total.now)})`}
+          {total.now !== null && <span className="whitespace-nowrap"> (now {pesos(total.now)})</span>}
         </p>
       )}
       <p className="whitespace-pre-line break-words text-sm">{suggestion.reason}</p>
@@ -143,10 +144,10 @@ function Suggestion({ suggestion, matrix, figure, canAnswer, writes, by }) {
       )}
       {canAnswer && (
         <div className="flex gap-2 pt-1">
-          <Button type="button" size="sm" className="flex-1" disabled={busy} onClick={() => run(() => costingMatrixService.useSuggestion(suggestion.id, now))}>
+          <Button type="button" size="sm" variant="outline" className="flex-1 font-semibold" disabled={busy} onClick={() => run(() => costingMatrixService.useSuggestion(suggestion.id, now))}>
             Use it
           </Button>
-          <Button type="button" size="sm" variant="outline" className="flex-1" disabled={busy} onClick={() => run(() => costingMatrixService.keepSuggestion(suggestion.id))}>
+          <Button type="button" size="sm" variant="ghost" className="flex-1" disabled={busy} onClick={() => run(() => costingMatrixService.keepSuggestion(suggestion.id))}>
             Keep mine
           </Button>
         </div>
@@ -180,7 +181,7 @@ function Opener({ label, ariaLabel, strong, children }) {
           size="sm"
           aria-expanded={isOpen}
           aria-label={ariaLabel}
-          className={strong ? "h-auto px-0 py-0.5 text-xs font-semibold text-amber-12" : "h-auto px-0 py-0.5 text-xs font-normal text-muted-foreground"}
+          className={strong ? "h-auto px-0 py-1 text-xs font-semibold text-amber-12" : "h-auto px-0 py-1 text-xs font-normal text-muted-foreground"}
         >
           {label}
         </Button>
@@ -195,9 +196,9 @@ function Opener({ label, ariaLabel, strong, children }) {
  * A figure's box with what goes under it (#1993): the open suggestions on it, and "Suggest" for someone who
  * may not change it. `figure` is `{ table, rowId, column }`, and `name` says which figure for screen readers.
  * With no `figure` (a row not made yet) it is the box alone. The shape around the box never changes, so it
- * keeps its focus.
+ * keeps its focus. `align` is the box's own.
  */
-export default function Suggestable({ matrix, figure, name, writes, className, children }) {
+export default function Suggestable({ matrix, figure, name, writes, align, className, children }) {
   const list = figure ? suggestionsFor(matrix, figure) : [];
   const owner = Boolean(figure) && mayChange(matrix, figure);
   const canSuggest = Boolean(figure) && isSent(matrix, figure) && !owner && !isDecided(matrix);
@@ -205,7 +206,8 @@ export default function Suggestable({ matrix, figure, name, writes, className, c
     <div className={className}>
       {children}
       {(list.length > 0 || canSuggest) && (
-        <div className="flex flex-wrap items-center justify-end gap-x-3" data-testid="suggest-number">
+        // Under the figure, on the same side as it: a read-only one stands left below a laptop's width (GridCell).
+        <div className={cn("flex flex-wrap items-center gap-x-3", !owner && "-mt-1.5", align === "right" && (owner ? "justify-end" : "lg:justify-end"))} data-testid="suggest-number">
           {list.length > 0 && (
             <Opener strong label={`${list.length} suggested`} ariaLabel={`${list.length} suggested for ${name}`}>
               <OpenList list={list} matrix={matrix} figure={figure} canAnswer={owner && !isDecided(matrix)} writes={writes} />

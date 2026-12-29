@@ -43,7 +43,7 @@ export function Cell({
   // Read-only, it still stands as tall as a box, so a row of fields lines up whoever is looking.
   if (readOnly) {
     return (
-      <span className={multiline ? "block whitespace-pre-line py-2 text-sm text-foreground" : "flex min-h-9 items-center text-sm tabular-nums text-foreground"} aria-label={label}>
+      <span className={multiline ? "block whitespace-pre-line py-2 text-sm text-foreground" : cn("flex min-h-9 items-center text-sm tabular-nums text-foreground", align === "right" && "lg:justify-end")} aria-label={label}>
         {shown === "" ? "—" : money ? formatPHP(Number(shown)) : shown}
       </span>
     );

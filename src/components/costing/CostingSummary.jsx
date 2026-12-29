@@ -173,7 +173,7 @@ export default function CostingSummary({ matrix, writes }) {
         )}
         {show("marketing") && (
         <Row label="Marketing" testId="summary-marketing">
-          <Suggestable className="ml-auto w-40" matrix={matrix} figure={{ table: "costing_matrix_money", rowId: matrix.matrixId, column: "marketing" }} name="Marketing" writes={writes}>
+          <Suggestable align="right" className="ml-auto w-40" matrix={matrix} figure={{ table: "costing_matrix_money", rowId: matrix.matrixId, column: "marketing" }} name="Marketing" writes={writes}>
             <Cell
               label="Marketing"
               noun="Marketing"

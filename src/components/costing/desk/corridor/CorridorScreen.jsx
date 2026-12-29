@@ -260,13 +260,13 @@ function PartLiner({ matrix, part, step, save, writes, marks, canWrite, canStatu
         </div>
       )}
       {step === "costs" ? (
-        <Suggestable matrix={matrix} figure={figure("acquire_unit")} name={`Acquire / unit ${partName(part)}`} writes={writes}>
+        <Suggestable align="right" matrix={matrix} figure={figure("acquire_unit")} name={`Acquire / unit ${partName(part)}`} writes={writes}>
           <Guessed mark={guess("acquire_unit")} name={`Acquire / unit ${partName(part)}`} writes={writes}>
             <Cell label={`Acquire / unit ${partName(part)}`} noun="Acquire" value={part.acquire_unit} numeric money align="right" placeholder="Supplier price" readOnly={!canWrite} onSave={(v) => save.part(part.id, { acquireUnit: v })} />
           </Guessed>
         </Suggestable>
       ) : step === "finalAcquire" ? (
-        <Suggestable matrix={matrix} figure={figure("final_acquire_unit")} name={`Final Acquire / unit ${partName(part)}`} writes={writes}>
+        <Suggestable align="right" matrix={matrix} figure={figure("final_acquire_unit")} name={`Final Acquire / unit ${partName(part)}`} writes={writes}>
           <Guessed mark={guess("final_acquire_unit")} name={`Final Acquire / unit ${partName(part)}`} writes={writes}>
             <Cell label={`Final Acquire / unit ${partName(part)}`} noun="Final Acquire" value={part.final_acquire_unit} numeric money align="right" placeholder={ruleHint} readOnly={!canWrite} onSave={(v) => save.part(part.id, { finalAcquireUnit: v })} />
           </Guessed>
@@ -329,7 +329,7 @@ function LineRow({ matrix, row, step, save, writes, marks, bands, sees, open, on
   );
   const price = (column) => ({ table: "costing_tender_line_prices", rowId: line.id, column });
   const abc = pricing ? (
-    <Suggestable matrix={matrix} figure={price("abc_unit")} name={`ABC / unit ${line.number}`} writes={writes}>
+    <Suggestable align="right" matrix={matrix} figure={price("abc_unit")} name={`ABC / unit ${line.number}`} writes={writes}>
       <Cell label={`ABC / unit ${line.number}`} noun="ABC" value={line.abc_unit} numeric money align="right" placeholder="Client budget" readOnly={!canOffer} onSave={(v) => save.line(line.id, { abcUnit: v })} />
     </Suggestable>
   ) : (
@@ -351,7 +351,7 @@ function LineRow({ matrix, row, step, save, writes, marks, bands, sees, open, on
       {!offerByLine ? (
         <div className="text-right text-xs text-muted-foreground">In the offer total</div>
       ) : pricing ? (
-        <Suggestable matrix={matrix} figure={price("final_offer_unit")} name={`Final Offer / unit ${line.number}`} writes={writes}>
+        <Suggestable align="right" matrix={matrix} figure={price("final_offer_unit")} name={`Final Offer / unit ${line.number}`} writes={writes}>
           <Cell label={`Final Offer / unit ${line.number}`} noun="Final Offer" value={line.final_offer_unit} numeric money align="right" placeholder={row.floorUnit ? `from ${pesos(row.floorUnit)}` : "Our bid"} readOnly={!canOffer} onSave={(v) => save.line(line.id, { finalOfferUnit: v })} />
         </Suggestable>
       ) : (
@@ -545,7 +545,7 @@ function OtherCostsPanel({ matrix, save, writes, marks, bands, abcTotal, expense
                   {!l.more && <RangeCell range={l.range} share={l.share} />}
                 </TableCell>
                 <TableCell className={cn(CELL, "w-28 py-1.5 sm:w-44")}>
-                  <Suggestable matrix={matrix} figure={l.row ? costRowFigure(l.row) : null} name={`Amount of ${nameOf(l)}`} writes={writes}>
+                  <Suggestable align="right" matrix={matrix} figure={l.row ? costRowFigure(l.row) : null} name={`Amount of ${nameOf(l)}`} writes={writes}>
                   <Guessed mark={l.row && marks.get(guessKey("costing_cost_rows", l.row.id, l.row.final_acquire_unit != null ? "final_acquire_unit" : "acquire_unit"))} name={`Amount of ${nameOf(l)}`} writes={writes} className="max-sm:flex-col max-sm:items-end">
                   <Cell
                     label={`Amount of ${nameOf(l)}`}
@@ -591,7 +591,7 @@ function OtherCostsPanel({ matrix, save, writes, marks, bands, abcTotal, expense
               </TableCell>
               <TableCell className={cn(CELL, NUM, "py-1.5 align-middle text-muted-foreground max-sm:hidden")}>—</TableCell>
               <TableCell className={cn(CELL, "py-1.5")}>
-                <Suggestable matrix={matrix} figure={{ table: "costing_matrix_money", rowId: matrix.matrixId, column: "marketing" }} name="Marketing" writes={writes}>
+                <Suggestable align="right" matrix={matrix} figure={{ table: "costing_matrix_money", rowId: matrix.matrixId, column: "marketing" }} name="Marketing" writes={writes}>
                   <Guessed mark={marks.get(guessKey("costing_matrix_money", matrix.matrixId, "marketing"))} name="Marketing" writes={writes} className="max-sm:flex-col max-sm:items-end">
                     <Cell label="Marketing" noun="Marketing" value={marketing} numeric money align="right" placeholder="0.00" readOnly={!canMarketing} onSave={(v) => save.marketing(v)} />
                   </Guessed>
@@ -899,7 +899,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                     <span className="text-xs text-muted-foreground">Total {money(c.abcTotal)}</span>
                   ) : (
                     <>
-                      <Suggestable matrix={matrix} figure={{ table: "costing_matrices", rowId: matrix.matrixId, column: "abc_total" }} name="ABC total" writes={writes} className="w-40">
+                      <Suggestable align="right" matrix={matrix} figure={{ table: "costing_matrices", rowId: matrix.matrixId, column: "abc_total" }} name="ABC total" writes={writes} className="w-40">
                         <Cell label="ABC total" noun="The ABC total" value={matrix.abc?.total} numeric money align="right" placeholder="Type the total" readOnly={!canAbc} onSave={(v) => save.abc({ total: v })} />
                       </Suggestable>
                     </>
@@ -921,7 +921,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                   {offerByLine ? (
                     <span className="text-xs text-muted-foreground">Total {money(c.offerTotal)}</span>
                   ) : (
-                    <Suggestable matrix={matrix} figure={{ table: "costing_matrices", rowId: matrix.matrixId, column: "offer_total" }} name="Final Offer total" writes={writes} className="w-40">
+                    <Suggestable align="right" matrix={matrix} figure={{ table: "costing_matrices", rowId: matrix.matrixId, column: "offer_total" }} name="Final Offer total" writes={writes} className="w-40">
                       <Cell label="Final Offer total" noun="The Final Offer total" value={matrix.offer?.total} numeric money align="right" placeholder="Type the total" readOnly={!canOfferTotal} onSave={(v) => save.offer({ total: v })} />
                     </Suggestable>
                   )}

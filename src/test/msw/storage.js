@@ -25,6 +25,8 @@ const BUCKETS = {
   "pms-evidence": { maxBytes: 52428800, allowedMimeTypes: null },
   // Accreditation papers (#1548): private, PDF/JPG/PNG, 10 MB.
   "accreditation-papers": { maxBytes: 10485760, allowedMimeTypes: ["application/pdf", "image/jpeg", "image/png"] },
+  // Files on suggested numbers (#1993): private, photos and office files, 20 MB.
+  "costing-suggestion-files": { maxBytes: 20971520, allowedMimeTypes: ["image/jpeg", "image/png", "application/pdf", "text/csv"] },
   // Facility report photos (#1856): private, images only, 10 MB.
   "facility-photos": { maxBytes: 10485760, allowedMimeTypes: ["image/jpeg", "image/png", "image/webp"] },
 }
