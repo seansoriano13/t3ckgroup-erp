@@ -17,6 +17,7 @@ import { Button } from "@/components/ui/button";
 import { isSignAction } from "./journey";
 import { movesFor } from "./moves";
 import YourMoveFiles from "./YourMoveFiles";
+import TypoHint from "../TypoHint";
 
 function Item({ item, number, locked, onAct, onGo, busy }) {
   const { done, action } = item;
@@ -55,6 +56,7 @@ function Item({ item, number, locked, onAct, onGo, busy }) {
             </ul>
           )}
           {item.warning && !done && <p className="mt-1 text-xs font-medium text-red-11">{item.warning}</p>}
+          {item.warning && !done && <TypoHint hint={item.warningHint} className="mt-1" />}
           {!done && (
             <p className={`mt-1 text-xs ${item.who.empty ? "font-medium text-red-11" : "text-muted-foreground"}`}>
               {item.who.empty ? item.who.names : <>Who: <span className="font-medium text-foreground">{item.who.names}</span></>}

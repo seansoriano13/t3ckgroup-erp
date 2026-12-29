@@ -1,9 +1,9 @@
 [
     {
         "date": "2026-12-29",
-        "time": "04:00",
+        "time": "09:27",
         "title": "One record at a time, and one card at the top of the Dashboard",
-        "version": "1.120.0",
+        "version": "1.122.0",
         "changes": [
             "Opening a second record, such as a Purchase Request from an SOR, now takes the first one's place. A Back button names where you came from, and your browser's Back does the same.",
             "If you have unsaved edits, you are asked before they are dropped.",
@@ -11,6 +11,35 @@
             "Dashboard: your photo, greeting, the date and what is waiting on you are together in one card. Press a kind of waiting work to go to the page where you do it."
         ],
         "link": "/"
+    },
+    {
+        "date": "2026-12-29",
+        "time": "04:30",
+        "title": "Paid but not here, Total needed, and suppliers check their papers",
+        "version": "1.121.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "Purchasing Dashboard has a new Paid but not here view: paid orders that haven't fully arrived, how long they've waited and what is missing.",
+            "Purchasing Dashboard has a new Total needed view: how much of each product is still to buy, for which projects, with a ready message to ask a supplier for a price.",
+            "Purchasing can send a supplier a link to check names, quantities and paper numbers before anything ships. The supplier only sees Matches or Different.",
+            "When two amounts don't match on an IPAS, the ERP now says the likely mistake, such as two swapped digits, a missing zero or VAT."
+        ]
+    },
+    {
+        "date": "2026-12-29",
+        "time": "03:30",
+        "title": "Count before you see the number, a Repairs list, and a check before leaving",
+        "version": "1.120.0",
+        "modules": [
+            "purchasing"
+        ],
+        "changes": [
+            "When checking a Transmittal, type your count before you see the expected number. Purchasing is told if something is short or over.",
+            "New Repairs page: items rated NA are listed until they are fixed, replaced, returned or written off. An SOR shows how many of its items are in repair.",
+            "Check before leaving: tick what goes out on your phone, even with weak signal. If something is missing, the Deal Owner and Purchasing are told."
+        ]
     },
     {
         "date": "2026-12-29",

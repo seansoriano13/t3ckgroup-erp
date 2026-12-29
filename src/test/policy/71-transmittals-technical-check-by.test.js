@@ -218,6 +218,9 @@ describe("Technical inspection: signing as either signatory, and the quantity re
         const slipId = await submittedSlip(await raiseIpas(), { check_warehouse: false })
         expect(await slipState(slipId)).toBe("technical_inspection")
         const [line] = await linesOf(slipId)
+        // Blind count (#2010): Technical counts the line before a quantity received is taken from them.
+        const counted = await rpc("technical", "transmittal_save_counts", { p_transmittal_id: slipId, p_counts: [{ line_id: line.id, count: 6 }] })
+        expect(counted.error).toBeNull()
         const { error } = await rpc("technical", "transmittal_rate", {
             p_transmittal_id: slipId,
             p_line_ratings: [{ line_id: line.id, rating: "gc", remark: null, quantity_received: 4 }],
