@@ -1,6 +1,17 @@
 [
     {
         "date": "2026-12-29",
+        "time": "09:30",
+        "title": "Commission: the part a client keeps is now called Retention",
+        "version": "1.121.1",
+        "changes": [
+            "\"Kept back for the warranty\" and \"Warranty Hold\" now both say Retention, on the Full Collection tick, the releases and your own commission page. Only the name changed: amounts, dates and who can record them are the same.",
+            "The help videos on this say Retention too."
+        ],
+        "link": "/sors/commission"
+    },
+    {
+        "date": "2026-12-29",
         "time": "04:30",
         "title": "Paid but not here, Total needed, and suppliers check their papers",
         "version": "1.121.0",
