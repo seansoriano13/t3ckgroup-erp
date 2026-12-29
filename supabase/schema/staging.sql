@@ -30921,6 +30921,39 @@ AS $function$
   ), false)
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.canvass_supplier_history(p_canvass_id uuid)
+ RETURNS TABLE(supplier_id uuid, odoo_supplier_id integer, no_orders boolean, late integer, damaged integer, short integer)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- canvass_supplier_links answers nothing to who may not read the Canvass.
+  with linked as materialized (
+    select l.supplier_id, l.odoo_supplier_id
+      from public.canvass_supplier_links(p_canvass_id) l
+     where l.odoo_supplier_id is not null
+  ),
+  counted as (
+    select s.odoo_supplier_id,
+           count(*) filter (where p.kind = 'late')::integer as late,
+           count(*) filter (where p.kind = 'needs_attention')::integer as damaged,
+           count(*) filter (where p.kind = 'short')::integer as short
+      from (select distinct l.odoo_supplier_id from linked l) s
+     cross join lateral public._supplier_problems(
+             s.odoo_supplier_id,
+             ((now() at time zone 'Asia/Manila')::date - interval '12 months')::date) p
+     group by s.odoo_supplier_id
+  )
+  select l.supplier_id, l.odoo_supplier_id,
+         coalesce((select public.ipas_can_read()), false)
+           and not exists (select 1 from public.ipas i
+                            where i.odoo_copy #>> '{supplier,id}' = l.odoo_supplier_id::text
+                              and i.state <> 'cancelled'),
+         coalesce(c.late, 0), coalesce(c.damaged, 0), coalesce(c.short, 0)
+    from linked l
+    left join counted c on c.odoo_supplier_id = l.odoo_supplier_id
+$function$
+;
 CREATE OR REPLACE FUNCTION public.canvass_supplier_links(p_canvass_id uuid)
  RETURNS TABLE(supplier_id uuid, odoo_supplier_id integer)
  LANGUAGE sql

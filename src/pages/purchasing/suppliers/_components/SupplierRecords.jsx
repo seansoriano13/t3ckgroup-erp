@@ -1,6 +1,6 @@
-import { useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { useEffect, useRef, useState } from "react";
+import { keepPreviousData, useIsFetching, useQuery } from "@tanstack/react-query";
+import { Link, useLocation } from "react-router";
 import { PackageCheck, Scale, TriangleAlert } from "lucide-react";
 
 import LinerList from "@/components/record/LinerList";
@@ -28,7 +28,7 @@ function RecordLink({ to, from, children }) {
 }
 
 /** One section of the page, read a page at a time. */
-function PagedSection({ icon: Icon, title, description, noun, empty, queryKey, read, rowOf }) {
+function PagedSection({ ref, icon: Icon, title, description, noun, empty, queryKey, read, rowOf }) {
   const [paging, setPaging] = useState({ page: 1, pageSize: 10 });
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: queryKey(paging),
@@ -38,7 +38,7 @@ function PagedSection({ icon: Icon, title, description, noun, empty, queryKey, r
   const total = data?.[0]?.total_count ?? 0;
 
   return (
-    <section className="space-y-3" aria-label={title}>
+    <section ref={ref} className="scroll-mt-4 space-y-3" aria-label={title}>
       <SectionHeader
         title={
           <>
@@ -115,8 +115,20 @@ export function SupplierOrders({ supplierId, name }) {
 }
 
 export function SupplierProblems({ supplierId, name }) {
+  // The Canvass's warning (#1997) opens the page at this list, once everything above it has its rows.
+  const wanted = useLocation().hash === "#problems";
+  const busy = useIsFetching({ queryKey: supplierKeys.supplier(supplierId) });
+  const ref = useRef(null);
+  const shown = useRef(false);
+  useEffect(() => {
+    if (!wanted || busy || shown.current) return;
+    shown.current = true;
+    ref.current?.scrollIntoView?.({ block: "start" });
+  }, [wanted, busy]);
+
   return (
     <PagedSection
+      ref={ref}
       icon={TriangleAlert}
       title="Problems"
       noun="problems"

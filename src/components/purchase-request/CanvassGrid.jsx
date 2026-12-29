@@ -1,10 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import toast from "react-hot-toast";
-import { ArrowUpDown, ExternalLink as ExternalLinkIcon, LockOpen, Paperclip, Pencil, Plus, Trash2, X } from "lucide-react";
+import { ArrowUpDown, ExternalLink as ExternalLinkIcon, LockOpen, Paperclip, Pencil, Plus, Printer, Trash2, X } from "lucide-react";
 
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import ModalShell from "@/components/ui/ModalShell";
+import { FieldBox } from "@/components/ui/FieldBox";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Button } from "@/components/ui/button";
 import { ExternalLink } from "@/components/ui/external-link";
 import { AttachmentList } from "@/components/ui/Attachments";
@@ -24,9 +26,12 @@ import { canvassService } from "../../services/canvassService";
 import { supplierService } from "../../services/supplierService";
 import LinkSupplierButton from "../supplier/LinkSupplierButton";
 import SupplierName from "../supplier/SupplierName";
+import SupplierHistoryLine from "../supplier/SupplierHistoryLine";
+import { useSupplierHistory } from "../supplier/useSupplierHistory";
 import { supplierKeys } from "../supplier/supplierKeys";
 import { purchaseRequestService } from "../../services/purchaseRequestService";
 import { storageService } from "../../services/storageService";
+import { openCanvassPrintWindow, printCanvass } from "../../lib/pdf/canvassPrinter";
 import { canvassHref } from "../../utils/canvassList";
 import { CANVASS_STATE_LABEL } from "../../utils/canvassStatus";
 import {
@@ -247,6 +252,41 @@ function CellLiner({ line, supplier, cell, editable, canReadMoney, save, onRemov
   );
 }
 
+/** Prints the Canvass. Past problems go on the paper only when ticked, and the tick is remembered nowhere. */
+function PrintCanvass({ requestId, printedBy }) {
+  const [pastProblems, setPastProblems] = useState(false);
+  const [busy, setBusy] = useState(false);
+
+  const print = async () => {
+    const printWindow = openCanvassPrintWindow();
+    if (!printWindow) {
+      toast.error("Popup blocked. Allow popups for this site to print.");
+      return;
+    }
+    setBusy(true);
+    try {
+      await printCanvass({ requestId }, { printWindow, printedBy, pastProblems });
+    } catch (err) {
+      toast.error(refusal(err));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      <FieldBox inline>
+        <Checkbox tone="neutral" checked={pastProblems} onCheckedChange={(on) => setPastProblems(on === true)} />
+        <span className="text-sm text-foreground">Print past problems</span>
+      </FieldBox>
+      <Button type="button" variant="outline" size="sm" disabled={busy} onClick={print}>
+        <Printer size={14} aria-hidden="true" />
+        Print
+      </Button>
+    </div>
+  );
+}
+
 /** The line's second choice (#1998): who, why it lost, and how long its quote still holds. */
 function BackupLiner({ line, supplier, editable, onSaveReason, onRemove }) {
   const hold = quoteHold(supplier?.validUntil);
@@ -273,7 +313,7 @@ function BackupLiner({ line, supplier, editable, onSaveReason, onRemove }) {
 }
 
 /** One supplier's header: who, currency, rate, how long it holds, lead time, quality, and its actions. */
-function SupplierHeader({ supplier, supplierId, linkable, canvassNumber, backPath, canReadMoney, canEdit, wins, winsBlocked, onEdit, onRemove, onWinsAll }) {
+function SupplierHeader({ supplier, supplierId, history, linkable, canvassNumber, backPath, canReadMoney, canEdit, wins, winsBlocked, onEdit, onRemove, onWinsAll }) {
   const leadTime = leadTimeText(supplier.leadTimeDays, supplier.leadTime);
   return (
     <div role="columnheader" className="flex min-w-0 flex-col gap-1 border-b border-r border-border bg-card px-3 py-2" data-testid={`supplier-${supplier.id}`}>
@@ -293,6 +333,7 @@ function SupplierHeader({ supplier, supplierId, linkable, canvassNumber, backPat
         )}
       </div>
       {canEdit && linkable && <LinkSupplierButton name={supplier.name} step="Canvass" />}
+      <SupplierHistoryLine history={history} from={canvassNumber ?? "the Canvass"} backPath={backPath} />
       <div className="flex flex-wrap items-center gap-1">
         <StatusBadge label={supplier.currency} theme={supplier.foreign ? "violet" : "mauve"} title="Currency" />
         {supplier.expired && <StatusBadge label="Quote expired" theme="red" />}
@@ -370,6 +411,8 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
     enabled: Boolean(canvass?.id && typedNames),
   });
   const linkedTo = new Map((supplierLinks ?? []).filter((l) => l.odoo_supplier_id).map((l) => [l.supplier_id, l.odoo_supplier_id]));
+  // #1997: what the last 12 months say about each supplier. It informs only.
+  const historyOf = useSupplierHistory(canvass?.id, canvass?.suppliers);
 
   const lockedCandidates = items.filter((i) => ["purchased", "received"].includes(i.status));
   const { data: unlockedIds } = useQuery({
@@ -472,24 +515,27 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
             Sort by lead time
           </Button>
         )}
-        {canEdit && (
-          <div className="ml-auto flex flex-wrap items-center gap-2">
-            {suppliers.length > 0 && suppliers.length < 3 && !strip.note && (
-              <Button type="button" variant="outline" size="sm" onClick={() => ask({ kind: "note" })}>
-                No other supplier
+        <div className="ml-auto flex flex-wrap items-center gap-2">
+          {canvass && <PrintCanvass requestId={requestId} printedBy={user?.name ?? null} />}
+          {canEdit && (
+            <>
+              {suppliers.length > 0 && suppliers.length < 3 && !strip.note && (
+                <Button type="button" variant="outline" size="sm" onClick={() => ask({ kind: "note" })}>
+                  No other supplier
+                </Button>
+              )}
+              {strip.winnerCount > 0 && (
+                <Button type="button" variant="outline" size="sm" onClick={() => ask({ kind: "same" })}>
+                  Same reason for all
+                </Button>
+              )}
+              <Button type="button" size="sm" onClick={() => supplierActions.openSupplierDialog()}>
+                <Plus size={14} aria-hidden="true" />
+                Add a supplier
               </Button>
-            )}
-            {strip.winnerCount > 0 && (
-              <Button type="button" variant="outline" size="sm" onClick={() => ask({ kind: "same" })}>
-                Same reason for all
-              </Button>
-            )}
-            <Button type="button" size="sm" onClick={() => supplierActions.openSupplierDialog()}>
-              <Plus size={14} aria-hidden="true" />
-              Add a supplier
-            </Button>
-          </div>
-        )}
+            </>
+          )}
+        </div>
       </div>
 
       {!canReadMoney && suppliers.length > 0 && <p className={HINT}>Prices and rates are not shown to you.</p>}
@@ -513,6 +559,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
                   key={supplier.id}
                   supplier={supplier}
                   supplierId={supplier.odooSupplierId ?? linkedTo.get(supplier.id)}
+                  history={historyOf.get(supplier.id)}
                   canvassNumber={canvass?.number}
                   backPath={canvassHref({ requestId })}
                   linkable={!supplier.odooSupplierId && supplierLinks !== undefined && !linkedTo.has(supplier.id)}

@@ -40,6 +40,22 @@ export function problemsSummary({ needs_attention: attention, short, late }) {
   return parts.length ? parts.join(", ") : "None";
 }
 
+/**
+ * The Canvass's one line about a supplier's past (#1997), from a `canvass_supplier_history` row:
+ * "No orders yet", the problems of the last 12 months, or null when there is nothing to say.
+ */
+export function canvassHistoryText(row) {
+  if (!row) return null;
+  if (row.no_orders) return "No orders yet";
+  const count = (n, one, many) => n > 0 && `${n} ${n === 1 ? one : many}`;
+  const parts = [
+    count(row.late, "late order", "late orders"),
+    count(row.damaged, "damaged item", "damaged items"),
+    count(row.short, "short item", "short items"),
+  ].filter(Boolean);
+  return parts.length ? parts.join(", ") : null;
+}
+
 /** One paper's standing: on file or not, its expiry, and Technical's or Finance's result. */
 export function paperLine({ required, on_file: onFile, expires_on: expiresOn, result }) {
   return [

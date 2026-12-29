@@ -226,3 +226,17 @@ describe('the backup supplier (#1998)', () => {
     expect(html).toContain('Backup: <b>Supplier 3</b> — lost because Slower to deliver');
   });
 });
+
+describe('past problems on the paper (#1997)', () => {
+  const history = [
+    { supplier_id: 's1', no_orders: false, late: 2, damaged: 1, short: 0 },
+    { supplier_id: 's2', no_orders: true, late: 0, damaged: 0, short: 0 },
+  ];
+
+  it('are printed under the supplier only when handed over', () => {
+    expect(buildCanvassDocument(build(canvass(3)))).not.toContain('late order');
+    const vm = buildCanvassViewModel({ canvass: canvass(3), lines: lines() }, { history });
+    expect(vm.pages[0].suppliers.map((s) => s.history)).toEqual(['Last 12 months: 2 late orders, 1 damaged item', 'No orders yet', undefined]);
+    expect(buildCanvassDocument(vm)).toContain('2 late orders, 1 damaged item');
+  });
+});
