@@ -1,6 +1,25 @@
 [
     {
         "date": "2026-12-29",
+        "time": "16:10",
+        "title": "Better bids: is there still time, similar contracts, round guesses and suggested numbers",
+        "version": "1.127.0",
+        "modules": [
+            "sales.costingMatrix",
+            "sales.sors",
+            "purchasing"
+        ],
+        "changes": [
+            "The Bid decision counts back from the deadline and says if there is still time, using how long our past orders took. You can type the days for a step yourself.",
+            "It also lists our finished contracts that look like this one, how long they took and what went wrong.",
+            "A small ~ marks a cost that looks like a round guess. Whoever may change the cost can say It's right, and the mark goes away.",
+            "If you can see a figure in the S0 Evaluation but can't change it, press Suggest to send a number, a reason and a file.",
+            "The figure's owner is told, sees both numbers and the new total, and picks Use it or Keep mine. Nothing changes before that."
+        ],
+        "link": "/costing-matrix"
+    },
+    {
+        "date": "2026-12-29",
         "time": "13:33",
         "title": "Suppliers and the Canvass: a page for each supplier, a backup, Compare and covered names",
         "version": "1.126.0",
