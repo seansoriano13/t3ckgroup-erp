@@ -18,11 +18,13 @@ export type Path =
   | `/approvals/transmittals`
   | `/bug-reports`
   | `/calendar`
+  | `/check-papers`
   | `/costing-matrix`
   | `/costing-matrix/:id`
   | `/crm`
   | `/crm/commission`
   | `/crm/commission-formula`
+  | `/deliveries/:opportunityId`
   | `/facilities`
   | `/files`
   | `/finance/opex`
@@ -59,6 +61,7 @@ export type Path =
   | `/purchasing/transmittals/:id`
   | `/purchasing/transmittals/new`
   | `/release-notes`
+  | `/repairs`
   | `/reset-password`
   | `/retail`
   | `/settings`
@@ -81,6 +84,7 @@ export type Path =
 
 export type Params = {
   '/costing-matrix/:id': { id: string }
+  '/deliveries/:opportunityId': { opportunityId: string }
   '/finance/opex/:s0': { s0: string }
   '/flow-versions/:snapshotId': { snapshotId: string }
   '/purchasing/accreditations/:id': { id: string }

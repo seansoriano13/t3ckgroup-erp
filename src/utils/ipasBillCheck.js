@@ -10,6 +10,7 @@
 
 import { IPAS_BILL_CHECK } from "./ipasFigures";
 import { formatAmount } from "./ipas";
+import { likelyTypo } from "./likelyTypo";
 
 /** What the check came to, for the view. */
 export const BILL_CHECK_KIND = Object.freeze({
@@ -25,12 +26,14 @@ export const BILL_CHECK_KIND = Object.freeze({
 
 /**
  * @param {object} figures  `ipasFigures(ipas)`
- * @returns {{ kind: string, verdict: string, poText: string, piText: string, warning: string|null }}
+ * @param {{ rate?: number|null }} [known]  `rate`: the IPAS's known forex rate, for the hint
+ * @returns {{ kind: string, verdict: string, poText: string, piText: string, warning: string|null, hint?: {kind: string, text: string}|null }}
  *   verdict  the line under the two amounts: "Matches the Odoo PO", "P.I is ₱5,000.00 more than the Odoo PO", …
  *   poText / piText  the two amounts as shown ("—" when there is none)
  *   warning  the sentence beside section 1's approve action; null when none
+ *   hint     only when they differ: the likely typing mistake (#2008), shown under the warning
  */
-export function billCheckView(figures) {
+export function billCheckView(figures, { rate = null } = {}) {
   const { currency, piAmount, poTotal, billCheck } = figures ?? {};
   const money = (value) => (value === null || value === undefined ? "—" : formatAmount(value, currency));
   const poText = money(poTotal);
@@ -68,5 +71,6 @@ export function billCheckView(figures) {
     kind: BILL_CHECK_KIND.DIFFERS,
     verdict: `P.I is ${gap} ${direction} than the Odoo PO`,
     warning: `Supplier bill check: the P.I is ${gap} ${direction} than the Odoo PO (${piText} against ${poText}).`,
+    hint: likelyTypo({ typed: piAmount, expected: poTotal, currency, expectedCurrency: currency, rate }),
   };
 }

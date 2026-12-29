@@ -278,6 +278,7 @@ export function journeyFor({ ipas, digest, lists, userId, can }) {
           : "Approves the whole IPAS in one go.",
       // Section 1 vouches for the payment: the supplier bill check's warning is said here (#603). It warns, never blocks.
       warning: approved ? null : (digest.bill?.warning ?? null),
+      warningHint: approved ? null : (digest.bill?.hint ?? null),
       who: approverWho,
       action: readyDone && sent && myApprovals.length > 0
         ? {

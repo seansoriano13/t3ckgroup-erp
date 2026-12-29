@@ -136,6 +136,20 @@ describe("IPAS Supplier bill check", () => {
       expect(within(box).getByTestId("bill-check-verdict")).toHaveTextContent("P.I is ₱5,000.00 more than the Odoo PO");
     });
 
+    it("adds the likely cause under a difference only when one fits", async () => {
+      const swapped = ipas({ pi_qt_amount: 12100 });
+      const { unmount } = renderDetail(swapped.id);
+
+      const box = await screen.findByTestId("ipas-bill-check");
+      expect(within(box).getByTestId("typo-hint")).toHaveTextContent("Two digits may be swapped: 12,100 and 11,200.");
+      expect(within(box).getByTestId("bill-check-verdict")).toHaveTextContent("P.I is ₱900.00 more than the Odoo PO");
+      expect(within(box).getByTestId("bill-check-pi")).toHaveTextContent("₱12,100.00");
+      unmount();
+
+      renderDetail(ipas({ pi_qt_amount: 16200 }).id);
+      expect(within(await screen.findByTestId("ipas-bill-check")).queryByTestId("typo-hint")).not.toBeInTheDocument();
+    });
+
     it("says the P.I/QT Amount is not typed yet when it is blank", async () => {
       const row = ipas();
       renderDetail(row.id);

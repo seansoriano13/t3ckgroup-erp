@@ -28,7 +28,7 @@ export function useIpasChanged({ id, userId, active }) {
         if (payload?.new?.kind === "approvals_cleared" && payload?.new?.detail?.reason === IPAS_PO_CHANGED_REASON) return;
         const actor = payload?.new?.actor_id ?? null;
         if (actor && actor === userId) return;
-        setBy((current) => current ?? "Someone");
+        setBy((current) => current ?? (payload?.new?.kind === "paper_check_answered" ? "The supplier" : "Someone"));
         if (!actor) return;
         try {
           const { data } = await supabase.from("employees").select("name").eq("id", actor).maybeSingle();

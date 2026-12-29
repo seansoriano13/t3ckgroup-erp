@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 import { APPROVE_CLASS } from "@/components/ui/approveClass";
 import InlineError from "./InlineError";
+import TypoHint from "@/components/ipas/TypoHint";
 
 const LOOK = {
   approve: { variant: "default", className: APPROVE_CLASS },
@@ -26,7 +27,7 @@ const LOOK = {
  * tech and the tooltip, the review link stays under it.
  */
 export default function MoveButton({ move, origin, disabled = false, onRun, onReview, reviewText, failure, busy = false, compact = false }) {
-  const { icon: Icon, label, hint, kind, key, warning } = move;
+  const { icon: Icon, label, hint, kind, key, warning, warningHint } = move;
   const failed = failure && failure.key === key && failure.origin === origin ? failure : null;
 
   return (
@@ -60,6 +61,7 @@ export default function MoveButton({ move, origin, disabled = false, onRun, onRe
           {warning}
         </p>
       )}
+      {warning && <TypoHint hint={warningHint} className="max-w-prose px-2.5" />}
       {/* The hint takes the full width, with the review link on its own line under it. */}
       <div className="grid max-w-prose gap-1.5">
         <p id={`move-hint-${origin}-${key}`} className={cn("text-xs leading-relaxed text-muted-foreground", compact && "sr-only")}>
