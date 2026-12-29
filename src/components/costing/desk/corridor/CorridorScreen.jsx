@@ -24,7 +24,7 @@ import RecordHeader from "../../../record/RecordHeader";
 import { Cell, SelectCell } from "../../GridCell";
 import Guessed from "../../GuessMark";
 import Suggestable from "../../SuggestNumber";
-import { costRowFigure } from "../../../../utils/suggestNumber";
+import { costRowFigure, suggestionsByStep } from "../../../../utils/suggestNumber";
 import { guessKey, guessMarks } from "../../../../utils/guessMark";
 import { factorLabel, pesos } from "../../gridFormat";
 import { costingKeys } from "../../costingKeys";
@@ -657,6 +657,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
   const incharge = useInchargeOptions(opportunity);
   const c = useCorridor(matrix);
   const marks = useMemo(() => guessMarks(matrix), [matrix]);
+  const suggested = useMemo(() => suggestionsByStep(matrix), [matrix]);
   // The deal bar's height, handed to the table heading so it sticks right under the bar (#1038).
   const dealRef = useRef(null);
   const [dealH, setDealH] = useState(0);
@@ -683,8 +684,11 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
   const offerByLine = matrix.offer?.mode !== ABC_MODE.TOTAL_ONLY;
   const canOfferTotal = bands.includes(COSTING_BAND.SALES) && matrix.offer != null;
   const { sees } = c;
-  // Open on the first step with something left; a new evaluation (its lines still filling in) opens on the lines.
+  // Open on a suggested number the viewer may answer (its notice opens the sheet), else on the first step with
+  // something left; a new evaluation (its lines still filling in) opens on the lines.
   const [step, setStep] = useState(() => {
+    const toAnswer = c.steps.find((s) => suggested.get(s.key)?.mine > 0);
+    if (toAnswer) return toAnswer.key;
     const lineStep = c.steps.find((s) => ["costs", "offers", "lines"].includes(s.key));
     const first = c.rows.length === 0 && lineStep ? lineStep : (c.steps.find((s) => s.left > 0) ?? c.steps.find((s) => s.key === "offers") ?? c.steps[0]);
     return first.key;
@@ -817,6 +821,7 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
             {c.steps.map((s, i) => {
               const on = s.key === step;
               const done = s.left === 0 && s.of > 0;
+              const numbers = suggested.get(s.key)?.count ?? 0;
               return (
                 <li key={s.key} className="flex min-w-0">
                   <Button
@@ -835,6 +840,11 @@ export default function CorridorScreen({ data, opportunity, onOverview, onOpenLi
                       <span className="block text-xs font-normal">
                         {s.who} · {s.words ?? (s.of === 0 ? "nothing to fill" : done ? "all filled" : `${s.left} of ${s.of} left`)}
                       </span>
+                      {numbers > 0 && (
+                        <span className="block text-xs font-semibold text-amber-12" data-testid="step-suggested">
+                          {numbers} suggested {numbers === 1 ? "number" : "numbers"}
+                        </span>
+                      )}
                     </span>
                   </Button>
                 </li>

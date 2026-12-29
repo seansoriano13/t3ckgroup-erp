@@ -3,7 +3,7 @@
  * and what its total would become. It only reads what the viewer was sent; the database decides who may see,
  * suggest and answer. The totals are the evaluation's own math (utils/costingMath).
  */
-import { BID_VERDICT, COMPONENT_COST_BANDS, COMPONENT_COST_TIERS, COSTING_BAND, COST_ROW_BANDS, COST_ROW_TIERS, MATRIX_ABC_TIERS, MATRIX_MONEY_BANDS, MATRIX_MONEY_TIERS, MATRIX_OFFER_TIERS, TENDER_PRICE_TIERS, inAnyBand } from "../constants/costing";
+import { ABC_MODE, BID_VERDICT, COMPONENT_COST_BANDS, COMPONENT_COST_TIERS, COSTING_BAND, COST_ROW_BANDS, COST_ROW_TIERS, MATRIX_ABC_TIERS, MATRIX_MONEY_BANDS, MATRIX_MONEY_TIERS, MATRIX_OFFER_TIERS, TENDER_PRICE_TIERS, inAnyBand } from "../constants/costing";
 import { costRowsTotals, costUnit, finalAcquireTotal, matrixTotals, projectExpensesTotal } from "./costingMath";
 
 const PART = "costing_component_costs";
@@ -62,6 +62,30 @@ export function suggestionsFor(matrix, figure) {
   return (matrix.suggestions ?? [])
     .filter((s) => s.table_name === figure.table && s.row_id === figure.rowId && (figure.table === ROW || s.column_name === figure.column))
     .sort((a, b) => String(b.suggested_at).localeCompare(String(a.suggested_at)));
+}
+
+const PART_STEP = { acquire_unit: "costs", final_acquire_unit: "finalAcquire" };
+
+/** The step whose box holds the suggestion's figure, or null while the sheet hides it (the ABC or the offer is typed the other way). */
+function stepOf(matrix, { table_name: table, column_name: column }) {
+  if (table === PART) return PART_STEP[column];
+  if (table === ROW || table === MONEY) return "otherCosts";
+  const setting = column.startsWith("abc") ? matrix.abc : matrix.offer;
+  return (setting?.mode === ABC_MODE.TOTAL_ONLY) === (table === MATRIX) ? "offers" : null;
+}
+
+/** Where the open suggestions are: a Map of step -> `{ count, mine }`, `mine` those the viewer may answer. */
+export function suggestionsByStep(matrix) {
+  const steps = new Map();
+  for (const s of matrix.suggestions ?? []) {
+    const step = stepOf(matrix, s);
+    if (!step) continue;
+    const at = steps.get(step) ?? { count: 0, mine: 0 };
+    at.count += 1;
+    if (mayChange(matrix, { table: s.table_name, column: s.column_name })) at.mine += 1;
+    steps.set(step, at);
+  }
+  return steps;
 }
 
 /** Has the figure moved since this was suggested? A percent row's screen figure may differ by a centavo a unit. */

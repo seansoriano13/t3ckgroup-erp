@@ -4,10 +4,12 @@ import { Paperclip } from "lucide-react";
 
 import { Button } from "../ui/button";
 import Dropdown from "../ui/Dropdown";
+import { FieldBox } from "../ui/FieldBox";
 import { FileInput } from "../ui/FileInput";
 import { Input } from "../ui/input";
-import { RequiredMark } from "../ui/RequiredMark";
 import { Textarea } from "../ui/textarea";
+import WarningLine from "../ui/WarningLine";
+import { cn } from "@/lib/utils";
 import { useAuth } from "../../context/AuthContext";
 import { useEmployees } from "../../hooks/useEmployees";
 import { costingMatrixService } from "../../services/costingMatrixService";
@@ -15,7 +17,14 @@ import { figureAmount, isDecided, isSent, mayChange, movedSince, suggestionsFor,
 import { pesos, refusalMessage } from "./gridFormat";
 
 const ACCEPT = "image/*,.pdf,.doc,.docx,.xls,.xlsx,.csv";
-const POPOVER = "w-72 max-h-[70vh] overflow-y-auto rounded-xl border border-border bg-muted shadow-lg popover-enter";
+const POPOVER = "w-72 rounded-xl border border-border bg-muted shadow-lg popover-enter";
+// The popover itself clips, so what is inside it scrolls.
+const SCROLL = "min-h-0 overflow-y-auto text-left font-sans";
+/** What was typed as a number, commas and all: null while it isn't one, zero or more. */
+const typedAmount = (text) => {
+  const n = Number(text.replace(/,/g, ""));
+  return text.trim() !== "" && Number.isFinite(n) && n >= 0 ? n : null;
+};
 const when = (at) => new Date(at).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" });
 
 /** Runs one write from a popover: a refusal stays in the popover, a success refreshes the sheet. */
@@ -52,26 +61,23 @@ function SuggestForm({ figure, name, writes, close }) {
   const [reason, setReason] = useState("");
   const [file, setFile] = useState(null);
   const { busy, error, run } = useWrite(writes);
-  const ready = amount !== "" && Number(amount) >= 0 && reason.trim() !== "";
+  const number = typedAmount(amount);
+  const wrong = amount.trim() !== "" && number === null;
+  const ready = number !== null && reason.trim() !== "";
   const send = (event) => {
     event.preventDefault();
-    if (ready) run(() => costingMatrixService.suggestNumber(figure, { amount, reason, file }, user?.id), close);
+    if (ready) run(() => costingMatrixService.suggestNumber(figure, { amount: number, reason, file }, user?.id), close);
   };
   return (
-    <form onSubmit={send} className="space-y-2 p-3 text-left font-sans">
+    <form onSubmit={send} className={cn(SCROLL, "space-y-3 p-3")}>
       <p className="text-sm font-semibold text-foreground">Suggest a number for {name}</p>
-      <label className="block space-y-1 text-xs text-muted-foreground">
-        <span>
-          Number <RequiredMark />
-        </span>
-        <Input type="number" min="0" step="0.01" inputMode="decimal" required autoFocus value={amount} onChange={(e) => setAmount(e.target.value)} className="h-9 rounded-lg bg-card px-3 text-right text-sm tabular-nums" />
-      </label>
-      <label className="block space-y-1 text-xs text-muted-foreground">
-        <span>
-          Why <RequiredMark />
-        </span>
-        <Textarea required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className="min-h-[64px] rounded-lg bg-card px-3 py-2 text-sm md:text-sm" />
-      </label>
+      <FieldBox label="Number" required bare>
+        <Input type="text" inputMode="decimal" autoFocus aria-required aria-invalid={wrong || undefined} value={amount} onChange={(e) => setAmount(e.target.value)} className="h-9 rounded-lg bg-card px-3 text-right text-sm tabular-nums" />
+      </FieldBox>
+      {wrong && <Refusal text="Type a number, zero or more." />}
+      <FieldBox label="Why" required bare>
+        <Textarea aria-required maxLength={500} value={reason} onChange={(e) => setReason(e.target.value)} className="min-h-[64px] rounded-lg bg-card px-3 py-2 text-sm md:text-sm" />
+      </FieldBox>
       <div className="flex min-w-0 items-center gap-2">
         <FileInput accept={ACCEPT} size="sm" onFiles={([picked]) => setFile(picked)}>
           <Paperclip aria-hidden="true" />
@@ -81,7 +87,7 @@ function SuggestForm({ figure, name, writes, close }) {
       </div>
       <p className="text-xs text-muted-foreground">Nothing changes until it is accepted.</p>
       <Button type="submit" size="sm" className="w-full" disabled={busy || !ready}>
-        Send
+        Send suggestion
       </Button>
       <Refusal text={error} />
     </form>
@@ -133,9 +139,7 @@ function Suggestion({ suggestion, matrix, figure, canAnswer, writes, by }) {
       <p className="whitespace-pre-line break-words text-sm">{suggestion.reason}</p>
       {suggestion.file_path && <FileLink suggestion={suggestion} />}
       {movedSince(matrix, suggestion) && (
-        <p className="text-xs font-medium text-amber-11" data-testid="suggestion-moved">
-          The figure changed since this was suggested. It was {pesos(suggestion.was)}.
-        </p>
+        <WarningLine>The figure changed since this was suggested. It was {pesos(suggestion.was)}.</WarningLine>
       )}
       {canAnswer && (
         <div className="flex gap-2 pt-1">
@@ -155,7 +159,7 @@ function Suggestion({ suggestion, matrix, figure, canAnswer, writes, by }) {
 function OpenList({ list, ...rest }) {
   const { data: employees = [] } = useEmployees();
   return (
-    <ul className="divide-y divide-border text-left font-sans">
+    <ul className={cn(SCROLL, "divide-y divide-border")}>
       {list.map((suggestion) => (
         <Suggestion key={suggestion.id} suggestion={suggestion} by={employees.find((e) => e.id === suggestion.suggested_by)?.name ?? "Someone"} {...rest} />
       ))}
@@ -176,7 +180,7 @@ function Opener({ label, ariaLabel, strong, children }) {
           size="sm"
           aria-expanded={isOpen}
           aria-label={ariaLabel}
-          className={strong ? "h-auto px-0 py-0.5 text-xs font-semibold text-amber-11" : "h-auto px-0 py-0.5 text-xs font-normal text-muted-foreground"}
+          className={strong ? "h-auto px-0 py-0.5 text-xs font-semibold text-amber-12" : "h-auto px-0 py-0.5 text-xs font-normal text-muted-foreground"}
         >
           {label}
         </Button>

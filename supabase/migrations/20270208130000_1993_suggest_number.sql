@@ -65,7 +65,8 @@ grant select on public.costing_suggestions to authenticated;
 
 -- Helpers -----------------------------------------------------------------------------------------
 
--- The figure as it stands: its matrix, the amount the screen shows, and what to call it.
+-- The figure as it stands: its matrix, the amount the screen shows, and what to call it. The matrix is
+-- locked first, as a Bid Decision does (ADR 0013), then the amount's own row, so neither moves under the caller.
 create or replace function public._costing_suggestion_figure(
   p_table text,
   p_row uuid,
@@ -91,13 +92,16 @@ begin
       into matrix_id, label
       from public.costing_components c
       join public.costing_tender_lines l on l.id = c.tender_line_id
-     where c.id = p_row
-       for update of c;
+     where c.id = p_row;
+    perform 1 from public.costing_matrices m where m.id = matrix_id for update;
     select case p_column when 'acquire_unit' then k.acquire_unit else k.final_acquire_unit end
       into amount
-      from public.costing_component_costs k where k.component_id = p_row;
+      from public.costing_component_costs k where k.component_id = p_row
+       for update;
   elsif p_table = 'costing_cost_rows' and p_column in ('acquire_unit', 'final_acquire_unit') then
     -- An Other costs row is read as its amount: the unit cost times the quantity.
+    perform 1 from public.costing_matrices m
+      where m.id = (select r.matrix_id from public.costing_cost_rows r where r.id = p_row) for update;
     select r.matrix_id, r.quantity, r.abc_pct, r.final_acquire_unit,
            round(case p_column when 'acquire_unit' then r.acquire_unit else r.final_acquire_unit end * r.quantity, 2),
            'the amount of ' || coalesce(nullif(btrim(r.description), ''), 'an other cost')
@@ -108,17 +112,19 @@ begin
     select m.id, 'Marketing' into matrix_id, label
       from public.costing_matrices m where m.id = p_row
        for update;
-    select y.marketing into amount from public.costing_matrix_money y where y.matrix_id = p_row;
+    select y.marketing into amount from public.costing_matrix_money y where y.matrix_id = p_row
+       for update;
   elsif p_table = 'costing_tender_line_prices' and p_column in ('abc_unit', 'final_offer_unit') then
     select l.matrix_id,
            case p_column when 'abc_unit' then 'ABC' else 'Final Offer' end
              || ' of ' || coalesce(nullif(btrim(split_part(l.tender_specification, E'\n', 1)), ''), 'a line')
       into matrix_id, label
-      from public.costing_tender_lines l where l.id = p_row
-       for update;
+      from public.costing_tender_lines l where l.id = p_row;
+    perform 1 from public.costing_matrices m where m.id = matrix_id for update;
     select case p_column when 'abc_unit' then p.abc_unit else p.final_offer_unit end
       into amount
-      from public.costing_tender_line_prices p where p.tender_line_id = p_row;
+      from public.costing_tender_line_prices p where p.tender_line_id = p_row
+       for update;
   elsif p_table = 'costing_matrices' and p_column in ('abc_total', 'offer_total') then
     select m.id,
            case p_column when 'abc_total' then m.abc_total else m.offer_total end,
@@ -210,6 +216,35 @@ as $$
    where h.right_key = 'purchasing' and h.level = 'full'
      and not exists (select 1 from live)
      and exists (select 1 from bands where band = 'purchasing')
+$$;
+
+-- An open suggestion, locked, that the caller may answer. The matrix is locked before it, the order a Bid
+-- Decision takes them in when it closes the open ones.
+create or replace function public._costing_suggestion_to_answer(p_id uuid)
+returns public.costing_suggestions
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  s public.costing_suggestions;
+begin
+  -- EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  if public.get_employee_id() is null then
+    raise exception 'costing_suggest: sign in first' using errcode = '42501';
+  end if;
+  perform 1 from public.costing_matrices m
+    where m.id = (select x.matrix_id from public.costing_suggestions x where x.id = p_id) for update;
+  select * into s from public.costing_suggestions where id = p_id for update;
+  if not found or not public.costing_guess_ok_readable(s.matrix_id, s.table_name, s.column_name)
+     or not public._costing_suggestion_owner(public.costing_matrix_opp(s.matrix_id), s.table_name, s.column_name) then
+    raise exception 'costing_suggest: only someone who may change this figure can answer a suggestion for it' using errcode = '42501';
+  end if;
+  if s.state <> 'open' then
+    raise exception 'costing_suggest: this suggestion is already answered or closed' using errcode = '22023';
+  end if;
+  return s;
+end;
 $$;
 
 -- The history line, on the figure's own column so costing_history masks it like the figure.
@@ -351,20 +386,7 @@ declare
   v_others uuid[];
   s        public.costing_suggestions;
 begin
-  if v_who is null then
-    raise exception 'costing_suggest: sign in first' using errcode = '42501';
-  end if;
-  select * into s from public.costing_suggestions where id = p_id for update;
-  if not found or not public.costing_guess_ok_readable(s.matrix_id, s.table_name, s.column_name)
-     or not public._costing_suggestion_owner(public.costing_matrix_opp(s.matrix_id), s.table_name, s.column_name) then
-    raise exception 'costing_suggest: only someone who may change this figure can answer a suggestion for it' using errcode = '42501';
-  end if;
-  if s.state <> 'open' then
-    raise exception 'costing_suggest: this suggestion is already answered or closed' using errcode = '22023';
-  end if;
-  if public._costing_suggestion_decided(s.matrix_id) then
-    raise exception 'costing_suggest: this evaluation is decided, so it takes no suggestion' using errcode = '22023';
-  end if;
+  s := public._costing_suggestion_to_answer(p_id);
   select * into v_figure from public._costing_suggestion_figure(s.table_name, s.row_id, s.column_name);
   v_opp := public.costing_matrix_opp(s.matrix_id);
   -- The person answered what they saw. A percent row's screen figure may differ by a centavo a unit.
@@ -426,17 +448,7 @@ declare
   v_figure record;
   s        public.costing_suggestions;
 begin
-  if v_who is null then
-    raise exception 'costing_suggest: sign in first' using errcode = '42501';
-  end if;
-  select * into s from public.costing_suggestions where id = p_id for update;
-  if not found or not public.costing_guess_ok_readable(s.matrix_id, s.table_name, s.column_name)
-     or not public._costing_suggestion_owner(public.costing_matrix_opp(s.matrix_id), s.table_name, s.column_name) then
-    raise exception 'costing_suggest: only someone who may change this figure can answer a suggestion for it' using errcode = '42501';
-  end if;
-  if s.state <> 'open' then
-    raise exception 'costing_suggest: this suggestion is already answered or closed' using errcode = '22023';
-  end if;
+  s := public._costing_suggestion_to_answer(p_id);
   select * into v_figure from public._costing_suggestion_figure(s.table_name, s.row_id, s.column_name);
 
   update public.costing_suggestions set state = 'kept', answered_by = v_who, answered_at = now() where id = s.id;
@@ -535,6 +547,7 @@ begin
   foreach f in array array[
     '_costing_suggestion_figure(text, uuid, text)', '_costing_suggestion_owner(uuid, text, text)',
     '_costing_suggestion_decided(uuid)', '_costing_suggestion_owners(uuid, text, uuid, text)',
+    '_costing_suggestion_to_answer(uuid)',
     '_costing_suggestion_event(public.costing_suggestions, uuid, text, numeric, numeric)',
     '_costing_suggestions_close(uuid[], uuid, text)',
     'costing_suggestions_close_decided()', 'costing_suggestions_close_removed()'

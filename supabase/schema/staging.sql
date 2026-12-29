@@ -1379,7 +1379,18 @@ create table if not exists public."employees" (
   "hidden_nav_keys" text[] not null default '{}'::text[],
   "company_id" uuid,
   "is_issued_password" boolean not null default false,
-  "call_sign" text
+  "call_sign" text,
+  "has_sales_flow" boolean default false,
+  "has_retail_access" boolean default false,
+  "has_bug_report_access" boolean default false,
+  "has_purchasing_flow" boolean default false,
+  "has_finance_flow" boolean default false,
+  "has_logistics_flow" boolean default false,
+  "has_task_flow" boolean default true,
+  "can_manage_leaves" boolean default false,
+  "can_edit_sales_flows" boolean default false,
+  "is_hr" boolean default false,
+  "is_super_admin" boolean default false
 );
 
 create table if not exists public."facility_area_days" (
@@ -20011,13 +20022,16 @@ begin
       into matrix_id, label
       from public.costing_components c
       join public.costing_tender_lines l on l.id = c.tender_line_id
-     where c.id = p_row
-       for update of c;
+     where c.id = p_row;
+    perform 1 from public.costing_matrices m where m.id = matrix_id for update;
     select case p_column when 'acquire_unit' then k.acquire_unit else k.final_acquire_unit end
       into amount
-      from public.costing_component_costs k where k.component_id = p_row;
+      from public.costing_component_costs k where k.component_id = p_row
+       for update;
   elsif p_table = 'costing_cost_rows' and p_column in ('acquire_unit', 'final_acquire_unit') then
     -- An Other costs row is read as its amount: the unit cost times the quantity.
+    perform 1 from public.costing_matrices m
+      where m.id = (select r.matrix_id from public.costing_cost_rows r where r.id = p_row) for update;
     select r.matrix_id, r.quantity, r.abc_pct, r.final_acquire_unit,
            round(case p_column when 'acquire_unit' then r.acquire_unit else r.final_acquire_unit end * r.quantity, 2),
            'the amount of ' || coalesce(nullif(btrim(r.description), ''), 'an other cost')
@@ -20028,17 +20042,19 @@ begin
     select m.id, 'Marketing' into matrix_id, label
       from public.costing_matrices m where m.id = p_row
        for update;
-    select y.marketing into amount from public.costing_matrix_money y where y.matrix_id = p_row;
+    select y.marketing into amount from public.costing_matrix_money y where y.matrix_id = p_row
+       for update;
   elsif p_table = 'costing_tender_line_prices' and p_column in ('abc_unit', 'final_offer_unit') then
     select l.matrix_id,
            case p_column when 'abc_unit' then 'ABC' else 'Final Offer' end
              || ' of ' || coalesce(nullif(btrim(split_part(l.tender_specification, E'\n', 1)), ''), 'a line')
       into matrix_id, label
-      from public.costing_tender_lines l where l.id = p_row
-       for update;
+      from public.costing_tender_lines l where l.id = p_row;
+    perform 1 from public.costing_matrices m where m.id = matrix_id for update;
     select case p_column when 'abc_unit' then p.abc_unit else p.final_offer_unit end
       into amount
-      from public.costing_tender_line_prices p where p.tender_line_id = p_row;
+      from public.costing_tender_line_prices p where p.tender_line_id = p_row
+       for update;
   elsif p_table = 'costing_matrices' and p_column in ('abc_total', 'offer_total') then
     select m.id,
            case p_column when 'abc_total' then m.abc_total else m.offer_total end,
@@ -20109,6 +20125,33 @@ AS $function$
    where h.right_key = 'purchasing' and h.level = 'full'
      and not exists (select 1 from live)
      and exists (select 1 from bands where band = 'purchasing')
+$function$
+;
+CREATE OR REPLACE FUNCTION public._costing_suggestion_to_answer(p_id uuid)
+ RETURNS costing_suggestions
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  s public.costing_suggestions;
+begin
+  -- EXECUTE is revoked from anon and authenticated below (caller = other definers).
+  if public.get_employee_id() is null then
+    raise exception 'costing_suggest: sign in first' using errcode = '42501';
+  end if;
+  perform 1 from public.costing_matrices m
+    where m.id = (select x.matrix_id from public.costing_suggestions x where x.id = p_id) for update;
+  select * into s from public.costing_suggestions where id = p_id for update;
+  if not found or not public.costing_guess_ok_readable(s.matrix_id, s.table_name, s.column_name)
+     or not public._costing_suggestion_owner(public.costing_matrix_opp(s.matrix_id), s.table_name, s.column_name) then
+    raise exception 'costing_suggest: only someone who may change this figure can answer a suggestion for it' using errcode = '42501';
+  end if;
+  if s.state <> 'open' then
+    raise exception 'costing_suggest: this suggestion is already answered or closed' using errcode = '22023';
+  end if;
+  return s;
+end;
 $function$
 ;
 CREATE OR REPLACE FUNCTION public._costing_suggestions_close(p_ids uuid[], p_actor uuid, p_why text)
@@ -27075,6 +27118,62 @@ AS $function$
     from seen s
    where s.quantity_received < s.quantity
 $function$
+;
+CREATE OR REPLACE FUNCTION public._test_groups_to_switches()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+    begin
+      perform set_config('test.filling', 'on', true);
+      update public.employees set
+        has_sales_flow = 'sales' = any(new.full_rights),
+        has_retail_access = 'retail' = any(new.full_rights),
+        has_bug_report_access = 'bug_reports' = any(new.full_rights),
+        has_purchasing_flow = 'purchasing' = any(new.full_rights),
+        has_finance_flow = 'finance' = any(new.full_rights),
+        has_logistics_flow = 'logistics' = any(new.full_rights),
+        has_task_flow = 'task_flow' = any(new.full_rights),
+        can_manage_leaves = 'leave_management' = any(new.full_rights),
+        can_edit_sales_flows = 'flow_editor' = any(new.full_rights),
+        is_hr = 'hr' = any(new.full_rights),
+        is_super_admin = 'super_admin' = any(new.full_rights)
+      where id = new.employee_id;
+      perform set_config('test.filling', '', true);
+      return null;
+    end $function$
+;
+CREATE OR REPLACE FUNCTION public._test_switches_to_groups()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+    declare
+      v_new jsonb := jsonb_build_object('sales', coalesce(new.has_sales_flow, false), 'retail', coalesce(new.has_retail_access, false), 'bug_reports', coalesce(new.has_bug_report_access, false), 'purchasing', coalesce(new.has_purchasing_flow, false), 'finance', coalesce(new.has_finance_flow, false), 'logistics', coalesce(new.has_logistics_flow, false), 'task_flow', coalesce(new.has_task_flow, false), 'leave_management', coalesce(new.can_manage_leaves, false), 'flow_editor', coalesce(new.can_edit_sales_flows, false), 'hr', coalesce(new.is_hr, false), 'super_admin', coalesce(new.is_super_admin, false));
+      v_old jsonb := case when tg_op = 'UPDATE' then jsonb_build_object('sales', coalesce(old.has_sales_flow, false), 'retail', coalesce(old.has_retail_access, false), 'bug_reports', coalesce(old.has_bug_report_access, false), 'purchasing', coalesce(old.has_purchasing_flow, false), 'finance', coalesce(old.has_finance_flow, false), 'logistics', coalesce(old.has_logistics_flow, false), 'task_flow', coalesce(old.has_task_flow, false), 'leave_management', coalesce(old.can_manage_leaves, false), 'flow_editor', coalesce(old.can_edit_sales_flows, false), 'hr', coalesce(old.is_hr, false), 'super_admin', coalesce(old.is_super_admin, false)) else '{}' end;
+      v_on text[];
+      v_off text[];
+    begin
+      if coalesce(current_setting('test.filling', true), '') = 'on' then return null; end if;
+      select coalesce(array_agg(key) filter (where value = 'true' and v_old -> key is distinct from value), '{}'),
+             coalesce(array_agg(key) filter (where value = 'false' and v_old -> key = 'true'), '{}')
+        into v_on, v_off from jsonb_each(v_new);
+      if v_on = '{}' and v_off = '{}' then return null; end if;
+      if public.get_employee_id() is not null then
+        if tg_op = 'INSERT' and v_on = '{task_flow}' then return null; end if;
+        raise exception 'employees has no access switches: they are for fixtures only' using errcode = '42501';
+      end if;
+      perform set_config('access.copying', 'on', true);
+      insert into public.access_group_members (group_id, employee_id)
+        select id, new.id from public.access_groups where key = any(v_on) on conflict do nothing;
+      delete from public.access_group_members m using public.access_groups g
+        where g.id = m.group_id and g.key = any(v_off) and m.employee_id = new.id;
+      perform set_config('access.copying', '', true);
+      perform public._access_sync(new.id);
+      return null;
+    end $function$
 ;
 CREATE OR REPLACE FUNCTION public._transmittal_actor_on_list(p_actor uuid, p_list_key text)
  RETURNS boolean
@@ -40853,6 +40952,15 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.costing_subject_matrix(p_subject uuid)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select id from public.costing_matrices where opportunity_id = p_subject or (opportunity_id is null and id = p_subject)
+$function$
+;
 CREATE OR REPLACE FUNCTION public.costing_suggest(p_table text, p_row uuid, p_column text, p_amount numeric, p_reason text, p_file_path text DEFAULT NULL::text, p_file_name text DEFAULT NULL::text)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -40927,17 +41035,7 @@ declare
   v_figure record;
   s        public.costing_suggestions;
 begin
-  if v_who is null then
-    raise exception 'costing_suggest: sign in first' using errcode = '42501';
-  end if;
-  select * into s from public.costing_suggestions where id = p_id for update;
-  if not found or not public.costing_guess_ok_readable(s.matrix_id, s.table_name, s.column_name)
-     or not public._costing_suggestion_owner(public.costing_matrix_opp(s.matrix_id), s.table_name, s.column_name) then
-    raise exception 'costing_suggest: only someone who may change this figure can answer a suggestion for it' using errcode = '42501';
-  end if;
-  if s.state <> 'open' then
-    raise exception 'costing_suggest: this suggestion is already answered or closed' using errcode = '22023';
-  end if;
+  s := public._costing_suggestion_to_answer(p_id);
   select * into v_figure from public._costing_suggestion_figure(s.table_name, s.row_id, s.column_name);
 
   update public.costing_suggestions set state = 'kept', answered_by = v_who, answered_at = now() where id = s.id;
@@ -40966,20 +41064,7 @@ declare
   v_others uuid[];
   s        public.costing_suggestions;
 begin
-  if v_who is null then
-    raise exception 'costing_suggest: sign in first' using errcode = '42501';
-  end if;
-  select * into s from public.costing_suggestions where id = p_id for update;
-  if not found or not public.costing_guess_ok_readable(s.matrix_id, s.table_name, s.column_name)
-     or not public._costing_suggestion_owner(public.costing_matrix_opp(s.matrix_id), s.table_name, s.column_name) then
-    raise exception 'costing_suggest: only someone who may change this figure can answer a suggestion for it' using errcode = '42501';
-  end if;
-  if s.state <> 'open' then
-    raise exception 'costing_suggest: this suggestion is already answered or closed' using errcode = '22023';
-  end if;
-  if public._costing_suggestion_decided(s.matrix_id) then
-    raise exception 'costing_suggest: this evaluation is decided, so it takes no suggestion' using errcode = '22023';
-  end if;
+  s := public._costing_suggestion_to_answer(p_id);
   select * into v_figure from public._costing_suggestion_figure(s.table_name, s.row_id, s.column_name);
   v_opp := public.costing_matrix_opp(s.matrix_id);
   -- The person answered what they saw. A percent row's screen figure may differ by a centavo a unit.
@@ -41060,13 +41145,6 @@ begin
     public.get_employee_id(), 'Its row was removed');
   return null;
 end;
-CREATE OR REPLACE FUNCTION public.costing_subject_matrix(p_subject uuid)
- RETURNS uuid
- LANGUAGE sql
- STABLE SECURITY DEFINER
- SET search_path TO 'public'
-AS $function$
-  select id from public.costing_matrices where opportunity_id = p_subject or (opportunity_id is null and id = p_subject)
 $function$
 ;
 CREATE OR REPLACE FUNCTION public.costing_supplier_answer_guard()
@@ -67816,6 +67894,7 @@ CREATE TRIGGER access_group_right_level BEFORE INSERT OR UPDATE ON public.access
 CREATE TRIGGER access_group_rights_changed AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_changed();
 CREATE TRIGGER access_group_rights_stamp AFTER INSERT OR DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_group_rights_stamp();
 CREATE TRIGGER access_group_rights_super_admin_left AFTER DELETE OR UPDATE ON public.access_group_rights FOR EACH ROW EXECUTE FUNCTION _access_super_admin_guard();
+CREATE TRIGGER test_groups_to_switches AFTER INSERT OR UPDATE ON public.access_last_synced FOR EACH ROW EXECUTE FUNCTION _test_groups_to_switches();
 CREATE TRIGGER accreditation_document_types_group_2_guard BEFORE UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_group_2_guard();
 CREATE TRIGGER accreditation_document_types_history AFTER INSERT OR UPDATE ON public.accreditation_document_types FOR EACH ROW EXECUTE FUNCTION _accreditation_document_types_history();
 CREATE TRIGGER accreditation_events_queue_email AFTER INSERT ON public.accreditation_events FOR EACH ROW EXECUTE FUNCTION _accreditation_email_on_event();
@@ -67968,6 +68047,7 @@ CREATE TRIGGER delivery_check_events_no_change BEFORE DELETE OR UPDATE ON public
 CREATE TRIGGER access_employee_deleted_super_admin_left AFTER UPDATE ON public.employees FOR EACH ROW WHEN (((new.is_deleted IS TRUE) AND (old.is_deleted IS NOT TRUE))) EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF is_deleted ON public.employees FOR EACH ROW WHEN ((old.is_deleted IS DISTINCT FROM new.is_deleted)) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
+CREATE TRIGGER test_switches_to_groups AFTER INSERT OR UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION _test_switches_to_groups();
 CREATE TRIGGER trg_employees_self_update_allowlist BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_self_update_allowlist();
 CREATE TRIGGER trg_prevent_privileged_flags_on_insert BEFORE INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_privileged_flags_on_insert();
 CREATE TRIGGER trg_prevent_role_escalation BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_role_escalation();
