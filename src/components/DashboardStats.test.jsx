@@ -6,7 +6,7 @@ import { screen, within } from "@testing-library/react"
 import { MemoryRouter } from "react-router"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import DashboardStats from "./DashboardStats.jsx"
-import NeedsMeToday from "./NeedsMeToday.jsx"
+import WaitingWork from "./dashboard/WaitingWork.jsx"
 import { renderWithProviders } from "@/test/support"
 import { makeEmployee, makeTask } from "@/test/factories"
 
@@ -86,7 +86,7 @@ describe("DashboardStats", () => {
 })
 
 // The headline is what waits on this person now, from any month: the same
-// number as the Needs me today strip above it and the sidebar badge.
+// number as the top card above it and the sidebar badge.
 describe("DashboardStats headline", () => {
   beforeEach(() => {
     vi.useFakeTimers({ toFake: ["Date"], now: new Date("2026-12-22T10:00:00+08:00") })
@@ -113,15 +113,15 @@ describe("DashboardStats headline", () => {
 
     renderWithProviders(
       <MemoryRouter>
-        <NeedsMeToday />
+        <WaitingWork />
         <DashboardStats selectedRange={range} />
       </MemoryRouter>,
     )
 
     expect(await headline("Waiting on you")).toBe("2")
-    // The strip above it shows the same number.
-    const strip = await screen.findByTestId("needs-me-taskApprovals")
-    expect(strip).toHaveTextContent(/^2/)
+    // The card above it shows the same number.
+    const cell = await screen.findByTestId("needs-me-taskApprovals")
+    expect(cell).toHaveTextContent(/^2/)
   })
 
   it("HR: counts graded tasks waiting to be verified from earlier months", async () => {

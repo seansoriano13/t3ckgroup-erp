@@ -40,6 +40,8 @@ describe("useNavBadges", () => {
     // My SORs is not role-gated — anyone can be called into a deal (ADR 0021) — so it is present for a
     // standard employee and zero until one is.
     expect(result.current).toEqual({
+      // Nothing has arrived on the first render, so the zeros are not yet a count.
+      isCounted: false,
       taskApprovals: 0,
       allApprovals: 0,
       allApprovalsVisible: false,

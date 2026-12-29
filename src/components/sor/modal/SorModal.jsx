@@ -44,6 +44,9 @@ import { costingKeys } from "../../costing/costingKeys";
 import { pullOdooLines, saveOdooLines, toRow } from "./odooLines";
 import SummaryLayout from "./summary/SummaryLayout";
 import { getPermissionContext } from "../../../utils/permissions";
+import { RecordOnScreen } from "@/components/record/recordBack";
+import { useUnsavedRecordWork } from "@/hooks/useRecordTrail";
+import { sorCodeOf } from "@/utils/sorCode";
 
 function estimatedValueSizeClass(displayText) {
   const len = (displayText || "").length;
@@ -629,6 +632,8 @@ export default function SorModal({
     })();
   }, [isOpen, id, opportunity?.sales_reference, queryClient]);
 
+  useUnsavedRecordWork(isOpen && isEditing, "Discard your changes to this SOR?");
+
   const contentRef = useRef(null);
   // ←/→ step to siblingIds' neighbour, skipped while a text field is focused
   // so it doesn't fight with normal cursor movement while typing.
@@ -861,6 +866,10 @@ export default function SorModal({
   // is refused by the same guard even though their access level stays
   // 'full'. Both are surfaced here rather than left to a server error.
   const moveDisabled = accessLevel !== "full" || isRestricted;
+
+  // What the next record's Back calls this window.
+  const code = sorCodeOf(opportunity);
+  const recordName = code.startsWith("SOR") ? code : `SOR ${code || opportunity.project_title || ""}`.trim();
 
   const editItemsSum = (editForm.items || []).reduce((sum, it) => (it.removed_from_s0 ? sum : sum + (Number(it.quantity) || 0) * (Number(it.unit_price) || 0)), 0);
   const estimatedValueDisplay = isEditing ? formatPHP(editItemsSum) : formatPHP(opportunity.expected_value);
@@ -1100,6 +1109,7 @@ export default function SorModal({
         layer="record"
         className="flex flex-col shadow-[0_12px_40px_-12px_rgba(0,0,0,0.22)]"
       >
+        {isOpen && <RecordOnScreen name={recordName} />}
         <div className="flex min-h-0 flex-1 flex-col">
           <SummaryLayout p={layoutProps} />
         </div>

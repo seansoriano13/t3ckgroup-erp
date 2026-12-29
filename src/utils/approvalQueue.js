@@ -503,7 +503,7 @@ export function selectHrVerified(tasks = [], userId) {
 /**
  * Every task waiting on this person, from any month: the head's grade queue
  * (the Approval Center's My team view) and HR's check, each task once. The
- * sidebar badge, the Needs me today strip and the Dashboard's "Waiting on you"
+ * sidebar badge, the Dashboard's top card and the Dashboard's "Waiting on you"
  * figure all count this, so the three always show the same number.
  */
 export function selectTasksWaitingOn(tasks = [], user) {

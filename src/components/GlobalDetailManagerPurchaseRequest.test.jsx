@@ -1,6 +1,6 @@
 /**
- * Issue #309 — a Purchase Request opens as a modal from GlobalDetailManager,
- * stacked over whatever is open, and closing it leaves that untouched.
+ * Issue #309 — a Purchase Request opens as a modal from GlobalDetailManager.
+ * #2021 (ADR 0068): over another record it replaces it, with a way Back.
  */
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { screen, waitFor, act } from "@testing-library/react"
@@ -8,14 +8,23 @@ import { renderWithProviders, setupUser } from "@/test/support"
 import { stubRpc } from "@/test/msw/server"
 import { MemoryRouter, useLocation } from "react-router"
 import GlobalDetailManager from "./GlobalDetailManager"
+import RecordTrail from "./record/RecordTrail"
 
 vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "u1", name: "Ana" } }) }))
 vi.mock("./purchase-request/PurchaseRequestView", () => ({
   default: ({ requestId }) => <div data-testid="pr-view">view of {requestId}</div>,
 }))
-vi.mock("./sor/OpportunityDetailsModal", () => ({
-  default: () => <div data-testid="sor-modal">SOR open</div>,
-}))
+vi.mock("./sor/OpportunityDetailsModal", async () => {
+  const { RecordOnScreen } = await import("./record/recordBack")
+  return {
+    default: () => (
+      <div data-testid="sor-modal">
+        <RecordOnScreen name="SOR-1" />
+        SOR open
+      </div>
+    ),
+  }
+})
 vi.mock("../services/opportunityService", () => ({
   opportunityService: {
     getOpportunityForModal: vi.fn(async () => ({
@@ -74,21 +83,6 @@ describe("PURCHASE_REQUEST in GlobalDetailManager", () => {
     expect(client.getQueryState(["order-monitoring", "list"]).isInvalidated).toBe(true)
   })
 
-  it("stacks over an open SOR instead of replacing it, and closing returns to the SOR", async () => {
-    const user = setupUser()
-    renderWithProviders(<MemoryRouter><GlobalDetailManager /></MemoryRouter>)
-    open("11111111-1111-4111-8111-111111111111", "OPPORTUNITY")
-    await screen.findByTestId("sor-modal")
-
-    open("22222222-2222-4222-8222-222222222222", "PURCHASE_REQUEST")
-    await screen.findByTestId("pr-view")
-    expect(screen.getByTestId("sor-modal")).toBeInTheDocument()
-
-    await user.keyboard("{Escape}")
-    await waitFor(() => expect(screen.queryByTestId("pr-view")).not.toBeInTheDocument())
-    expect(screen.getByTestId("sor-modal")).toBeInTheDocument()
-  })
-
   it("opens from the address and keeps the tab in it (#1019)", async () => {
     renderWithProviders(
       <MemoryRouter initialEntries={["/anywhere?open=pr:22222222-2222-4222-8222-222222222222&view=chat"]}>
@@ -132,11 +126,12 @@ describe("PURCHASE_REQUEST in GlobalDetailManager", () => {
     expect(where).not.toContain("request=")
   })
 
-  it("closing a request stacked over an SOR steps back to the SOR's address", async () => {
+  const openOverSor = async () => {
     const user = setupUser()
     renderWithProviders(
       <MemoryRouter initialEntries={["/sors"]}>
         <GlobalDetailManager />
+        <RecordTrail />
         <Where />
       </MemoryRouter>,
     )
@@ -145,11 +140,25 @@ describe("PURCHASE_REQUEST in GlobalDetailManager", () => {
     const sorAddress = screen.getByTestId("where").textContent
     open("22222222-2222-4222-8222-222222222222", "PURCHASE_REQUEST")
     await screen.findByTestId("pr-view")
-    expect(screen.getByTestId("where").textContent).toContain("pr%3A22222222-2222-4222-8222-222222222222")
+    return { user, sorAddress }
+  }
+
+  it("replaces an open SOR, and Back returns to it", async () => {
+    const { user, sorAddress } = await openOverSor()
+    expect(screen.queryByTestId("sor-modal")).not.toBeInTheDocument()
+
+    await user.click(await screen.findByRole("button", { name: "Back to SOR-1" }))
+    expect(await screen.findByTestId("sor-modal")).toBeInTheDocument()
+    expect(screen.queryByTestId("pr-view")).not.toBeInTheDocument()
+    expect(screen.getByTestId("where")).toHaveTextContent(sorAddress)
+  })
+
+  it("closing the request that replaced an SOR returns to the page, not to the SOR", async () => {
+    const { user } = await openOverSor()
 
     await user.keyboard("{Escape}")
     await waitFor(() => expect(screen.queryByTestId("pr-view")).not.toBeInTheDocument())
-    expect(screen.getByTestId("where")).toHaveTextContent(sorAddress)
-    expect(screen.getByTestId("sor-modal")).toBeInTheDocument()
+    expect(screen.getByTestId("where").textContent).toBe("/sors")
+    expect(screen.queryByTestId("sor-modal")).not.toBeInTheDocument()
   })
 })

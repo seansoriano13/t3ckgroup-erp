@@ -638,6 +638,7 @@ export default function CanvassGrid({ request, focusItemId = null, className }) 
 
       {supplierActions.supplierDialog && (
         <CanvassSupplierDialog
+          step="Canvass"
           key={supplierActions.supplierDialog.supplier?.id ?? "new"}
           open
           onOpenChange={(open) => !open && supplierActions.closeSupplierDialog()}

@@ -1,6 +1,19 @@
 [
     {
         "date": "2026-12-29",
+        "time": "09:27",
+        "title": "One record at a time, and one card at the top of the Dashboard",
+        "version": "1.122.0",
+        "changes": [
+            "Opening a second record, such as a Purchase Request from an SOR, now takes the first one's place. A Back button names where you came from, and your browser's Back does the same.",
+            "If you have unsaved edits, you are asked before they are dropped.",
+            "Windows no longer pile up: a second form opens as a step inside the first, and what you typed is kept.",
+            "Dashboard: your photo, greeting, the date and what is waiting on you are together in one card. Press a kind of waiting work to go to the page where you do it."
+        ],
+        "link": "/"
+    },
+    {
+        "date": "2026-12-29",
         "time": "04:30",
         "title": "Paid but not here, Total needed, and suppliers check their papers",
         "version": "1.121.0",

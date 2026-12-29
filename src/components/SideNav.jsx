@@ -33,6 +33,7 @@ import { useQuery } from "@tanstack/react-query";
 import { notificationService } from "../services/notificationService";
 import { activeChatService } from "../services/tasks/activeChatService";
 import NotificationDrawer from "./NotificationDrawer";
+import RecordTrail from "./record/RecordTrail";
 import { usePushNotificationClick } from "../hooks/usePushNotificationClick";
 
 import GlobalDetailManager from "./GlobalDetailManager";
@@ -762,7 +763,7 @@ export default function SideNav() {
 
       {/* Mobile Drawer */}
       <Drawer open={isMobileOpen} onOpenChange={setIsMobileOpen}>
-        <DrawerContent
+        <DrawerContent windowKind={null}
           side="left"
           finalFocus={menuButtonRef}
           className="md:hidden w-[260px] bg-sidebar text-sm font-sans overflow-y-auto scrollbar-hide pt-[env(safe-area-inset-top)]"
@@ -793,6 +794,7 @@ export default function SideNav() {
         onClose={() => setIsChatsOpen(false)}
       />
       <GlobalDetailManager />
+      <RecordTrail />
       <BroadcastModal
         isOpen={isBroadcastOpen}
         onClose={() => setIsBroadcastOpen(false)}

@@ -3,6 +3,7 @@ import { Dialog, DialogContent } from "@/components/ui/dialog";
 import { BookmarkPlus, X, Check, Users, Calendar, Layers } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import Spinner from "@/components/ui/Spinner";
+import StepBackButton from "@/components/ui/StepBackButton";
 import { computeDueDateOffsetDays } from "../utils/templateApply";
 import { Input } from "@/components/ui/input";
 import { FieldBox } from "@/components/ui/FieldBox";
@@ -13,6 +14,8 @@ export default function SaveGroupTaskTemplateModal({
   taskDraft = {},
   onSave,
   isSaving = false,
+  // Opened from a form, it is that form's next step (ADR 0068), and this names the way back.
+  step,
 }) {
   const [templateName, setTemplateName] = useState("");
   const inputRef = useRef(null);
@@ -42,6 +45,8 @@ export default function SaveGroupTaskTemplateModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    // Inside the form it is a step of, this submit is its own.
+    e.stopPropagation();
     const trimmed = templateName.trim();
     if (!trimmed || isSaving) return;
     onSave(trimmed);
@@ -50,12 +55,14 @@ export default function SaveGroupTaskTemplateModal({
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSaving && onClose()}>
       <DialogContent
+        step={step}
         showCloseButton={false}
         className="p-0 gap-0 shadow-2xl flex flex-col w-[480px] max-w-[95vw] rounded-2xl overflow-hidden border border-border bg-card"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-6 pt-5 pb-4 border-b border-border/70 shrink-0">
           <div className="flex items-center gap-3">
+            {step && <StepBackButton step={step} onClick={onClose} disabled={isSaving} />}
             <div className="w-9 h-9 rounded-xl flex items-center justify-center bg-primary/10 text-primary border border-primary/20 shrink-0 shadow-sm">
               <BookmarkPlus size={18} />
             </div>

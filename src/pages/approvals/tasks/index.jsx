@@ -12,7 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Tooltip } from "@/components/ui/Tooltip";
 import TabGroup from "../../../components/ui/TabGroup";
 import { undoableSuccessToast } from "../../../components/ui/CustomToast";
-import TaskDetails from "../../../components/TaskDetails.jsx";
+import { openRecordWindow, RECORD_LINK_PARAM } from "@/utils/recordLink";
 import { FilterSelect } from "@/components/ui/FilterDropdown";
 import PeriodFilter from "@/components/ui/PeriodFilter";
 import { PRIORITY_OPTIONS } from "../../../constants/task.js";
@@ -32,6 +32,7 @@ import { APPROVE_CLASS } from "@/components/ui/approveClass";
 import BulkDeclineModal from "../_components/BulkDeclineModal";
 import BulkVerifyModal from "../_components/BulkVerifyModal";
 import GroupTaskApprovalSection from "../_components/GroupTaskApprovalSection.jsx";
+import { useSearchParams } from "react-router";
 
 const QUEUE = APPROVAL_QUEUES.find((q) => q.key === "tasks");
 const queueOf = (key) => APPROVAL_QUEUES.find((q) => q.key === key) ?? QUEUE;
@@ -71,7 +72,8 @@ function TaskApprovalsQueue() {
   const [view, setView] = useState("ALL");
   const { recordId, open: openRecord, step: stepRecord, close: closeRecord } = useRecordParam();
   const { instant, openItem } = useSheetOpenMode(openRecord);
-  const [viewTask, setViewTask] = useState(null);
+  // A record window open over the page takes the keyboard from the queue.
+  const viewing = Boolean(useSearchParams()[0].get(RECORD_LINK_PARAM));
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkGrade, setBulkGrade] = useState(null);
   const [isBulkDeclineOpen, setIsBulkDeclineOpen] = useState(false);
@@ -290,10 +292,6 @@ function TaskApprovalsQueue() {
     mutationFn: (payload) => taskService.updateTask(payload.id, payload),
     onSuccess: invalidate,
   });
-  const deleteTask = useMutation({
-    mutationFn: ({ id, userId }) => taskService.deleteTask(id, userId),
-    onSuccess: invalidate,
-  });
 
   const selected = items.filter((i) => selectedIds.includes(i.id));
   const toGrade = selected.filter((i) => i.queue === "tasks");
@@ -484,7 +482,7 @@ function TaskApprovalsQueue() {
               onClearFilters={clearFilters}
               repliedIds={repliedIds}
               searchTerm={searchQuery}
-              keyboard={!open && !viewTask}
+              keyboard={!open && !viewing}
               renderRowAction={(item) =>
                 item.done ? null : item.queue === "hr" ? (
                   <Tooltip content="Verify & sign">
@@ -565,7 +563,7 @@ function TaskApprovalsQueue() {
         total={items.length}
         onStep={(d) => { const to = items[index + d]; if (to) stepRecord(to.id); }}
         onClose={closeRecord}
-        onOpenDetails={(item) => setViewTask(item.source)}
+        onOpenDetails={(item) => openRecordWindow({ id: item.source.id, type: "TASK" })}
       >
         {(item) => (
           <TaskReview
@@ -583,14 +581,6 @@ function TaskApprovalsQueue() {
           />
         )}
       </ApprovalSheet>
-
-      <TaskDetails
-        isOpen={!!viewTask}
-        onClose={() => setViewTask(null)}
-        task={viewTask}
-        onUpdateTask={(t) => editTask.mutateAsync(t)}
-        onDeleteTask={(payload) => deleteTask.mutateAsync(payload)}
-      />
 
       <BulkDeclineModal isOpen={isBulkDeclineOpen} onClose={() => setIsBulkDeclineOpen(false)} selectedCount={toGrade.length} onConfirm={bulkReturn} isSubmitting={isBulkPending} />
 

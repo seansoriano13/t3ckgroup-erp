@@ -33,7 +33,7 @@ export default function DashboardStats({ selectedRange }) {
   });
 
   // The headline counts every task waiting on this person, from any month, off
-  // the same list and rule as the sidebar badge and the Needs me today strip
+  // the same list and rule as the sidebar badge and the Dashboard's top card
   // (same query key, so it is read once). It used to count only the picked
   // month and only the head's own department, so it disagreed with the strip.
   const { data: approvalCandidates = [], isLoading: isWaitingLoading } = useQuery({
