@@ -4,6 +4,7 @@ import { MemoryRouter } from "react-router";
 import { renderWithProviders, setupUser } from "../../test/support";
 import OpportunitiesPage from "../../pages/sors/index";
 import { opportunityService } from "../../services/opportunityService";
+import { manilaToday } from "../../lib/manilaDate";
 
 /**
  * The register's toolbar is the shared FilterBar (#1474). Every filter it had
@@ -46,6 +47,7 @@ vi.mock("../../services/opportunityService", () => ({
     getBlockedDeals: vi.fn(async () => ({})),
     getDeadlineStatuses: vi.fn(async () => ({})),
     checkDeadlineNotifications: vi.fn(async () => []),
+    getTryAgainDue: vi.fn(async () => []),
   },
 }));
 vi.mock("../../services/employeeService", () => ({
@@ -213,5 +215,33 @@ describe("register on a phone", () => {
     expect(picker).toHaveTextContent("List");
     expect(screen.queryByRole("tablist")).toBeNull();
     expect(screen.getByRole("button", { name: /^Filters/ })).toBeInTheDocument();
+  });
+});
+
+describe("the Try again filter (#1985)", () => {
+  const lost = (n, over) => opp(n, { status: "CLOSED_LOST", project_title: `Lost ${n}`, ...over });
+  const thisMonth = `${manilaToday().slice(0, 7)}-15`;
+
+  beforeEach(() => {
+    opportunityService.getOpportunities.mockResolvedValue([
+      MINE,
+      lost(3, { try_again_on: thisMonth }),
+      lost(4, { try_again_on: "2099-01-05" }),
+    ]);
+  });
+
+  it("this month keeps the Lost SORs that come back this month", async () => {
+    renderAt("?tryAgain=month");
+    expect(await screen.findByText("Lost 3")).toBeInTheDocument();
+    expect(screen.queryByText("Lost 4")).toBeNull();
+    expect(screen.queryByText("Mine Deal")).toBeNull();
+  });
+
+  it("due for me shows what the database says is due", async () => {
+    opportunityService.getTryAgainDue.mockResolvedValue(["opp-4"]);
+    renderAt("?tryAgain=due");
+    expect(await screen.findByText("Lost 4")).toBeInTheDocument();
+    expect(screen.queryByText("Lost 3")).toBeNull();
+    expect(screen.queryByText("Mine Deal")).toBeNull();
   });
 });

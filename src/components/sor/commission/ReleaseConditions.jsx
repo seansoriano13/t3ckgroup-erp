@@ -88,7 +88,7 @@ function Condition({ opportunityId, condition }) {
           <FieldBox bare required label="Client finished paying">
             <Input type="date" required aria-label="Date the client finished paying" value={collectedOn} onChange={(e) => setCollectedOn(e.target.value)} />
           </FieldBox>
-          <FieldBox bare label="Kept back for the warranty" hint="optional" htmlFor={heldId}>
+          <FieldBox bare label="Retention" hint="optional" htmlFor={heldId}>
             <Tooltip content={HELD_HELP}>
               <Input id={heldId} type="number" inputMode="decimal" min={0} step={0.01} placeholder="Amount in pesos" aria-invalid={badHeld} value={heldBack} onChange={(e) => setHeldBack(e.target.value)} />
             </Tooltip>
@@ -106,7 +106,7 @@ function Condition({ opportunityId, condition }) {
         <p key={h.undoneAt} className="text-xs text-muted-foreground">
           {isApproval ? "Approved" : "Ticked"} by {h.by?.name} on {day(h.at)}
           {h.collectedOn && `, paid ${formatContractDate(h.collectedOn)}`}
-          {h.heldPercent != null && `, ${formatPercent(h.heldPercent)} of the contract kept back${h.held != null ? ` (${formatPHP(h.held)})` : ""}`}
+          {h.heldPercent != null && `, ${formatPercent(h.heldPercent)} of the contract as retention${h.held != null ? ` (${formatPHP(h.held)})` : ""}`}
           , {isApproval ? "cleared" : "undone"} by {h.undoneBy?.name ?? "the system"} on {day(h.undoneAt)}{h.reason && `: ${h.reason}`}
         </p>
       ))}
@@ -129,8 +129,8 @@ export function ReleaseConditionList({ opportunityId, data, className, children 
             <Condition opportunityId={opportunityId} condition={c} />
             {c.key === "full_collection" && data.warrantyHold && <WarrantyHold opportunityId={opportunityId} hold={data.warrantyHold} />}
             {c.key === "full_collection" && data.warrantyHistory && (
-              <li aria-label="Warranty Hold" className="space-y-1.5 py-2.5">
-                <p className="text-sm font-medium text-foreground">Warranty Hold</p>
+              <li aria-label="Retention" className="space-y-1.5 py-2.5">
+                <p className="text-sm font-medium text-foreground">Retention</p>
                 <WarrantyHistory history={data.warrantyHistory} />
               </li>
             )}

@@ -30,6 +30,7 @@ import {
   Megaphone,
   FolderOpen,
   SprayCan,
+  PiggyBank,
   Wrench,
 } from "lucide-react";
 import { canManageGroupTasks, canReadRepairs, getPermissionContext, isNavEntryVisible } from "@/utils/permissions";
@@ -324,6 +325,14 @@ export const NAV_MODULES = {
         label: "OPEX",
         link: "/finance/opex",
         icon: Banknote,
+        isPermitted: (ctx) => ctx.isSuperAdmin || ctx.canViewFinance,
+      },
+      // #1986: the retention money still to collect, nearest date first.
+      {
+        key: "finance.retention",
+        label: "Retention money",
+        link: "/finance/retention",
+        icon: PiggyBank,
         isPermitted: (ctx) => ctx.isSuperAdmin || ctx.canViewFinance,
       },
     ],

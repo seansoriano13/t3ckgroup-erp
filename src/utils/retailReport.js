@@ -455,3 +455,42 @@ export function monthMarketplaceGroups(orders) {
     return a.marketplace.localeCompare(b.marketplace)
   })
 }
+
+/** An order's product lines in Odoo's line order. Empty when none has been read yet. */
+export const orderLines = (order) =>
+  [...(order.retail_order_lines ?? [])].sort((a, b) => a.odoo_line_id - b.odoo_line_id)
+
+/**
+ * The orders grouped by Odoo product: how many sold, for how much (quantity ×
+ * price), on how many orders, and how many each Storefront sold. Takes the
+ * orders already on screen (`applyFilters`), like every other figure. Most sold
+ * first, ties A–Z. `withoutProduct` counts the orders that have no lines.
+ */
+export function productSales(orders) {
+  const byProduct = new Map()
+  let withoutProduct = 0
+  for (const order of orders) {
+    const lines = orderLines(order)
+    if (lines.length === 0) withoutProduct += 1
+    for (const line of lines) {
+      const key = line.odoo_product_id
+      if (!byProduct.has(key)) {
+        // The first order given is the newest, so a renamed product reads by its newest name.
+        byProduct.set(key, { key, name: line.product_name, quantity: 0, sales: 0, orderIds: new Set(), shops: new Map() })
+      }
+      const row = byProduct.get(key)
+      const quantity = Number(line.quantity) || 0
+      row.quantity += quantity
+      row.sales += quantity * (Number(line.unit_price) || 0)
+      row.orderIds.add(order.id)
+      row.shops.set(storefrontOf(order), (row.shops.get(storefrontOf(order)) ?? 0) + quantity)
+    }
+  }
+  const mostFirst = (a, b) => b.quantity - a.quantity || a.name.localeCompare(b.name)
+  const products = [...byProduct.values()].sort(mostFirst).map(({ orderIds, shops, ...row }) => ({
+    ...row,
+    orderCount: orderIds.size,
+    shops: [...shops].map(([name, quantity]) => ({ name, quantity })).sort(mostFirst),
+  }))
+  return { products, withoutProduct }
+}

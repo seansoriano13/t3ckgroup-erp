@@ -29,7 +29,7 @@ function OwnAmount({ mine, unrated }) {
   const paid = paidInAll(mine);
   const cut = Math.abs(paid - mine.amount) >= 0.005;
   const toCome = warranty && !warranty.settled ? warranty.paid - alreadyPaid(warranty) : 0;
-  const later = toCome >= 0.005 ? `${formatPHP(toCome)} of it comes later, from the part kept back for the warranty.` : "";
+  const later = toCome >= 0.005 ? `${formatPHP(toCome)} of it comes later, from the retention.` : "";
   return (
     <span className="font-medium text-foreground tabular-nums" title={[cut ? `${formatPHP(mine.amount)} before it was lowered. Open the project to see why.` : paidIfRegular(), later].filter(Boolean).join(" ")}>
       {formatPHP(paid)}

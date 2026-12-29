@@ -102,10 +102,13 @@ describe("Meeting Request from the Calendar page", () => {
     await screen.findByTestId("calendar-month");
     if (!screen.queryByTestId(`day-${tomorrow}`)) await user.click(screen.getByRole("button", { name: "Next month" }));
     await user.click(await screen.findByTestId(`day-${tomorrow}`));
-    // A day click only picks the day; the panel opens from the toolbar's day button.
-    await user.click(await screen.findByRole("button", { name: /^[A-Z][a-z]{2} · [A-Z][a-z]{2} \d+/ }));
-    const rooms = within(await screen.findByTestId("day-rail")).getByRole("region", { name: "Rooms" });
-    expect(await within(rooms).findByText("Quarterly planning")).toHaveClass("italic");
-    expect(within(rooms).getByText("Waiting for head")).toBeInTheDocument();
+    // A day click opens the day's own page.
+    const day = await screen.findByTestId("calendar-day");
+    const block = (await within(day).findByText("Quarterly planning")).closest('[data-testid="day-block"]');
+    expect(block).toHaveAttribute("data-pending", "true");
+    expect(block).toHaveClass("italic");
+    // The block opens the Activity, which says whom it waits for.
+    await user.click(block);
+    expect(await screen.findByText("Waiting for head")).toBeInTheDocument();
   }, 30000);
 });

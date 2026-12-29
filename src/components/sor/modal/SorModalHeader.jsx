@@ -38,6 +38,7 @@ import { sorCodeOf } from "../../../utils/sorCode";
 import { blockedLabels } from "./summary/shared";
 import { useIsPhone, useShortScreen } from "@/hooks/useScreenBand";
 import { RecordBackButton } from "@/components/record/recordBack";
+import ClientLink from "../../client/ClientLink";
 
 /**
  * Two rows: identity/actions (Sales Reference or Company, stage badge,
@@ -372,7 +373,10 @@ export default function SorModalHeader({
             {compact && !isEditing && (
               <h2 className="min-w-0 truncate text-base leading-tight font-black tracking-[-0.02em] text-foreground max-sm:hidden" title={opportunity.project_title}>
                 {opportunity.project_title}
-                <span className="font-medium text-muted-foreground"> · {opportunity.client_name}</span>
+                <span className="font-medium text-muted-foreground">
+                  {" · "}
+                  <ClientLink companyId={opportunity.client_company_id}>{opportunity.client_name}</ClientLink>
+                </span>
               </h2>
             )}
           </div>
@@ -404,7 +408,9 @@ export default function SorModalHeader({
             <>
               {/* Phones: the title wraps to two lines instead of being cut. */}
               <h2 className={cn("text-xl leading-tight font-black tracking-[-0.02em] text-foreground max-sm:col-span-2 max-sm:line-clamp-2 sm:truncate", compact && "sm:hidden")} title={opportunity.project_title}>{opportunity.project_title}</h2>
-              <p className={cn("truncate text-sm font-medium text-muted-foreground max-sm:col-span-2", compact && "sm:hidden")}>{opportunity.client_name}</p>
+              <p className={cn("truncate text-sm font-medium text-muted-foreground max-sm:col-span-2", compact && "sm:hidden")}>
+                <ClientLink companyId={opportunity.client_company_id}>{opportunity.client_name}</ClientLink>
+              </p>
             </>
           )}
         </div>

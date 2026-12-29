@@ -12,6 +12,7 @@ import { MoneyBars, StageTimeChart } from "./SummaryCharts";
 import { useJourneyVisits } from "./StageStrip";
 import { useDigest } from "./useDigest";
 import { showMoney } from "./shared";
+import LostTryAgain from "../../LostTryAgain";
 
 function Summary({ p, go, open, openNotes }) {
   const dg = useDigest(p);
@@ -19,6 +20,8 @@ function Summary({ p, go, open, openNotes }) {
   return (
     <div className="space-y-6 p-6">
       <StatusLine p={p} dg={dg} />
+      {/* #1985: a Lost SOR leads with why, what was done and when to try again. */}
+      <LostTryAgain opportunity={p.opportunity} />
       <StatsBand p={p} dg={dg} />
 
       <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-12">
