@@ -871,7 +871,9 @@ create table if not exists public."committee_tasks" (
   "evaluator_id" uuid,
   "auto_evaluation" boolean not null default true,
   "awaiting_evaluation_at" timestamp with time zone,
-  "evaluation_reminders_sent" integer not null default 0
+  "evaluation_reminders_sent" integer not null default 0,
+  "from_chat_kind" text,
+  "from_message_id" uuid
 );
 
 create table if not exists public."companies" (
@@ -2087,6 +2089,16 @@ create table if not exists public."memos" (
   "last_reminded_by" uuid
 );
 
+create table if not exists public."message_tasks" (
+  "id" uuid not null default gen_random_uuid(),
+  "chat_kind" text not null,
+  "message_id" uuid not null,
+  "task_id" uuid,
+  "group_task_id" uuid,
+  "made_by" uuid,
+  "made_at" timestamp with time zone not null default now()
+);
+
 create table if not exists public."notifications" (
   "id" uuid not null default gen_random_uuid(),
   "recipient_id" uuid not null,
@@ -3109,7 +3121,44 @@ create table if not exists public."tasks" (
   "carried_from_visit_id" uuid,
   "cancelled_by_visit_id" uuid,
   "converted_to_group_task_id" uuid,
-  "facility_date" date
+  "facility_date" date,
+  "from_chat_kind" text,
+  "from_message_id" uuid
+);
+
+create table if not exists public."team_chat_answers" (
+  "group_id" uuid not null,
+  "employee_id" uuid not null
+);
+
+create table if not exists public."team_chat_joins" (
+  "group_id" uuid not null,
+  "employee_id" uuid not null,
+  "joined_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."team_chat_messages" (
+  "id" uuid not null default gen_random_uuid(),
+  "group_id" uuid not null,
+  "author_id" uuid,
+  "content" text not null default ''::text,
+  "metadata" jsonb not null default '{}'::jsonb,
+  "created_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."team_chat_mutes" (
+  "group_id" uuid not null,
+  "employee_id" uuid not null,
+  "muted_at" timestamp with time zone not null default now()
+);
+
+create table if not exists public."team_chats" (
+  "group_id" uuid not null,
+  "state" text not null default 'off'::text,
+  "changed_by" uuid,
+  "changed_at" timestamp with time zone not null default now(),
+  "ask_needed" integer,
+  "ask_deadline" timestamp with time zone
 );
 
 create table if not exists public."transmittal_cleared_signatures" (
@@ -3556,6 +3605,7 @@ alter table memo_settings add constraint "memo_settings_pkey" PRIMARY KEY (id);
 alter table memo_version_edits add constraint "memo_version_edits_pkey" PRIMARY KEY (id);
 alter table memo_versions add constraint "memo_versions_pkey" PRIMARY KEY (id);
 alter table memos add constraint "memos_pkey" PRIMARY KEY (id);
+alter table message_tasks add constraint "message_tasks_pkey" PRIMARY KEY (id);
 alter table notifications add constraint "notifications_pkey" PRIMARY KEY (id);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_pkey" PRIMARY KEY (id);
 alter table offset_leaves add constraint "offset_leaves_pkey" PRIMARY KEY (id);
@@ -3629,6 +3679,11 @@ alter table system_updates add constraint "system_updates_pkey" PRIMARY KEY (id)
 alter table task_activity add constraint "task_activity_pkey" PRIMARY KEY (id);
 alter table task_tags add constraint "task_tags_pkey" PRIMARY KEY (id);
 alter table tasks add constraint "tasks_pkey" PRIMARY KEY (id);
+alter table team_chat_answers add constraint "team_chat_answers_pkey" PRIMARY KEY (group_id, employee_id);
+alter table team_chat_joins add constraint "team_chat_joins_pkey" PRIMARY KEY (group_id, employee_id);
+alter table team_chat_messages add constraint "team_chat_messages_pkey" PRIMARY KEY (id);
+alter table team_chat_mutes add constraint "team_chat_mutes_pkey" PRIMARY KEY (group_id, employee_id);
+alter table team_chats add constraint "team_chats_pkey" PRIMARY KEY (group_id);
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_pkey" PRIMARY KEY (id);
 alter table transmittal_ipas add constraint "transmittal_ipas_pkey" PRIMARY KEY (id);
 alter table transmittal_line_counts add constraint "transmittal_line_counts_pkey" PRIMARY KEY (id);
@@ -3690,6 +3745,8 @@ alter table lwop_leaves add constraint "lwop_leaves_verification_token_key" UNIQ
 alter table memo_acknowledgements add constraint "memo_acknowledgements_version_id_employee_id_key" UNIQUE (version_id, employee_id);
 alter table memo_versions add constraint "memo_versions_memo_id_version_key" UNIQUE (memo_id, version);
 alter table memos add constraint "memos_number_key" UNIQUE (number);
+alter table message_tasks add constraint "message_tasks_group_task_id_key" UNIQUE (group_task_id);
+alter table message_tasks add constraint "message_tasks_task_id_key" UNIQUE (task_id);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_odoo_so_number_key" UNIQUE (odoo_so_number);
 alter table offset_leaves add constraint "offset_leaves_verification_token_key" UNIQUE (verification_token);
 alter table overtime_requests add constraint "overtime_requests_verification_token_key" UNIQUE (verification_token);
@@ -3777,7 +3834,7 @@ alter table approval_steps add constraint "approval_steps_who_kind_check" CHECK 
 alter table approvals add constraint "approvals_state_check" CHECK ((state = ANY (ARRAY['waiting'::text, 'approved'::text, 'declined'::text, 'returned'::text, 'cancelled'::text])));
 alter table bug_report_notes add constraint "bug_report_notes_kind_check" CHECK ((kind = ANY (ARRAY['note'::text, 'resolved'::text, 'reopened'::text])));
 alter table bug_reports add constraint "bug_reports_description_not_blank" CHECK ((length(bug_report_trim(description)) > 0));
-alter table chat_read_receipts add constraint "chat_read_receipts_entity_type_check" CHECK ((entity_type = ANY (ARRAY['TASK'::text, 'SALES'::text, 'COMMITTEE_TASK'::text, 'GROUP_TASK'::text])));
+alter table chat_read_receipts add constraint "chat_read_receipts_entity_type_check" CHECK ((entity_type = ANY (ARRAY['TASK'::text, 'SALES'::text, 'COMMITTEE_TASK'::text, 'GROUP_TASK'::text, 'TEAM'::text])));
 alter table client_companies add constraint "client_companies_not_into_itself" CHECK ((merged_into IS DISTINCT FROM id));
 alter table commission_change_log add constraint "commission_change_log_subject_check" CHECK ((subject = ANY (ARRAY['position_holders'::text, 'sor_departments'::text, 'manager_position'::text, 'grade_points'::text, 'kpi_bands'::text, 'cut_start'::text, 'negligence_rates'::text, 'sales_target'::text, 'sales_target_bands'::text])));
 alter table commission_computation_events add constraint "commission_computation_events_action_check" CHECK ((action = ANY (ARRAY['created'::text, 'changed'::text, 'deleted'::text])));
@@ -3852,6 +3909,8 @@ alter table commission_splits add constraint "commission_splits_percent_range" C
 alter table commission_splits add constraint "commission_splits_project_type_chk" CHECK ((project_type = ANY (ARRAY['SSP'::text, 'CP'::text, 'STRATEGIC'::text])));
 alter table commission_splits add constraint "commission_splits_share_role_chk" CHECK ((share_role = ANY (ARRAY['deal_owner'::text, 'supporting_salesperson'::text, 'closing_salesperson'::text, 'sales_director'::text])));
 alter table committee_task_references add constraint "committee_task_references_kind_check" CHECK ((kind = ANY (ARRAY['PURCHASE_REQUEST'::text, 'SOR'::text, 'IPAS'::text, 'CANVASS'::text])));
+alter table committee_tasks add constraint "committee_tasks_from_chat_kind_check" CHECK ((from_chat_kind = ANY (ARRAY['TASK'::text, 'GROUP_TASK'::text, 'SOR'::text, 'IPAS'::text, 'PURCHASE_REQUEST'::text, 'TRANSMITTAL'::text, 'TEAM'::text])));
+alter table committee_tasks add constraint "committee_tasks_from_message_check" CHECK (((from_chat_kind IS NULL) = (from_message_id IS NULL)));
 alter table company_form_events add constraint "company_form_events_action_check" CHECK ((action = ANY (ARRAY['ADDED'::text, 'EDITED'::text, 'NEW_REVISION'::text, 'RETIRED'::text])));
 alter table company_forms add constraint "company_forms_name_check" CHECK ((btrim(name) <> ''::text));
 alter table company_holidays add constraint "company_holidays_kind_check" CHECK ((kind = ANY (ARRAY['REGULAR'::text, 'SPECIAL_NON_WORKING'::text, 'SPECIAL_WORKING'::text])));
@@ -4085,6 +4144,7 @@ alter table memo_versions add constraint "memo_versions_pictures_check" CHECK ((
 alter table memo_versions add constraint "memo_versions_subject_check" CHECK ((btrim(subject) <> ''::text));
 alter table memos add constraint "memos_audience_named" CHECK ((audience_all OR (cardinality(audience_departments) > 0)));
 alter table memos add constraint "memos_pinned_hours_check" CHECK (((pinned_hours >= 1) AND (pinned_hours <= 720)));
+alter table message_tasks add constraint "message_tasks_one_task_check" CHECK ((num_nonnulls(task_id, group_task_id) = 1));
 alter table odoo_retail_queue add constraint "odoo_retail_queue_status_check" CHECK ((status = ANY (ARRAY['pending'::text, 'approved'::text, 'dismissed'::text])));
 alter table offset_leaves add constraint "offset_leaves_date_range_check" CHECK (((date >= ((COALESCE(created_at, now()))::date - 366)) AND (date <= ((COALESCE(created_at, now()))::date + 366)))) NOT VALID;
 alter table offset_leaves add constraint "offset_leaves_head_status_check" CHECK ((head_status = ANY (ARRAY['PENDING'::text, 'APPROVED'::text, 'REJECTED'::text])));
@@ -4190,6 +4250,10 @@ alter table sor_stage_visits add constraint "sor_stage_visits_revert_choice_chec
 alter table stage_conditions add constraint "stage_conditions_kind_chk" CHECK ((kind = ANY (ARRAY['attachment'::text, 'field'::text, 'tickbox'::text, 'assignment'::text, 'deadline'::text, 'project_evaluation'::text, 'inclusions'::text, 'purchasing'::text, 'purchasing_settled'::text, 'costing_settled'::text, 'costing_priced'::text, 'goods_checked'::text, 'orders_filed'::text, 'costing_evaluation_approved'::text, 'costing_compliance_answered'::text])));
 alter table task_activity add constraint "task_activity_type_check" CHECK (((type)::text = ANY (ARRAY[('SYSTEM'::character varying)::text, ('COMMENT'::character varying)::text, ('APPROVAL'::character varying)::text, ('HR_NOTE'::character varying)::text])));
 alter table task_tags add constraint "task_tags_color_check" CHECK ((color = ANY (ARRAY['mauve'::text, 'amber'::text, 'blue'::text, 'red'::text, 'violet'::text, 'orange'::text, 'green'::text])));
+alter table tasks add constraint "tasks_from_chat_kind_check" CHECK ((from_chat_kind = ANY (ARRAY['TASK'::text, 'GROUP_TASK'::text, 'SOR'::text, 'IPAS'::text, 'PURCHASE_REQUEST'::text, 'TRANSMITTAL'::text, 'TEAM'::text])));
+alter table tasks add constraint "tasks_from_message_check" CHECK (((from_chat_kind IS NULL) = (from_message_id IS NULL)));
+alter table team_chats add constraint "team_chats_ask_check" CHECK (((state <> 'asking'::text) OR ((ask_needed IS NOT NULL) AND (ask_deadline IS NOT NULL))));
+alter table team_chats add constraint "team_chats_state_check" CHECK ((state = ANY (ARRAY['off'::text, 'on'::text, 'asking'::text])));
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_kind_chk" CHECK ((kind = ANY (ARRAY['stage'::text, 'odoo'::text, 'check_by'::text])));
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_reason_chk" CHECK ((length(btrim(cleared_reason)) > 0));
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_slot_chk" CHECK ((((kind = 'check_by'::text) = (slot IS NOT NULL)) AND ((slot IS NULL) OR (slot = ANY (ARRAY[1, 2])))));
@@ -4538,6 +4602,9 @@ alter table memo_versions add constraint "memo_versions_created_by_fkey" FOREIGN
 alter table memo_versions add constraint "memo_versions_memo_id_fkey" FOREIGN KEY (memo_id) REFERENCES memos(id);
 alter table memos add constraint "memos_last_reminded_by_fkey" FOREIGN KEY (last_reminded_by) REFERENCES employees(id) ON DELETE SET NULL;
 alter table memos add constraint "memos_posted_by_fkey" FOREIGN KEY (posted_by) REFERENCES employees(id);
+alter table message_tasks add constraint "message_tasks_group_task_id_fkey" FOREIGN KEY (group_task_id) REFERENCES committee_tasks(id) ON DELETE CASCADE;
+alter table message_tasks add constraint "message_tasks_made_by_fkey" FOREIGN KEY (made_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table message_tasks add constraint "message_tasks_task_id_fkey" FOREIGN KEY (task_id) REFERENCES tasks(id) ON DELETE CASCADE;
 alter table notifications add constraint "notifications_recipient_id_fkey" FOREIGN KEY (recipient_id) REFERENCES employees(id);
 alter table notifications add constraint "notifications_sender_id_fkey" FOREIGN KEY (sender_id) REFERENCES employees(id);
 alter table odoo_retail_queue add constraint "odoo_retail_queue_deal_owner_id_fkey" FOREIGN KEY (deal_owner_id) REFERENCES employees(id);
@@ -4748,6 +4815,16 @@ alter table tasks add constraint "tasks_opportunity_id_fkey" FOREIGN KEY (opport
 alter table tasks add constraint "tasks_reported_to_fkey" FOREIGN KEY (reported_to) REFERENCES employees(id);
 alter table tasks add constraint "tasks_stage_action_id_fkey" FOREIGN KEY (stage_action_id) REFERENCES flow_stage_actions(id) ON DELETE SET NULL;
 alter table tasks add constraint "tasks_stage_visit_id_fkey" FOREIGN KEY (stage_visit_id) REFERENCES sor_stage_visits(id) ON DELETE SET NULL;
+alter table team_chat_answers add constraint "team_chat_answers_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table team_chat_answers add constraint "team_chat_answers_group_id_fkey" FOREIGN KEY (group_id) REFERENCES team_chats(group_id) ON DELETE CASCADE;
+alter table team_chat_joins add constraint "team_chat_joins_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table team_chat_joins add constraint "team_chat_joins_group_id_fkey" FOREIGN KEY (group_id) REFERENCES employee_groups(id) ON DELETE CASCADE;
+alter table team_chat_messages add constraint "team_chat_messages_author_id_fkey" FOREIGN KEY (author_id) REFERENCES employees(id);
+alter table team_chat_messages add constraint "team_chat_messages_group_id_fkey" FOREIGN KEY (group_id) REFERENCES team_chats(group_id) ON DELETE CASCADE;
+alter table team_chat_mutes add constraint "team_chat_mutes_employee_id_fkey" FOREIGN KEY (employee_id) REFERENCES employees(id) ON DELETE CASCADE;
+alter table team_chat_mutes add constraint "team_chat_mutes_group_id_fkey" FOREIGN KEY (group_id) REFERENCES employee_groups(id) ON DELETE CASCADE;
+alter table team_chats add constraint "team_chats_changed_by_fkey" FOREIGN KEY (changed_by) REFERENCES employees(id) ON DELETE SET NULL;
+alter table team_chats add constraint "team_chats_group_id_fkey" FOREIGN KEY (group_id) REFERENCES employee_groups(id) ON DELETE CASCADE;
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_cleared_by_fkey" FOREIGN KEY (cleared_by) REFERENCES employees(id);
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_other_signer_id_fkey" FOREIGN KEY (other_signer_id) REFERENCES employees(id);
 alter table transmittal_cleared_signatures add constraint "transmittal_cleared_signatures_signer_id_fkey" FOREIGN KEY (signer_id) REFERENCES employees(id);
@@ -5001,6 +5078,7 @@ CREATE INDEX memo_version_edits_memo_idx ON public.memo_version_edits USING btre
 CREATE INDEX memo_versions_pdf_path_idx ON public.memo_versions USING btree (pdf_path) WHERE (pdf_path IS NOT NULL);
 CREATE INDEX memo_versions_pictures_idx ON public.memo_versions USING gin (pictures jsonb_path_ops);
 CREATE INDEX memos_posted_at_idx ON public.memos USING btree (posted_at DESC);
+CREATE INDEX message_tasks_message_idx ON public.message_tasks USING btree (chat_kind, message_id);
 CREATE INDEX odoo_retail_queue_created_at_idx ON public.odoo_retail_queue USING btree (created_at DESC);
 CREATE INDEX odoo_retail_queue_status_idx ON public.odoo_retail_queue USING btree (status);
 CREATE INDEX offset_leaves_attachments_gin ON public.offset_leaves USING gin (attachments jsonb_path_ops);
@@ -5120,6 +5198,7 @@ CREATE UNIQUE INDEX task_tags_active_name_key ON public.task_tags USING btree (l
 CREATE UNIQUE INDEX tasks_facility_day_key ON public.tasks USING btree (logged_by, facility_date) WHERE (facility_date IS NOT NULL);
 CREATE INDEX tasks_opportunity_id_idx ON public.tasks USING btree (opportunity_id);
 CREATE INDEX tasks_stage_visit_id_idx ON public.tasks USING btree (stage_visit_id);
+CREATE INDEX team_chat_messages_group_created_idx ON public.team_chat_messages USING btree (group_id, created_at DESC, id DESC);
 CREATE INDEX transmittal_cleared_signatures_cleared_by_idx ON public.transmittal_cleared_signatures USING btree (cleared_by);
 CREATE INDEX transmittal_cleared_signatures_other_signer_idx ON public.transmittal_cleared_signatures USING btree (other_signer_id);
 CREATE INDEX transmittal_cleared_signatures_signer_idx ON public.transmittal_cleared_signatures USING btree (signer_id);
@@ -5327,6 +5406,7 @@ alter table public."memo_settings" enable row level security;
 alter table public."memo_version_edits" enable row level security;
 alter table public."memo_versions" enable row level security;
 alter table public."memos" enable row level security;
+alter table public."message_tasks" enable row level security;
 alter table public."notifications" enable row level security;
 alter table public."odoo_retail_queue" enable row level security;
 alter table public."offset_leaves" enable row level security;
@@ -5400,6 +5480,11 @@ alter table public."system_updates" enable row level security;
 alter table public."task_activity" enable row level security;
 alter table public."task_tags" enable row level security;
 alter table public."tasks" enable row level security;
+alter table public."team_chat_answers" enable row level security;
+alter table public."team_chat_joins" enable row level security;
+alter table public."team_chat_messages" enable row level security;
+alter table public."team_chat_mutes" enable row level security;
+alter table public."team_chats" enable row level security;
 alter table public."transmittal_cleared_signatures" enable row level security;
 alter table public."transmittal_ipas" enable row level security;
 alter table public."transmittal_line_counts" enable row level security;
@@ -5651,6 +5736,16 @@ create policy "chat_read_receipts_select_all" on public."chat_read_receipts"
   for select
   to authenticated
   using (true);
+create policy "chat_read_receipts_team_members" on public."chat_read_receipts"
+  as restrictive
+  for select
+  to authenticated
+  using (
+CASE
+    WHEN (entity_type <> 'TEAM'::text) THEN true
+    WHEN (entity_id ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'::text) THEN (team_chat_my_since((entity_id)::uuid) IS NOT NULL)
+    ELSE false
+END);
 create policy "chat_read_receipts_update_own" on public."chat_read_receipts"
   as permissive
   for update
@@ -6777,6 +6872,11 @@ create policy "memos_read" on public."memos"
   using ((memo_is_poster() OR (EXISTS ( SELECT 1
    FROM memo_acknowledgements a
   WHERE ((a.memo_id = memos.id) AND (a.employee_id = get_employee_id())))) OR memo_audience_covers(audience_all, audience_departments, get_employee_id())));
+create policy "message_tasks_read" on public."message_tasks"
+  as permissive
+  for select
+  to authenticated
+  using ((chat_message_chat_id(chat_kind, message_id) IS NOT NULL));
 create policy "Authenticated users can dispatch a notification as themselves" on public."notifications"
   as permissive
   for insert
@@ -7725,6 +7825,21 @@ create policy "Users and Managers can update tasks" on public."tasks"
   for update
   to public
   using (((logged_by = get_employee_id()) OR is_hr() OR is_super_admin() OR task_head_can_manage(logged_by, reported_to)));
+create policy "team_chat_messages_read" on public."team_chat_messages"
+  as permissive
+  for select
+  to authenticated
+  using ((created_at >= team_chat_my_since(group_id)));
+create policy "team_chat_mutes_read" on public."team_chat_mutes"
+  as permissive
+  for select
+  to authenticated
+  using ((employee_id = get_employee_id()));
+create policy "team_chats_read" on public."team_chats"
+  as permissive
+  for select
+  to authenticated
+  using (((team_chat_my_since(group_id) IS NOT NULL) OR COALESCE(is_super_admin(), false)));
 create policy "transmittal_cleared_signatures_read" on public."transmittal_cleared_signatures"
   as permissive
   for select
@@ -14556,6 +14671,53 @@ begin
   loop
     perform public.canvass_fill_from_winner(v_item, p_supplier_id);
   end loop;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._chat_record_refs_check()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_refs jsonb;
+  v_ref jsonb;
+  v_one jsonb;
+  v_clean jsonb := '[]'::jsonb;
+begin
+  if new.metadata is null or not coalesce(new.metadata ? 'recordRefs', false) then
+    return new;
+  end if;
+  if tg_op = 'UPDATE' then
+    if new.metadata->'recordRefs' is not distinct from old.metadata->'recordRefs' then
+      return new;
+    end if;
+  end if;
+
+  v_refs := new.metadata->'recordRefs';
+  if jsonb_typeof(v_refs) <> 'array' then
+    raise exception 'References must be a list.' using errcode = '22023';
+  end if;
+  if jsonb_array_length(v_refs) > 5 then
+    raise exception 'Attach at most 5 references.' using errcode = '22023';
+  end if;
+  for v_ref in select value from jsonb_array_elements(v_refs) loop
+    if coalesce(v_ref->>'kind', '') not in ('SOR', 'TASK', 'GROUP_TASK', 'PURCHASE_REQUEST', 'IPAS', 'TRANSMITTAL', 'MEMO')
+       or coalesce(v_ref->>'id', '') !~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then
+      raise exception 'That reference is not a record.' using errcode = '22023';
+    end if;
+    v_one := jsonb_build_object('kind', v_ref->>'kind', 'id', lower(v_ref->>'id'));
+    if not v_clean @> jsonb_build_array(v_one) then
+      v_clean := v_clean || v_one;
+    end if;
+  end loop;
+
+  if v_clean = '[]'::jsonb then
+    new.metadata := new.metadata - 'recordRefs';
+  else
+    new.metadata := jsonb_set(new.metadata, '{recordRefs}', v_clean);
+  end if;
+  return new;
 end;
 $function$
 ;
@@ -23675,6 +23837,65 @@ AS $function$
   select case when btrim(coalesce(p_text, '')) ~ '^-?[0-9]+(\.[0-9]+)?$' then btrim(p_text)::numeric end
 $function$
 ;
+CREATE OR REPLACE FUNCTION public._message_task_guard()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+begin
+  if tg_op = 'UPDATE' then
+    if new.from_chat_kind is distinct from old.from_chat_kind or new.from_message_id is distinct from old.from_message_id then
+      raise exception 'Where a task came from cannot be changed.' using errcode = '42501';
+    end if;
+  elsif new.from_chat_kind is not null or new.from_message_id is not null then
+    if public.chat_message_chat_id(new.from_chat_kind, new.from_message_id) is null then
+      raise exception 'You cannot open that message, so no task can be made from it.' using errcode = '42501';
+    end if;
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._message_task_record()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_details jsonb := jsonb_build_object('event', 'MADE_FROM_MESSAGE', 'chat', new.from_chat_kind);
+begin
+  if tg_table_name = 'tasks' then
+    insert into public.message_tasks (chat_kind, message_id, task_id, made_by)
+    values (new.from_chat_kind, new.from_message_id, new.id, v_me);
+    insert into public.task_activity (task_id, author_id, type, content, metadata)
+    values (new.id, v_me, 'SYSTEM', 'Made from a message in a chat.', v_details);
+  else
+    insert into public.message_tasks (chat_kind, message_id, group_task_id, made_by)
+    values (new.from_chat_kind, new.from_message_id, new.id, v_me);
+    insert into public.committee_task_activity (task_id, author_id, type, content, metadata)
+    values (new.id, v_me, 'SYSTEM', 'Made from a message in a chat.', v_details);
+    insert into public.committee_task_logs (committee_task_id, action, details, actor_id)
+    values (new.id, 'MADE_FROM_MESSAGE', jsonb_build_object('chat', new.from_chat_kind), v_me);
+  end if;
+  return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._message_task_unrecord()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  delete from public.committee_task_activity where task_id = old.id and metadata->>'event' = 'MADE_FROM_MESSAGE';
+  delete from public.committee_task_logs where committee_task_id = old.id and action = 'MADE_FROM_MESSAGE';
+  return old;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public._packing_list_editable(p_packing_list_id uuid)
  RETURNS packing_lists
  LANGUAGE plpgsql
@@ -25737,6 +25958,210 @@ begin
   values (v_actor, 'OPPORTUNITY', v_opp.id::text, v_text, 'SYSTEM', v_meta);
 
   return v_opp;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_answer_count(p_group_id uuid)
+ RETURNS integer
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers, which check).
+  select count(*)::integer
+    from public.team_chat_answers a
+   where a.group_id = p_group_id
+     and a.employee_id in (select public.employee_group_member_ids(p_group_id));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_forget_answer()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  delete from public.team_chat_answers where group_id = old.group_id and employee_id = old.employee_id;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_join_broadcast()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_row public.team_chat_joins := case when tg_op = 'DELETE' then old else new end;
+begin
+  if exists (select 1 from public.team_chats c where c.group_id = v_row.group_id) then
+    perform public._team_chat_nudge(v_row.employee_id, v_row.group_id);
+  end if;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_lapse(p_group_id uuid)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_name text;
+begin
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers and the daily job).
+  perform 1 from public.team_chats
+    where group_id = p_group_id and state = 'asking' and ask_deadline <= now()
+    for update;
+  if not found then
+    return false;
+  end if;
+
+  update public.team_chats
+     set state = 'off', ask_needed = null, ask_deadline = null, changed_by = null, changed_at = now()
+   where group_id = p_group_id;
+  delete from public.team_chat_answers where group_id = p_group_id;
+
+  select name into v_name from public.employee_groups where id = p_group_id;
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  values (
+    null, 'SYSTEM', 'EMPLOYEE_GROUP', p_group_id::text,
+    format('The deadline passed before enough people said "I''m in". The team chat of Employee Group "%s" stays off.', v_name),
+    jsonb_build_object('event', 'TEAM_CHAT_ASK_LAPSED', 'from', 'asking', 'to', 'off')
+  );
+  return true;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_message_broadcast()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  perform public._team_chat_nudge(m.id, new.group_id, new.id)
+     from public.employee_group_member_ids(new.group_id) as m(id);
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_nudge(p_employee_id uuid, p_group_id uuid, p_id uuid DEFAULT NULL::uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the team chat functions, which check).
+begin
+  begin
+    perform realtime.send(
+      jsonb_build_object('group_id', p_group_id, 'id', p_id),
+      'change',
+      'team-chat:' || p_employee_id::text,
+      true
+    );
+  exception when others then
+    null; -- a Realtime outage never stops the write
+  end;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_path_group(p_name text)
+ RETURNS uuid
+ LANGUAGE sql
+ IMMUTABLE
+ SET search_path TO 'public'
+AS $function$
+  select case when split_part(p_name, '/', 1) ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$' then split_part(p_name, '/', 1)::uuid end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_require_post(p_group_id uuid)
+ RETURNS uuid
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_state text;
+begin
+  if v_me is null or public._team_chat_since(p_group_id, v_me) is null then
+    raise exception 'Only members of the group can write in this chat.' using errcode = '42501';
+  end if;
+  select state into v_state from public.team_chats where group_id = p_group_id for share;
+  if v_state = 'asking' then
+    raise exception 'This team chat is not open yet.' using errcode = '42501';
+  end if;
+  if v_state is distinct from 'on' then
+    raise exception 'This team chat is off. Its messages can still be read.' using errcode = '42501';
+  end if;
+  return v_me;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_since(p_group_id uuid, p_employee_id uuid)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = team_chat_my_since and the write functions, which check).
+  select date_trunc('day', coalesce(
+           (select j.joined_at from public.team_chat_joins j
+             where j.group_id = p_group_id and j.employee_id = p_employee_id),
+           now()
+         ) at time zone 'Asia/Manila') at time zone 'Asia/Manila'
+   where p_employee_id in (select public.employee_group_member_ids(p_group_id));
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_state_broadcast()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  perform public._team_chat_nudge(m.id, new.group_id)
+     from public.employee_group_member_ids(new.group_id) as m(id);
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_sync_joins()
+ RETURNS trigger
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  delete from public.team_chat_joins j
+   where j.employee_id not in (select public.employee_group_member_ids(j.group_id));
+
+  insert into public.team_chat_joins (group_id, employee_id, joined_at)
+  select g.id, m.employee_id, coalesce(h.added_at, now())
+    from public.employee_groups g
+    cross join lateral public.employee_group_member_ids(g.id) as m(employee_id)
+    left join public.employee_group_members h on h.group_id = g.id and h.employee_id = m.employee_id
+  on conflict (group_id, employee_id) do nothing;
+  return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public._team_chat_tell_group(p_group_id uuid, p_type text, p_title text, p_message text, p_sender_id uuid DEFAULT NULL::uuid, p_except uuid DEFAULT NULL::uuid)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+begin
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = other definers, which check).
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select m.id, p_sender_id, p_type, p_title, p_message, p_group_id::text
+    from public.employee_group_member_ids(p_group_id) as m(id)
+   where m.id is distinct from p_except;
 end;
 $function$
 ;
@@ -29067,6 +29492,62 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.answer_team_chat_ask(p_group_id uuid, p_in boolean)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_state text;
+  v_needed integer;
+  v_name text;
+begin
+  if v_me is null or public._team_chat_since(p_group_id, v_me) is null then
+    raise exception 'Only members of the group can answer.' using errcode = '42501';
+  end if;
+  -- Not raised: that would undo the line saying the deadline passed.
+  perform public._team_chat_lapse(p_group_id);
+
+  -- Two taps at the same second take turns here, so the chat opens once.
+  select state, ask_needed into v_state, v_needed from public.team_chats where group_id = p_group_id for update;
+  if v_state is distinct from 'asking' then
+    return coalesce(v_state, 'off');
+  end if;
+
+  if coalesce(p_in, false) then
+    insert into public.team_chat_answers (group_id, employee_id) values (p_group_id, v_me)
+    on conflict (group_id, employee_id) do nothing;
+  else
+    delete from public.team_chat_answers where group_id = p_group_id and employee_id = v_me;
+  end if;
+
+  if public._team_chat_answer_count(p_group_id) < v_needed then
+    perform public._team_chat_nudge(m.id, p_group_id)
+       from public.employee_group_member_ids(p_group_id) as m(id);
+    return 'asking';
+  end if;
+
+  -- Signed by nobody: the last tap is as private as the others.
+  update public.team_chats
+     set state = 'on', ask_needed = null, ask_deadline = null, changed_by = null, changed_at = now()
+   where group_id = p_group_id;
+  delete from public.team_chat_answers where group_id = p_group_id;
+
+  select name into v_name from public.employee_groups where id = p_group_id;
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  values (
+    null, 'SYSTEM', 'EMPLOYEE_GROUP', p_group_id::text,
+    format('Team chat opened for Employee Group "%s": enough people said "I''m in".', v_name),
+    jsonb_build_object('event', 'TEAM_CHAT_ON', 'from', 'asking', 'to', 'on')
+  );
+  perform public._team_chat_tell_group(
+    p_group_id, 'TEAM_CHAT_OPENED', 'Your team chat is open', format('%s: the chat is now under Chats.', v_name));
+  return 'on';
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.approval_answer(p_type text, p_record uuid, p_step text, p_answer text, p_reason text DEFAULT NULL::text, p_detail jsonb DEFAULT '{}'::jsonb, p_seen_state text DEFAULT NULL::text)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -29523,6 +30004,70 @@ begin
   where id = p_queue_item_id;
 
   return v_new_id;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.ask_team_chat(p_group_id uuid, p_needed integer, p_deadline timestamp with time zone)
+ RETURNS void
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_name text;
+  v_old text;
+  v_size integer;
+  v_by text;
+begin
+  if not coalesce(public.is_super_admin(), false) then
+    raise exception 'Only a Super Admin can ask a team to move to its chat.' using errcode = '42501';
+  end if;
+  select name into v_name from public.employee_groups where id = p_group_id for update;
+  if v_name is null then
+    raise exception 'That Employee Group no longer exists.' using errcode = 'P0002';
+  end if;
+
+  perform public._team_chat_lapse(p_group_id);
+  select state into v_old from public.team_chats where group_id = p_group_id for update;
+  if v_old = 'on' then
+    raise exception 'That team chat is already open.' using errcode = '22023';
+  end if;
+  if v_old = 'asking' then
+    raise exception 'The team is already being asked.' using errcode = '22023';
+  end if;
+
+  select count(*) into v_size from public.employee_group_member_ids(p_group_id);
+  if p_needed is null or p_needed < 1 then
+    raise exception 'At least one person must agree.' using errcode = '22023';
+  end if;
+  if p_needed > v_size then
+    raise exception 'The number that must agree is larger than the group, which has % now.', v_size using errcode = '22023';
+  end if;
+  if p_deadline is null or p_deadline <= now() then
+    raise exception 'Pick a deadline that is still ahead.' using errcode = '22023';
+  end if;
+
+  delete from public.team_chat_answers where group_id = p_group_id;
+  insert into public.team_chats (group_id, state, ask_needed, ask_deadline, changed_by, changed_at)
+  values (p_group_id, 'asking', p_needed, p_deadline, v_me, now())
+  on conflict (group_id) do update
+    set state = excluded.state, ask_needed = excluded.ask_needed, ask_deadline = excluded.ask_deadline,
+        changed_by = excluded.changed_by, changed_at = excluded.changed_at;
+
+  v_by := to_char(p_deadline at time zone 'Asia/Manila', 'Mon FMDD, YYYY FMHH12:MI AM');
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  values (
+    v_me, 'SYSTEM', 'EMPLOYEE_GROUP', p_group_id::text,
+    format('Asked Employee Group "%s" to move to its team chat: %s must say "I''m in" by %s.', v_name, p_needed, v_by),
+    jsonb_build_object('event', 'TEAM_CHAT_ASKED', 'from', coalesce(v_old, 'off'), 'to', 'asking',
+      'needed', p_needed, 'deadline', p_deadline, 'employeeId', v_me)
+  );
+
+  perform public._team_chat_tell_group(
+    p_group_id, 'TEAM_CHAT_ASK', 'Move the chat here?',
+    format('%s: say "I''m in" by %s.', v_name, v_by),
+    v_me, v_me);
 end;
 $function$
 ;
@@ -31317,6 +31862,49 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.chat_message_chat_id(p_chat_kind text, p_message_id uuid)
+ RETURNS uuid
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select case p_chat_kind
+    when 'TASK' then (select a.task_id from public.task_activity a where a.id = p_message_id)
+    when 'GROUP_TASK' then (select a.task_id from public.committee_task_activity a where a.id = p_message_id)
+    when 'SOR' then (select l.opportunity_id from public.sales_opportunity_logs l where l.id = p_message_id)
+    when 'IPAS' then (select m.ipas_id from public.ipas_messages m where m.id = p_message_id)
+    when 'PURCHASE_REQUEST' then (select m.request_id from public.purchase_request_messages m where m.id = p_message_id)
+    when 'TRANSMITTAL' then (select m.transmittal_id from public.transmittal_messages m where m.id = p_message_id)
+    when 'TEAM' then (select m.group_id from public.team_chat_messages m where m.id = p_message_id)
+  end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.chat_message_tasks(p_chat_kind text, p_message_ids uuid[])
+ RETURNS TABLE(message_id uuid, kind text, record_id uuid, state text, title text, status text)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  with links as (
+    select m.message_id,
+           case when m.task_id is not null then 'TASK' else 'GROUP_TASK' end as kind,
+           coalesce(m.task_id, m.group_task_id) as record_id,
+           m.made_at
+      from public.message_tasks m
+     where m.chat_kind = p_chat_kind and m.message_id = any (p_message_ids)
+  ),
+  cards as (
+    select c.kind, c.record_id, c.state, c.title, c.status
+      from public.chat_reference_cards(
+             (select coalesce(jsonb_agg(jsonb_build_object('kind', l.kind, 'id', l.record_id)), '[]'::jsonb) from links l)
+           ) c
+  )
+  select l.message_id, l.kind, l.record_id, coalesce(c.state, 'gone'), c.title, c.status
+    from links l
+    left join cards c on c.kind = l.kind and c.record_id = l.record_id
+   order by l.made_at, l.record_id;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.chat_message_update_guard()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -31350,6 +31938,149 @@ begin
     new.last_read_at := now();
   end if;
   return new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.chat_reference_cards(p_refs jsonb)
+ RETURNS TABLE(kind text, record_id uuid, state text, number text, title text, status text, item_statuses text[])
+ LANGUAGE plpgsql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+declare
+  v_ref record;
+  v_number text;
+  v_title text;
+  v_status text;
+  v_items text[];
+  v_state text;
+begin
+  if jsonb_typeof(p_refs) is distinct from 'array' then
+    return;
+  end if;
+
+  for v_ref in
+    select distinct x.value->>'kind' as k, lower(x.value->>'id') as i
+      from jsonb_array_elements(p_refs) x
+     where x.value->>'kind' in ('SOR', 'TASK', 'GROUP_TASK', 'PURCHASE_REQUEST', 'IPAS', 'TRANSMITTAL', 'MEMO')
+       and x.value->>'id' ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$'
+     limit 200
+  loop
+    v_number := null;
+    v_title := null;
+    v_status := null;
+    v_items := null;
+    v_state := 'open';
+
+    if v_ref.k = 'SOR' then
+      select o.opportunity_no, coalesce(nullif(o.project_title, ''), o.client_name), coalesce(s.name, o.status)
+        into v_number, v_title, v_status
+        from public.sales_opportunities o
+        left join public.flow_stages s on s.id = o.flow_stage_id
+       where o.id = v_ref.i::uuid and not coalesce(o.is_deleted, false);
+    elsif v_ref.k = 'TASK' then
+      select coalesce(nullif(btrim(t.project_title), ''), left(t.task_description, 120)), t.status
+        into v_title, v_status
+        from public.tasks t
+       where t.id = v_ref.i::uuid and t.status is distinct from 'DELETED';
+    elsif v_ref.k = 'GROUP_TASK' then
+      select t.title, t.status into v_title, v_status
+        from public.committee_tasks t
+       where t.id = v_ref.i::uuid;
+    elsif v_ref.k = 'PURCHASE_REQUEST' then
+      select r.pr_number, r.title, r.approval_state,
+             array(select i.status from public.purchase_request_items i where i.request_id = r.id)
+        into v_number, v_title, v_status, v_items
+        from public.purchase_requests r
+       where r.id = v_ref.i::uuid and r.deleted_at is null;
+    elsif v_ref.k = 'IPAS' then
+      select i.number, concat_ws(' · ', nullif(i.po_number, ''), nullif(i.purpose, '')),
+             case when i.state = 'cancelled' then 'cancelled' else i.status end
+        into v_number, v_title, v_status
+        from public.ipas i
+       where i.id = v_ref.i::uuid;
+    elsif v_ref.k = 'TRANSMITTAL' then
+      select t.number,
+             (select left(l.description, 120) from public.transmittal_lines l where l.transmittal_id = t.id order by l."position" limit 1),
+             t.state
+        into v_number, v_title, v_status
+        from public.transmittals t
+       where t.id = v_ref.i::uuid;
+    else
+      select m.number,
+             (select v.subject from public.memo_versions v where v.memo_id = m.id and v.version = m.current_version),
+             (select case when a.signed_at is null then 'to_sign' else 'signed' end
+                from public.memo_acknowledgements a
+                join public.memo_versions v on v.id = a.version_id
+               where a.memo_id = m.id and v.version = m.current_version and a.employee_id = public.get_employee_id())
+        into v_number, v_title, v_status
+        from public.memos m
+       where m.id = v_ref.i::uuid;
+    end if;
+
+    if not found then
+      v_number := null;
+      v_title := null;
+      v_status := null;
+      v_items := null;
+      v_state := null;
+      select u.state, u.number, u.title, u.status into v_state, v_number, v_title, v_status
+        from public.chat_reference_unread(v_ref.k, v_ref.i::uuid) u;
+      if v_state is null then
+        continue;
+      end if;
+    end if;
+
+    kind := v_ref.k;
+    record_id := v_ref.i::uuid;
+    state := v_state;
+    number := v_number;
+    title := v_title;
+    status := v_status;
+    item_statuses := v_items;
+    return next;
+  end loop;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.chat_reference_unread(p_kind text, p_record_id uuid)
+ RETURNS TABLE(state text, number text, title text, status text)
+ LANGUAGE plpgsql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+#variable_conflict use_column
+declare
+  v_exists boolean;
+begin
+  if public.get_employee_id() is null then
+    return;
+  end if;
+
+  if p_kind = 'SOR' and coalesce(public.sor_access_level(p_record_id), 'none') in ('full', 'participant') then
+    return query
+      select 'open'::text, o.opportunity_no, coalesce(nullif(o.project_title, ''), o.client_name), coalesce(s.name, o.status)
+        from public.sales_opportunities o
+        left join public.flow_stages s on s.id = o.flow_stage_id
+       where o.id = p_record_id and not coalesce(o.is_deleted, false);
+    if found then
+      return;
+    end if;
+  end if;
+
+  v_exists := case p_kind
+    when 'SOR' then exists (select 1 from public.sales_opportunities o where o.id = p_record_id and not coalesce(o.is_deleted, false))
+    when 'TASK' then exists (select 1 from public.tasks t where t.id = p_record_id and t.status is distinct from 'DELETED')
+    when 'GROUP_TASK' then exists (select 1 from public.committee_tasks t where t.id = p_record_id)
+    when 'PURCHASE_REQUEST' then exists (select 1 from public.purchase_requests r where r.id = p_record_id and r.deleted_at is null)
+    when 'IPAS' then exists (select 1 from public.ipas i where i.id = p_record_id)
+    when 'TRANSMITTAL' then exists (select 1 from public.transmittals t where t.id = p_record_id)
+    when 'MEMO' then exists (select 1 from public.memos m where m.id = p_record_id)
+    else false
+  end;
+
+  return query select case when v_exists then 'no_access' else 'gone' end, null::text, null::text, null::text;
 end;
 $function$
 ;
@@ -31716,6 +32447,26 @@ begin
          where h.company_id = v_company.id), '[]'::jsonb));
   end if;
   return v_result;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.close_lapsed_team_chat_asks()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_group uuid;
+  v_closed integer := 0;
+begin
+  -- No caller check by design: EXECUTE is revoked from anon and authenticated (caller = the daily job).
+  for v_group in select group_id from public.team_chats where state = 'asking' and ask_deadline <= now() loop
+    if public._team_chat_lapse(v_group) then
+      v_closed := v_closed + 1;
+    end if;
+  end loop;
+  return v_closed;
 end;
 $function$
 ;
@@ -42935,6 +43686,78 @@ AS $function$
   select id from public.employees where email = auth.jwt() ->> 'email';
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.get_my_team_chats()
+ RETURNS TABLE(entity_id text, entity_type text, title text, subtitle text, status text, latest_message text, latest_author text, latest_created_at timestamp with time zone, last_read_at timestamp with time zone, is_unread boolean, is_deleted boolean, is_archived boolean, unread_count integer, is_muted boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  with mine as (
+    select c.group_id, c.changed_at, g.name,
+           case when c.state = 'asking' and c.ask_deadline <= now() then 'off' else c.state end as state,
+           public._team_chat_since(c.group_id, public.get_employee_id()) as since
+      from public.team_chats c
+      join public.employee_groups g on g.id = c.group_id
+  )
+  select
+    t.group_id::text, 'TEAM'::text, t.name, 'Team chat'::text, t.state,
+    case when last.id is null then null
+         when last.content <> '' then last.content
+         when last.metadata ? 'recordRefs' and not last.metadata ? 'attachments' then 'Sent a reference'
+         else 'Sent a file' end,
+    author.name,
+    coalesce(last.created_at, t.changed_at),
+    r.last_read_at,
+    unread.n > 0,
+    false,
+    a.archived_at is not null,
+    unread.n,
+    exists (select 1 from public.team_chat_mutes u where u.group_id = t.group_id and u.employee_id = public.get_employee_id())
+  from mine t
+  left join lateral (
+    select m.id, m.content, m.author_id, m.created_at, m.metadata
+      from public.team_chat_messages m
+     where m.group_id = t.group_id and m.created_at >= t.since
+     order by m.created_at desc, m.id desc
+     limit 1
+  ) last on true
+  left join public.employees author on author.id = last.author_id
+  left join public.chat_read_receipts r
+    on r.user_id = public.get_employee_id() and r.entity_type = 'TEAM' and r.entity_id = t.group_id::text
+  left join public.chat_user_archives a
+    on a.user_id = public.get_employee_id() and a.entity_type = 'TEAM' and a.entity_id = t.group_id::text
+  cross join lateral (
+    select count(*)::integer as n
+      from public.team_chat_messages m
+     where m.group_id = t.group_id
+       and m.created_at >= t.since
+       and m.created_at > coalesce(r.last_read_at, '-infinity'::timestamptz)
+       and m.author_id is distinct from public.get_employee_id()
+       and not (m.metadata ? 'removed')
+  ) unread
+  where t.since is not null
+    -- A chat that is off and has nothing this person can read is not listed.
+    and (t.state <> 'off' or last.id is not null)
+  order by coalesce(last.created_at, t.changed_at) desc;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.get_team_chat_asks()
+ RETURNS TABLE(group_id uuid, needed integer, deadline timestamp with time zone, answered integer, members integer, mine boolean, can_answer boolean)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select c.group_id, c.ask_needed, c.ask_deadline,
+         public._team_chat_answer_count(c.group_id),
+         (select count(*)::integer from public.employee_group_member_ids(c.group_id)),
+         exists (select 1 from public.team_chat_answers a where a.group_id = c.group_id and a.employee_id = public.get_employee_id()),
+         public._team_chat_since(c.group_id, public.get_employee_id()) is not null
+    from public.team_chats c
+   where c.state = 'asking'
+     and c.ask_deadline > now()
+     and (public._team_chat_since(c.group_id, public.get_employee_id()) is not null or coalesce(public.is_super_admin(), false));
+$function$
+;
 CREATE OR REPLACE FUNCTION public.get_user_active_chats(p_user_id uuid, p_limit integer DEFAULT 30)
  RETURNS TABLE(entity_id text, entity_type text, title text, subtitle text, status text, latest_message text, latest_author text, latest_created_at timestamp with time zone, last_read_at timestamp with time zone, is_unread boolean, is_deleted boolean, is_archived boolean)
  LANGUAGE plpgsql
@@ -50482,6 +51305,133 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.post_team_chat_message(p_group_id uuid, p_content text DEFAULT ''::text, p_attachments jsonb DEFAULT '[]'::jsonb, p_mention_ids uuid[] DEFAULT '{}'::uuid[], p_mention_everyone boolean DEFAULT false, p_reply_to uuid DEFAULT NULL::uuid, p_references jsonb DEFAULT '[]'::jsonb)
+ RETURNS team_chat_messages
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public._team_chat_require_post(p_group_id);
+  v_text text := btrim(coalesce(p_content, ''));
+  v_files jsonb := '[]'::jsonb;
+  v_meta jsonb := '{}'::jsonb;
+  v_mentioned uuid[] := '{}';
+  v_mentions jsonb := '[]'::jsonb;
+  v_file jsonb;
+  v_reply public.team_chat_messages;
+  v_row public.team_chat_messages;
+  v_author text;
+  v_group text;
+  v_note text;
+begin
+  if p_attachments is not null and jsonb_typeof(p_attachments) <> 'array' then
+    raise exception 'Files must be a list.' using errcode = '22023';
+  end if;
+  if jsonb_array_length(coalesce(p_attachments, '[]'::jsonb)) > 5 then
+    raise exception 'Attach at most 5 files.' using errcode = '22023';
+  end if;
+  for v_file in select * from jsonb_array_elements(coalesce(p_attachments, '[]'::jsonb)) loop
+    -- Only a file the sender uploaded into this chat's folder.
+    if not exists (
+      select 1 from storage.objects o
+       where o.bucket_id = 'team-chat-files'
+         and o.name = v_file->>'path'
+         and split_part(o.name, '/', 1) = p_group_id::text
+         and o.owner_id = auth.uid()::text
+    ) then
+      raise exception 'That file was not uploaded to this chat.' using errcode = '22023';
+    end if;
+    v_files := v_files || jsonb_build_object(
+      'path', v_file->>'path', 'name', v_file->>'name', 'type', v_file->>'type', 'bytes', v_file->'bytes');
+  end loop;
+
+  if p_references is not null and jsonb_typeof(p_references) <> 'array' then
+    raise exception 'References must be a list.' using errcode = '22023';
+  end if;
+  if v_text = '' and v_files = '[]'::jsonb and coalesce(p_references, '[]'::jsonb) = '[]'::jsonb then
+    raise exception 'Write a message or attach a file.' using errcode = '22023';
+  end if;
+  -- The table's trigger holds the five and keeps only the kind and the id.
+  if coalesce(p_references, '[]'::jsonb) <> '[]'::jsonb then
+    v_meta := v_meta || jsonb_build_object('recordRefs', p_references);
+  end if;
+  if jsonb_array_length(v_files) > 0 then
+    v_meta := v_meta || jsonb_build_object('attachments', v_files);
+  end if;
+
+  -- Mentions are worked out here, at send time, from who is in the group now.
+  select coalesce(array_agg(e.id order by e.name), '{}'),
+         coalesce(jsonb_agg(jsonb_build_object('id', e.id, 'name', e.name) order by e.name), '[]'::jsonb)
+    into v_mentioned, v_mentions
+    from public.employees e
+   where e.id <> v_me
+     and e.id in (select public.employee_group_member_ids(p_group_id))
+     and (coalesce(p_mention_everyone, false) or e.id = any (coalesce(p_mention_ids, '{}')));
+  if coalesce(p_mention_everyone, false) then
+    v_meta := v_meta || jsonb_build_object('everyone', true);
+    v_mentions := v_mentions || jsonb_build_object('id', 'everyone', 'name', 'everyone');
+  end if;
+  if jsonb_array_length(v_mentions) > 0 then
+    v_meta := v_meta || jsonb_build_object('mentions', v_mentions);
+  end if;
+
+  if p_reply_to is not null then
+    select * into v_reply from public.team_chat_messages
+     where id = p_reply_to and group_id = p_group_id
+       and created_at >= public._team_chat_since(p_group_id, v_me);
+    if v_reply.id is null then
+      raise exception 'The message you are replying to is not in this chat.' using errcode = '22023';
+    end if;
+    -- Never the quoted text: a later newcomer reads this metadata.
+    v_meta := v_meta || jsonb_build_object('replyTo', jsonb_build_object(
+      'id', v_reply.id,
+      'authorId', v_reply.author_id,
+      'authorName', coalesce((select name from public.employees where id = v_reply.author_id), 'Someone')
+    ) || case when v_reply.metadata ? 'removed' then '{"removed":true}'::jsonb else '{}'::jsonb end);
+  end if;
+
+  insert into public.team_chat_messages (group_id, author_id, content, metadata)
+  values (p_group_id, v_me, v_text, v_meta)
+  returning * into v_row;
+
+  select name into v_author from public.employees where id = v_me;
+  select name into v_group from public.employee_groups where id = p_group_id;
+  v_note := case
+    when v_text = '' and v_files = '[]'::jsonb then v_group || ': Sent a reference'
+    else v_group || ': "' || case when length(v_text) > 50 then left(v_text, 50) || '...' else v_text end || '"'
+  end;
+
+  -- A mention comes through a muted chat.
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select r, v_me, 'TEAM_CHAT_MENTION',
+         coalesce(v_author, 'Someone') || case when coalesce(p_mention_everyone, false) then ' mentioned everyone' else ' mentioned you' end,
+         v_note, p_group_id::text
+    from unnest(v_mentioned) r;
+
+  -- Everyone else who has not muted it, once until they read the chat again.
+  insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+  select m.id, v_me, 'TEAM_CHAT_MESSAGE', 'New message from ' || coalesce(v_author, 'someone'), v_note, p_group_id::text
+    from public.employee_group_member_ids(p_group_id) as m(id)
+   where m.id <> v_me
+     and not (m.id = any (v_mentioned))
+     and not exists (select 1 from public.team_chat_mutes u where u.group_id = p_group_id and u.employee_id = m.id)
+     and not exists (
+       select 1 from public.notifications n
+        where n.recipient_id = m.id
+          and n.type = 'TEAM_CHAT_MESSAGE'
+          and n.reference_id = p_group_id::text
+          and not coalesce(n.is_read, false)
+          and n.created_at > coalesce((
+                select r.last_read_at from public.chat_read_receipts r
+                 where r.user_id = m.id and r.entity_type = 'TEAM' and r.entity_id = p_group_id::text
+              ), '-infinity'::timestamptz)
+     );
+
+  return v_row;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.pr_actor_side(p_request_id uuid)
  RETURNS text
  LANGUAGE sql
@@ -53124,6 +54074,57 @@ begin
    where s.endpoint = new.endpoint
      and s.employee_id <> new.employee_id;
   return null;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.react_team_chat_message(p_message_id uuid, p_emoji text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_row public.team_chat_messages;
+  v_users jsonb;
+  v_reactions jsonb;
+begin
+  select * into v_row from public.team_chat_messages where id = p_message_id for update;
+  if v_row.id is null or not coalesce(v_row.created_at >= public._team_chat_since(v_row.group_id, v_me), false) then
+    raise exception 'Message not found' using errcode = '42501';
+  end if;
+  perform public._team_chat_require_post(v_row.group_id);
+  if v_row.metadata ? 'removed' or coalesce(btrim(p_emoji), '') = '' or length(p_emoji) > 16 then
+    raise exception 'You cannot react to this.' using errcode = '22023';
+  end if;
+
+  v_reactions := coalesce(v_row.metadata->'reactions', '{}'::jsonb);
+  v_users := coalesce(v_reactions->p_emoji, '[]'::jsonb);
+  if v_users ? v_me::text then
+    v_users := v_users - v_me::text;
+  else
+    v_users := v_users || to_jsonb(v_me::text);
+  end if;
+  v_reactions := case when jsonb_array_length(v_users) = 0
+                      then v_reactions - p_emoji
+                      else jsonb_set(v_reactions, array[p_emoji], v_users) end;
+
+  update public.team_chat_messages
+     set metadata = jsonb_set(metadata, '{reactions}', v_reactions)
+   where id = p_message_id;
+
+  -- A new reaction tells the author, unless they muted the chat or left the group.
+  if v_reactions->p_emoji ? v_me::text
+     and v_row.author_id is distinct from v_me
+     and public._team_chat_since(v_row.group_id, v_row.author_id) is not null
+     and not exists (select 1 from public.team_chat_mutes u where u.group_id = v_row.group_id and u.employee_id = v_row.author_id)
+  then
+    insert into public.notifications (recipient_id, sender_id, type, title, message, reference_id)
+    select v_row.author_id, v_me, 'TEAM_CHAT_REACTION', 'New reaction',
+           coalesce((select name from public.employees where id = v_me), 'Someone') || ' reacted with ' || p_emoji || ' to your message',
+           v_row.group_id::text;
+  end if;
+  return v_reactions;
 end;
 $function$
 ;
@@ -56394,6 +57395,77 @@ begin
   values (v_actor, 'OPPORTUNITY', v_opp.id::text, v_content, 'SYSTEM', v_meta);
 
   return jsonb_build_object('sales_reference', v_new, 'odoo_state', v_state, 'checked_at', v_checked);
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.set_team_chat(p_group_id uuid, p_on boolean)
+ RETURNS text
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_name text;
+  v_old text;
+  v_new text := case when p_on then 'on' else 'off' end;
+begin
+  if not coalesce(public.is_super_admin(), false) then
+    raise exception 'Only a Super Admin can turn a team chat on or off.' using errcode = '42501';
+  end if;
+  select name into v_name from public.employee_groups where id = p_group_id for update;
+  if v_name is null then
+    raise exception 'That Employee Group no longer exists.' using errcode = 'P0002';
+  end if;
+
+  perform public._team_chat_lapse(p_group_id);
+  select state into v_old from public.team_chats where group_id = p_group_id for update;
+  if coalesce(v_old, 'off') = v_new then
+    return v_new;
+  end if;
+
+  insert into public.team_chats (group_id, state, changed_by, changed_at)
+  values (p_group_id, v_new, v_me, now())
+  on conflict (group_id) do update
+    set state = excluded.state, ask_needed = null, ask_deadline = null,
+        changed_by = excluded.changed_by, changed_at = excluded.changed_at;
+  delete from public.team_chat_answers where group_id = p_group_id;
+
+  insert into public.system_audit_logs (author_id, type, entity_type, entity_id, content, metadata)
+  values (
+    v_me, 'SYSTEM', 'EMPLOYEE_GROUP', p_group_id::text,
+    format('Team chat turned %s for Employee Group "%s".', v_new, v_name),
+    jsonb_build_object('event', 'TEAM_CHAT_' || upper(v_new), 'from', coalesce(v_old, 'off'), 'to', v_new, 'employeeId', v_me)
+  );
+
+  -- Opened without waiting: those who were asked are told the same way.
+  if v_old = 'asking' and v_new = 'on' then
+    perform public._team_chat_tell_group(
+      p_group_id, 'TEAM_CHAT_OPENED', 'Your team chat is open', format('%s: the chat is now under Chats.', v_name));
+  end if;
+  return v_new;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.set_team_chat_mute(p_group_id uuid, p_muted boolean)
+ RETURNS boolean
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+begin
+  if v_me is null or public._team_chat_since(p_group_id, v_me) is null then
+    raise exception 'Only members of the group can mute this chat.' using errcode = '42501';
+  end if;
+  if p_muted then
+    insert into public.team_chat_mutes (group_id, employee_id) values (p_group_id, v_me)
+    on conflict (group_id, employee_id) do nothing;
+  else
+    delete from public.team_chat_mutes where group_id = p_group_id and employee_id = v_me;
+  end if;
+  return p_muted;
 end;
 $function$
 ;
@@ -61005,6 +62077,23 @@ AS $function$
   )
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.task_chat_source(p_task_kind text, p_task_id uuid)
+ RETURNS TABLE(chat_kind text, chat_id uuid)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'public'
+AS $function$
+  select s.from_chat_kind, public.chat_message_chat_id(s.from_chat_kind, s.from_message_id)
+    from (
+      select t.from_chat_kind, t.from_message_id from public.tasks t
+       where p_task_kind = 'TASK' and t.id = p_task_id
+      union all
+      select g.from_chat_kind, g.from_message_id from public.committee_tasks g
+       where p_task_kind = 'GROUP_TASK' and g.id = p_task_id
+    ) s
+   where s.from_chat_kind is not null;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.task_head_can_manage(p_owner uuid, p_reported_to uuid)
  RETURNS boolean
  LANGUAGE sql
@@ -61122,6 +62211,70 @@ begin
   end if;
   return new;
 end $function$
+;
+CREATE OR REPLACE FUNCTION public.team_chat_can_post(p_group_id uuid)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller is checked by team_chat_my_since: null for anyone outside the group.
+  select public.team_chat_my_since(p_group_id) is not null
+     and exists (select 1 from public.team_chats c where c.group_id = p_group_id and c.state = 'on');
+$function$
+;
+CREATE OR REPLACE FUNCTION public.team_chat_can_see_file(p_name text, p_owner_id text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public.team_chat_my_since(public._team_chat_path_group(p_name)) is not null
+     and (
+       p_owner_id = auth.uid()::text
+       or exists (
+         select 1 from public.team_chat_messages m
+          where m.group_id = public._team_chat_path_group(p_name)
+            and m.created_at >= public.team_chat_my_since(public._team_chat_path_group(p_name))
+            and m.metadata->'attachments' @> jsonb_build_array(jsonb_build_object('path', p_name))
+       )
+     );
+$function$
+;
+CREATE OR REPLACE FUNCTION public.team_chat_my_since(p_group_id uuid)
+ RETURNS timestamp with time zone
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select public._team_chat_since(p_group_id, public.get_employee_id());
+$function$
+;
+CREATE OR REPLACE FUNCTION public.team_chat_people(p_group_id uuid)
+ RETURNS TABLE(id uuid, name text, avatar_path text)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  -- The caller is checked by team_chat_my_since: null for anyone outside the group.
+  select e.id, e.name, e.avatar_path
+    from public.employees e
+   where e.id in (select public.employee_group_member_ids(p_group_id))
+     and public.team_chat_my_since(p_group_id) is not null
+   order by e.name;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.team_chat_topic_allowed(p_topic text)
+ RETURNS boolean
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select case
+    when p_topic like 'team-chat:%' then coalesce(p_topic = 'team-chat:' || public.get_employee_id()::text, false)
+    else true
+  end;
+$function$
 ;
 CREATE OR REPLACE FUNCTION public.time_dist(time without time zone, time without time zone)
  RETURNS interval
@@ -63763,6 +64916,49 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.unsend_team_chat_message(p_message_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_row public.team_chat_messages;
+  v_quote text;
+  v_removed jsonb;
+begin
+  select * into v_row from public.team_chat_messages where id = p_message_id for update;
+  if v_row.id is null or v_row.author_id is distinct from v_me then
+    raise exception 'You can only unsend your own messages' using errcode = '42501';
+  end if;
+  perform public._team_chat_require_post(v_row.group_id);
+  if now() - v_row.created_at > interval '15 minutes' then
+    raise exception 'Messages can only be unsent within 15 minutes' using errcode = '22023';
+  end if;
+
+  v_removed := jsonb_build_object('removed', true, 'removedAt', now());
+  update public.team_chat_messages set content = 'Message removed', metadata = v_removed where id = p_message_id;
+  update public.team_chat_messages
+     set metadata = jsonb_set(metadata, '{replyTo}',
+           (metadata->'replyTo') || '{"content":"Message removed","removed":true}'::jsonb)
+   where group_id = v_row.group_id and metadata->'replyTo'->>'id' = p_message_id::text;
+
+  if v_row.content <> '' and v_row.content <> 'Message removed' then
+    v_quote := '"' || case when length(v_row.content) > 50 then left(v_row.content, 50) || '...' else v_row.content end || '"';
+    update public.notifications n
+       set message = left(n.message, length(n.message) - length(v_quote)) || '"Message removed"'
+     where n.sender_id = v_me
+       and n.reference_id = v_row.group_id::text
+       and n.type in ('TEAM_CHAT_MESSAGE', 'TEAM_CHAT_MENTION')
+       and n.created_at >= v_row.created_at - interval '1 minute'
+       and n.created_at <= v_row.created_at + interval '16 minutes'
+       and right(n.message, length(v_quote)) = v_quote;
+  end if;
+  return v_removed;
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.update_sor_versions(p_opportunity_ids uuid[], p_target_snapshot_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -64363,6 +65559,28 @@ AS $function$
       or (me.hr and ct.status in ('HR_PENDING', 'HR_VERIFIED'))
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.who_is_out_today()
+ RETURNS TABLE(employee_id uuid)
+ LANGUAGE sql
+ STABLE SECURITY DEFINER
+ SET search_path TO 'public'
+AS $function$
+  select l.employee_id
+    from (
+      select s.employee_id, s.date, s.status from public.sil_leaves s
+      union all
+      select w.employee_id, w.date, w.status from public.lwop_leaves w
+      union all
+      select o.employee_id, o.date, o.status from public.offset_leaves o
+    ) l
+    join public.employees e on e.id = l.employee_id
+   where public.get_employee_id() is not null
+     and l.date = (now() at time zone 'Asia/Manila')::date
+     and l.status in ('APPROVED', 'APPROVED_PAID', 'APPROVED_OFFSET')
+     and e.is_deleted is not true
+   group by l.employee_id;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.withdraw_offset_leave(p_leave_id uuid, p_employee_id uuid)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -64887,6 +66105,7 @@ CREATE TRIGGER commission_release_lines_locked BEFORE INSERT OR DELETE OR UPDATE
 CREATE TRIGGER commission_release_approval AFTER UPDATE OF status ON public.commission_releases FOR EACH ROW WHEN (((old.status = 'draft'::text) AND (new.status <> 'draft'::text))) EXECUTE FUNCTION _approval_observe_commission_release();
 CREATE CONSTRAINT TRIGGER commission_release_terms_changed AFTER INSERT OR UPDATE ON public.commission_releases DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION _commission_release_draft_changed();
 CREATE TRIGGER commission_releases_locked BEFORE UPDATE ON public.commission_releases FOR EACH ROW EXECUTE FUNCTION _commission_releases_locked();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER trg_committee_task_activity_update_guard BEFORE UPDATE ON public.committee_task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER committee_task_logs_approval_observe AFTER INSERT ON public.committee_task_logs FOR EACH ROW WHEN ((new.action = 'HR_REJECTED'::text)) EXECUTE FUNCTION _approval_observe_group_task_log();
 CREATE TRIGGER trg_committee_task_logs_stamp_actor BEFORE INSERT ON public.committee_task_logs FOR EACH ROW EXECUTE FUNCTION committee_task_logs_stamp_actor();
@@ -64898,6 +66117,9 @@ CREATE TRIGGER committee_tasks_approval_ask AFTER INSERT ON public.committee_tas
 CREATE TRIGGER committee_tasks_approval_observe AFTER UPDATE ON public.committee_tasks FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.hr_verified IS DISTINCT FROM new.hr_verified) OR (old.hr_remarks IS DISTINCT FROM new.hr_remarks))) EXECUTE FUNCTION _approval_observe_group_task();
 CREATE TRIGGER committee_tasks_cancel_closes_windows AFTER UPDATE OF status ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_cancel_closes_windows();
 CREATE TRIGGER committee_tasks_log_due_move AFTER UPDATE ON public.committee_tasks FOR EACH ROW WHEN ((old.due_date IS DISTINCT FROM new.due_date)) EXECUTE FUNCTION committee_tasks_log_due_move();
+CREATE TRIGGER message_task_guard BEFORE INSERT OR UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION _message_task_guard();
+CREATE TRIGGER message_task_record AFTER INSERT ON public.committee_tasks FOR EACH ROW WHEN ((new.from_message_id IS NOT NULL)) EXECUTE FUNCTION _message_task_record();
+CREATE TRIGGER message_task_unrecord BEFORE DELETE ON public.committee_tasks FOR EACH ROW WHEN ((old.from_message_id IS NOT NULL)) EXECUTE FUNCTION _message_task_unrecord();
 CREATE TRIGGER trg_committee_tasks_guard_manage BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_manage();
 CREATE TRIGGER trg_committee_tasks_guard_review BEFORE UPDATE ON public.committee_tasks FOR EACH ROW EXECUTE FUNCTION committee_tasks_guard_review();
 CREATE TRIGGER costing_bid_decisions_approval_observe AFTER INSERT OR UPDATE OF cleared_at ON public.costing_bid_decisions FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
@@ -64995,9 +66217,12 @@ CREATE TRIGGER costing_tender_line_removal_guard BEFORE DELETE ON public.costing
 CREATE TRIGGER costing_tender_lines_bid_approval_observe AFTER INSERT OR DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION _approval_bid_observe();
 CREATE TRIGGER costing_tender_lines_cleanup BEFORE DELETE ON public.costing_tender_lines FOR EACH ROW EXECUTE FUNCTION costing_tender_lines_cleanup();
 CREATE TRIGGER delivery_check_events_no_change BEFORE DELETE OR UPDATE ON public.delivery_check_events FOR EACH ROW EXECUTE FUNCTION delivery_check_events_append_only();
+CREATE TRIGGER team_chat_sync_joins AFTER INSERT OR DELETE OR UPDATE ON public.employee_group_members FOR EACH STATEMENT EXECUTE FUNCTION _team_chat_sync_joins();
+CREATE TRIGGER team_chat_sync_joins AFTER INSERT OR DELETE OR UPDATE ON public.employee_group_teams FOR EACH STATEMENT EXECUTE FUNCTION _team_chat_sync_joins();
 CREATE TRIGGER access_employee_deleted_super_admin_left AFTER UPDATE ON public.employees FOR EACH ROW WHEN (((new.is_deleted IS TRUE) AND (old.is_deleted IS NOT TRUE))) EXECUTE FUNCTION _access_super_admin_guard();
 CREATE TRIGGER employees_signature_path_guard BEFORE INSERT OR UPDATE OF signature_path ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_signature_path_guard();
 CREATE TRIGGER purchase_request_access_changed AFTER UPDATE OF is_deleted ON public.employees FOR EACH ROW WHEN ((old.is_deleted IS DISTINCT FROM new.is_deleted)) EXECUTE FUNCTION _purchase_request_purchasing_access_changed();
+CREATE TRIGGER team_chat_sync_joins AFTER INSERT OR UPDATE OF sub_department, is_deleted ON public.employees FOR EACH STATEMENT EXECUTE FUNCTION _team_chat_sync_joins();
 CREATE TRIGGER trg_employees_self_update_allowlist BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION employees_self_update_allowlist();
 CREATE TRIGGER trg_prevent_privileged_flags_on_insert BEFORE INSERT ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_privileged_flags_on_insert();
 CREATE TRIGGER trg_prevent_role_escalation BEFORE UPDATE ON public.employees FOR EACH ROW EXECUTE FUNCTION prevent_role_escalation();
@@ -65043,6 +66268,7 @@ CREATE TRIGGER ipas_documents_updated_at BEFORE UPDATE ON public.ipas_documents 
 CREATE TRIGGER ipas_events_mark_worked_on AFTER INSERT ON public.ipas_events FOR EACH ROW EXECUTE FUNCTION _ipas_mark_worked_on();
 CREATE TRIGGER ipas_events_no_change BEFORE DELETE OR UPDATE ON public.ipas_events FOR EACH ROW EXECUTE FUNCTION ipas_events_append_only();
 CREATE TRIGGER ipas_events_no_truncate BEFORE TRUNCATE ON public.ipas_events FOR EACH STATEMENT EXECUTE FUNCTION ipas_events_append_only();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.ipas_messages FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER ipas_messages_broadcast_change_trigger AFTER INSERT ON public.ipas_messages FOR EACH ROW EXECUTE FUNCTION ipas_messages_broadcast_change();
 CREATE TRIGGER ipas_messages_notify AFTER INSERT ON public.ipas_messages FOR EACH ROW EXECUTE FUNCTION _ipas_message_notify();
 CREATE TRIGGER ipas_options_filed_guard BEFORE UPDATE ON public.ipas_options FOR EACH ROW EXECUTE FUNCTION ipas_options_filed_guard();
@@ -65122,6 +66348,7 @@ CREATE TRIGGER purchase_request_items_refuse_deleted BEFORE INSERT OR DELETE OR 
 CREATE TRIGGER trg_purchase_request_item_ask_yours AFTER INSERT ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_item_ask_yours();
 CREATE TRIGGER trg_purchase_request_item_ask_yours_on_p0 AFTER UPDATE OF po_number, bought_product_id ON public.purchase_request_items FOR EACH ROW WHEN (((new.bought_product_id IS NOT NULL) AND ((old.po_number IS DISTINCT FROM new.po_number) OR (old.bought_product_id IS DISTINCT FROM new.bought_product_id)))) EXECUTE FUNCTION trg_purchase_request_item_ask_yours_on_p0();
 CREATE TRIGGER trg_purchase_request_items_clear_s0_still_lists BEFORE UPDATE OF removed_from_s0 ON public.purchase_request_items FOR EACH ROW EXECUTE FUNCTION trg_purchase_request_items_clear_s0_still_lists();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER purchase_request_messages_broadcast_change_trigger AFTER INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION purchase_request_messages_broadcast_change();
 CREATE TRIGGER purchase_request_messages_buy_anyway BEFORE INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _purchase_request_message_buy_anyway();
 CREATE TRIGGER purchase_request_messages_notify AFTER INSERT ON public.purchase_request_messages FOR EACH ROW EXECUTE FUNCTION _purchase_request_message_notify();
@@ -65186,6 +66413,7 @@ CREATE TRIGGER zz_sor_set_client_company BEFORE INSERT OR UPDATE ON public.sales
 CREATE TRIGGER trg_sales_opportunity_items_touch BEFORE UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION sales_opportunity_items_touch();
 CREATE TRIGGER trg_sor_items_recalc AFTER INSERT OR DELETE OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION sor_recalc_expected_value();
 CREATE TRIGGER trg_sor_line_sync_request_item AFTER INSERT OR UPDATE ON public.sales_opportunity_items FOR EACH ROW EXECUTE FUNCTION trg_sor_line_sync_request_item();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.sales_opportunity_logs FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER sor_logs_set_stage_visit BEFORE INSERT ON public.sales_opportunity_logs FOR EACH ROW EXECUTE FUNCTION sor_set_log_stage_visit();
 CREATE TRIGGER sil_leaves_approval_ask AFTER INSERT ON public.sil_leaves REFERENCING NEW TABLE AS newrows FOR EACH STATEMENT EXECUTE FUNCTION _approval_leave_ask('sil_leave');
 CREATE TRIGGER sil_leaves_approval_observe AFTER UPDATE ON public.sil_leaves FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.head_status IS DISTINCT FROM new.head_status) OR (old.hr_override IS DISTINCT FROM new.hr_override))) EXECUTE FUNCTION _approval_observe_leave('sil_leave');
@@ -65200,18 +66428,27 @@ CREATE TRIGGER trg_sor_procurement_requests_touch BEFORE UPDATE ON public.sor_pr
 CREATE TRIGGER trg_sor_purchase_order_links_touch BEFORE UPDATE ON public.sor_purchase_order_links FOR EACH ROW EXECUTE FUNCTION sor_purchase_order_links_touch();
 CREATE TRIGGER sor_stage_visits_notify AFTER INSERT ON public.sor_stage_visits FOR EACH ROW EXECUTE FUNCTION sor_notify_on_stage_visit();
 CREATE TRIGGER sor_stock_snapshots_flag_short_available AFTER INSERT OR UPDATE OF data ON public.sor_stock_snapshots FOR EACH ROW EXECUTE FUNCTION _flag_short_available_items();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.task_activity FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER trg_task_activity_update_guard BEFORE UPDATE ON public.task_activity FOR EACH ROW EXECUTE FUNCTION chat_message_update_guard();
 CREATE TRIGGER enforce_task_verification_security BEFORE UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION protect_task_verification();
+CREATE TRIGGER message_task_guard BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION _message_task_guard();
+CREATE TRIGGER message_task_record AFTER INSERT ON public.tasks FOR EACH ROW WHEN ((new.from_message_id IS NOT NULL)) EXECUTE FUNCTION _message_task_record();
 CREATE TRIGGER tasks_approval_ask AFTER INSERT ON public.tasks FOR EACH ROW EXECUTE FUNCTION _approval_observe_task();
 CREATE TRIGGER tasks_approval_observe AFTER UPDATE ON public.tasks FOR EACH ROW WHEN (((old.status IS DISTINCT FROM new.status) OR (old.hr_verified IS DISTINCT FROM new.hr_verified) OR (old.evaluated_by IS DISTINCT FROM new.evaluated_by) OR (old.grade IS DISTINCT FROM new.grade))) EXECUTE FUNCTION _approval_observe_task();
 CREATE TRIGGER tasks_broadcast_change_trigger AFTER INSERT OR DELETE OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_broadcast_change();
 CREATE TRIGGER tasks_cancel_closes_windows AFTER UPDATE OF status ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_cancel_closes_windows();
 CREATE TRIGGER tasks_guard_facility_date BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_facility_date();
 CREATE TRIGGER trg_tasks_guard_review BEFORE INSERT OR UPDATE ON public.tasks FOR EACH ROW EXECUTE FUNCTION tasks_guard_review();
+CREATE TRIGGER team_chat_joins_broadcast AFTER INSERT OR DELETE ON public.team_chat_joins FOR EACH ROW EXECUTE FUNCTION _team_chat_join_broadcast();
+CREATE TRIGGER team_chat_joins_forget_answer AFTER DELETE ON public.team_chat_joins FOR EACH ROW EXECUTE FUNCTION _team_chat_forget_answer();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.team_chat_messages FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
+CREATE TRIGGER team_chat_messages_broadcast AFTER INSERT OR UPDATE ON public.team_chat_messages FOR EACH ROW EXECUTE FUNCTION _team_chat_message_broadcast();
+CREATE TRIGGER team_chats_broadcast AFTER INSERT OR UPDATE ON public.team_chats FOR EACH ROW EXECUTE FUNCTION _team_chat_state_broadcast();
 CREATE TRIGGER transmittal_cleared_signatures_no_change BEFORE DELETE OR UPDATE ON public.transmittal_cleared_signatures FOR EACH ROW EXECUTE FUNCTION transmittal_cleared_signatures_append_only();
 CREATE TRIGGER transmittal_lines_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_guard();
 CREATE TRIGGER transmittal_lines_repair AFTER INSERT OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_repair();
 CREATE TRIGGER transmittal_lines_sync_links AFTER INSERT OR DELETE OR UPDATE ON public.transmittal_lines FOR EACH ROW EXECUTE FUNCTION transmittal_lines_sync_links();
+CREATE TRIGGER chat_record_refs_check BEFORE INSERT OR UPDATE ON public.transmittal_messages FOR EACH ROW EXECUTE FUNCTION _chat_record_refs_check();
 CREATE TRIGGER transmittal_messages_broadcast_change_trigger AFTER INSERT ON public.transmittal_messages FOR EACH ROW EXECUTE FUNCTION transmittal_messages_broadcast_change();
 CREATE TRIGGER transmittal_messages_notify AFTER INSERT ON public.transmittal_messages FOR EACH ROW EXECUTE FUNCTION _transmittal_message_notify();
 CREATE TRIGGER transmittal_packing_files_guard BEFORE INSERT OR DELETE OR UPDATE ON public.transmittal_packing_files FOR EACH ROW EXECUTE FUNCTION transmittal_packing_files_guard();

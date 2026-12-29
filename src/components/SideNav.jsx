@@ -59,6 +59,7 @@ import { useActivitySettings } from "../hooks/useActivitySettings";
 import { useMemosToSign } from "../hooks/useMemosToSign";
 import { useNavBeta } from "../hooks/useNavBeta";
 import { useNavBadges } from "../hooks/useNavBadges";
+import { useTeamChatLive } from "../hooks/useTeamChatLive";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { activeGroupKey } from "@/lib/navSection";
 import { routeLabel } from "@/lib/routeTitle";
@@ -298,6 +299,7 @@ export default function SideNav() {
     queryFn: () => activeChatService.getActiveChats(user?.id),
     enabled: !!user?.id,
   });
+  useTeamChatLive(user?.id);
   const unreadChatsCount = activeChats.filter((c) => c.is_unread).length;
 
   const queryClient = useQueryClient();
@@ -413,7 +415,7 @@ export default function SideNav() {
                     }`}
                 >
                   <div className="flex items-center gap-2.5 overflow-hidden w-full group cursor-pointer transition-opacity">
-                    <Avatar
+                    <Avatar employeeId={user?.id}
                       src={user?.picture}
                       name={user?.name || "U"}
                       size="md"

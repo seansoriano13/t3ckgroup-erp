@@ -16,6 +16,7 @@ export default function SaveGroupTaskTemplateModal({
   isSaving = false,
   // Opened from a form, it is that form's next step (ADR 0068), and this names the way back.
   step,
+  layer,
 }) {
   const [templateName, setTemplateName] = useState("");
   const inputRef = useRef(null);
@@ -56,6 +57,7 @@ export default function SaveGroupTaskTemplateModal({
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isSaving && onClose()}>
       <DialogContent
         step={step}
+        layer={layer}
         showCloseButton={false}
         className="p-0 gap-0 shadow-2xl flex flex-col w-[480px] max-w-[95vw] rounded-2xl overflow-hidden border border-border bg-card"
       >

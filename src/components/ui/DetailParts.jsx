@@ -89,7 +89,7 @@ export function PersonChip({ person, size = "sm", detail, wrapDetail = false }) 
   const avatarMap = useEmployeeAvatarMap();
   return (
     <div className="flex min-w-0 items-center gap-2">
-      <Avatar name={person.name} src={avatarMap.get(person.id) || person.avatarPath} size={size} />
+      <Avatar employeeId={person.id} name={person.name} src={avatarMap.get(person.id) || person.avatarPath} size={size} />
       <div className="min-w-0">
         <p className="truncate text-[13px] font-medium text-foreground">{person.name}</p>
         {(detail ?? person.dept) && <p className={cn("truncate text-[11px] text-muted-foreground", wrapDetail && "whitespace-normal break-words")}>{detail ?? person.dept}</p>}

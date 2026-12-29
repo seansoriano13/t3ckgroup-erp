@@ -37,7 +37,7 @@ export default function PurchaseRequestCard({ opportunityId }) {
             <p className="mt-0.5 flex items-center gap-1.5 text-xs text-muted-foreground">
               {overview.buyer ? (
                 <>
-                  <Avatar src={overview.buyer.avatarPath} name={overview.buyer.name} size="xs" />
+                  <Avatar employeeId={overview.buyer.id} src={overview.buyer.avatarPath} name={overview.buyer.name} size="xs" />
                   <span>Buyer: {overview.buyer.name}</span>
                 </>
               ) : (

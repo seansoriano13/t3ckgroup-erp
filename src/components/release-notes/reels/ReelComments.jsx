@@ -27,7 +27,7 @@ function Comment({ comment, mine, canRemove, marked, small, onReply, onRemove })
   const { author, content, removed_at: removed } = comment
   return (
     <div className="flex gap-2.5" data-comment={comment.id}>
-      <Avatar name={author?.name || "?"} src={author?.avatar_path} size={small ? "xs" : "sm"} />
+      <Avatar employeeId={author?.id} name={author?.name || "?"} src={author?.avatar_path} size={small ? "xs" : "sm"} />
       <div className="min-w-0 flex-1">
         <div className={cn("w-fit max-w-full rounded-2xl bg-muted px-3 py-2 transition-shadow duration-700", marked && "ring-2 ring-primary")}>
           <p className="text-[13px] font-semibold text-foreground">{mine ? "You" : author?.name || "Someone"}</p>

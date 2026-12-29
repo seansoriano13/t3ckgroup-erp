@@ -3363,10 +3363,10 @@ export const opportunityService = {
    * existing `metadata` column the same way task comments store theirs. A note
    * carrying files needs no text.
    */
-  async addNote(opportunityId, authorId, content, attachments = [], mentions = []) {
+  async addNote(opportunityId, authorId, content, attachments = [], mentions = [], references = []) {
     const trimmed = (content || "").trim();
     const files = (attachments || []).filter((a) => a?.url);
-    if (!trimmed && files.length === 0)
+    if (!trimmed && files.length === 0 && references.length === 0)
       throw new Error("Add a note or attach a file.");
 
     // Only mentions whose name still appears in the posted text count. Picking
@@ -3379,6 +3379,7 @@ export const opportunityService = {
     const metadata = {};
     if (files.length > 0) metadata.attachments = files;
     if (live.length > 0) metadata.mentions = live;
+    if (references.length > 0) metadata.recordRefs = references;
 
     // Read the "before" evidence ahead of the insert below — once that
     // insert lands, a read of this same opportunity's logs would already

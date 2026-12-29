@@ -43,6 +43,13 @@ import ReplyPreviewBar from "./ui/ReplyPreviewBar";
 import ReplyQuote from "./ui/ReplyQuote";
 import SwipeToReplyWrapper from "./ui/SwipeToReplyWrapper";
 import { AttachmentList, AttachmentPreviews } from "./ui/Attachments";
+import { AttachReferenceButton, PendingReferences, ReferenceCards } from "@/components/chat/References";
+import { useChatReferences, useReferenceCards } from "@/components/chat/useChatReferences";
+import MakeTaskForms from "./chat/MakeTaskForms";
+import { BecameTask } from "./chat/MessageTasks";
+import { useMakeTask } from "./chat/useMakeTask";
+import { useMessageTasks } from "./chat/useMessageTasks";
+import { toStoredReferences } from "@/services/chatReferenceService";
 
 /**
  * Splits text into plain-text segments and URL segments,
@@ -106,7 +113,7 @@ const formatTime = (isoString) => {
 /**
  * Renders a single activity entry based on its type
  */
-function ActivityEntry({ entry, currentUserId, avatarMap, onReply, onReact, onUnsend }) {
+function ActivityEntry({ entry, currentUserId, avatarMap, cards, tasks, make, onReply, onReact, onUnsend }) {
   const isMe = entry.authorId === currentUserId;
   const removed = isMessageRemoved(entry);
 
@@ -117,7 +124,7 @@ function ActivityEntry({ entry, currentUserId, avatarMap, onReply, onReact, onUn
   return (
     <div data-chat-message-id={entry.id} className={`flex gap-2.5 group ${isMe ? "flex-row-reverse" : "flex-row"}`}>
       {/* Avatar */}
-      <Avatar
+      <Avatar employeeId={entry.authorId}
         name={entry.authorName}
         src={avatarMap.get(entry.authorId) ?? undefined}
         className={`w-9 h-9 text-xs font-black border rounded-full ${entry.authorIsHead || entry.authorIsSuperAdmin
@@ -169,6 +176,8 @@ function ActivityEntry({ entry, currentUserId, avatarMap, onReply, onReact, onUn
             onReply={removed ? undefined : () => onReply?.(entry)}
             onReact={removed ? undefined : (emoji) => onReact?.(entry, emoji)}
             onUnsend={canUnsend(entry, currentUserId) ? () => onUnsend?.(entry) : undefined}
+            onMakeTask={make.offers(entry) ? () => make.start(entry, "TASK") : undefined}
+            onMakeGroupTask={make.offers(entry) && make.canGroup ? () => make.start(entry, "GROUP_TASK") : undefined}
           >
             <div
               className={`px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm transition-[color,background-color,border-color,box-shadow,opacity] whitespace-pre-wrap break-words min-w-0 ${isMe
@@ -189,6 +198,11 @@ function ActivityEntry({ entry, currentUserId, avatarMap, onReply, onReact, onUn
                   className={entry.content ? "mt-2" : ""} 
                 />
               )}
+              <ReferenceCards
+                references={entry.metadata?.recordRefs}
+                cards={cards}
+                className={`whitespace-normal ${entry.content || entry.metadata?.attachments?.length > 0 ? "mt-2" : ""}`}
+              />
               </>
               )}
             </div>
@@ -215,6 +229,8 @@ function ActivityEntry({ entry, currentUserId, avatarMap, onReply, onReact, onUn
           </div>
         )}
 
+        <BecameTask tasks={tasks} className="mt-1 px-1" />
+
         <div className={`flex items-center gap-1 mt-1 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
           <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest px-1">
             {formatTime(entry.createdAt)}
@@ -223,7 +239,7 @@ function ActivityEntry({ entry, currentUserId, avatarMap, onReply, onReact, onUn
           {entry.seenBy?.length > 0 && (
             <div className={`flex items-center gap-0.5 ${isMe ? "mr-1" : "ml-1"}`}>
               {entry.seenBy.map(u => (
-                <Avatar
+                <Avatar employeeId={u.id}
                   key={u.id}
                   name={u.name || "?"}
                   src={u.src}
@@ -315,6 +331,7 @@ export default function TaskActivityTimeline({
   } = attachmentsState;
 
   const [replyingTo, setReplyingTo] = useState(null);
+  const references = useChatReferences();
   const [activeTab, setActiveTab] = useState("ACTIVITY");
 
   const { data: employees = [] } = useQuery({
@@ -339,6 +356,9 @@ export default function TaskActivityTimeline({
     enabled: !!taskId,
   });
   const { messages: comments } = chat;
+  const cards = useReferenceCards(comments);
+  const became = useMessageTasks(entityType, comments);
+  const makeTask = useMakeTask(entityType);
   const { data: history = [], isLoading: isLoadingHistory } = useQuery({
     queryKey: ["taskActivity", taskId, entityType, "events"],
     queryFn: () => activityService.getEvents(taskId),
@@ -485,6 +505,7 @@ export default function TaskActivityTimeline({
       setMessage("");
       setMentions([]);
       clearAttachments();
+      references.clear();
       setReplyingTo(null);
     },
   });
@@ -531,7 +552,7 @@ export default function TaskActivityTimeline({
     e?.preventDefault?.();
     const hasText = message.trim();
     const hasFiles = attachments.length > 0;
-    if ((!hasText && !hasFiles) || !taskId || !user?.id) return;
+    if ((!hasText && !hasFiles && references.items.length === 0) || !taskId || !user?.id) return;
     if (isUploading || postCommentMutation.isPending) return;
 
     try {
@@ -543,13 +564,14 @@ export default function TaskActivityTimeline({
       if (attachmentUrls.length > 0) metadata.attachments = attachmentUrls;
       if (mentions.length > 0) metadata.mentions = mentions;
       if (replyingTo) metadata.replyTo = replyingTo;
+      if (references.items.length > 0) metadata.recordRefs = toStoredReferences(references.items);
 
       postCommentMutation.mutate({ taskId, authorId: user.id, content: message.trim(), metadata: Object.keys(metadata).length > 0 ? metadata : null });
     } catch (err) {
       console.error("Failed to upload chat attachments:", err);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [message, attachments, taskId, user?.id, isUploading, replyingTo, uploadAttachments]);
+  }, [message, attachments, taskId, user?.id, isUploading, replyingTo, uploadAttachments, references.items]);
 
   const unsendMessage = async (message) => {
     if (!message?.id) return;
@@ -683,6 +705,9 @@ export default function TaskActivityTimeline({
                 entry={entry}
                 currentUserId={user?.id}
                 avatarMap={avatarMap}
+                cards={cards}
+                tasks={became.get(entry.id)}
+                make={makeTask}
                 onReply={(e) => setReplyingTo(buildReplySnapshot(e))}
                 onReact={toggleReaction}
                 onUnsend={unsendMessage}
@@ -723,11 +748,16 @@ export default function TaskActivityTimeline({
             </div>
           )}
 
+          <PendingReferences references={references} onTextChange={setMessage} disabled={postCommentMutation.isPending} className="mb-2" />
+
           <div className="flex w-full min-w-0 max-w-full flex-col rounded-2xl border border-border bg-card p-1.5 ring-mauve-8/20 transition-shadow focus-within:ring-2">
             <MentionTextarea
               value={message}
               onChange={setMessage}
-              onPaste={addFromPaste}
+              onPaste={(e) => {
+                addFromPaste(e);
+                references.onPaste(e);
+              }}
               onEnterSubmit={handleSend}
               people={employees}
               mentions={mentions}
@@ -750,6 +780,7 @@ export default function TaskActivityTimeline({
                 >
                   <Paperclip size={15} />
                 </Button>
+                <AttachReferenceButton references={references} disabled={postCommentMutation.isPending || isUploading} />
                 <EmojiPicker
                   onSelect={(emoji) => setMessage((prev) => prev + emoji)}
                   disabled={postCommentMutation.isPending || isUploading}
@@ -761,7 +792,7 @@ export default function TaskActivityTimeline({
               <Button
                 type="submit"
                 size="sm"
-                disabled={(!message.trim() && attachments.length === 0) || postCommentMutation.isPending || isUploading}
+                disabled={(!message.trim() && attachments.length === 0 && references.items.length === 0) || postCommentMutation.isPending || isUploading}
                 className="h-8 gap-2 rounded-xl px-4 font-bold"
               >
                 {isUploading ? (
@@ -776,6 +807,7 @@ export default function TaskActivityTimeline({
           </div>
         </form>
       )}
+      <MakeTaskForms make={makeTask} />
     </div>
   );
 }

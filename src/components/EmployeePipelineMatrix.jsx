@@ -274,7 +274,7 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
               >
                 {/* Header: Avatar & Name */}
                 <div className="flex items-center gap-3 min-w-[200px] w-full lg:w-1/4">
-                  <Avatar
+                  <Avatar employeeId={emp.id}
                     className="bg-white shrink-0"
                     size="sm"
                     name={emp.name}
@@ -531,7 +531,7 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
                   >
                     #{index + 1}
                   </div>
-                  <Avatar
+                  <Avatar employeeId={emp.id}
                     className="bg-white shrink-0"
                     size="sm"
                     name={emp.name}
@@ -611,7 +611,7 @@ export default function EmployeePipelineMatrix({ selectedRange }) {
               {/* Header: Avatar & Name */}
               <div className="flex justify-between items-center gap-2">
                 <div className="flex gap-2.5 items-center min-w-0">
-                  <Avatar
+                  <Avatar employeeId={emp.id}
                     className="bg-white"
                     size="sm"
                     name={emp.name}

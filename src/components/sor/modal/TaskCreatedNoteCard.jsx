@@ -79,7 +79,7 @@ function TaskCard({ entity }) {
 
         <div className="flex shrink-0 -space-x-1.5">
           {entity.avatars.slice(0, MAX_AVATARS).map((m) => (
-            <Avatar key={m.id} name={m.name} src={m.avatarPath} size="xs" title={m.name} />
+            <Avatar employeeId={m.id} key={m.id} name={m.name} src={m.avatarPath} size="xs" title={m.name} />
           ))}
           {extraAvatars > 0 && (
             <span className="flex h-5 w-5 items-center justify-center rounded-full bg-muted text-[9px] font-bold text-muted-foreground ring-1 ring-background">

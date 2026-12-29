@@ -2,10 +2,12 @@
  * #475 — a Stage Visit the viewer cannot read shows in the timeline as a
  * placeholder naming the Stage and why, not as a silent gap.
  */
-import { describe, it, expect } from "vitest"
+import { describe, it, expect, vi } from "vitest"
 import { screen } from "@testing-library/react"
 import { renderWithProviders } from "../../../test/support"
 import SorChatColumn from "./SorChatColumn"
+
+vi.mock("@/context/AuthContext", () => ({ useAuth: () => ({ user: { id: "viewer" } }) }))
 
 const baseProps = {
   loadingNotes: false,

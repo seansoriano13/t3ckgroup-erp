@@ -68,7 +68,7 @@ const SectionHeading = ({ icon: Icon, children, count }) => (
  */
 const CalledInRow = ({ person, avatarPath }) => (
   <li className="flex gap-3 py-3">
-    <Avatar name={person.name} src={avatarPath} size="md" />
+    <Avatar employeeId={person.id} name={person.name} src={avatarPath} size="md" />
     <div className="min-w-0 flex-1">
       <p className="truncate text-[13px] font-bold text-foreground">{person.name}</p>
       {person.calls.map((call, index) => (

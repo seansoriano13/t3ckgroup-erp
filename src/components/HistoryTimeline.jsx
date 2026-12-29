@@ -60,6 +60,7 @@ function HistoryItem({ log, type = "TASK" }) {
   let details = null
   let actorName = "System"
   let actorAvatar = null
+  let actorId = null
   let createdAt = ""
   let icon = Zap
   let colorClass = "bg-blue-3 text-blue-10 border-blue-6"
@@ -69,18 +70,21 @@ function HistoryItem({ log, type = "TASK" }) {
     details = log.metadata
     actorName = log.authorName || "System"
     actorAvatar = log.authorAvatar
+    actorId = log.authorId
     createdAt = log.createdAt
   } else if (type === "GROUP") {
     action = log.action
     details = log.details
     actorName = log.actor?.name || "System"
     actorAvatar = log.actor?.avatar_path
+    actorId = log.actor?.id ?? log.actor_id
     createdAt = log.created_at
   } else if (type === "QUOTA") {
     action = log.action
     details = { old: log.old_amount, new: log.new_amount }
     actorName = log.changed_by_employee?.name || "System"
     actorAvatar = log.changed_by_employee?.avatar_path
+    actorId = log.changed_by_employee?.id ?? log.changed_by
     createdAt = log.created_at
   }
 
@@ -382,7 +386,7 @@ function HistoryItem({ log, type = "TASK" }) {
 
         <div className="bg-card border border-border rounded-xl p-4 shadow-sm hover:shadow-md transition-[color,background-color,border-color,box-shadow,opacity]">
           <div className="flex items-center gap-2 mb-3">
-            <Avatar name={actorName} src={actorAvatar} size="xs" />
+            <Avatar employeeId={actorId} name={actorName} src={actorAvatar} size="xs" />
             <span className="text-xs font-bold text-foreground">
               {actorName}
             </span>

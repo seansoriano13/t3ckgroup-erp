@@ -26,7 +26,7 @@ const fromLines = (text) =>
   text.split("\n").map((t) => t.trim()).filter(Boolean).map((t) => ({ text: t, checked: false }));
 
 // `step`: opened from a form, it is that form's next step (ADR 0068), and this names the way back.
-export default function GroupRoleManagerModal({ isOpen, onClose, step }) {
+export default function GroupRoleManagerModal({ isOpen, onClose, step, layer }) {
   const queryClient = useQueryClient();
   const [newRole, setNewRole] = useState("");
   const [editingId, setEditingId] = useState(null);
@@ -124,6 +124,7 @@ export default function GroupRoleManagerModal({ isOpen, onClose, step }) {
     <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
       <DialogContent
         step={step}
+        layer={layer}
         showCloseButton={false}
         className="p-0 gap-0 flex flex-col max-h-[85dvh] overflow-hidden"
       >

@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from "react";
 // eslint-disable-next-line no-unused-vars
 import { motion, AnimatePresence } from "framer-motion";
-import { Reply, Copy, Check, MoreHorizontal, Undo2 } from "lucide-react";
+import { Reply, Copy, Check, ListPlus, MoreHorizontal, Undo2, Users } from "lucide-react";
 import { cn } from "@/lib/utils";
 
 const THRESHOLD = 56;
@@ -26,6 +26,8 @@ export default function SwipeToReplyWrapper({
   onReact,
   copyText,
   onUnsend,
+  onMakeTask,
+  onMakeGroupTask,
   isMe,
   className,
 }) {
@@ -148,6 +150,26 @@ export default function SwipeToReplyWrapper({
                 >
                   <Undo2 size={14} /> Unsend
                 </button>
+              )}
+              {[
+                [onMakeTask, ListPlus, "Make a task"],
+                [onMakeGroupTask, Users, "Make a Group Task"],
+              ].map(
+                ([make, Icon, label]) =>
+                  make && (
+                    <button
+                      key={label}
+                      type="button"
+                      className={actionClass}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        make();
+                        setMenuOpen(false);
+                      }}
+                    >
+                      <Icon size={14} /> {label}
+                    </button>
+                  ),
               )}
               {hasCopy && (
                 <button type="button" className={actionClass} onClick={handleCopy}>

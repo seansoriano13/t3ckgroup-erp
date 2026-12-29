@@ -11,10 +11,14 @@ import { RequiredMark } from "@/components/ui/RequiredMark";
 import ConfirmDialog from "@/components/ui/ConfirmDialog";
 import PeoplePicker from "@/components/ui/PeoplePicker";
 import { useAuth } from "@/context/AuthContext";
+import { useTeamChatAsks } from "@/hooks/useTeamChatAsks";
 import { employeeGroupService } from "@/services/employeeGroupService";
+import { teamChatService } from "@/services/teamChatService";
+import { refusal } from "@/utils/refusal";
 import { SELECTOR_TYPES } from "@/utils/resolvePeople";
 import { FieldBox } from "@/components/ui/FieldBox";
 import SettingsCard from "./SettingsCard";
+import TeamChatSetting from "./TeamChatSetting";
 
 
 /**
@@ -38,8 +42,19 @@ export default function EmployeeGroupManager() {
     queryFn: () => employeeGroupService.list({ includeArchived: true }),
   });
 
-  const refresh = () => queryClient.invalidateQueries({ queryKey: ["employeeGroups"] });
-  const onError = (err) => toast.error(err.message);
+  const { data: chatOnIds = [] } = useQuery({
+    queryKey: ["employeeGroups", "teamChats"],
+    queryFn: () => teamChatService.listOnGroupIds(),
+  });
+
+  const { data: chatAsks = [] } = useTeamChatAsks();
+
+  const refresh = () => {
+    queryClient.invalidateQueries({ queryKey: ["employeeGroups"] });
+    // Asking, opening and membership all change what an ask shows.
+    queryClient.invalidateQueries({ queryKey: ["teamChatAsks"] });
+  };
+  const onError = (err) => toast.error(refusal(err));
 
   const createMutation = useMutation({
     mutationFn: () => employeeGroupService.create({ name: newName, description: newDescription }, user?.id),
@@ -148,6 +163,10 @@ export default function EmployeeGroupManager() {
                 onArchive={() => change(() => employeeGroupService.archive(group.id, user?.id))}
                 onRestore={() => change(() => employeeGroupService.restore(group.id, user?.id))}
                 onDelete={() => setPendingDelete(group)}
+                chatOn={chatOnIds.includes(group.id)}
+                onSetChat={(on) => change(() => teamChatService.setOn(group.id, on))}
+                chatAsk={chatAsks.find((a) => a.group_id === group.id)}
+                onAskChat={(needed, deadline) => change(() => teamChatService.ask(group.id, needed, deadline))}
               />
             ))}
           </div>
@@ -157,7 +176,7 @@ export default function EmployeeGroupManager() {
           open={Boolean(pendingDelete)}
           onOpenChange={(open) => !open && setPendingDelete(null)}
           title={`Delete "${pendingDelete?.name}"?`}
-          description="Deleting is refused while any Sales Flow or published version still uses this group. Archive it instead to hide it from pickers."
+          description="Deleting is refused while any Sales Flow or published version still uses this group. Archive it instead to hide it from pickers. Its team chat and the messages in it are deleted too."
           confirmLabel="Delete"
           tone="destructive"
           confirmDisabled={deleteMutation.isPending}
@@ -168,7 +187,7 @@ export default function EmployeeGroupManager() {
   );
 }
 
-function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSetTeams, onArchive, onRestore, onDelete }) {
+function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSetTeams, onArchive, onRestore, onDelete, chatOn, onSetChat, chatAsk, onAskChat }) {
   const [name, setName] = useState(group.name);
   const [description, setDescription] = useState(group.description || "");
   const isArchived = Boolean(group.archived_at);
@@ -256,6 +275,8 @@ function GroupCard({ group, isOpen, onToggle, busy, onRename, onSetMembers, onSe
               </ul>
             )}
           </div>
+
+          <TeamChatSetting group={group} chatOn={chatOn} ask={chatAsk} busy={busy} onSetChat={onSetChat} onAsk={onAskChat} />
 
           <div className="flex flex-wrap justify-end gap-2 border-t border-border pt-3">
             {isArchived ? (

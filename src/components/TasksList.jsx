@@ -299,7 +299,7 @@ export default function TasksList({ selectedRange }) {
                         className="px-5 py-4 hover:bg-muted/30 transition-all cursor-pointer flex items-center gap-4 group"
                       >
                         {/* Compact 24px avatar */}
-                        <Avatar
+                        <Avatar employeeId={task.loggedById}
                           name={task.loggedByName}
                           size="md"
                           src={avatarMap.get(task.loggedById) ?? undefined}

@@ -79,6 +79,12 @@ nothing for a new one. An open approvals list subscribes with `useApprovalListRe
 an announced id is on it, because everyone with a list open hears every announcement. The Time Off
 tables themselves stay out of realtime.
 
+Team chats (#1957, `20270207100000_1957_team_chat.sql`) broadcast to one private topic per
+person, `team-chat:<employee id>`, not per table or per chat. Who hears is worked out at send time
+from the Employee Group, because Realtime checks a channel only when it is joined: a topic per chat
+would keep reaching someone who left while their channel stayed open. A restrictive policy on
+`realtime.messages` keeps each topic to its owner. `useTeamChatLive` subscribes once, in the side menu.
+
 `access_stamps` (#1836, `20270125100000_1836_access_page.sql`) is one row per
 person, touched by the database when their Access Groups or those groups' rights
 change. It uses `postgres_changes` with own-row row-level security: there is
@@ -105,6 +111,15 @@ than row changes, hand-writes `.channel()` deliberately, and owns the
 subscribe-on-mount / tear-down-on-unmount discipline the hook exists to
 standardise. The rule above still binds every consumer that *is* watching a
 table.
+
+`useWhosInChannel` (#1961) is the second: one private Presence channel, `whos-in`, joined once by
+the app shell while someone is signed in, behind In now on the Dashboard and the green dot on the
+Avatar. The presence key is the employee id, so tabs and devices count as one person, and nothing
+about it is written to the database. `20270207110000_1961_whos_in_now.sql` lets only signed-in
+employees join and announce. A tab that closes leaves at once; one that goes silent is dropped by
+Realtime's heartbeat timeout, and every viewer then keeps the person for 20 seconds more
+(`LINGER_MS`) so a reconnect does not blink. The client beats from a Web Worker so hidden tabs stay
+connected. "Don't show me" is kept on the device and untracks every open tab there.
 
 (Flow Plans, #116–#117, once added a second such channel — `useFlowPlanDoc`,
 moving CRDT document updates between people editing one plan. The Sandbox and

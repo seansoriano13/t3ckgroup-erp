@@ -405,7 +405,7 @@ export default function EmployeeManagement() {
                         <TableCell className="text-sm font-bold text-foreground">
                           {/* The flex sits on an inner box: a flex table cell drifts out of line with its row. */}
                           <div className="flex items-center gap-3">
-                            <Avatar
+                            <Avatar employeeId={emp.id}
                               src={resolvedAvatars[emp.id]}
                               name={emp.name}
                               size="md"

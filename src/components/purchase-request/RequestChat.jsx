@@ -25,6 +25,13 @@ import { useTableRealtime } from "@/hooks/useTableRealtime";
 import { getPermissionContext } from "@/utils/permissions";
 import { ALLOWED_EXTENSIONS_STRING } from "@/utils/attachments";
 import { purchaseRequestService } from "@/services/purchaseRequestService";
+import { AttachReferenceButton, PendingReferences, ReferenceCards } from "@/components/chat/References";
+import { useChatReferences, useReferenceCards } from "@/components/chat/useChatReferences";
+import MakeTaskForms from "@/components/chat/MakeTaskForms";
+import { BecameTask, MakeTaskButtons } from "@/components/chat/MessageTasks";
+import { useMakeTask } from "@/components/chat/useMakeTask";
+import { useMessageTasks } from "@/components/chat/useMessageTasks";
+import { toStoredReferences } from "@/services/chatReferenceService";
 import { purchaseRequestKeys } from "./queryKeys";
 import { refusal } from "./requestHooks";
 
@@ -44,11 +51,11 @@ const BOUGHT_WITHOUT_YES = {
   [APPROVAL_STATE.DECLINED]: "Bought after a decline",
 };
 
-const Message = memo(function Message({ message, highlighted = false }) {
+const Message = memo(function Message({ message, cards, tasks, make, highlighted = false }) {
   const isEvent = !!message.metadata?.event;
   return (
     <li
-      className={cn("flex gap-2.5 rounded-lg transition-colors duration-700", highlighted && "bg-mauve-3")}
+      className={cn("group/message flex gap-2.5 rounded-lg transition-colors duration-700", highlighted && "bg-mauve-3")}
       data-testid="request-message"
       data-message-id={message.id}
       data-highlighted={highlighted || undefined}
@@ -58,7 +65,7 @@ const Message = memo(function Message({ message, highlighted = false }) {
           <Sparkles size={12} />
         </div>
       ) : (
-        <Avatar name={message.author.name} src={message.author.avatar_path} size="sm" />
+        <Avatar employeeId={message.author.id} name={message.author.name} src={message.author.avatar_path} size="sm" />
       )}
       <div className="min-w-0 flex-1">
         <p className="text-[11px] font-semibold text-muted-foreground">
@@ -79,6 +86,9 @@ const Message = memo(function Message({ message, highlighted = false }) {
           </p>
         )}
         <AttachmentList attachments={message.metadata?.attachments} className={message.content ? "mt-2" : "mt-1"} />
+        <ReferenceCards references={message.metadata?.recordRefs} cards={cards} className="mt-1.5" />
+        <BecameTask tasks={tasks} className="mt-1.5" />
+        <MakeTaskButtons make={make} message={message} />
       </div>
     </li>
   );
@@ -108,6 +118,7 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
   const fileInputRef = useRef(null);
   const [text, setText] = useState("");
   const [mentions, setMentions] = useState([]);
+  const references = useChatReferences();
 
   // Every change in any request nudges this channel; refetching one thread is cheap.
   useTableRealtime("purchase_request_messages", {
@@ -127,6 +138,9 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
   });
 
   const messages = messagesQuery.messages;
+  const cards = useReferenceCards(messages);
+  const became = useMessageTasks("PURCHASE_REQUEST", messages);
+  const makeTask = useMakeTask("PURCHASE_REQUEST");
 
   const [highlightId, setHighlightId] = useState(null);
   // Bumped once the deep link's refetch has landed; the Mention Target is looked for then, once.
@@ -156,11 +170,12 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
 
   const postMutation = useMutation({
     mutationFn: ({ content, uploaded }) =>
-      purchaseRequestService.postMessage(requestId, user?.id, content, { attachments: uploaded, mentions }),
+      purchaseRequestService.postMessage(requestId, user?.id, content, { attachments: uploaded, mentions, references: toStoredReferences(references.items) }),
     onSuccess: () => {
       setText("");
       setMentions([]);
       attachments.clear();
+      references.clear();
     },
     onError: (err) => toast.error(refusal(err)),
     onSettled: () => queryClient.invalidateQueries({ queryKey: purchaseRequestKeys.messages(requestId) }),
@@ -169,7 +184,7 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
 
   const handlePost = async () => {
     const content = text.trim();
-    if ((!content && files.length === 0) || isPosting) return;
+    if ((!content && files.length === 0 && references.items.length === 0) || isPosting) return;
     let uploaded = [];
     try {
       uploaded = await attachments.upload();
@@ -215,7 +230,7 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
         ) : (
           <ul className="space-y-3">
             {messages.map((m) => (
-              <Message key={m.id} message={m} highlighted={m.id === highlightId} />
+              <Message key={m.id} message={m} cards={cards} tasks={became.get(m.id)} make={makeTask} highlighted={m.id === highlightId} />
             ))}
           </ul>
         )}
@@ -237,6 +252,7 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
               <AttachmentPreviews files={files} onRemove={attachments.removeFile} disabled={isPosting} />
             </div>
           )}
+          <PendingReferences references={references} onTextChange={setText} disabled={isPosting} className="mb-2" />
           <div className="flex w-full min-w-0 max-w-full flex-col rounded-2xl border border-border bg-card p-1.5 ring-mauve-8/20 transition-shadow focus-within:ring-2">
             <MentionTextarea
               rows={2}
@@ -246,7 +262,10 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
               people={people}
               mentions={mentions}
               onMentionsChange={setMentions}
-              onPaste={attachments.addFromPaste}
+              onPaste={(e) => {
+                attachments.addFromPaste(e);
+                references.onPaste(e);
+              }}
               onEnterSubmit={handlePost}
               autoFocus={focusOnMount}
               disabled={isPosting}
@@ -267,6 +286,7 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
                 >
                   <Paperclip size={15} />
                 </Button>
+                <AttachReferenceButton references={references} disabled={isPosting} />
                 <EmojiPicker onSelect={(emoji) => setText((prev) => prev + emoji)} disabled={isPosting} />
                 <span className="flex items-center gap-1 text-[10px] font-medium text-muted-foreground">
                   <Clock size={10} /> Enter to send
@@ -275,7 +295,7 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
               <Button
                 type="submit"
                 size="sm"
-                disabled={(!text.trim() && files.length === 0) || isPosting}
+                disabled={(!text.trim() && files.length === 0 && references.items.length === 0) || isPosting}
                 className="h-8 gap-2 rounded-xl px-4 font-bold"
               >
                 {isUploading ? (
@@ -294,6 +314,7 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
           Only the request&apos;s members can post here.
         </p>
       )}
+      <MakeTaskForms make={makeTask} />
     </section>
   );
 }

@@ -34,6 +34,13 @@ export const calendarService = {
     return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(raw));
   },
 
+  /** The ids of the people on approved leave today (Manila). The database sends nothing about the leave. */
+  async fetchOutToday() {
+    const { data, error } = await supabase.rpc('who_is_out_today');
+    if (error) throw error;
+    return (data ?? []).map((row) => row.employee_id);
+  },
+
   async fetchEntries({ from, to, includePending = false }) {
     // Read in pages: the server stops a list at 1,000 rows without an error,
     // and a busy month of time off, overtime and Activities can pass that.

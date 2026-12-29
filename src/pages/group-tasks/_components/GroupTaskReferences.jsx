@@ -4,10 +4,7 @@ import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import toast from "react-hot-toast";
 import { Link2, Plus, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import TabGroup from "@/components/ui/TabGroup";
-import Spinner from "@/components/ui/Spinner";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import RecordPickerDialog, { RecordLine } from "@/components/chat/RecordPickerDialog";
 import { openRecordWindow } from "@/utils/recordLink";
 import {
   groupTaskReferenceService,
@@ -17,22 +14,9 @@ import {
   isStageCreatedGroupTask,
   groupTaskReferencesKey,
   REFERENCE_KINDS,
-  REFERENCE_KIND,
   REFERENCE_STATE,
 } from "@/services/groupTaskReferenceService";
 
-
-/** A record's number (in monospace, as every record number is) and its title, with a dot between. */
-function RecordLine({ number, title, fallback }) {
-  if (!number && !title) return <>{fallback}</>;
-  return (
-    <>
-      {number && <span className="font-mono">{number}</span>}
-      {number && title ? " · " : ""}
-      {title}
-    </>
-  );
-}
 
 /** One pinned link. A record the viewer cannot read, or that is gone, is plain words and does not open. */
 function ReferenceLink({ reference }) {
@@ -58,15 +42,8 @@ function ReferenceLink({ reference }) {
 }
 
 function ReferencePicker({ open, onOpenChange, taskId, taken, onAdded }) {
-  const [kind, setKind] = useState(REFERENCE_KIND.PURCHASE_REQUEST);
-  const [term, setTerm] = useState("");
-  const search = useQuery({
-    queryKey: ["group-task-reference-search", kind, term.trim()],
-    queryFn: () => groupTaskReferenceService.search(kind, term),
-    enabled: open && term.trim().length >= 2,
-  });
   const add = useMutation({
-    mutationFn: (recordId) => groupTaskReferenceService.add(taskId, kind, recordId),
+    mutationFn: ({ kind, recordId }) => groupTaskReferenceService.add(taskId, kind, recordId),
     onSuccess: () => {
       toast.success("Reference added");
       onAdded();
@@ -74,58 +51,20 @@ function ReferencePicker({ open, onOpenChange, taskId, taken, onAdded }) {
     },
     onError: (err) => toast.error(err?.message || "Could not add the Reference."),
   });
-  const results = (search.data ?? []).filter((r) => !taken.has(`${kind}:${r.recordId}`));
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent layer="dialog-over" className="sm:max-w-lg">
-        <DialogHeader>
-          <DialogTitle>Add a Reference</DialogTitle>
-          <DialogDescription>Pick the record this task is about.</DialogDescription>
-        </DialogHeader>
-        <TabGroup
-          label="Kind of record"
-          tabs={REFERENCE_KINDS.map((k) => ({ value: k.value, label: k.label }))}
-          activeTab={kind}
-          onChange={setKind}
-        />
-        <Input
-          autoFocus
-          label="Number or title"
-          placeholder="Type at least 2 letters or digits"
-          value={term}
-          onChange={(e) => setTerm(e.target.value)}
-        />
-        <div className="max-h-64 overflow-y-auto rounded-lg border border-border">
-          {term.trim().length < 2 ? (
-            <p className="p-3 text-sm text-muted-foreground">Search by number or title.</p>
-          ) : search.isLoading ? (
-            <div className="flex justify-center p-4">
-              <Spinner />
-            </div>
-          ) : search.isError ? (
-            <p className="p-3 text-sm text-destructive">Search failed. Try again.</p>
-          ) : results.length === 0 ? (
-            <p className="p-3 text-sm text-muted-foreground">Nothing found.</p>
-          ) : (
-            <ul className="divide-y divide-border">
-              {results.map((r) => (
-                <li key={r.recordId}>
-                  <Button
-                    variant="ghost"
-                    className="h-auto w-full justify-start rounded-none px-3 py-2 text-left"
-                    disabled={add.isPending}
-                    onClick={() => add.mutate(r.recordId)}
-                  >
-                    <span className="truncate"><RecordLine number={r.number} title={r.title} fallback="Untitled" /></span>
-                  </Button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
-      </DialogContent>
-    </Dialog>
+    <RecordPickerDialog
+      open={open}
+      onOpenChange={onOpenChange}
+      title="Add a Reference"
+      description="Pick the record this task is about."
+      kinds={REFERENCE_KINDS}
+      search={groupTaskReferenceService.search}
+      queryKey="group-task-reference-search"
+      isTaken={(kind, recordId) => taken.has(`${kind}:${recordId}`)}
+      busy={add.isPending}
+      onPick={(kind, r) => add.mutate({ kind, recordId: r.recordId })}
+    />
   );
 }
 
@@ -201,7 +140,7 @@ export default function GroupTaskReferences({ task, canEdit = false }) {
           ))}
         </ul>
       )}
-      {canEdit && <ReferencePicker open={picking} onOpenChange={setPicking} taskId={taskId} taken={taken} onAdded={refresh} />}
+      {canEdit && picking && <ReferencePicker open={picking} onOpenChange={setPicking} taskId={taskId} taken={taken} onAdded={refresh} />}
     </section>
   );
 }

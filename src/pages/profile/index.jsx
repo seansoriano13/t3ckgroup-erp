@@ -27,6 +27,7 @@ import { aiService } from "../../services/aiService";
 import ImageCropModal from "../../components/ImageCropModal";
 import SignatureCaptureModal from "../../components/profile/SignatureCaptureModal";
 import PageShell from "../../components/ui/PageShell";
+import DontShowMe from "../../components/whos-in/DontShowMe.jsx";
 import { Input } from "@/components/ui/input";
 
 import { Textarea } from "@/components/ui/textarea";
@@ -466,6 +467,16 @@ export default function ProfilePage() {
               </div>
             </div>
           )}
+        </div>
+
+        <div className="lg:col-span-3 bg-card border border-border rounded-xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <h3 className="text-base font-semibold text-foreground">Who&apos;s in now</h3>
+            <p className="text-xs text-muted-foreground mt-1">
+              Shows who has the ERP open. It isn&apos;t attendance. Your choice is kept on this device.
+            </p>
+          </div>
+          <DontShowMe />
         </div>
 
         <div className="lg:col-span-3 bg-card border border-border rounded-xl p-4 shadow-sm space-y-5">

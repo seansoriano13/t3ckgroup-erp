@@ -23,7 +23,7 @@ export default function DepartmentTotals({ departments, hint, title = "Your depa
               {d.people.map((p) => (
                 <li key={`${p.employee.id}-${p.position ?? ""}`} className="flex items-center justify-between gap-4 py-2">
                   <span className="flex min-w-0 items-center gap-2.5">
-                    <Avatar name={p.employee.name} src={p.employee.avatar_path} size="sm" />
+                    <Avatar employeeId={p.employee.id} name={p.employee.name} src={p.employee.avatar_path} size="sm" />
                     <span className="min-w-0">
                       <span className="block truncate text-sm text-foreground">{p.employee.name}</span>
                       {p.position && <span className="block text-xs text-muted-foreground">{p.position} · {formatPercent(p.percent)}</span>}

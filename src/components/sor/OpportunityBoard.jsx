@@ -644,7 +644,7 @@ function BoardCard({
           {formatPHP(opportunity.expected_value)}
         </span>
         {opportunity.deal_owner && (
-          <Avatar
+          <Avatar employeeId={opportunity.deal_owner.id}
             name={opportunity.deal_owner.name}
             src={opportunity.deal_owner.avatar_path}
             size="xs"

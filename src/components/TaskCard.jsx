@@ -459,7 +459,7 @@ const TaskCard = memo(({ task: serverTask, onView, onSilentUpdate, searchTerm })
               className="flex min-w-0 items-center gap-1.5"
               title={`Logged by ${task.loggedByName}`}
             >
-              <Avatar
+              <Avatar employeeId={task.loggedById}
                 name={task.loggedByName}
                 src={avatarMap.get(task.loggedById) || task.loggedByAvatar}
                 size="xs"
@@ -488,7 +488,7 @@ const TaskCard = memo(({ task: serverTask, onView, onSilentUpdate, searchTerm })
               className="flex min-w-0 items-center gap-1.5"
               title={`Reported to ${task.reportedToName}`}
             >
-              <Avatar
+              <Avatar employeeId={task.reportedTo}
                 name={task.reportedToName}
                 src={avatarMap.get(task.reportedTo) || task.reportedToAvatar}
                 size="xs"
