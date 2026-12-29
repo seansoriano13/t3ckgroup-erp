@@ -26,6 +26,10 @@ import { formatDateWith } from "@/utils/formatDate";
 import { transmittalChatService } from "@/services/transmittalChatService";
 import { AttachReferenceButton, PendingReferences, ReferenceCards } from "@/components/chat/References";
 import { useChatReferences, useReferenceCards } from "@/components/chat/useChatReferences";
+import MakeTaskForms from "@/components/chat/MakeTaskForms";
+import { BecameTask, MakeTaskButtons } from "@/components/chat/MessageTasks";
+import { useMakeTask } from "@/components/chat/useMakeTask";
+import { useMessageTasks } from "@/components/chat/useMessageTasks";
 import { toStoredReferences } from "@/services/chatReferenceService";
 import { refusal } from "@/utils/refusal";
 import { transmittalChatPeopleKey, transmittalMessagesKey } from "./transmittalKeys";
@@ -36,10 +40,10 @@ function formatWhen(iso) {
 }
 
 // What a person wrote, or the database's note of an edit made to the slip.
-const Message = memo(function Message({ message, cards, highlighted = false }) {
+const Message = memo(function Message({ message, cards, tasks, make, highlighted = false }) {
   return (
     <li
-      className={cn("flex gap-2.5 rounded-lg transition-colors duration-700", highlighted && "bg-mauve-3")}
+      className={cn("group/message flex gap-2.5 rounded-lg transition-colors duration-700", highlighted && "bg-mauve-3")}
       data-testid="transmittal-message"
       data-message-id={message.id}
       data-highlighted={highlighted || undefined}
@@ -56,6 +60,8 @@ const Message = memo(function Message({ message, cards, highlighted = false }) {
         <NoteText content={message.content} mentions={message.metadata?.mentions} className="text-sm break-words whitespace-pre-wrap text-foreground" />
         <AttachmentList attachments={message.metadata?.attachments} className={message.content ? "mt-2" : "mt-1"} />
         <ReferenceCards references={message.metadata?.recordRefs} cards={cards} className="mt-1.5" />
+        <BecameTask tasks={tasks} className="mt-1.5" />
+        <MakeTaskButtons make={make} message={message} />
       </div>
     </li>
   );
@@ -101,6 +107,8 @@ export default function TransmittalChat({ transmittalId, preparedById = null, fo
   });
   const messages = messagesQuery.messages;
   const cards = useReferenceCards(messages);
+  const became = useMessageTasks("TRANSMITTAL", messages);
+  const makeTask = useMakeTask("TRANSMITTAL");
   const people = everyone.filter((p) => p.id !== user?.id);
 
   const [highlightId, setHighlightId] = useState(null);
@@ -194,7 +202,7 @@ export default function TransmittalChat({ transmittalId, preparedById = null, fo
         ) : (
           <ul className="space-y-3">
             {messages.map((m) => (
-              <Message key={m.id} message={m} cards={cards} highlighted={m.id === highlightId} />
+              <Message key={m.id} message={m} cards={cards} tasks={became.get(m.id)} make={makeTask} highlighted={m.id === highlightId} />
             ))}
           </ul>
         )}
@@ -278,6 +286,7 @@ export default function TransmittalChat({ transmittalId, preparedById = null, fo
           </div>
         </form>
       )}
+      <MakeTaskForms make={makeTask} />
     </section>
   );
 }

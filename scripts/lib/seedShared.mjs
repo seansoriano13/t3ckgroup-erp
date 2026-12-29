@@ -107,6 +107,8 @@ export const SEED_TABLES = [
   "committee_task_due_moves",
   "committee_task_tags",
   "committee_task_references",
+  // Which chat message a task was made from (#1959): written by a trigger, which the restore runs without.
+  "message_tasks",
   "task_tags",
   "notifications",
   "sor_inclusions",

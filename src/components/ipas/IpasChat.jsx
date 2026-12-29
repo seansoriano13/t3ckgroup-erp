@@ -26,6 +26,10 @@ import { formatDateWith } from "@/utils/formatDate";
 import { ipasChatService } from "@/services/ipasChatService";
 import { AttachReferenceButton, PendingReferences, ReferenceCards } from "@/components/chat/References";
 import { useChatReferences, useReferenceCards } from "@/components/chat/useChatReferences";
+import MakeTaskForms from "@/components/chat/MakeTaskForms";
+import { BecameTask, MakeTaskButtons } from "@/components/chat/MessageTasks";
+import { useMakeTask } from "@/components/chat/useMakeTask";
+import { useMessageTasks } from "@/components/chat/useMessageTasks";
 import { toStoredReferences } from "@/services/chatReferenceService";
 import { refusal } from "@/components/purchase-request/requestHooks";
 import { ipasChatPeopleKey, ipasMessagesKey } from "./ipasKeys";
@@ -98,7 +102,7 @@ function ChangeList({ changes }) {
 
 // An event line is posted by the database (a status change), never typed: it reads like the Purchase
 // Request chat's event lines, quiet and in italics, under whoever made the change.
-const Message = memo(function Message({ message, cards, highlighted = false }) {
+const Message = memo(function Message({ message, cards, tasks, make, highlighted = false }) {
   const isEvent = !!message.metadata?.event;
   const changes = isEvent && message.metadata?.changes && Object.keys(message.metadata.changes).length ? message.metadata.changes : null;
   // With a change list the sentence stops at the closing bracket: the list carries the rest.
@@ -106,7 +110,7 @@ const Message = memo(function Message({ message, cards, highlighted = false }) {
   const lead = cut > -1 ? message.content.slice(0, cut + 1) : message.content;
   return (
     <li
-      className={cn("flex gap-2.5 rounded-lg transition-colors duration-700", highlighted && "bg-mauve-3")}
+      className={cn("group/message flex gap-2.5 rounded-lg transition-colors duration-700", highlighted && "bg-mauve-3")}
       data-testid="ipas-message"
       data-message-id={message.id}
       data-event={message.metadata?.event || undefined}
@@ -135,6 +139,8 @@ const Message = memo(function Message({ message, cards, highlighted = false }) {
         {changes ? <ChangeList changes={changes} /> : null}
         <AttachmentList attachments={message.metadata?.attachments} className={message.content ? "mt-2" : "mt-1"} />
         <ReferenceCards references={message.metadata?.recordRefs} cards={cards} className="mt-1.5" />
+        <BecameTask tasks={tasks} className="mt-1.5" />
+        <MakeTaskButtons make={make} message={message} />
       </div>
     </li>
   );
@@ -177,6 +183,8 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
   });
   const messages = messagesQuery.messages;
   const cards = useReferenceCards(messages);
+  const became = useMessageTasks("IPAS", messages);
+  const makeTask = useMakeTask("IPAS");
   const people = everyone.filter((p) => p.id !== user?.id);
 
   const [highlightId, setHighlightId] = useState(null);
@@ -270,7 +278,7 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
         ) : (
           <ul className="space-y-3">
             {messages.map((m) => (
-              <Message key={m.id} message={m} cards={cards} highlighted={m.id === highlightId} />
+              <Message key={m.id} message={m} cards={cards} tasks={became.get(m.id)} make={makeTask} highlighted={m.id === highlightId} />
             ))}
           </ul>
         )}
@@ -355,6 +363,7 @@ export default function IpasChat({ ipasId, focusOnMount = false, className = "" 
           </div>
         </form>
       )}
+      <MakeTaskForms make={makeTask} />
     </section>
   );
 }

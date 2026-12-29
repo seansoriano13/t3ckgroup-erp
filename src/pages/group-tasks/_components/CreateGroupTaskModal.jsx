@@ -86,6 +86,10 @@ export default function CreateGroupTaskModal({
   isSubmitting,
   mode = "normal",
   initialData = null,
+  // For a form opened from a chat (#1959): where it stacks, and what it shows above the fields.
+  layer,
+  step,
+  extra,
 }) {
   const [isExpanded, setIsExpanded] = useState(false);
   const [isRoleManagerOpen, setIsRoleManagerOpen] = useState(false);
@@ -368,7 +372,8 @@ export default function CreateGroupTaskModal({
       <Dialog open={isOpen} onOpenChange={(open) => !open && onClose()}>
         <DialogContent
           showCloseButton={false}
-          layer="record"
+          layer={layer ?? "record"}
+          step={step}
           className={`p-0 gap-0 flex flex-col overflow-hidden ${
             isExpanded
               ? // Same override set the detail modal already uses — the bare
@@ -467,6 +472,8 @@ export default function CreateGroupTaskModal({
             onSubmit={handleSubmit}
             className="flex-1 flex flex-col min-h-0 overflow-y-auto"
           >
+            {extra && <div className="shrink-0 px-6 pt-3">{extra}</div>}
+
             {/* TASK-LEVEL FIELDS */}
             <div className="shrink-0 px-6 pt-5 pb-4 border-b border-border/60">
               <div className="flex items-start gap-1">
@@ -791,11 +798,13 @@ export default function CreateGroupTaskModal({
           </div>
           <GroupRoleManagerModal
             step="the task"
+            layer={layer}
             isOpen={isRoleManagerOpen}
             onClose={() => setIsRoleManagerOpen(false)}
           />
           <SaveGroupTaskTemplateModal
             step="the task"
+            layer={layer}
             isOpen={isSaveTemplateModalOpen}
             onClose={() => setIsSaveTemplateModalOpen(false)}
             taskDraft={{ title, description, dueDate, members }}

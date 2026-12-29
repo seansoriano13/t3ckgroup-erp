@@ -27,6 +27,10 @@ import { ALLOWED_EXTENSIONS_STRING } from "@/utils/attachments";
 import { purchaseRequestService } from "@/services/purchaseRequestService";
 import { AttachReferenceButton, PendingReferences, ReferenceCards } from "@/components/chat/References";
 import { useChatReferences, useReferenceCards } from "@/components/chat/useChatReferences";
+import MakeTaskForms from "@/components/chat/MakeTaskForms";
+import { BecameTask, MakeTaskButtons } from "@/components/chat/MessageTasks";
+import { useMakeTask } from "@/components/chat/useMakeTask";
+import { useMessageTasks } from "@/components/chat/useMessageTasks";
 import { toStoredReferences } from "@/services/chatReferenceService";
 import { purchaseRequestKeys } from "./queryKeys";
 import { refusal } from "./requestHooks";
@@ -47,11 +51,11 @@ const BOUGHT_WITHOUT_YES = {
   [APPROVAL_STATE.DECLINED]: "Bought after a decline",
 };
 
-const Message = memo(function Message({ message, cards, highlighted = false }) {
+const Message = memo(function Message({ message, cards, tasks, make, highlighted = false }) {
   const isEvent = !!message.metadata?.event;
   return (
     <li
-      className={cn("flex gap-2.5 rounded-lg transition-colors duration-700", highlighted && "bg-mauve-3")}
+      className={cn("group/message flex gap-2.5 rounded-lg transition-colors duration-700", highlighted && "bg-mauve-3")}
       data-testid="request-message"
       data-message-id={message.id}
       data-highlighted={highlighted || undefined}
@@ -83,6 +87,8 @@ const Message = memo(function Message({ message, cards, highlighted = false }) {
         )}
         <AttachmentList attachments={message.metadata?.attachments} className={message.content ? "mt-2" : "mt-1"} />
         <ReferenceCards references={message.metadata?.recordRefs} cards={cards} className="mt-1.5" />
+        <BecameTask tasks={tasks} className="mt-1.5" />
+        <MakeTaskButtons make={make} message={message} />
       </div>
     </li>
   );
@@ -133,6 +139,8 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
 
   const messages = messagesQuery.messages;
   const cards = useReferenceCards(messages);
+  const became = useMessageTasks("PURCHASE_REQUEST", messages);
+  const makeTask = useMakeTask("PURCHASE_REQUEST");
 
   const [highlightId, setHighlightId] = useState(null);
   // Bumped once the deep link's refetch has landed; the Mention Target is looked for then, once.
@@ -222,7 +230,7 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
         ) : (
           <ul className="space-y-3">
             {messages.map((m) => (
-              <Message key={m.id} message={m} cards={cards} highlighted={m.id === highlightId} />
+              <Message key={m.id} message={m} cards={cards} tasks={became.get(m.id)} make={makeTask} highlighted={m.id === highlightId} />
             ))}
           </ul>
         )}
@@ -306,6 +314,7 @@ export default function RequestChat({ request, focusOnMount = false, openCount =
           Only the request&apos;s members can post here.
         </p>
       )}
+      <MakeTaskForms make={makeTask} />
     </section>
   );
 }

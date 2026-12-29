@@ -20,6 +20,11 @@ export function useLogTaskHandlers({
   mode = "normal",
   onSubmitOverride,
   initialData = null,
+  // Off for a form filled from a chat message (#1959): no draft is kept or cleared, and the new task
+  // is not opened over the chat. `prepare` readies what only Save may make.
+  keepDraft = true,
+  openOnSave = true,
+  prepare = null,
 }) {
   const queryClient = useQueryClient()
   const { isHr, isHead, isSuperAdmin } = roles
@@ -59,6 +64,7 @@ export function useLogTaskHandlers({
   // unmount — harmless in a browser that is still there, an unhandled
   // ReferenceError under a torn-down test environment.
   const handOffTimerRef = useRef(null)
+  const preparingRef = useRef(false)
 
   // Keep persist ref in sync with form state
   useEffect(() => {
@@ -295,7 +301,7 @@ export function useLogTaskHandlers({
       toast.success("Task created successfully!")
       // Clear any saved draft — task was submitted successfully
       try {
-        localStorage.removeItem(DRAFT_KEY)
+        if (keepDraft) localStorage.removeItem(DRAFT_KEY)
       } catch {
         /* ignore */
       }
@@ -319,6 +325,7 @@ export function useLogTaskHandlers({
         setCategorySearch("")
       } else {
         onClose()
+        if (!openOnSave) return
         // Let the modal finish closing before the detail view opens over it.
         clearTimeout(handOffTimerRef.current)
         handOffTimerRef.current = setTimeout(() => {
@@ -428,6 +435,15 @@ export function useLogTaskHandlers({
       return
     }
 
+    if (prepare) {
+      // A second Save while the first is still preparing would file the task twice.
+      if (preparingRef.current) return
+      preparingRef.current = true
+      prepare(payload)
+        .then((ready) => addTaskMutation.mutate(ready), (err) => toast.error(err.message))
+        .finally(() => (preparingRef.current = false))
+      return
+    }
     addTaskMutation.mutate(payload)
   }
 
@@ -441,7 +457,7 @@ export function useLogTaskHandlers({
       formData.attachments?.length > 0 ||
       hasChecklistContent(formData.checklist)
 
-    if (hasMeaningfulContent) {
+    if (keepDraft && hasMeaningfulContent) {
       try {
         localStorage.setItem(
           DRAFT_KEY,

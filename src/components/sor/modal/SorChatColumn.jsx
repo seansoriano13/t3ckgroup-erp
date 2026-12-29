@@ -16,6 +16,10 @@ import { withHiddenVisits } from "../../../utils/sorHiddenVisits";
 import ChatScroller from "../../ui/ChatScroller";
 import { AttachReferenceButton, PendingReferences, ReferenceCards } from "../../chat/References";
 import { useReferenceCards } from "../../chat/useChatReferences";
+import MakeTaskForms from "@/components/chat/MakeTaskForms";
+import { BecameTask, MakeTaskButtons } from "@/components/chat/MessageTasks";
+import { useMakeTask } from "@/components/chat/useMakeTask";
+import { useMessageTasks } from "@/components/chat/useMessageTasks";
 
 function ProcurementLogNoteCard({ metadata }) {
   if (!metadata) return null;
@@ -86,6 +90,8 @@ export default function SorChatColumn({
   references,
 }) {
   const cards = useReferenceCards(notes);
+  const became = useMessageTasks("SOR", notes);
+  const makeTask = useMakeTask("SOR");
   const { files, isUploading } = attachments;
   // While older notes are still unloaded, a hidden visit that began before the
   // oldest loaded note would float above it with its neighbours missing.
@@ -125,7 +131,7 @@ export default function SorChatColumn({
               kind === "hidden" ? (
                 <HiddenVisitRow key={`hidden-${visit.id}`} visit={visit} />
               ) : (
-                <li key={n.id} className="flex gap-2.5">
+                <li key={n.id} className="group/message flex gap-2.5">
                   {n.type === "SYSTEM" ? (
                     <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-muted text-muted-foreground">
                       <Sparkles size={12} />
@@ -177,6 +183,8 @@ export default function SorChatColumn({
                       className={n.content ? "mt-2" : "mt-1"}
                     />
                     <ReferenceCards references={n.metadata?.recordRefs} cards={cards} className="mt-1.5" />
+                    <BecameTask tasks={became.get(n.id)} className="mt-1.5" />
+                    <MakeTaskButtons make={makeTask} message={n} />
                   </div>
                 </li>
               ),
@@ -279,6 +287,7 @@ export default function SorChatColumn({
           </p>
         </form>
       </div>
+      <MakeTaskForms make={makeTask} />
     </div>
   );
 }

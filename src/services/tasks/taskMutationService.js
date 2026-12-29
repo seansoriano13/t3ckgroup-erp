@@ -1,5 +1,6 @@
 import { supabase } from "../../lib/supabase";
 import { notificationService } from "../notificationService";
+import { fromMessageColumns } from "../messageTaskService";
 import { taskApprovalEngine } from "./taskApprovalEngine";
 import { taskActivityService } from "./taskActivityService";
 import { TASK_STATUS } from "../../constants/status";
@@ -183,6 +184,7 @@ export const taskMutationService = {
         // that created this task, replacing the old description-marker guard.
         stage_action_id: payload.stageActionId || null,
         stage_visit_id: payload.stageVisitId || null,
+        ...fromMessageColumns(payload.fromMessage),
       };
 
       let { data: inserted, error } = await supabase.from("tasks").insert([dbPayload]).select();

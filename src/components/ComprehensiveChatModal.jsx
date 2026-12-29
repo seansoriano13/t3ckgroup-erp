@@ -68,6 +68,10 @@ import { JumpToMessage, TeamChatSearch } from "./chat/TeamChatTools";
 import TeamChatAskCard from "./chat/TeamChatAsk";
 import { AttachReferenceButton, PendingReferences, ReferenceCards } from "./chat/References";
 import { useChatReferences, useReferenceCards } from "./chat/useChatReferences";
+import MakeTaskForms from "./chat/MakeTaskForms";
+import { BecameTask } from "./chat/MessageTasks";
+import { useMakeTask } from "./chat/useMakeTask";
+import { useMessageTasks } from "./chat/useMessageTasks";
 import { toStoredReferences } from "../services/chatReferenceService";
 
 // -------------------------------------------------------------
@@ -171,7 +175,7 @@ const entityLabel = (type) =>
 //  SUB-COMPONENTS
 // -------------------------------------------------------------
 
-function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend, cards, onOpened, readOnly = false }) {
+function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend, cards, tasks, make, onOpened, readOnly = false }) {
   const removed = isMessageRemoved(entry);
   const isMe = entry.authorId === currentUserId;
   const avatarMap = useEmployeeAvatarMap();
@@ -319,6 +323,8 @@ function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend, cards
             onReply={removed || readOnly ? undefined : () => onReply?.(entry)}
             onReact={removed || readOnly ? undefined : (emoji) => onReact && onReact(entry, emoji)}
             onUnsend={!readOnly && canUnsend(entry, currentUserId) ? () => onUnsend?.(entry) : undefined}
+            onMakeTask={make.offers(entry) ? () => make.start(entry, "TASK") : undefined}
+            onMakeGroupTask={make.offers(entry) && make.canGroup ? () => make.start(entry, "GROUP_TASK") : undefined}
           >
             <div
               className={cn(
@@ -355,6 +361,8 @@ function MessageBubble({ entry, currentUserId, onReply, onReact, onUnsend, cards
             </div>
           </SwipeToReplyWrapper>
         </div>
+
+        <BecameTask tasks={tasks} onOpened={onOpened} className="mt-1 px-1" />
 
         {/* Reaction Badges */}
         {hasReactions && (
@@ -653,6 +661,9 @@ export default function ComprehensiveChatModal({
   });
   const rawMessages = chat.messages;
   const cards = useReferenceCards(rawMessages);
+  const chatKind = selectedChat ? canonicalEntityType(selectedChat.entity_type) : null;
+  const became = useMessageTasks(chatKind, rawMessages);
+  const makeTask = useMakeTask(chatKind);
   const isLoadingMessages = chat.isLoading;
 
   // -- Data: Read Receipts for Selected Chat -------------------
@@ -1619,6 +1630,8 @@ export default function ComprehensiveChatModal({
                       onReact={toggleReaction}
                       onUnsend={unsendMessage}
                       cards={cards}
+                      tasks={became.get(m.id)}
+                      make={makeTask}
                       // A record window opens over this one, so this one gets out of its way, as Details does.
                       onOpened={() => setTimeout(() => handleClose(), 300)}
                       readOnly={isTeamOff || isTeamAsking}
@@ -1776,6 +1789,7 @@ export default function ComprehensiveChatModal({
             </div>
           )}
         </div>
+        <MakeTaskForms make={makeTask} />
       </DialogContent>
     </Dialog>
   );

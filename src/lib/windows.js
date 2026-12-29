@@ -64,6 +64,8 @@ export function openWindow(entry) {
 }
 
 export const isTucked = (id) => tucked.has(id);
+/** Whether a form or side panel is on screen, so a form opened now has to be its next step. */
+export const panelOnScreen = () => windows.some((w) => w.kind === "panel" && !tucked.has(w.id));
 export const watchWindows = (listener) => {
   listeners.add(listener);
   return () => listeners.delete(listener);

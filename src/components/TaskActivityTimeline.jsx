@@ -45,6 +45,10 @@ import SwipeToReplyWrapper from "./ui/SwipeToReplyWrapper";
 import { AttachmentList, AttachmentPreviews } from "./ui/Attachments";
 import { AttachReferenceButton, PendingReferences, ReferenceCards } from "@/components/chat/References";
 import { useChatReferences, useReferenceCards } from "@/components/chat/useChatReferences";
+import MakeTaskForms from "./chat/MakeTaskForms";
+import { BecameTask } from "./chat/MessageTasks";
+import { useMakeTask } from "./chat/useMakeTask";
+import { useMessageTasks } from "./chat/useMessageTasks";
 import { toStoredReferences } from "@/services/chatReferenceService";
 
 /**
@@ -109,7 +113,7 @@ const formatTime = (isoString) => {
 /**
  * Renders a single activity entry based on its type
  */
-function ActivityEntry({ entry, currentUserId, avatarMap, cards, onReply, onReact, onUnsend }) {
+function ActivityEntry({ entry, currentUserId, avatarMap, cards, tasks, make, onReply, onReact, onUnsend }) {
   const isMe = entry.authorId === currentUserId;
   const removed = isMessageRemoved(entry);
 
@@ -172,6 +176,8 @@ function ActivityEntry({ entry, currentUserId, avatarMap, cards, onReply, onReac
             onReply={removed ? undefined : () => onReply?.(entry)}
             onReact={removed ? undefined : (emoji) => onReact?.(entry, emoji)}
             onUnsend={canUnsend(entry, currentUserId) ? () => onUnsend?.(entry) : undefined}
+            onMakeTask={make.offers(entry) ? () => make.start(entry, "TASK") : undefined}
+            onMakeGroupTask={make.offers(entry) && make.canGroup ? () => make.start(entry, "GROUP_TASK") : undefined}
           >
             <div
               className={`px-4 py-3 rounded-2xl text-sm leading-relaxed shadow-sm transition-[color,background-color,border-color,box-shadow,opacity] whitespace-pre-wrap break-words min-w-0 ${isMe
@@ -222,6 +228,8 @@ function ActivityEntry({ entry, currentUserId, avatarMap, cards, onReply, onReac
             })}
           </div>
         )}
+
+        <BecameTask tasks={tasks} className="mt-1 px-1" />
 
         <div className={`flex items-center gap-1 mt-1 ${isMe ? "flex-row-reverse" : "flex-row"}`}>
           <span className="text-[9px] font-bold text-muted-foreground uppercase tracking-widest px-1">
@@ -349,6 +357,8 @@ export default function TaskActivityTimeline({
   });
   const { messages: comments } = chat;
   const cards = useReferenceCards(comments);
+  const became = useMessageTasks(entityType, comments);
+  const makeTask = useMakeTask(entityType);
   const { data: history = [], isLoading: isLoadingHistory } = useQuery({
     queryKey: ["taskActivity", taskId, entityType, "events"],
     queryFn: () => activityService.getEvents(taskId),
@@ -696,6 +706,8 @@ export default function TaskActivityTimeline({
                 currentUserId={user?.id}
                 avatarMap={avatarMap}
                 cards={cards}
+                tasks={became.get(entry.id)}
+                make={makeTask}
                 onReply={(e) => setReplyingTo(buildReplySnapshot(e))}
                 onReact={toggleReaction}
                 onUnsend={unsendMessage}
@@ -795,6 +807,7 @@ export default function TaskActivityTimeline({
           </div>
         </form>
       )}
+      <MakeTaskForms make={makeTask} />
     </div>
   );
 }
