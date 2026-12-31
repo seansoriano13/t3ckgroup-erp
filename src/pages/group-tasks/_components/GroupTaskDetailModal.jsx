@@ -45,6 +45,7 @@ import GradeSelector from "../../../components/GradeSelector";
 import { confirmDeleteToast, confirmActionToast } from "../../../components/ui/CustomToast";
 import { activeChatService } from "../../../services/tasks/activeChatService";
 import { formatDateOnly, formatDueDate } from "@/utils/formatDate";
+import { assignableOptions } from "@/utils/assignablePeople";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { groupTaskActivityService } from "@/services/groupTaskActivityService";
 import ChatScroller from "@/components/ui/ChatScroller";
@@ -349,11 +350,7 @@ export default function GroupTaskDetailModal({
     enabled: !!task?.id && isOpen && activeTab === "history",
   });
 
-  const employeeOptions = useMemo(() => {
-    return employees
-      .map((e) => ({ value: e.id, label: e.name, department: e.department }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [employees]);
+  const employeeOptions = useMemo(() => assignableOptions(employees), [employees]);
   // Add Member offers only the people who are not on the task yet.
   const taskMembers = task?.members;
   const newMemberOptions = useMemo(() => {

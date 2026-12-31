@@ -23,6 +23,7 @@ import { groupRoleService, checklistForRole } from "../../../services/groupRoleS
 import { resolveMemberSource } from "../../../services/groupTaskService";
 import { employeeGroupService } from "../../../services/employeeGroupService";
 import { teamOptions } from "../../../utils/resolvePeople";
+import { assignableOptions } from "../../../utils/assignablePeople";
 import { SelectField } from "@/components/ui/SelectField";
 import { groupTaskTemplateService } from "../../../services/groupTaskTemplateService";
 import { confirmActionToast } from "../../../components/ui/CustomToast";
@@ -149,11 +150,7 @@ export default function CreateGroupTaskModal({
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [isOpen, initialData]);
 
-  const employeeOptions = useMemo(() => {
-    return employees
-      .map((e) => ({ value: e.id, label: e.name, department: e.department }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [employees]);
+  const employeeOptions = useMemo(() => assignableOptions(employees), [employees]);
 
   const { data: employeeGroups = [] } = useQuery({
     queryKey: ["employeeGroups", "active"],
