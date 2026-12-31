@@ -10419,7 +10419,7 @@ AS $function$
     'summary', left(coalesce(o.sor_code, 'SOR-' || o.serial_no) || ' ' || coalesce(o.project_title, '')
                     || coalesce(' for ' || nullif(o.client_name, ''), '')
                     || ', ' || public._commission_release_name(r) || ' Commission Release'
-                    || case when l.part = 'warranty' then ', the part kept back for the warranty' else '' end, 280),
+                    || case when l.part = 'warranty' then ', the retention' else '' end, 280),
     'opened_at', l.created_at,
     'listable', l.status = 'in_release' and r.status = 'draft'
   )
@@ -16794,7 +16794,7 @@ begin
          join commission_release_conditions c on c.opportunity_id = l.opportunity_id
         where l.id = new.line_id and l.part = 'warranty' and l.status = 'in_release'
           and c.id = new.payment_id and c.condition = 'warranty_return' and c.undone_at is null) then
-    raise exception 'A payment joins only the warranty line of its own SOR, on a Draft.' using errcode = 'AP409';
+    raise exception 'A payment joins only the retention line of its own SOR, on a Draft.' using errcode = 'AP409';
   end if;
   return case when tg_op = 'DELETE' then old else new end;
 end;
@@ -18421,7 +18421,7 @@ begin
         -- Approved for other payments than it has now. Each change adds or takes payments, never both, so the sum tells.
         if v_line.approved_at is not null and (v_line.approved_figures->'hold'->>'returned')::numeric is distinct from
              (select sum(amount) from commission_release_conditions where id = any (v_payments)) then
-          perform public._commission_line_approval_clear(v_line.id, coalesce(p_reason, 'Another payment of the part kept back joined this line.'), p_actor);
+          perform public._commission_line_approval_clear(v_line.id, coalesce(p_reason, 'Another payment of the retention joined this line.'), p_actor);
         end if;
       end if;
     else
@@ -34602,13 +34602,13 @@ begin
   select * into v_tick from commission_release_conditions
    where opportunity_id = p_opportunity_id and condition = 'full_collection' and undone_at is null and amount is not null;
   if not found then
-    raise exception 'No part of this contract is kept back for the warranty.' using errcode = 'P0002';
+    raise exception 'This contract has no retention.' using errcode = 'P0002';
   end if;
   select v_tick.amount - coalesce(h.returned, 0), h.contract into v_waits, v_contract from public._commission_hold_of(p_opportunity_id) h;
   if exists (select 1 from commission_release_conditions where opportunity_id = p_opportunity_id and condition = 'warranty_closed' and undone_at is null) then
     raise exception 'It is recorded that the rest will not come back. Undo that first.' using errcode = '23505';
   elsif v_waits <= 0 then
-    raise exception 'All that the client kept back is already recorded as returned.' using errcode = '23505';
+    raise exception 'All of the retention is already recorded as returned.' using errcode = '23505';
   end if;
 
   v_amount := round(coalesce(p_amount, v_waits), 2);
@@ -36118,7 +36118,7 @@ begin
     select min(collected_on) into v_returned from commission_release_conditions
      where opportunity_id = p_opportunity_id and condition = 'warranty_return' and undone_at is null;
     if v_returned < p_collected_on then
-      raise exception 'The client already returned money kept back for the warranty on %, so Full Collection cannot be after that day.', to_char(v_returned, 'FMMon FMDD, YYYY')
+      raise exception 'The client already returned some of the retention on %, so Full Collection cannot be after that day.', to_char(v_returned, 'FMMon FMDD, YYYY')
         using errcode = '22023';
     end if;
   end if;
@@ -36129,19 +36129,19 @@ begin
     select amount into v_before from commission_release_conditions
      where opportunity_id = p_opportunity_id and condition = 'full_collection' order by ticked_at desc limit 1;
     if v_held is distinct from v_before then
-      raise exception 'This SOR, or a part of it, is already marked paid outside the app, so the part kept back for the warranty cannot change. Tick Full Collection again %.',
-        case when v_before is null then 'with nothing kept back' else 'with the same amount kept back as before' end using errcode = 'AP409';
+      raise exception 'This SOR, or a part of it, is already marked paid outside the app, so the retention cannot change. Tick Full Collection again %.',
+        case when v_before is null then 'with no retention' else 'with the same retention as before' end using errcode = 'AP409';
     end if;
   -- The part the client keeps back until the warranty ends. Written this way round, so that NaN is refused too.
   elsif v_held is not null then
     if p_condition <> 'full_collection' then
-      raise exception 'Only Full Collection takes a part kept back for the warranty.' using errcode = '22023';
+      raise exception 'Only Full Collection takes a retention.' using errcode = '22023';
     elsif not (v_held > 0 and v_held < 'Infinity') then
-      raise exception 'The part kept back must be more than zero.' using errcode = '22023';
+      raise exception 'The retention must be more than zero.' using errcode = '22023';
     elsif coalesce(v_sor.expected_value, 0) <= 0 then
-      raise exception 'Give the SOR its contract value first, then the part kept back.' using errcode = '22023';
+      raise exception 'Give the SOR its contract value first, then the retention.' using errcode = '22023';
     elsif v_held >= v_sor.expected_value then
-      raise exception 'The part kept back must be less than the contract value.' using errcode = '22023';
+      raise exception 'The retention must be less than the contract value.' using errcode = '22023';
     end if;
   end if;
 
@@ -62503,7 +62503,7 @@ begin
     raise exception 'This SOR has no Retention release date.' using errcode = '22023';
   end if;
   if i.hold_state is not null then
-    raise exception 'This SOR has a Warranty Hold. Finance records what the client returned there, and that counts here too.'
+    raise exception 'This SOR''s retention is recorded in Commission. Finance records what the client returned there, and that counts here too.'
       using errcode = '22023';
   end if;
   if p_collected_on > (now() at time zone 'Asia/Manila')::date then

@@ -154,7 +154,7 @@ describe("Finance's list", () => {
             [sorId, ids.finance],
         )
         expect((await list("finance")).rows[0].amount_left).toBe(5000)
-        expect((await collect("finance", "2026-01-05")).error?.message).toMatch(/Warranty Hold/)
+        expect((await collect("finance", "2026-01-05")).error?.message).toMatch(/retention is recorded in Commission/)
         await run(
             "insert into commission_release_conditions (opportunity_id, condition, collected_on, amount, ticked_by) values ($1, 'warranty_return', '2026-01-09', 5000, $2)",
             [sorId, ids.finance],
