@@ -488,7 +488,7 @@ describe("a part marked paid outside the app", () => {
     it("never pays any part of a whole SOR paid outside", async () => {
         const id = await markedOutside("main")
         await readySor()
-        await refused(id, 10000, "with nothing kept back")
+        await refused(id, 10000, "with no retention")
         await done(tickAgain(id))
         expect((await giveBack(id, "2026-04-20")).error?.code).toBe("P0002")
         expect(await statuses(id)).toEqual([["main", "paid_outside"]])
@@ -500,8 +500,8 @@ describe("a part marked paid outside the app", () => {
 
     it("does not pay the part kept back again in the first part", async () => {
         const id = await markedOutside("warranty", 10000)
-        await refused(id, null, "the same amount kept back")
-        await refused(id, 9999.99, "the same amount kept back")
+        await refused(id, null, "with the same retention")
+        await refused(id, 9999.99, "with the same retention")
         // What was paid outside stays recorded, so its day still counts, and it is not recorded again.
         expect((await tickAgain(id, 10000, "2026-04-21")).error?.code).toBe("22023")
         await done(tickAgain(id, 10000, "2026-04-20"))
@@ -514,7 +514,7 @@ describe("a part marked paid outside the app", () => {
 
     it("still pays the part kept back when the first one was paid outside", async () => {
         const id = await markedOutside("main", 10000)
-        await refused(id, null, "the same amount kept back")
+        await refused(id, null, "with the same retention")
         // Also when the contract value no longer allows that amount: no other one can be given.
         await run("update public.sales_opportunities set expected_value = 5000 where id = $1", [id])
         await done(tickAgain(id, 10000))
@@ -1031,7 +1031,7 @@ describe("several payments (#2028)", () => {
         expect(left).toMatchObject({ id: alone.id, approved: null, hold: { returned: 4000 } })
         expect(left.people).toEqual(alone.people)
         expect(left.history.map((h) => [h.action, h.reason])).toEqual([
-            ["joined", null], ["approved", null], ["payment_joined", null], ["approval_cleared", "Another payment of the part kept back joined this line."],
+            ["joined", null], ["approved", null], ["payment_joined", null], ["approval_cleared", "Another payment of the retention joined this line."],
             ["approved", null], ["payment_left", "Wrong day"], ["approval_cleared", "Wrong day"]])
         for (const action of ["payment_joined", "payment_left"]) expect(left.history.find((h) => h.action === action), action).toMatchObject({ by: { id: ids.finance }, detail: { returnedOn: "2026-06-06", amount: 0.01 } })
         // A release, and so its history, is for the full view only.

@@ -1,5 +1,15 @@
 [
     {
+        "date": "2027-01-01",
+        "time": "05:05",
+        "title": "Commission: the approval card and its messages say Retention too",
+        "version": "1.127.1",
+        "changes": [
+            "The approval card of a commission release, and the messages when a tick or a payment can't be saved, now say Retention like the rest of Commission. Only the words changed."
+        ],
+        "link": "/sors/commission"
+    },
+    {
         "date": "2026-12-29",
         "time": "16:10",
         "title": "Better bids: is there still time, similar contracts, round guesses and suggested numbers",

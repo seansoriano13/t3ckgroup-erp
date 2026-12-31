@@ -12,7 +12,7 @@ import { makeEmployee, makeOffsetLeave, makeOvertimeRequest, makeUndertimeReques
 // asserting a *decided* request is visible needs a date inside that default
 // window, so it uses today's date rather than a fixed one the page would
 // filter out depending on when the suite runs.
-const todayStr = new Date().toISOString().slice(0, 10);
+const todayStr = manilaToday();
 
 const mockUser = vi.hoisted(() => ({ current: null }));
 const mockCalendar = vi.hoisted(() => ({ entries: [] }));
