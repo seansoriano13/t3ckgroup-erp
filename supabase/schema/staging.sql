@@ -9311,6 +9311,10 @@ begin
   if p_type = 'bid_decision' then
     perform public._approval_bid_lock(p_record);
   end if;
+  -- >>> TYPE BRANCH: group_task (#1522). Lock the Group Task before the Approval, the order a member change (and Observe after it) takes.
+  if p_type = 'group_task' then
+    perform 1 from public.committee_tasks where id = p_record for update;
+  end if;
 
   -- >>> TYPE BRANCH: overtime, undertime (#1524). Logic lives in _approval_timeoff_row_*.
   -- Lock the request before the Approval, the order today's decision functions (and Observe after them) take.
@@ -43029,6 +43033,50 @@ begin
 end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.group_task_add_member(p_group_task_id uuid, p_employee_id uuid, p_task_description text DEFAULT ''::text, p_checklist jsonb DEFAULT NULL::jsonb, p_role text DEFAULT NULL::text, p_custom_role text DEFAULT NULL::text, p_seen_status text DEFAULT NULL::text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_task public.committee_tasks;
+  v_member uuid;
+  v_reopened boolean := false;
+begin
+  select * into v_task from public.committee_tasks where id = p_group_task_id for update;
+  if v_task.id is null then
+    raise exception 'This Group Task no longer exists, or you can no longer open it.' using errcode = 'P0002';
+  end if;
+  if v_task.status in ('CANCELLED', 'ON_HOLD') then
+    raise exception 'This Group Task is cancelled or on hold, so its members can''t be changed.' using errcode = 'P0001';
+  end if;
+  -- Adding someone reopens a rated or verified task. Only for a person who could see that it was.
+  if v_task.status in ('HR_PENDING', 'HR_VERIFIED') and p_seen_status is not null and p_seen_status <> v_task.status then
+    raise exception 'This Group Task was rated or verified while you had it open. Look at it again before you add someone.'
+      using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.committee_task_members
+              where committee_task_id = p_group_task_id and employee_id = p_employee_id) then
+    raise exception 'This person is already on the Group Task.' using errcode = 'P0001';
+  end if;
+
+  insert into public.committee_task_members (committee_task_id, employee_id, task_description, checklist, role, custom_role, status)
+  values (p_group_task_id, p_employee_id, coalesce(p_task_description, ''), nullif(p_checklist, 'null'::jsonb),
+          p_role, p_custom_role, 'PENDING')
+  returning id into v_member;
+
+  -- The new member has work to do, and a part can only be marked done on an open task.
+  if v_task.status in ('AWAITING_EVALUATION', 'HR_PENDING', 'HR_VERIFIED') then
+    update public.committee_tasks
+       set status = 'ACTIVE', hr_remarks = null, awaiting_evaluation_at = null, evaluation_reminders_sent = 0
+     where id = p_group_task_id;
+    v_reopened := found;
+  end if;
+
+  return jsonb_build_object('member_id', v_member, 'reopened', v_reopened);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.group_task_change_evaluator(p_group_task_id uuid, p_evaluator_id uuid)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -43137,6 +43185,46 @@ AS $function$
   end;
 $function$
 ;
+CREATE OR REPLACE FUNCTION public.group_task_remove_member(p_group_task_id uuid, p_member_id uuid)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_task public.committee_tasks;
+  v_gone uuid;
+  v_moved_to text;
+begin
+  -- Empty for someone who may remove members but not change the task itself (HR, on a task waiting for them): the
+  -- delete rule below still decides, and such a task has no status to move.
+  select * into v_task from public.committee_tasks where id = p_group_task_id for update;
+  if v_task.status in ('CANCELLED', 'ON_HOLD') then
+    raise exception 'This Group Task is cancelled or on hold, so its members can''t be changed.' using errcode = 'P0001';
+  end if;
+
+  delete from public.committee_task_members
+   where id = p_member_id and committee_task_id = p_group_task_id
+  returning id into v_gone;
+  if v_gone is null then
+    raise exception 'This member wasn''t removed. They may already be off the task, or you don''t have permission to remove them.'
+      using errcode = 'P0001';
+  end if;
+
+  -- The people left may all be done already.
+  if v_task.auto_evaluation and v_task.status = 'ACTIVE'
+     and (select count(*) > 0 and bool_and(m.status = 'DONE')
+            from public.committee_task_members m where m.committee_task_id = p_group_task_id) then
+    update public.committee_tasks
+       set status = 'AWAITING_EVALUATION', awaiting_evaluation_at = now(), evaluation_reminders_sent = 0
+     where id = p_group_task_id;
+    -- Someone who took themselves off may no longer reach the task, and then it did not move.
+    if found then v_moved_to := 'AWAITING_EVALUATION'; end if;
+  end if;
+
+  return jsonb_build_object('moved_to', v_moved_to);
+end;
+$function$
+;
 CREATE OR REPLACE FUNCTION public.group_task_reopen(p_group_task_id uuid)
  RETURNS committee_tasks
  LANGUAGE plpgsql
@@ -43209,6 +43297,64 @@ begin
    where r.rid is not null and r.rid is distinct from v_actor;
 
   return v_task;
+end;
+$function$
+;
+CREATE OR REPLACE FUNCTION public.group_task_set_member_status(p_member_id uuid, p_status text)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SET search_path TO 'public'
+AS $function$
+declare
+  v_me uuid := public.get_employee_id();
+  v_member public.committee_task_members;
+  v_task public.committee_tasks;
+  v_all_done boolean;
+  v_moved_to text;
+begin
+  if p_status is null or p_status not in ('PENDING', 'DONE') then
+    raise exception 'A part is either pending or done.' using errcode = '22023';
+  end if;
+  select t.* into v_task
+    from public.committee_tasks t
+   where t.id = (select m.committee_task_id from public.committee_task_members m where m.id = p_member_id)
+     for update;
+  -- Read after the lock, so a member taken off a moment ago is not marked.
+  select * into v_member from public.committee_task_members where id = p_member_id;
+  if v_task.id is null or v_member.id is null then
+    raise exception 'This part is no longer on the Group Task.' using errcode = 'P0002';
+  end if;
+  if v_me is null or (v_member.employee_id <> v_me and v_task.created_by <> v_me) then
+    raise exception 'Unauthorized to update this task' using errcode = '42501';
+  end if;
+  if v_task.status not in ('ACTIVE', 'AWAITING_EVALUATION') then
+    raise exception 'This Group Task is no longer open for work, so this part can''t be changed.' using errcode = 'P0001';
+  end if;
+  if v_member.status = p_status then
+    return jsonb_build_object('changed', false, 'moved_to', null);
+  end if;
+
+  update public.committee_task_members set status = p_status where id = p_member_id;
+
+  -- A task from before this flow is only ever moved by hand. One sent by hand has members who are not done, so
+  -- another one finishing must not pull it back; only taking a finished part back does.
+  if v_task.auto_evaluation then
+    select bool_and(m.status = 'DONE') into v_all_done
+      from public.committee_task_members m where m.committee_task_id = v_task.id;
+    if v_all_done and v_task.status = 'ACTIVE' then
+      update public.committee_tasks
+         set status = 'AWAITING_EVALUATION', awaiting_evaluation_at = now(), evaluation_reminders_sent = 0
+       where id = v_task.id;
+      v_moved_to := 'AWAITING_EVALUATION';
+    elsif not v_all_done and v_task.status = 'AWAITING_EVALUATION' and p_status = 'PENDING' then
+      update public.committee_tasks
+         set status = 'ACTIVE', awaiting_evaluation_at = null, evaluation_reminders_sent = 0
+       where id = v_task.id;
+      v_moved_to := 'ACTIVE';
+    end if;
+  end if;
+
+  return jsonb_build_object('changed', true, 'moved_to', v_moved_to);
 end;
 $function$
 ;

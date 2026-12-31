@@ -1,5 +1,23 @@
 [
     {
+        "date": "2026-12-31",
+        "time": "21:30",
+        "title": "Super Admins can be given work",
+        "version": "1.125.1",
+        "modules": [
+            "workspace.myTasks",
+            "operations.groupTasks"
+        ],
+        "changes": [
+            "You can now pick a Super Admin as a member of a group task, a group task template or a Stage Action, and as the person who rates it.",
+            "A Super Admin can now log a task for another Super Admin, and the Tasks page lists Super Admins under Logged by and Reported to.",
+            "A Super Admin who is on a group task now sees their own part on the task's card.",
+            "The same person can no longer be added twice when two people add them at the same moment.",
+            "A rating, an HR verification or a cancel is no longer undone by a member change made at the same moment. The second person is told what happened."
+        ],
+        "link": "/group-tasks"
+    },
+    {
         "date": "2026-12-29",
         "time": "12:56",
         "title": "The Compliance Officer is named for you",

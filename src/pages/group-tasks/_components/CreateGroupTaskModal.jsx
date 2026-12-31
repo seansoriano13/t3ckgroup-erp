@@ -23,6 +23,7 @@ import { groupRoleService, checklistForRole } from "../../../services/groupRoleS
 import { resolveMemberSource } from "../../../services/groupTaskService";
 import { employeeGroupService } from "../../../services/employeeGroupService";
 import { teamOptions } from "../../../utils/resolvePeople";
+import { assignableOptions } from "../../../utils/assignablePeople";
 import { SelectField } from "@/components/ui/SelectField";
 import { groupTaskTemplateService } from "../../../services/groupTaskTemplateService";
 import { confirmActionToast } from "../../../components/ui/CustomToast";
@@ -50,7 +51,6 @@ import {
 import { Input } from "@/components/ui/input";
 
 import { Textarea } from "@/components/ui/textarea";
-import { isSuperAdminRow } from "../../../utils/personAccess";
 const makeMember = () => ({
   id: `m-${Date.now()}-${Math.random().toString(36).slice(2, 7)}`,
   employeeId: null,
@@ -150,12 +150,7 @@ export default function CreateGroupTaskModal({
     /* eslint-enable react-hooks/set-state-in-effect */
   }, [isOpen, initialData]);
 
-  const employeeOptions = useMemo(() => {
-    return employees
-      .filter((e) => !isSuperAdminRow(e))
-      .map((e) => ({ value: e.id, label: e.name, department: e.department }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [employees]);
+  const employeeOptions = useMemo(() => assignableOptions(employees), [employees]);
 
   const { data: employeeGroups = [] } = useQuery({
     queryKey: ["employeeGroups", "active"],

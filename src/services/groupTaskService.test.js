@@ -344,6 +344,42 @@ describe("groupTaskService", () => {
       expect(reopened.awaiting_evaluation_at).toBeNull()
     })
 
+    it("keeps the rating when a member takes their part back just after it", async () => {
+      const task = await createTask()
+      await finishAll(task.id)
+      const members = await membersOf(task.id)
+      await groupTaskService.rateMembers(task.id, members.map((m) => ({ memberId: m.id, grade: 4 })))
+
+      await expect(
+        groupTaskService.updateMemberStatus(members[0].id, "PENDING", members[0].employee_id),
+      ).rejects.toThrow("no longer open for work")
+
+      const rated = await groupTaskService.getGroupTaskById(task.id)
+      expect(rated.status).toBe("HR_PENDING")
+      expect(rated.members.every((m) => m.status === "DONE")).toBe(true)
+    })
+
+    it("records a second press of done once", async () => {
+      const task = await createTask()
+      const [first] = await membersOf(task.id)
+
+      await groupTaskService.updateMemberStatus(first.id, "DONE", first.employee_id)
+      await groupTaskService.updateMemberStatus(first.id, "DONE", first.employee_id)
+      await waitForNetworkIdle()
+
+      expect(db.rows("committee_task_logs").filter((l) => l.action === "MEMBER_DONE")).toHaveLength(1)
+    })
+
+    it("treats a Super Admin's part like anyone else's", async () => {
+      const boss = makeSuperAdmin({ name: "Sam Boss" })
+      const task = await createTask({ members: [{ employeeId: boss.id, taskDescription: "Sign the count" }] })
+      const [part] = await membersOf(task.id)
+
+      await groupTaskService.updateMemberStatus(part.id, "DONE", boss.id)
+
+      expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("AWAITING_EVALUATION")
+    })
+
     it("does not move a task that was created before this flow existed", async () => {
       const task = await createTask()
       db.internal.rowsOf("committee_tasks").find((t) => t.id === task.id).auto_evaluation = false
@@ -609,6 +645,49 @@ describe("groupTaskService", () => {
 
       const reopened = await groupTaskService.getGroupTaskById(task.id)
       expect(reopened.status).toBe("ACTIVE")
+    })
+
+    it("refuses someone who is already on the task, and changes nothing (two people adding at once)", async () => {
+      const task = await createTask()
+      await groupTaskService.sendToEvaluation(task.id, creator.id)
+      await waitForNetworkIdle()
+
+      await expect(
+        groupTaskService.addMemberToTask(task.id, { employeeId: alice.id, taskDescription: "Count aisle C" }, creator.id),
+      ).rejects.toThrow("already on the Group Task")
+      await waitForNetworkIdle()
+
+      const same = await groupTaskService.getGroupTaskById(task.id)
+      expect(same.members).toHaveLength(2)
+      expect(same.status).toBe("AWAITING_EVALUATION")
+      expect(db.rows("committee_task_logs").filter((l) => l.action === "MEMBER_ADDED")).toEqual([])
+    })
+
+    it("does not undo an HR verification that landed after the screen was read", async () => {
+      const task = await createTask()
+      const row = db.internal.rowsOf("committee_tasks").find((t) => t.id === task.id)
+      row.status = "HR_VERIFIED"
+      const carol = makeEmployee({ name: "Carol Reyes" })
+      const add = (seenStatus) =>
+        groupTaskService.addMemberToTask(task.id, { employeeId: carol.id, taskDescription: "Count aisle C", seenStatus }, creator.id)
+
+      await expect(add("AWAITING_EVALUATION")).rejects.toThrow("rated or verified while you had it open")
+      expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("HR_VERIFIED")
+
+      // Someone who sees it is verified may still reopen it for one more person.
+      await add("HR_VERIFIED")
+      expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("ACTIVE")
+    })
+
+    it("adds nobody to a task that was cancelled meanwhile", async () => {
+      const task = await createTask()
+      await groupTaskService.cancelGroupTask(task.id, creator.id)
+      const carol = makeEmployee({ name: "Carol Reyes" })
+
+      await expect(
+        groupTaskService.addMemberToTask(task.id, { employeeId: carol.id, taskDescription: "Count aisle C" }, creator.id),
+      ).rejects.toThrow("cancelled or on hold")
+      expect((await groupTaskService.getGroupTaskById(task.id)).status).toBe("CANCELLED")
     })
 
     it("leaves an already-active task's status alone", async () => {

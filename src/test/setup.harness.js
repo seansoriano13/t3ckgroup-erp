@@ -7,6 +7,7 @@ import { waitForNetworkIdle } from "./network"
 import { takeWindowViolations } from "@/lib/windows"
 import { stubActionRunRpcs } from "./stubs/actionRunRpc"
 import { stubCertifyConditionRpc } from "./stubs/certifyConditionRpc"
+import { stubGroupTaskMemberRpcs } from "./stubs/groupTaskMemberRpc"
 import { stubGroupTaskRateRpc } from "./stubs/groupTaskRateRpc"
 import { stubApprovalEngineApply } from "./stubs/approvalEngineApply"
 import { stubMoveOpportunitiesToSnapshotRpc } from "./stubs/moveOpportunitiesToSnapshotRpc"
@@ -88,6 +89,7 @@ beforeEach(() => stubRpc("transmittal_blind_view", () => ({ lines: [], counts: [
 beforeEach(() => {
   stubActionRunRpcs()
   stubCertifyConditionRpc()
+  stubGroupTaskMemberRpcs()
   stubGroupTaskRateRpc()
   // Every answer goes through the approval engine (#1529); the fake hands it to the module, as Apply does.
   stubApprovalEngineApply()

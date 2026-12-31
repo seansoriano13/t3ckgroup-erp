@@ -59,28 +59,18 @@ const logGroupTaskActivity = async (groupTaskId, action, details = {}, actorId =
 // Who rates a task: its Evaluator, or the creator when none was set.
 const evaluatorOf = (task) => task.evaluator_id ?? task.created_by;
 
-// A task whose members are all done waits for its Evaluator; the move runs the
-// same whether the last member did it or someone sent the task by hand.
-const enterAwaitingEvaluation = async (task, actorId, { automatic }) => {
-  // Only an active task can enter, so two members finishing together, or a
-  // manual send racing the last member, move it and tell the evaluator once.
-  const { data: moved, error } = await supabase
-    .from("committee_tasks")
-    .update({
-      status: "AWAITING_EVALUATION",
-      awaiting_evaluation_at: new Date().toISOString(),
-      evaluation_reminders_sent: 0,
-    })
-    .eq("id", task.id)
-    .eq("status", "ACTIVE")
-    .select("id");
+const callRpc = async (name, args) => {
+  const { data, error } = await supabase.rpc(name, args);
   if (error) throw error;
-  if (!moved?.length) return;
+  return data;
+};
 
-  await logGroupTaskActivity(task.id, "AWAITING_EVALUATION", { automatic }, actorId);
+// The history line and chat note for a task that moved to its Evaluator.
+const recordAwaitingEvaluation = async (groupTaskId, actorId, { automatic }) => {
+  await logGroupTaskActivity(groupTaskId, "AWAITING_EVALUATION", { automatic }, actorId);
   groupTaskActivityService
     .addSystemEvent(
-      task.id,
+      groupTaskId,
       automatic
         ? "All members are done. The group task is waiting for its evaluator."
         : "The group task was sent to its evaluator.",
@@ -91,38 +81,16 @@ const enterAwaitingEvaluation = async (task, actorId, { automatic }) => {
   // The engine told the evaluator when the task went to them (#1522).
 };
 
-// Keeps a new-flow task's status in step with its members: all done moves it to
-// Awaiting Evaluation, and anyone un-doing their part (`undone`) moves it back.
-// A task sent by hand has members who are not done, so another one finishing, or
-// leaving, must not pull it back. A task from before this flow (auto_evaluation
-// false) is only ever moved by hand.
-const syncAwaitingEvaluation = async (task, actorId, { undone = false } = {}) => {
-  if (!task?.auto_evaluation) return;
-  if (task.status !== "ACTIVE" && task.status !== "AWAITING_EVALUATION") return;
-
-  const { data: members, error } = await supabase
-    .from("committee_task_members")
-    .select("status")
-    .eq("committee_task_id", task.id);
-  if (error) throw error;
-
-  const allDone = members.length > 0 && members.every((m) => m.status === "DONE");
-
-  if (allDone && task.status === "ACTIVE") {
-    await enterAwaitingEvaluation(task, actorId, { automatic: true });
-    return;
-  }
-
-  if (undone && !allDone && task.status === "AWAITING_EVALUATION") {
-    const { error: backError } = await supabase
-      .from("committee_tasks")
-      .update({ status: "ACTIVE", awaiting_evaluation_at: null, evaluation_reminders_sent: 0 })
-      .eq("id", task.id);
-    if (backError) throw backError;
-
-    await logGroupTaskActivity(task.id, "REOPENED", { reason: "MEMBER_PENDING" }, actorId);
+// A member change can move the task: all done sends it to its Evaluator, a part taken back returns it. The
+// database moves it with the change (group_task_set_member_status, group_task_remove_member); this writes the
+// history. A task sent by hand, or from before this flow, is left where it is.
+const recordMove = async (groupTaskId, movedTo, actorId) => {
+  if (movedTo === "AWAITING_EVALUATION") {
+    await recordAwaitingEvaluation(groupTaskId, actorId, { automatic: true });
+  } else if (movedTo === "ACTIVE") {
+    await logGroupTaskActivity(groupTaskId, "REOPENED", { reason: "MEMBER_PENDING" }, actorId);
     groupTaskActivityService
-      .addSystemEvent(task.id, "Group task is active again — a member's work is not done.", {
+      .addSystemEvent(groupTaskId, "Group task is active again — a member's work is not done.", {
         event: "REOPENED",
       })
       .catch(console.error);
@@ -433,12 +401,14 @@ export const groupTaskService = {
       throw new Error("Unauthorized to update this task");
     }
 
-    const { error } = await supabase
-      .from("committee_task_members")
-      .update({ status })
-      .eq("id", memberId);
-
-    if (error) throw error;
+    // One transaction with the task locked, so two members finishing together, or an answer from the Evaluator or
+    // HR in between, can't leave the task at the wrong step.
+    const { changed, moved_to: movedTo } = await callRpc("group_task_set_member_status", {
+      p_member_id: memberId,
+      p_status: status,
+    });
+    // Already so, from another tab or a second press: nothing to record or tell.
+    if (!changed) return true;
 
     await logGroupTaskActivity(
       member.committee_task_id,
@@ -454,7 +424,7 @@ export const groupTaskService = {
       { event: status === "DONE" ? "MEMBER_DONE" : "MEMBER_PENDING", memberId },
     ).catch(console.error);
 
-    await syncAwaitingEvaluation(member.committee_tasks, userId, { undone: status !== "DONE" });
+    await recordMove(member.committee_task_id, movedTo, userId);
 
     // Tell the creator when a member marks DONE (never the member themselves).
     // On a task that waits for its evaluator on its own the evaluator hears once,
@@ -565,7 +535,19 @@ export const groupTaskService = {
       throw new Error("Only an active group task can be sent to evaluation.");
     }
 
-    await enterAwaitingEvaluation(task, actorId, { automatic: false });
+    // Only an active task can be sent, so a send racing the last member, or a cancel, does nothing.
+    const { data: moved, error } = await supabase
+      .from("committee_tasks")
+      .update({
+        status: "AWAITING_EVALUATION",
+        awaiting_evaluation_at: new Date().toISOString(),
+        evaluation_reminders_sent: 0,
+      })
+      .eq("id", groupTaskId)
+      .eq("status", "ACTIVE")
+      .select("id");
+    if (error) throw error;
+    if (moved?.length) await recordAwaitingEvaluation(groupTaskId, actorId, { automatic: false });
     return { ...task, status: "AWAITING_EVALUATION" };
   },
 
@@ -691,20 +673,10 @@ export const groupTaskService = {
   },
 
   async removeMemberFromTask(memberId, groupTaskId, actorId) {
-    // RLS refuses a delete by matching zero rows, not by erroring — so the
-    // row count, not the error, is what says the member is really gone.
-    const { data, error } = await supabase
-      .from("committee_task_members")
-      .delete()
-      .eq("id", memberId)
-      .select("id");
-
-    if (error) throw error;
-    if (!data?.length) {
-      throw new Error(
-        "This member wasn't removed. They may already be off the task, or you don't have permission to remove them.",
-      );
-    }
+    const { moved_to: movedTo } = await callRpc("group_task_remove_member", {
+      p_group_task_id: groupTaskId,
+      p_member_id: memberId,
+    });
 
     await logGroupTaskActivity(
       groupTaskId,
@@ -718,13 +690,7 @@ export const groupTaskService = {
       { event: "MEMBER_REMOVED", memberId },
     ).catch(console.error);
 
-    // The people left may all be done already.
-    const { data: task } = await supabase
-      .from("committee_tasks")
-      .select("*")
-      .eq("id", groupTaskId)
-      .single();
-    await syncAwaitingEvaluation(task, actorId);
+    await recordMove(groupTaskId, movedTo, actorId);
 
     return true;
   },
@@ -754,23 +720,22 @@ export const groupTaskService = {
 
   // ADD MEMBER ON THE FLY
   async addMemberToTask(groupTaskId, payload, actorId) {
-    const { employeeId, taskDescription, checklist, role, customRole } = payload;
+    // seenStatus: the task's status on the screen the person adds from.
+    const { employeeId, taskDescription, checklist, role, customRole, seenStatus } = payload;
 
     assertChecklistWithinDueDate(checklist, await getTaskDueDate(groupTaskId));
 
-    const { error } = await supabase
-      .from("committee_task_members")
-      .insert({
-        committee_task_id: groupTaskId,
-        employee_id: employeeId,
-        task_description: taskDescription || "",
-        checklist: checklist || null,
-        role: role || null,
-        custom_role: customRole || null,
-        status: "PENDING"
-      });
-
-    if (error) throw error;
+    // Refuses someone already on the task. A new member arrives with work to do, so a task the group had closed out
+    // goes back to active with the same call, unless it was rated or verified after this screen was read.
+    const { reopened } = await callRpc("group_task_add_member", {
+      p_group_task_id: groupTaskId,
+      p_employee_id: employeeId,
+      p_task_description: taskDescription || "",
+      p_checklist: checklist || null,
+      p_role: role || null,
+      p_custom_role: customRole || null,
+      p_seen_status: seenStatus ?? null,
+    });
 
     await logGroupTaskActivity(
       groupTaskId,
@@ -791,19 +756,7 @@ export const groupTaskService = {
       .eq("id", groupTaskId)
       .single();
 
-    // A new member arrives PENDING, with work still to do — a task the group
-    // had already closed out (awaiting evaluation, or somewhere in the HR hand-off) is
-    // no longer an accurate description of it, and every "mark done" control
-    // in the UI is gated on ACTIVE, which would leave the new member with no
-    // way to ever mark their assignment done. Reopen it so it does not sit
-    // permanently locked at a status that predates the new work.
-    if (ct && ["AWAITING_EVALUATION", "HR_PENDING", "HR_VERIFIED"].includes(ct.status)) {
-      const { error: reopenError } = await supabase
-        .from("committee_tasks")
-        .update({ status: "ACTIVE", hr_remarks: null, awaiting_evaluation_at: null, evaluation_reminders_sent: 0 })
-        .eq("id", groupTaskId);
-      if (reopenError) throw reopenError;
-
+    if (reopened) {
       await logGroupTaskActivity(
         groupTaskId,
         "REOPENED",
