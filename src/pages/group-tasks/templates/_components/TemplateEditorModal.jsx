@@ -12,12 +12,12 @@ import GroupRoleManagerModal from "../../_components/GroupRoleManagerModal";
 import GroupTaskMemberRail from "../../_components/GroupTaskMemberRail";
 import GroupTaskMemberPanel from "../../_components/GroupTaskMemberPanel";
 import { makeMemberDraft } from "../../utils/templateApply";
+import { assignableOptions } from "../../../../utils/assignablePeople";
 import { cleanChecklistForSave } from "@/utils/checklist";
 import { Input } from "@/components/ui/input";
 
 import { Textarea } from "@/components/ui/textarea";
 import { useIsPhone } from "@/hooks/useScreenBand";
-import { isSuperAdminRow } from "../../../../utils/personAccess";
 /**
  * TemplateEditorModal — create/edit a Group Task Template.
  *
@@ -110,12 +110,7 @@ export default function TemplateEditorModal({
     }
   }, [isOpen, isEditing, templateData]);
 
-  const employeeOptions = useMemo(() => {
-    return employees
-      .filter((e) => !isSuperAdminRow(e))
-      .map((e) => ({ value: e.id, label: e.name, department: e.department }))
-      .sort((a, b) => a.label.localeCompare(b.label));
-  }, [employees]);
+  const employeeOptions = useMemo(() => assignableOptions(employees), [employees]);
 
   const selectedMember = members.find((m) => m.id === selectedMemberId) || null;
 

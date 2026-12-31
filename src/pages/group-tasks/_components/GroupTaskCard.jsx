@@ -126,7 +126,7 @@ export default function GroupTaskCard({
       )}
 
       {/* My Assigned Task (Visible to Members) */}
-      {myMember && !isCreator && !isSuperAdmin && (
+      {myMember && !isCreator && (
         <div className="mb-4 bg-muted/30 p-3.5 rounded-xl border border-border/40 hover:border-border/80 transition-colors w-full min-w-0">
           <div className="flex items-center gap-2 mb-1">
             <div className="text-label font-black text-muted-foreground uppercase tracking-[0.1em] truncate">

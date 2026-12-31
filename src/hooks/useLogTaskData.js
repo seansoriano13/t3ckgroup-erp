@@ -1,7 +1,8 @@
 import { useState, useEffect } from "react";
 import { supabase } from "../lib/supabase";
 import { getPermissionContext } from "../utils/permissions";
-import { ACCESS_COLUMN, isHeadOrSuperAdminRow, isSuperAdminRow } from "../utils/personAccess";
+import { assignablePeople } from "../utils/assignablePeople";
+import { ACCESS_COLUMN, isHeadOrSuperAdminRow } from "../utils/personAccess";
 
 export function useLogTaskData(isOpen, user) {
   const [categories, setCategories] = useState([]);
@@ -41,8 +42,8 @@ export function useLogTaskData(isOpen, user) {
         const { data: empData, error: empError } = await empQuery.order("name");
         if (empError) console.error("Employee Fetch Error:", empError);
         else if (empData) {
-          // A Super Admin logs for everyone but the other Super Admins.
-          setEmployees(isSuperAdmin ? empData.filter((e) => e.id === user.id || !isSuperAdminRow(e)) : empData);
+          // Whom this person may log for is decided by the read above; nobody is left out for being a Super Admin.
+          setEmployees(assignablePeople(empData));
         }
 
         const { data: headsData } = await supabase

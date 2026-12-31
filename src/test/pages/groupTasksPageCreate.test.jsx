@@ -18,6 +18,7 @@ vi.mock("@/services/employeeService", () => ({
     getAllEmployees: vi.fn(async () => [
       { id: "user-9", name: "Ana Reyes", department: "Sales" },
       { id: "user-10", name: "Ben Cruz", department: "Sales" },
+      { id: "user-11", name: "Sam Boss", department: "Admin", accessRights: { super_admin: "full" } },
     ]),
   },
 }))
@@ -75,5 +76,18 @@ describe("Group Tasks page — create action", () => {
         }),
       )
     })
+  })
+
+  it("offers a Super Admin as a member", async () => {
+    renderWithProviders(
+      <MemoryRouter>
+        <GroupTasksPage />
+      </MemoryRouter>,
+    )
+
+    fireEvent.click(await screen.findByRole("button", { name: /create group task/i }))
+    fireEvent.click(await screen.findByText("Select Employee…"))
+
+    expect(await screen.findByText("Sam Boss")).toBeInTheDocument()
   })
 })
