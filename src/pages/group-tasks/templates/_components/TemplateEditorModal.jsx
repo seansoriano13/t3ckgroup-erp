@@ -17,7 +17,6 @@ import { Input } from "@/components/ui/input";
 
 import { Textarea } from "@/components/ui/textarea";
 import { useIsPhone } from "@/hooks/useScreenBand";
-import { isSuperAdminRow } from "../../../../utils/personAccess";
 /**
  * TemplateEditorModal — create/edit a Group Task Template.
  *
@@ -112,7 +111,6 @@ export default function TemplateEditorModal({
 
   const employeeOptions = useMemo(() => {
     return employees
-      .filter((e) => !isSuperAdminRow(e))
       .map((e) => ({ value: e.id, label: e.name, department: e.department }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [employees]);

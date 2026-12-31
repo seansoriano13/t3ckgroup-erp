@@ -105,7 +105,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { FieldBox } from "@/components/ui/FieldBox";
 import { CAPTION_BASE } from "@/lib/captionStyle";
 import { isGroupTaskEvaluator } from "../../../utils/groupTaskEvaluator";
-import { isSuperAdminRow } from "../../../utils/personAccess";
 import { RecordBackButton, RecordOnScreen } from "@/components/record/recordBack";
 import { useUnsavedRecordWork } from "@/hooks/useRecordTrail";
 export default function GroupTaskDetailModal({
@@ -352,10 +351,15 @@ export default function GroupTaskDetailModal({
 
   const employeeOptions = useMemo(() => {
     return employees
-      .filter((e) => !isSuperAdminRow(e))
       .map((e) => ({ value: e.id, label: e.name, department: e.department }))
       .sort((a, b) => a.label.localeCompare(b.label));
   }, [employees]);
+  // Add Member offers only the people who are not on the task yet.
+  const taskMembers = task?.members;
+  const newMemberOptions = useMemo(() => {
+    const onTask = new Set((taskMembers || []).map((m) => m.employee_id));
+    return employeeOptions.filter((o) => !onTask.has(o.value));
+  }, [employeeOptions, taskMembers]);
 
   // Resets the modal when it opens. The idiomatic alternative is to remount on
   // a `key`, but that is the caller's decision to make and it changes what
@@ -1108,7 +1112,7 @@ export default function GroupTaskDetailModal({
 
                       <GroupTaskMemberPanel
                         member={draft}
-                        employeeOptions={employeeOptions}
+                        employeeOptions={draft.id ? employeeOptions : newMemberOptions}
                         roles={roles}
                         isRolesLoading={isRolesLoading}
                         onManageRoles={() => setIsRoleManagerOpen(true)}

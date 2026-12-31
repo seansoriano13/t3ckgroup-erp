@@ -1,5 +1,21 @@
 [
     {
+        "date": "2026-12-31",
+        "time": "19:26",
+        "title": "Super Admins in group tasks",
+        "version": "1.128.0",
+        "modules": [
+            "tasks"
+        ],
+        "changes": [
+            "You can now pick a Super Admin as a member of a group task, a group task template or a Stage Action, and as the person who rates it.",
+            "A Super Admin who is on a group task now sees their own part on the task's card.",
+            "The same person can no longer be added twice when two people add them at the same moment.",
+            "A rating, an HR verification or a cancel is no longer undone by a member change made at the same moment. The second person is told what happened."
+        ],
+        "link": "/group-tasks"
+    },
+    {
         "date": "2026-12-29",
         "time": "16:10",
         "title": "Better bids: is there still time, similar contracts, round guesses and suggested numbers",

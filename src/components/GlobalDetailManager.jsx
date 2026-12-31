@@ -320,13 +320,19 @@ export default function GlobalDetailManager() {
     onError: (err) => toast.error(refusal(err)),
   });
 
+  // A refusal usually means someone else changed the task a moment ago, so the window reads it again.
+  const memberChangeRefused = (err) => {
+    invalidateGroup();
+    toast.error(err.message);
+  };
+
   const markDoneMutation = useMutation({
     mutationFn: (memberId) => groupTaskService.updateMemberStatus(memberId, "DONE", user?.id),
     onSuccess: () => {
       invalidateGroup();
       toast.success("Task marked as done.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: memberChangeRefused,
   });
 
   const revertDoneMutation = useMutation({
@@ -335,16 +341,17 @@ export default function GlobalDetailManager() {
       invalidateGroup();
       toast.success("Task reverted to pending.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: memberChangeRefused,
   });
 
   const addMemberMutation = useMutation({
-    mutationFn: (payload) => groupTaskService.addMemberToTask(activeItem.id, payload, user?.id),
+    mutationFn: (payload) =>
+      groupTaskService.addMemberToTask(activeItem.id, { ...payload, seenStatus: groupTaskData?.status }, user?.id),
     onSuccess: () => {
       invalidateGroup();
       toast.success("Member added successfully!");
     },
-    onError: (err) => toast.error(err.message),
+    onError: memberChangeRefused,
   });
 
   const updateMemberMutation = useMutation({
@@ -362,7 +369,7 @@ export default function GlobalDetailManager() {
       invalidateGroup();
       toast.success("Member removed from task.");
     },
-    onError: (err) => toast.error(err.message),
+    onError: memberChangeRefused,
   });
 
   // See the matching comment in pages/group-tasks/index.jsx: checklist ticks
