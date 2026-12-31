@@ -5,7 +5,7 @@
         "title": "Super Admins in group tasks",
         "version": "1.128.0",
         "modules": [
-            "tasks"
+            "operations.groupTasks"
         ],
         "changes": [
             "You can now pick a Super Admin as a member of a group task, a group task template or a Stage Action, and as the person who rates it.",
