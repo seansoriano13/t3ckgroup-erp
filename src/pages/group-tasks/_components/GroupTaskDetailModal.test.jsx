@@ -92,8 +92,11 @@ vi.mock("@/components/HistoryTimeline", () => ({ default: () => <div>HistoryTime
 vi.mock("@/components/sor/SorLink", () => ({ default: () => null }))
 
 vi.mock("./GroupTaskMemberPanel", () => ({
-  default: ({ canEditAssignment }) => (
-    <div>GroupTaskMemberPanel canEditAssignment:{String(canEditAssignment)}</div>
+  default: ({ canEditAssignment, employeeOptions }) => (
+    <div>
+      GroupTaskMemberPanel canEditAssignment:{String(canEditAssignment)}
+      <span data-testid="people">{employeeOptions.map((o) => o.label).join(", ")}</span>
+    </div>
   ),
 }))
 
@@ -215,6 +218,15 @@ describe("GroupTaskDetailModal read-only gating", () => {
     renderModal({ task: task({ status: "CANCELLED" }) })
 
     expect(screen.queryByTitle("Edit Task")).not.toBeInTheDocument()
+  })
+
+  it("offers Super Admins as new members, and leaves out who is already on the task", () => {
+    const boss = { id: "boss-1", name: "Sam Boss", accessRights: { super_admin: "full" } }
+    renderModal({ canManage: true, employees: [creator, boss, { id: "e-2", name: "Ana Reyes" }] })
+
+    fireEvent.click(screen.getByText("Add member"))
+
+    expect(screen.getByTestId("people")).toHaveTextContent("Ana Reyes, Sam Boss")
   })
 
   it("leaves an ACTIVE group task fully interactive for the creator (regression guard)", () => {

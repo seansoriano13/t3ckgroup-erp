@@ -79,15 +79,14 @@ describe("useLogTaskData", () => {
     expect(result.current.employees.length).toBe(6)
   })
 
-  it("lets a super admin log against anyone except other super admins", async () => {
-    const otherBoss = makeSuperAdmin({ name: "Other Boss" })
+  it("lets a super admin log against anyone, other super admins included", async () => {
+    makeSuperAdmin({ name: "Other Boss" })
 
     const result = await load(boss)
 
     const names = result.current.employees.map((e) => e.name)
     expect(names).toContain("Boss")
-    expect(names).not.toContain("Other Boss")
-    void otherBoss
+    expect(names).toContain("Other Boss")
   })
 
   it("offers every head and super admin as a report-to target", async () => {

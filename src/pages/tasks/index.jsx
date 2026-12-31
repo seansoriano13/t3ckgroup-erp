@@ -28,7 +28,7 @@ import PageLoading from "@/components/ui/PageLoading";
 import Dot from "../../components/ui/Dot";
 import { openRecordWindow } from "@/utils/recordLink";
 import { getPermissionContext } from "../../utils/permissions";
-import { isSuperAdminRow } from "../../utils/personAccess";
+import { assignablePeople } from "../../utils/assignablePeople";
 import { isDepartmentWideHead } from "../../utils/departmentReach";
 import { NO_TEAM, reportTasks } from "../../utils/whatToChase";
 
@@ -377,7 +377,7 @@ export default function TasksPage() {
     if (!isManagement) {
       return user ? [{ id: user.id, name: user.name }] : [];
     }
-    let pool = allEmployees.filter((e) => !isSuperAdminRow(e));
+    let pool = assignablePeople(allEmployees);
     if (deptFilter !== "ALL")
       pool = pool.filter((e) => e.department === deptFilter);
     if (subDeptFilter !== "ALL")
