@@ -24,8 +24,11 @@ vi.mock("@/services/calendarService", () => ({
   calendarService: { fetchEntries: vi.fn(async () => mocks.entries) },
 }));
 
-const day = manilaToday().slice(0, 8) + "10";
-const nextDay = manilaToday().slice(0, 8) + "11";
+// The Monday of the 8th to the 14th, so the next day is always in the same week row, whatever month the tests run in.
+const month = manilaToday().slice(0, 8);
+const monday = [8, 9, 10, 11, 12, 13, 14].find((n) => new Date(`${month}${String(n).padStart(2, "0")}T00:00:00Z`).getUTCDay() === 1);
+const day = month + String(monday).padStart(2, "0");
+const nextDay = month + String(monday + 1).padStart(2, "0");
 const entry = (kind, id, name, details = {}, manila_date = day) => ({
   kind,
   id,

@@ -146,7 +146,9 @@ describe("A multi-day Activity", () => {
 
   it("is one bar in the Month, and its details list every day and mark the one opened", async () => {
     stubScreen(1920);
-    mocks.entries = days("ops", "OPERATIONS_TASK", [10, 11, 12]);
+    // Monday to Wednesday: three days over a weekend are two bars, one in each week row.
+    const monday = [8, 9, 10, 11, 12, 13, 14].find((n) => new Date(`${dayN(n)}T00:00:00Z`).getUTCDay() === 1);
+    mocks.entries = days("ops", "OPERATIONS_TASK", [monday, monday + 1, monday + 2]);
     const user = userEvent.setup();
     renderAt(`date=${day}`);
     const bars = await screen.findAllByTestId("month-bar");
